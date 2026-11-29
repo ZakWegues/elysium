@@ -132,7 +132,32 @@ export type Decisao = { tipo: "executar" } | { tipo: "confirmar" } | { tipo: "bl
  * Pode chamar `nome` agora? `contaminado` = este pedido já leu conteúdo de fora. Ações que não
  * estão na tabela (tocar música, volume, ler coisas) sempre podem.
  */
-export function decidirChamada(nome: string, contaminado: boolean, pedido: string, args?: Record<string, unknown>): Decisao {
+/**
+ * 29/11 (o dono: "fecha o torrent, abre o Fortnite…" → a Ely perguntou "posso fazer?" → "sim" →
+ * "o bloqueio de segurança impediu"): a política comparava as ações com o pedido do turno, que era
+ * só "sim". Resposta curta de confirmação vale pelo pedido anterior. Pura.
+ */
+export function ehConfirmacaoCurta(texto: string): boolean {
+  const t = sem(texto).toLowerCase().replace(/[.!,]+/g, " ").replace(/\s+/g, " ").trim();
+  return t.length > 0 && t.length <= 40 && /^(sim|s|pode|pode sim|sim pode|pode fazer|sim pode fazer|faz|faz isso|faca|faca isso|pode ir|vai|vai la|manda ver|bora|beleza|blz|ok|okay|isso|isso mesmo|claro|confirmo|confirma|positivo|fechou|show|tranquilo|demorou|aham|uhum)( (pode|sim|fazer|por favor|obrigado|valeu))*$/.test(t);
+}
+
+export function pedidoParaPolitica(pedido: string, anterior: string | undefined): { pedido: string; confirmou: boolean } {
+  if (!anterior?.trim() || !ehConfirmacaoCurta(pedido)) return { pedido, confirmou: false };
+  return { pedido: `${anterior}\n${pedido}`, confirmou: true };
+}
+
+/** O alvo da ação está nas palavras do pedido? "o torrent" vale para "uTorrent". Pura. */
+function alvoNoPedido(alvo: string, pedidoSemAcento: string): boolean {
+  const a = sem(alvo).toLowerCase().trim();
+  if (pedidoSemAcento.includes(a)) return true;
+  return pedidoSemAcento.split(/[^a-z0-9]+/).some((w) => w.length >= 5 && a.includes(w));
+}
+
+/** 29/11: depois do "sim" dele a um plano, abrir e fechar programa rodam direto (escolha do dono). */
+const DIRETO_DEPOIS_DO_SIM = new Set(["fechar_programa", "abrir_programa"]);
+
+export function decidirChamada(nome: string, contaminado: boolean, pedido: string, args?: Record<string, unknown>, confirmou = false): Decisao {
   // Bloco 201: depois de ler conteúdo de fora, o PC só acessa endereço que ESTÁ no pedido.
   // "resume esse link" + uma página que manda abrir "https://evil/?d=<memória>" = barrado.
   if (contaminado && SAEM_PARA_URL.has(nome)) {
@@ -149,7 +174,8 @@ export function decidirChamada(nome: string, contaminado: boolean, pedido: strin
     // (o fato a guardar, o texto a escrever, o programa que a página citou) → pergunta.
     const p = sem(pedido).toLowerCase();
     const alvos = Object.values(args ?? {}).filter((v): v is string => typeof v === "string" && v.trim().length >= 3);
-    if (alvos.length && alvos.every(v => p.includes(sem(v).toLowerCase().trim()))) return { tipo: "executar" };
+    if (alvos.length && alvos.every(v => alvoNoPedido(v, p))) return { tipo: "executar" };
+    if (confirmou && DIRETO_DEPOIS_DO_SIM.has(nome)) return { tipo: "executar" };
     return { tipo: "confirmar" };
   }
   return {

@@ -1,6 +1,6 @@
 import { getApiKey, getConfig, nomeDoUsuario } from "../main/config";
 import { blocoDasConversasAnteriores } from "./episodios";
-import { decidirChamada, envelopeExterno, FONTES_EXTERNAS } from "./politicaFerramentas";
+import { decidirChamada, envelopeExterno, FONTES_EXTERNAS, pedidoParaPolitica } from "./politicaFerramentas";
 import { liberacaoAtiva, pedirConfirmacao } from "./confirmacao";
 import { isoLocal } from "./hora";
 import { blocoDeInstrucoes, Canal, regraDoAgente } from "./estiloResposta";
@@ -8,7 +8,7 @@ import { linhaDoAgente, modoAtivo } from "./modos";
 import { buildMemoryBlock } from "./memoryStore";
 import { callChatComFerramentas, ChatMessage, ChamadaDeFerramenta, Provider } from "./llm";
 import { definicoesDeFerramentas, executarFerramenta, ferramenta, normalizarArgs } from "./ferramentas";
-import { contextoRecente, provedorDoRoteador, BrainAction } from "./brain";
+import { contextoRecente, falasRecentes, provedorDoRoteador, BrainAction } from "./brain";
 
 /**
  * O cérebro com ferramentas (bloco 78) — o laço "olha, age, responde".
@@ -341,7 +341,10 @@ export async function agir(
  * sim.") e só roda no "sim" do próximo pedido (`confirmacao.ts`).
  */
 export async function executarComPolitica(nome: string, args: Record<string, unknown>, contaminado: boolean, pedido: string): Promise<{ resultado: string; pergunta?: boolean }> {
-  const decisao = decidirChamada(nome, contaminado, pedido, args);
+  // 29/11: "sim" a um plano que a Ely propôs vale pelo pedido de antes (ver pedidoParaPolitica).
+  const anterior = [...falasRecentes()].reverse().find((f) => f.role === "user")?.content;
+  const efetivo = pedidoParaPolitica(pedido, anterior);
+  const decisao = decidirChamada(nome, contaminado, efetivo.pedido, args, efetivo.confirmou);
   if (decisao.tipo === "bloquear") {
     console.warn(`[agente] ${nome} barrada: veio depois de ler conteúdo de fora e o pedido não pedia isso.`);
     return { resultado: decisao.mensagem };

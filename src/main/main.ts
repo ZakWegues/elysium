@@ -78,6 +78,7 @@ import { podeAvisarAlto } from "../services/avisos";
 import { quandoChegarImportante } from "../services/notificacoesDoCelular";
 import { olharIniciativa } from "../services/iniciativa";
 import { conferirVigias } from "../services/vigias";
+import { appAbriu, donoSaiu, garantirDespertador } from "../services/despertadorApp";
 import { problemasParaAvisar, verificarSaude } from "../services/saude";
 import { ligarSegundoPlano } from "../services/segundoPlano";
 import { quemOcupaGpu } from "../services/gpuGuard";
@@ -2213,6 +2214,10 @@ app.on("ready", async () => {
   // O PowerShell da escuta é filho do app; sem isto ele ficaria órfão escutando depois
   // de "Sair" na bandeja.
   app.on("before-quit", () => desligarPalavraDeAtivacao());
+  // 29/11: o despertador ("Abrir ELYSIUM no PC" pelo celular, e reabrir se o app cair).
+  appAbriu();
+  void garantirDespertador().catch((e) => console.warn("[despertador]", e instanceof Error ? e.message : e));
+  app.on("before-quit", () => donoSaiu());
 
   // Antes de registrar o nome novo: senão sobram duas entradas em HKCU\...\Run, e a
   // antiga aponta para o caminho da instalação NEUROAXIS.

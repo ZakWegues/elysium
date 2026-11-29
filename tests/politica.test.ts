@@ -152,4 +152,23 @@ describe("alto impacto depois de ler conteúdo de fora (fase 23.2)", () => {
     expect(FONTES_EXTERNAS.has("resumo_do_dia")).toBe(true);
     expect(FONTES_EXTERNAS.has("memoria")).toBe(true);
   });
+
+  it("29/11: o 'sim' a um plano vale pelo pedido de antes", async () => {
+    const { pedidoParaPolitica, ehConfirmacaoCurta } = await import("../src/services/politicaFerramentas");
+    for (const t of ["sim", "Sim.", "pode fazer", "pode sim", "manda ver", "bora", "isso mesmo", "sim, pode"]) expect(ehConfirmacaoCurta(t), t).toBe(true);
+    for (const t of ["sim, mas fecha só o torrent", "não", "abre o spotify", ""]) expect(ehConfirmacaoCurta(t), t).toBe(false);
+    const anterior = "Feche as coisas que tão consumindo bastante, é o torrent, aí abre o Fortnite e o Spotify tocando algum bagulho";
+    const p = pedidoParaPolitica("sim", anterior);
+    expect(p.confirmou).toBe(true);
+    // O que barrou no dia: fechar o uTorrent e abrir o Fortnite depois de olhar os programas abertos.
+    expect(decidirChamada("fechar_programa", true, "sim", { nome: "uTorrent" })).toMatchObject({ tipo: "bloquear" });
+    expect(decidirChamada("fechar_programa", true, p.pedido, { nome: "uTorrent" }, p.confirmou)).toEqual({ tipo: "executar" });
+    expect(decidirChamada("abrir_programa", true, p.pedido, { nome: "Fortnite" }, p.confirmou)).toEqual({ tipo: "executar" });
+    // O que ele não citou ("as coisas pesadas" → Chrome): depois do sim, direto (escolha do dono).
+    expect(decidirChamada("fechar_programa", true, p.pedido, { nome: "Google Chrome" }, p.confirmou)).toEqual({ tipo: "executar" });
+    // Sem o sim, o que não foi citado ainda pergunta; e o resto da política continua igual.
+    expect(decidirChamada("fechar_programa", true, anterior, { nome: "Google Chrome" })).toEqual({ tipo: "confirmar" });
+    expect(decidirChamada("mandar_para_o_celular", true, p.pedido, { conteudo: "x" }, p.confirmou)).toMatchObject({ tipo: "bloquear" });
+    expect(pedidoParaPolitica("fecha o chrome", anterior)).toEqual({ pedido: "fecha o chrome", confirmou: false });
+  });
 });

@@ -6,6 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Readable } from "node:stream";
 import { getConfig, getGithubToken } from "../main/config";
+import { pausarDespertador } from "./despertadorApp";
 
 /**
  * Atualização automática (bloco 95).
@@ -473,6 +474,8 @@ export async function instalarAtualizacaoDesktop(): Promise<{ ok: boolean; mensa
   // Só fecha o app quando o instalador DE FATO abriu (07/10). Antes o `setTimeout(sair)`
   // rodava de qualquer jeito: se o spawn falhasse, o ELYSIUM fechava e não voltava — e o
   // celular perdia o PC até alguém abrir o app na mão.
+  // 29/11: o despertador não reabre a versão velha enquanto o instalador trabalha.
+  pausarDespertador();
   const abriu = await new Promise<boolean>((resolve) => {
     let filho: ReturnType<typeof spawn>;
     try { filho = spawn(d.arquivo, ["/S", "--updated", "--force-run"], { detached: true, stdio: "ignore", windowsHide: true }); }

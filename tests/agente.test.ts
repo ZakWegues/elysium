@@ -26,6 +26,7 @@ vi.mock("../src/services/ferramentas", () => ({
 vi.mock("../src/services/brain", () => ({
   provedorDoRoteador: async () => ({ provider: "ollama" }),
   contextoRecente: () => "",
+  falasRecentes: () => [],
 }));
 vi.mock("../src/services/memoryStore", () => ({ buildMemoryBlock: () => "" }));
 vi.mock("../src/main/config", () => ({
