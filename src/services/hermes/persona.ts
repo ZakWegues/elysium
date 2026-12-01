@@ -53,6 +53,12 @@ export interface DadosDaPersona {
  */
 export const REGRA_DE_SITE = "Número, status ou progresso que está num site (\"segundo o X\", \"entra/abre/olha no X\"): chame a ferramenta mcp__elysium__ler_site com o site e a pergunta, e responda pelo que ela devolver — nunca pelo trecho de uma busca nem de memória. Para pesquisar, prefira mcp__elysium__buscar_na_web. Diga de qual site veio o número.";
 
+/**
+ * 01/12: "coloca na minha rotina que quero ver os filmes do Tim Burton" virava uma automação com
+ * "Confirma? Diga sim." — o que ele quer é um plano com fichas, lembrete e marcar o que viu.
+ */
+export const REGRA_DE_PLANOS = "Algo que ele quer fazer, ver, comprar, estudar ou entregar (\"coloca na minha rotina/lista…\", \"comprar…\", \"prova sexta\") vira mcp__elysium__criar_plano — com as fichas, o que ele já fez marcado e o lembrete se ele pediu; nunca criar_rotina (isso é automação do PC). Se faltar algo que muda o plano, pergunte UMA vez já sugerindo (\"monto na ordem de lançamento?\"); se ele já deu o bastante, crie direto. Para marcar o que ele fez use mcp__elysium__marcar_no_plano.";
+
 export function contextoDoTurno(pedido: string, canal: Canal, d: DadosDaPersona, primeiro: boolean, agora = new Date()): string {
   const data = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const hora = agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -71,6 +77,7 @@ export function contextoDoTurno(pedido: string, canal: Canal, d: DadosDaPersona,
   linhas.push(regrasDaConversa(canal, estiloValido(d.estilo)));
   linhas.push(regraDeFontes(canal));
   linhas.push(REGRA_DE_SITE);
+  linhas.push(REGRA_DE_PLANOS);
   const humor = linhaDoHumor(lerHumor(pedido));
   if (humor) linhas.push(humor.trim());
   const modo = blocoDoModo(d.modo, canal).trim();

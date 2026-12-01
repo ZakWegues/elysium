@@ -171,4 +171,11 @@ describe("alto impacto depois de ler conteúdo de fora (fase 23.2)", () => {
     expect(decidirChamada("mandar_para_o_celular", true, p.pedido, { conteudo: "x" }, p.confirmou)).toMatchObject({ tipo: "bloquear" });
     expect(pedidoParaPolitica("fecha o chrome", anterior)).toEqual({ pedido: "fecha o chrome", confirmou: false });
   });
+
+  it("01/12: programa citado no pedido abre/fecha seja qual for o verbo", () => {
+    expect(decidirChamada("abrir_programa", true, "Deixa o Claude aberto no meu pc", { nome: "Claude" })).toEqual({ tipo: "executar" });
+    expect(decidirChamada("fechar_programa", true, "tira esse chrome da minha frente", { nome: "Google Chrome" })).toEqual({ tipo: "executar" });
+    // Não citado e sem verbo de abrir: continua barrado (veio do que ela leu).
+    expect(decidirChamada("abrir_programa", true, "deixa tudo pronto", { nome: "cmd" })).toMatchObject({ tipo: "bloquear" });
+  });
 });

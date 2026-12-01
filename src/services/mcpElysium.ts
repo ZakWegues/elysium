@@ -27,6 +27,8 @@ export const FERRAMENTAS_DO_HERMES = new Set([
   // 27/11: a pesquisa do Google pelo Gemini e abrir o site de verdade (a busca do próprio Hermes
   // devolvia trecho velho: "86,7%" com a página marcando 91,3%).
   "buscar_na_web", "ler_site",
+  // 01/12: planos (rotina, lista e lembrete num lugar só).
+  "criar_plano", "ver_planos", "marcar_no_plano", "adicionar_ao_plano", "lembrete_do_plano",
   // Ação
   "tocar_musica", "gerar_playlist", "midia", "volume", "janela", "modo_foco", "abrir_programa", "fechar_programa",
   "adicionar_na_lista", "concluir_tarefa", "adiar_tarefa", "editar_tarefa", "anotar_varias", "marcar_item",

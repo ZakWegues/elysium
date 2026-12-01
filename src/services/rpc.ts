@@ -1253,6 +1253,92 @@ const METHODS: Record<string, MethodDef> = {
   "listas.clearDone": { handler: async (params) => ({ removidos: limparFeitos(requireString(params, "lista")) }) },
   "listas.delete": { destructive: true, handler: async (params) => ({ ok: apagarLista(requireString(params, "listaId")) }) },
   // Tarefas (fase 17): os lembretes viram lista de afazeres, com ressalva ao concluir.
+  // 01/12: planos — rotina, lista e lembrete num lugar só (services/planos.ts).
+  // 01/12: "o que a Ely notou" (services/presenca.ts) — a aba Hoje mostra; dispensar some.
+  "presenca.agora": {
+    handler: async () => {
+      const { oQueNotei } = await import("./presenca");
+      return { notados: await oQueNotei() };
+    },
+  },
+  "presenca.dispensar": {
+    handler: async (params) => {
+      const id = requireString(params, "id");
+      const { dispensar } = await import("./presenca");
+      dispensar(id);
+      if (id.startsWith("r:")) { const { marcarAcompanhado } = await import("./acompanhamento"); marcarAcompanhado(id.slice(2)); }
+      return { ok: true };
+    },
+  },
+  "planos.listar": {
+    handler: async () => {
+      const { listarPlanos } = await import("./planos");
+      return { planos: listarPlanos() };
+    },
+  },
+  "planos.marcar": {
+    handler: async (params) => {
+      const { marcarItem } = await import("./planos");
+      const p = marcarItem(requireString(params, "plano"), requireString(params, "item"), params["feito"] !== false);
+      if (!p) throw new RpcError(404, "plano ou item não encontrado");
+      return { plano: p };
+    },
+  },
+  "planos.mover": {
+    handler: async (params) => {
+      const { moverItem } = await import("./planos");
+      const p = moverItem(requireString(params, "plano"), requireString(params, "item"), requireInt(params, "para"));
+      if (!p) throw new RpcError(404, "plano ou item não encontrado");
+      return { plano: p };
+    },
+  },
+  "planos.removerItem": {
+    handler: async (params) => {
+      const { removerItem } = await import("./planos");
+      const p = removerItem(requireString(params, "plano"), requireString(params, "item"));
+      if (!p) throw new RpcError(404, "plano ou item não encontrado");
+      return { plano: p };
+    },
+  },
+  "planos.editar": {
+    handler: async (params) => {
+      const { editarPlano, horaValida } = await import("./planos");
+      const l = params["lembrete"];
+      let lembrete: { hora: string; dias?: number[] } | null | undefined;
+      if (l === null) lembrete = null;
+      else if (l && typeof l === "object") {
+        const hora = horaValida((l as Record<string, unknown>)["hora"]);
+        if (!hora) throw new RpcError(400, "hora inválida");
+        const dias = (l as Record<string, unknown>)["dias"];
+        lembrete = { hora, dias: Array.isArray(dias) ? dias.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [] };
+      }
+      const p = editarPlano(requireString(params, "id"), {
+        titulo: optionalString(params, "titulo"),
+        ...(lembrete !== undefined ? { lembrete } : {}),
+        ...(typeof params["arquivado"] === "boolean" ? { arquivado: params["arquivado"] as boolean } : {}),
+      });
+      if (!p) throw new RpcError(404, "plano não encontrado");
+      return { plano: p };
+    },
+  },
+  "planos.apagar": {
+    handler: async (params) => {
+      const { apagarPlano } = await import("./planos");
+      if (!apagarPlano(requireString(params, "id"))) throw new RpcError(404, "plano não encontrado");
+      return { ok: true };
+    },
+  },
+  // O "+" do celular: ele escreve o que quer e escolhe o tipo; a Ely monta as fichas.
+  "planos.criar": {
+    handler: async (params) => {
+      const pedido = requireString(params, "pedido").slice(0, 600);
+      const tipo = optionalString(params, "tipo") ?? "geral";
+      const { ferramenta } = await import("./ferramentas");
+      const mensagem = await ferramenta("criar_plano")!.executar({ pedido, tipo, ...(optionalString(params, "hora") ? { hora_do_lembrete: optionalString(params, "hora") } : {}) });
+      const { listarPlanos } = await import("./planos");
+      return { mensagem, planos: listarPlanos() };
+    },
+  },
   "tarefas.list": {
     handler: async (params) => {
       const f = params["filtro"];

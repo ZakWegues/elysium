@@ -917,7 +917,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "criar_rotina",
-    description: "Cria uma rotina: um pedido que o ELYSIUM executa sozinho numa hora, em certos dias, e entrega no PC e/ou no celular. Ex.: 'todo dia às 7h me manda o clima'.",
+    description: "Cria uma AUTOMAÇÃO: um pedido que o ELYSIUM executa sozinho numa hora, em certos dias, e entrega no PC e/ou no celular. Ex.: 'todo dia às 7h me manda o clima'. NÃO é para coisas que ele quer fazer, ver, comprar ou estudar (\"coloca na minha rotina ver os filmes X\", \"comprar material\"): isso é criar_plano.",
     parameters: obj({
       nome: s("Nome curto"),
       texto: s("O pedido, como o usuário falaria (ex.: 'como está o tempo hoje')"),
@@ -941,6 +941,121 @@ export const FERRAMENTAS: Ferramenta[] = [
       });
       const p = proximoDisparo(r);
       return `Rotina "${r.nome}" criada para as ${r.hora}${p ? `, primeira vez ${new Date(p).toLocaleString("pt-BR", { weekday: "long", hour: "2-digit", minute: "2-digit" })}` : ""}.`;
+    },
+  },
+  // 01/12: planos — rotina, lista e lembrete num lugar só, com fichas (ver services/planos.ts).
+  {
+    name: "criar_plano",
+    description: "Cria um PLANO: algo que ele quer fazer, ver, comprar, estudar ou entregar, com itens para marcar e fichas detalhadas (filmes com ano, gênero, nota, onde assistir e resumo; compras com quantidade e preço; estudo com matéria). Use para 'coloca na minha rotina/lista que quero ver os filmes do X', 'comprar os materiais de matemática', 'prova de cálculo sexta', 'trabalho de história'. Pode ter um lembrete diário/semanal que avisa o PRÓXIMO item. Não precisa de confirmação.",
+    parameters: obj({
+      pedido: s("O que ele quer, com todos os detalhes que disse (ordem, quantidade, gosto, para quando)"),
+      tipo: s("O tipo", { enum: ["filmes", "series", "livros", "compras", "estudo", "trabalho", "evento", "geral"] }),
+      titulo: s("Nome curto do plano (ex.: 'Filmes do Tim Burton')"),
+      itens: { type: "array", items: { type: "string" }, description: "Os itens que ELE citou, se citou (senão a Ely monta)" },
+      ja_fez: { type: "array", items: { type: "string" }, description: "O que ele já viu/fez/comprou (entra marcado)" },
+      hora_do_lembrete: s("Hora do lembrete, se ele pediu (ex.: '19:00')"),
+      dias: { type: "array", items: { type: "integer" }, description: "Dias do lembrete, 0=domingo … 6=sábado; vazio = todo dia" },
+      prazo: s("Data alvo do plano inteiro, se houver: AAAA-MM-DD ou AAAA-MM-DDTHH:MM"),
+    }, ["pedido", "tipo"]),
+    executar: async (a) => {
+      const { criarPlano, horaValida, itensLimpos, marcarItem, fraseDoLembrete, progresso, tipoValido, tituloDoPedido } = await import("./planos");
+      const { enriquecerPlano } = await import("./enriquecerPlano");
+      const tipo = tipoValido(str(a, "tipo"));
+      const citados = Array.isArray(a.itens) ? (a.itens as unknown[]).map(String) : [];
+      const jaFez = Array.isArray(a.ja_fez) ? (a.ja_fez as unknown[]).map(String) : [];
+      const pedido = [str(a, "pedido"), citados.length ? `Itens que ele citou: ${citados.join("; ")}` : ""].filter(Boolean).join("\n");
+      const fichas = await enriquecerPlano(pedido, tipo, jaFez).catch(() => null);
+      const hora = horaValida(str(a, "hora_do_lembrete"));
+      const prazoTxt = str(a, "prazo");
+      const prazo = /^\d{4}-\d{2}-\d{2}/.test(prazoTxt) ? new Date(prazoTxt.length === 10 ? `${prazoTxt}T12:00` : prazoTxt).getTime() : undefined;
+      const itens = fichas?.itens.length ? fichas.itens.map(({ feito: _f, ...i }) => i) : itensLimpos(citados);
+      const p = criarPlano({
+        titulo: str(a, "titulo") || fichas?.titulo || tituloDoPedido(str(a, "pedido")),
+        tipo, descricao: fichas?.descricao, itens,
+        // Pesquisa sem cota agora: o plano nasce com o que ele citou e as fichas chegam depois.
+        ...(!fichas?.itens.length ? { pendente: { pedido, jaFez, tentativas: 0 } } : {}),
+        ...(prazo && Number.isFinite(prazo) ? { prazo } : {}),
+        ...(hora ? { lembrete: { hora, dias: Array.isArray(a.dias) ? (a.dias as unknown[]).map(Number).filter((d) => d >= 0 && d <= 6) : [] } } : {}),
+      });
+      // Os que ele já fez entram marcados (pela ficha ou pelo nome citado).
+      const feitos = new Set([...(fichas?.itens.filter((i) => i.feito).map((i) => i.titulo) ?? [])]);
+      const { acharItens } = await import("./planos");
+      for (const i of acharItens(p, jaFez)) feitos.add(i.titulo);
+      let final = p;
+      for (const i of p.itens) if (feitos.has(i.titulo)) final = marcarItem(p.id, i.id, true) ?? final;
+      const { feitos: f, total } = progresso(final);
+      const prox = fraseDoLembrete(final).corpo;
+      if (final.pendente) return `Plano "${final.titulo}" criado. A pesquisa está sem cota agora, então as fichas (${tipo === "filmes" ? "filmes, ano, onde assistir" : "os itens com os detalhes"}) chegam sozinhas assim que ela voltar — te aviso.${hora ? ` O lembrete das ${hora} já está valendo.` : ""}`;
+      return `Plano "${final.titulo}" criado${total ? ` com ${total} ${tipo === "filmes" ? "filmes" : "itens"}${f ? ` (${f} já feito${f > 1 ? "s" : ""})` : ""}` : ""}. ${prox}.${hora ? ` Te lembro ${final.lembrete?.dias.length ? "nesses dias" : "todo dia"} às ${hora}, sempre com o próximo.` : ""} Está na aba Hoje, com as fichas.`;
+    },
+    acao: a => ({ action: "chat" }) as BrainAction,
+  },
+  {
+    name: "ver_planos",
+    description: "Lista os planos dele (filmes, compras, estudo…) com o progresso e o próximo item de cada; com nome, mostra os itens de um plano.",
+    parameters: obj({ nome: s("Nome (ou parte) do plano, opcional") }),
+    executar: async (a) => {
+      const { listarPlanos, acharPlano, progresso, proximoItem } = await import("./planos");
+      const ps = listarPlanos();
+      if (!ps.length) return "Nenhum plano ainda.";
+      const nome = str(a, "nome");
+      const p = nome ? acharPlano(ps, nome) : undefined;
+      if (p) return `${p.emoji} ${p.titulo}: ${p.itens.map((i) => `${i.feito ? "✓" : "○"} ${i.titulo}${i.campos?.["Ano"] ? ` (${i.campos["Ano"]})` : ""}`).join("; ")}.`;
+      return ps.map((x) => { const g = progresso(x); const n = proximoItem(x); return `${x.emoji} ${x.titulo} — ${g.feitos}/${g.total}${n ? `, próximo: ${n.titulo}` : ", tudo feito"}`; }).join("\n");
+    },
+  },
+  {
+    name: "marcar_no_plano",
+    description: "Marca (ou desmarca) itens de um plano como feitos/vistos/comprados: 'vi o Edward', 'comprei o caderno'.",
+    parameters: obj({
+      plano: s("Nome (ou parte) do plano"),
+      itens: { type: "array", items: { type: "string" }, description: "Os itens (nome ou parte)" },
+      feito: { type: "boolean", description: "true = feito (padrão); false = desmarcar" },
+    }, ["itens"]),
+    executar: async (a) => {
+      const { listarPlanos, acharPlano, acharItens, marcarItem, proximoItem } = await import("./planos");
+      const ps = listarPlanos();
+      const nomes = Array.isArray(a.itens) ? (a.itens as unknown[]).map(String) : [];
+      const p = acharPlano(ps, str(a, "plano")) ?? ps.find((x) => acharItens(x, nomes).length);
+      if (!p) return "Não achei esse plano.";
+      const achados = acharItens(p, nomes);
+      if (!achados.length) return `Não achei ${nomes.join(", ")} em "${p.titulo}".`;
+      let final = p;
+      for (const i of achados) final = marcarItem(p.id, i.id, a.feito !== false) ?? final;
+      const n = proximoItem(final);
+      return `Marquei ${achados.map((i) => i.titulo).join(", ")} em "${p.titulo}".${n ? ` Próximo: ${n.titulo}.` : " Plano completo! 🎉"}`;
+    },
+  },
+  {
+    name: "adicionar_ao_plano",
+    description: "Põe itens num plano que já existe ('põe também Beetlejuice 2 nos filmes do Tim Burton'), com ficha.",
+    parameters: obj({ plano: s("Nome (ou parte) do plano"), itens: { type: "array", items: { type: "string" }, description: "Os itens" } }, ["plano", "itens"]),
+    executar: async (a) => {
+      const { listarPlanos, acharPlano, adicionarItens, itensLimpos } = await import("./planos");
+      const p = acharPlano(listarPlanos(), str(a, "plano"));
+      if (!p) return "Não achei esse plano.";
+      const nomes = Array.isArray(a.itens) ? (a.itens as unknown[]).map(String) : [];
+      const { enriquecerPlano } = await import("./enriquecerPlano");
+      const fichas = await enriquecerPlano(`Só estes itens, para o plano "${p.titulo}": ${nomes.join("; ")}`, p.tipo).catch(() => null);
+      const r = adicionarItens(p.id, fichas?.itens.length ? fichas.itens.map(({ feito: _f, ...i }) => i) : itensLimpos(nomes));
+      return r ? `Pus em "${p.titulo}": ${nomes.join(", ")}.` : "Não consegui pôr.";
+    },
+  },
+  {
+    name: "lembrete_do_plano",
+    description: "Muda ou tira o lembrete de um plano ('me lembra dos filmes às 19h', 'para de lembrar das compras').",
+    parameters: obj({
+      plano: s("Nome (ou parte) do plano"),
+      hora: s("Nova hora ('19:00'); vazio = tirar o lembrete"),
+      dias: { type: "array", items: { type: "integer" }, description: "0=domingo … 6=sábado; vazio = todo dia" },
+    }, ["plano"]),
+    executar: async (a) => {
+      const { listarPlanos, acharPlano, editarPlano, horaValida } = await import("./planos");
+      const p = acharPlano(listarPlanos(), str(a, "plano"));
+      if (!p) return "Não achei esse plano.";
+      const hora = horaValida(str(a, "hora"));
+      editarPlano(p.id, { lembrete: hora ? { hora, dias: Array.isArray(a.dias) ? (a.dias as unknown[]).map(Number) : [] } : null });
+      return hora ? `Combinado: lembro de "${p.titulo}" às ${hora}, com o próximo item.` : `Tirei o lembrete de "${p.titulo}".`;
     },
   },
   {

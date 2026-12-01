@@ -142,6 +142,34 @@ async function lerSiteNoNavegador(site: string, pergunta: string): Promise<strin
   return canalAtual() === "voz" ? resposta.replace(/\*\*/g, "") : resposta;
 }
 
+/**
+ * 01/12: a Groq com a busca do navegador dela (gpt-oss + browser_search), para quem precisa de
+ * dados conferidos na internet num formato próprio (as fichas dos planos). Devolve o texto cru.
+ */
+export async function groqComBusca(prompt: string, maxTokens = 6000, modelo?: string): Promise<string> {
+  const apiKey = getApiKey();
+  if (!apiKey) throw apiKeyError();
+  const cfg = getConfig();
+  const m = modelo ?? cfg.searchModel;
+  const res = await fetch(GROQ_CHAT_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: m,
+      messages: [{ role: "user", content: prompt }],
+      ...(m.startsWith("groq/compound") ? {} : { tools: [{ type: "browser_search" }], tool_choice: "required" }),
+      temperature: 0.2,
+      max_tokens: maxTokens,
+    }),
+    signal: AbortSignal.timeout(45_000),
+  });
+  // Cota do modelo grande acabou (por minuto ou do dia): o menor tem a cota dele.
+  if (res.status === 429 && !modelo && m !== "openai/gpt-oss-20b") return groqComBusca(prompt, maxTokens, "openai/gpt-oss-20b");
+  if (!res.ok) throw networkError(`Busca HTTP ${res.status} ${await safeText(res)}`);
+  const data = await res.json() as { choices?: { message?: { content?: string } }[] };
+  return data.choices?.[0]?.message?.content ?? "";
+}
+
 export async function searchWeb(query: string): Promise<string> {
   const canal = canalAtual();
   // 26/10: com a chave do Gemini, a busca do Google pelo próprio Gemini (grounding): poucos

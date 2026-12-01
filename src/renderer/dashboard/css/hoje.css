@@ -268,3 +268,69 @@ button.hoje-habito-nome:hover, button.hoje-meta-nome:hover { text-decoration: un
 .hoje-tela-abrir:hover span { text-decoration: underline; }
 .hoje-tela-apagar { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
 .hoje-tela-apagar:hover { color: var(--red); background: rgba(255,255,255,0.06); }
+
+/* ── Hoje repaginada (01/12): o mesmo desenho do celular ─────────────────────────────── */
+.hoje-novo-topo { margin: 4px 0 18px; }
+.hoje-novo-topo small { color: var(--muted); font-size: 12px; }
+.hoje-novo-topo h2 { font-size: 28px; margin: 2px 0 6px; color: var(--text); font-weight: 700; }
+.hoje-clima-linha { margin: 0; color: var(--muted); font-size: 13.5px; }
+.hoje-bloco { margin-bottom: 18px; }
+.hoje-bloco h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 8px; letter-spacing: 0.02em; }
+.hoje-bloco-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.hoje-bloco-topo h3 { margin: 0; }
+.hoje-grade2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; }
+@media (max-width: 900px) { .hoje-grade2 { grid-template-columns: minmax(0, 1fr); } }
+.hoje-habitos-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.hoje-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 12.5px;
+  transition: background 160ms ease, border-color 160ms ease, transform 120ms ease;
+}
+.hoje-chip:active { transform: scale(0.96); }
+.hoje-chip.feito { border-color: var(--purple-bright); background: rgba(var(--purple-rgb), 0.16); color: var(--purple-bright); }
+.hoje-chip.fantasma { color: var(--muted); padding: 6px 9px; }
+.hoje-notado {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-bottom: 8px;
+  border: 1px solid var(--border); border-radius: 14px; background: rgba(var(--purple-rgb), 0.05);
+  animation: hoje-entra 260ms ease both;
+}
+.hoje-notado-ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(var(--purple-rgb), 0.16); color: var(--purple-bright); }
+.hoje-notado-meio { flex: 1; min-width: 0; }
+.hoje-notado-meio b { font-size: 13px; color: var(--text); }
+.hoje-notado-meio p { margin: 3px 0 8px; font-size: 13.5px; color: var(--text); line-height: 1.45; }
+.hoje-acao.principal { background: var(--purple-bright); color: var(--bg, #0b0b10); border-color: transparent; }
+.hoje-plano {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; margin-bottom: 8px; text-align: left; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 14px; background: rgba(var(--purple-rgb), 0.04); color: var(--text); font: inherit;
+  transition: transform 140ms ease, border-color 160ms ease;
+}
+.hoje-plano:hover { border-color: rgba(var(--purple-rgb), 0.5); }
+.hoje-plano:active { transform: scale(0.985); }
+.hoje-plano-emoji { font-size: 24px; }
+.hoje-plano-meio { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.hoje-plano-topo { display: flex; justify-content: space-between; gap: 8px; }
+.hoje-plano-topo b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoje-plano-meio small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoje-plano-trilho { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.hoje-plano-trilho i { display: block; height: 100%; border-radius: 2px; background: var(--purple-bright); transition: width 400ms ease; }
+.hoje-rodape { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 8px; }
+.hoje-rodape button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: transparent; color: var(--muted); font: inherit; font-size: 12px;
+}
+.plano-aberto { display: flex; flex-direction: column; gap: 12px; }
+.plano-lembrete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.plano-lembrete label { display: inline-flex; align-items: center; gap: 8px; }
+.plano-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.plano-item.feito details summary b { text-decoration: line-through; opacity: 0.6; }
+.plano-item details { flex: 1; min-width: 0; }
+.plano-item summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; list-style: none; }
+.plano-item summary::-webkit-details-marker { display: none; }
+.plano-item p { margin: 8px 0 4px; font-size: 13.5px; line-height: 1.5; color: var(--text); }
+.plano-etq { font-size: 11.5px; padding: 1px 8px; border-radius: 8px; background: rgba(var(--purple-rgb), 0.14); color: var(--purple-bright); }
+.plano-campo { font-size: 12.5px; color: var(--muted); }
+.plano-campo b { color: var(--text); font-weight: 600; }
+@keyframes hoje-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.hoje-bloco .hoje-nova-tarefa { display: flex; flex-wrap: wrap; gap: 8px; }
+.hoje-bloco .hoje-nova-tarefa input[type=text] { flex: 1 1 220px; min-width: 0; }
+.hoje-bloco .hoje-nova-tarefa input[type=date], .hoje-bloco .hoje-nova-tarefa input[type=time] { flex: 0 1 auto; }

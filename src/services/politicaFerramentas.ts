@@ -167,6 +167,14 @@ export function decidirChamada(nome: string, contaminado: boolean, pedido: strin
   }
   const intencao = INTENCAO[nome];
   if (!contaminado || !intencao) return { tipo: "executar" };
+  // 01/12 ("deixa o Claude aberto no meu PC" → barrado duas vezes): abrir/fechar um programa que
+  // está escrito no PRÓPRIO pedido é dele, seja qual for o verbo ("deixa aberto", "quero o X",
+  // "bota o Y"). Uma página não consegue pôr o nome do programa na boca dele.
+  if (DIRETO_DEPOIS_DO_SIM.has(nome)) {
+    const p = sem(pedido).toLowerCase();
+    const alvos = Object.values(args ?? {}).filter((v): v is string => typeof v === "string" && v.trim().length >= 3);
+    if (alvos.length && alvos.every((v) => alvoNoPedido(v, p))) return { tipo: "executar" };
+  }
   if (intencao.test(sem(pedido))) {
     if (!ALTO_IMPACTO.has(nome)) return { tipo: "executar" };
     // O alvo está nas palavras do próprio pedido ("se a calculadora estiver aberta, fecha" →

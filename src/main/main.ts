@@ -1994,6 +1994,47 @@ app.on("ready", async () => {
   });
   // 25/11: a Ely puxa conversa — olha a cada 10 min e, se vale, fala onde ele está.
   aCada(10 * 60_000, "iniciativa", () => { void puxarConversa(); });
+  // 01/12: a Ely presente — a cada 3 min, as notificações novas do celular passam pela triagem;
+  // o que pede algo dele vira "notado" na Hoje e, se importante, aviso (no PC se ele está nele,
+  // senão no celular), com orçamento por dia.
+  aCada(3 * 60_000, "presenca", () => {
+    void (async () => {
+      const { temNotificacoes, conversasNovas } = await import("../services/notificacoesDoCelular");
+      if (!temNotificacoes()) return;
+      const pr = await import("../services/presenca");
+      const desde = pr.triadoAte() || Date.now() - 30 * 60_000;
+      const novas = conversasNovas(desde).filter((c) => c.em > desde);
+      const notados = await pr.triarMensagens(novas);
+      for (const n of notados) {
+        if (!pr.podeAvisarHoje()) break;
+        const noPc = powerMonitor.getSystemIdleTime() < 120;
+        if (noPc) notify(`Ely · ${n.titulo}`, n.texto);
+        else mandarAoCelular("aviso", `Ely · ${n.titulo}`, n.texto, { push: "reminder" });
+      }
+    })().catch((e) => console.warn("[presenca]", e instanceof Error ? e.message : e));
+  });
+  // 01/12: fichas de plano que ficaram para depois (pesquisa sem cota na hora): tenta a cada 15 min.
+  aCada(15 * 60_000, "planos-fichas", () => {
+    void (async () => {
+      const { completarFichasPendentes } = await import("../services/planos");
+      const { enriquecerPlano } = await import("../services/enriquecerPlano");
+      for (const p of await completarFichasPendentes(enriquecerPlano)) {
+        const corpo = `As fichas de "${p.titulo}" chegaram: ${p.itens.length} itens. Está na aba Hoje.`;
+        notify(`${p.emoji} Fichas prontas`, corpo);
+        mandarAoCelular("aviso", `${p.emoji} Fichas prontas`, corpo, { push: "reminder", ref: `plano:${p.id}` });
+      }
+    })().catch(() => {});
+  });
+  // 01/12: planos com lembrete — na hora, o PRÓXIMO item (o filme de hoje, o que falta comprar).
+  aCada(30_000, "planos", () => {
+    void import("../services/planos").then(({ lembrarPlanosAgora }) => {
+      for (const l of lembrarPlanosAgora()) {
+        notify(l.titulo, l.corpo);
+        mandarAoCelular("aviso", l.titulo, l.corpo, { push: "reminder", ref: `plano:${l.plano.id}`, dados: { ref: `plano:${l.plano.id}` } });
+        registrarFalaDaEly(`${l.titulo}: ${l.corpo}`);
+      }
+    }).catch(() => {});
+  });
   // 27/11: "à prova de bala" — o que quebrou aparece sozinho (aqui e no celular), sem o dono abrir
   // o card de saúde. Só erro, e só se continuar quebrado na checagem seguinte.
   // 27/11: a cópia do instalador que o NSIS deixa em %LOCALAPPDATA%\elysium-updater (~110 MB).
@@ -2001,6 +2042,7 @@ app.on("ready", async () => {
   let saudeSeguidas = new Map<string, number>();
   aCada(10 * 60_000, "saude", () => {
     void verificarSaude().then((itens) => {
+      void import("../services/presenca").then(({ definirProblemasDoPc }) => definirProblemasDoPc(itens)).catch(() => {});
       const r = problemasParaAvisar(itens, saudeSeguidas);
       saudeSeguidas = r.seguidas;
       for (const i of r.avisar) {

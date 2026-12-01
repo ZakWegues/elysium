@@ -11,7 +11,7 @@ export interface PresetEntry {
 
 export type PresetsMap = Record<string, PresetEntry>;
 
-const store = new Store<{ presets: PresetsMap }>({
+const store = new Store<{ presets: PresetsMap; devAdicionado?: boolean }>({
   name: "presets",
   defaults: { presets: {} },
 });
@@ -31,6 +31,14 @@ function seedFromStaticFile(): PresetsMap {
 if (Object.keys(store.get("presets")).length === 0) {
   const seed = seedFromStaticFile();
   if (Object.keys(seed).length > 0) store.set("presets", seed);
+}
+
+// 01/12 (o dono: "um preset para já abrir o Claude no meu PC, tipo modo desenvolvedor"): entra uma
+// vez; se ele apagar, não volta.
+if (!store.get("devAdicionado")) {
+  const p = store.get("presets");
+  if (!p["desenvolvedor"]) store.set("presets", { ...p, desenvolvedor: { description: "Modo desenvolvedor: abre o Claude", icon: "💻", actions: [{ action: "open_app", app_name: "Claude" }] } });
+  store.set("devAdicionado", true);
 }
 
 export function getAllPresets(): PresetsMap {

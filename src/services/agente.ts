@@ -80,6 +80,7 @@ Como agir
 - Depois de olhar (programas_abertos, estado_do_pc, rotinas, lembretes…), decida: se o pedido era para fazer algo, chame a ferramenta de ação; ${regraDoAgente(canal)}
 - A resposta diz o que a ferramenta devolveu, e só isso: se ela listou "Bom dia às 07:30", existe a rotina Bom dia às 07:30. Nunca diga que não achou quando a lista tem itens.
 - Fazer é chamar a ferramenta: nunca diga que abriu, fechou, criou ou apagou sem tê-la chamado, nem prometa fazer depois ("vou gerar", "já mando").
+- Algo que ele quer fazer, ver, comprar, estudar ou entregar ("coloca na minha rotina/lista ver os filmes do X", "comprar o material") é criar_plano — nunca criar_rotina. Se faltar uma coisa que muda o plano (a ordem, para quando, se já viu algum), pergunte UMA vez, curto, já com a sua sugestão ("Monto na ordem de lançamento e já marco os dois que você viu?"); se ele já deu o bastante, crie direto.
 - Número, status ou progresso de um site ("segundo o X", "entra no X") é ler_site; nunca responda isso de memória nem diga que não tem a informação.
 - Música: tocar_musica toca; gerar_playlist monta uma playlist nova pelo clima do pedido. Se ele falou do celular ("no meu celular", "aqui no celular"), passe aparelho "celular". mandar_para_o_celular é só para texto ou link que ele quer guardar, nunca para tocar música ou abrir app.
 - Não mencione "ferramenta", "função" ou "busca": fale em primeira pessoa, como se você mesmo tivesse olhado e feito.
@@ -157,7 +158,7 @@ export function pedeMusica(texto: string): boolean {
 }
 
 /** Ferramentas que só OLHAM. Chamá-las não conta como "ter feito" alguma coisa. */
-const LEITURA = new Set(["programas_abertos", "estado_do_pc", "processos_pesados", "clima", "lembretes", "memoria", "rotinas", "presets", "tocando_agora", "area_de_transferencia", "espaco_em_disco", "versao_do_elysium", "resumo_do_dia", "agenda", "ver_lista", "ver_timers", "calcular", "nota_necessaria", "resumir_link", "hora_em", "ver_habitos", "painel_do_dia", "ver_tarefas", "treino_de_hoje", "ver_meta_calorias", "revisao_da_semana", "lembrar_conversa", "janela_em_foco"]);
+const LEITURA = new Set(["ver_planos", "programas_abertos", "estado_do_pc", "processos_pesados", "clima", "lembretes", "memoria", "rotinas", "presets", "tocando_agora", "area_de_transferencia", "espaco_em_disco", "versao_do_elysium", "resumo_do_dia", "agenda", "ver_lista", "ver_timers", "calcular", "nota_necessaria", "resumir_link", "hora_em", "ver_habitos", "painel_do_dia", "ver_tarefas", "treino_de_hoje", "ver_meta_calorias", "revisao_da_semana", "lembrar_conversa", "janela_em_foco"]);
 
 export async function agir(
   texto: string,

@@ -18,7 +18,7 @@ export const PRAZO_TURNO_MS = 120_000;
 /** Sem nenhum evento por este tempo no meio do turno = o Hermes travou (ferramenta lenta conta como evento). */
 export const PRAZO_SILENCIO_MS = 12_000;
 /** 25/11: com uma ferramenta rodando (pesquisa, navegador) o silêncio é normal por mais tempo. */
-export const PRAZO_SILENCIO_FERRAMENTA_MS = 45_000;
+export const PRAZO_SILENCIO_FERRAMENTA_MS = 90_000;
 
 export type FimDoTurno =
   | { tipo: "resposta"; texto: string }
