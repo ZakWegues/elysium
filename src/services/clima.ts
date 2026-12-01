@@ -42,6 +42,8 @@ export interface Clima {
   amanha?: { max: number; min: number; icone: string };
   /** Os próximos dias depois de hoje (até 6), para a gaveta do clima: data local "AAAA-MM-DD". */
   dias?: { data: string; max: number; min: number; icone: string; chuvaProb?: number }[];
+  /** 02/12: as próximas 24 horas com a chance de chuva (%), para o gráfico da página de clima do celular. */
+  dia24?: { hora: number; temp: number; icone: string; chuva: boolean; chuvaProb?: number }[];
   /** Nascer e pôr do sol de hoje, "HH:MM" na hora local da cidade. */
   nascer?: string;
   porDoSol?: string;
@@ -115,7 +117,7 @@ export async function climaAgora(): Promise<Clima | null> {
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
     `&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m` +
-    `&hourly=temperature_2m,weather_code` +
+    `&hourly=temperature_2m,weather_code,precipitation_probability` +
     `&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,precipitation_probability_max` +
     `&timezone=auto&forecast_days=7`;
 
@@ -130,7 +132,7 @@ export async function climaAgora(): Promise<Clima | null> {
 
     const j = await r.json() as {
       current?: { temperature_2m?: number; weather_code?: number; apparent_temperature?: number; relative_humidity_2m?: number; wind_speed_10m?: number };
-      hourly?: { time?: string[]; temperature_2m?: number[]; weather_code?: number[] };
+      hourly?: { time?: string[]; temperature_2m?: number[]; weather_code?: number[]; precipitation_probability?: (number | null)[] };
       daily?: { time?: string[]; temperature_2m_max?: number[]; temperature_2m_min?: number[]; weather_code?: number[]; sunrise?: string[]; sunset?: string[]; precipitation_probability_max?: (number | null)[] };
     };
 
@@ -161,6 +163,11 @@ export async function climaAgora(): Promise<Clima | null> {
       const i = ini + 1 + k;
       const w = descreverWmo(j.hourly?.weather_code?.[i] ?? 3);
       return { hora: Number(t.slice(11, 13)), temp: j.hourly?.temperature_2m?.[i] ?? temp, icone: w.icone, chuva: w.chuva };
+    });
+    dado.dia24 = tempos.slice(ini + 1, ini + 25).map((t, k) => {
+      const i = ini + 1 + k;
+      const w = descreverWmo(j.hourly?.weather_code?.[i] ?? 3);
+      return { hora: Number(t.slice(11, 13)), temp: j.hourly?.temperature_2m?.[i] ?? temp, icone: w.icone, chuva: w.chuva, chuvaProb: j.hourly?.precipitation_probability?.[i] ?? undefined };
     });
     if (j.daily?.temperature_2m_max?.[1] !== undefined) {
       dado.amanha = {
@@ -217,6 +224,7 @@ function aplicarMedido(
   if (m.ventoKmh !== undefined) dado.ventoKmh = m.ventoKmh;
   if (m.ceu) { dado.descricao = m.ceu.descricao; dado.icone = m.ceu.icone; dado.chuvaHoje = m.ceu.chuva; }
   dado.horas?.forEach((h, k) => { h.temp += correcaoEm(erro, k + 1); });
+  dado.dia24?.forEach((h, k) => { h.temp += correcaoEm(erro, k + 1); });
   // O resto de hoje pela previsão corrigida; o que já passou, pelo que foi medido.
   const dia = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(agora.getDate()).padStart(2, "0")}`;
   const resto = (hourly?.time ?? [])
