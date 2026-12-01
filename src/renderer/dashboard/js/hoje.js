@@ -11,6 +11,8 @@ let painelHoje = null;
 let tiqueHoje = null;
 let planosHoje = [];
 let notadosHoje = [];
+// 01/12 ("achei bem vazia"): as próximas horas, a música agora e os atalhos.
+let climaHoje = null, musicaHoje = null, presetsHoje = [];
 
 const hojeEl = () => document.getElementById("view-hoje");
 const ehHojeMs = (ms) => new Date(ms).toDateString() === new Date().toDateString();
@@ -359,6 +361,44 @@ function novoPlano() {
   });
 }
 
+function horasDoClima(horas) {
+  return (horas ?? []).slice(0, 3).map(h => `${h.hora}h ${h.chuva ? "☔ " : ""}${Math.round(h.temp)}°`);
+}
+
+/** O que ainda vem hoje, com hora: lembretes, automações e o lembrete dos planos. */
+function proximosDeHoje(p) {
+  const agora = Date.now(), hoje = new Date();
+  const lista = [];
+  for (const l of p.lembretes ?? []) if (ehHojeMs(l.em)) lista.push({ em: l.em, texto: l.texto, ico: "bell" });
+  for (const r of p.rotinasHoje ?? []) lista.push({ em: r.em, texto: r.nome, ico: "repeat" });
+  for (const pl of planosHoje) {
+    if (pl.arquivado || !pl.lembrete || !pl.itens.some(i => !i.feito)) continue;
+    if (pl.lembrete.dias.length && !pl.lembrete.dias.includes(hoje.getDay())) continue;
+    const [h, m] = pl.lembrete.hora.split(":").map(Number);
+    const em = new Date(hoje); em.setHours(h, m, 0, 0);
+    lista.push({ em: em.getTime(), texto: `${pl.emoji} ${pl.titulo}`, ico: "calendar" });
+  }
+  return lista.filter(x => x.em >= agora - 600_000 && ehHojeMs(x.em)).sort((a, b) => a.em - b.em).slice(0, 6);
+}
+
+function desenharExtrasHoje() {
+  const el = hojeEl();
+  if (!el || !painelHoje) return;
+  el.querySelector("#hoje-horas").innerHTML = horasDoClima(climaHoje?.horas).map(h => `<span>${escHtml(h)}</span>`).join("");
+  el.querySelector("#hoje-proximos").innerHTML = proximosDeHoje(painelHoje).map(x =>
+    `<div class="hoje-linha"><span class="hoje-hora">${hojeHoraCurta(x.em)}</span>${ico(x.ico, "ico-sm")}<span>${escHtml(x.texto)}</span></div>`).join("");
+  const mus = el.querySelector("#hoje-musica");
+  mus.hidden = !musicaHoje;
+  mus.innerHTML = musicaHoje ? `<button class="hoje-musica-play" data-hoje-play="1" aria-label="${musicaHoje.isPlaying ? "Pausar" : "Tocar"}">${ico(musicaHoje.isPlaying ? "pause" : "play", "ico-sm")}</button>
+    <div><b>${escHtml(musicaHoje.track)}</b><small>${escHtml(musicaHoje.artist ?? "")}</small></div>` : "";
+  const at = el.querySelector("#hoje-atalhos-sec");
+  at.hidden = !presetsHoje.length;
+  el.querySelector("#hoje-atalhos").innerHTML = presetsHoje.map(p => `<button data-hoje-preset="${escHtml(p.name)}"><span>${escHtml(p.icon || "⚡")}</span>${escHtml(p.name.charAt(0).toUpperCase() + p.name.slice(1))}</button>`).join("");
+  const fez = (painelHoje.atividade ?? []).slice(0, 3);
+  el.querySelector("#hoje-fez-sec").hidden = !fez.length;
+  el.querySelector("#hoje-fez").innerHTML = fez.map(a => `<div class="hoje-linha"><span class="hoje-hora">${hojeHoraCurta(a.em)}</span><span>${escHtml(a.texto)}</span></div>`).join("");
+}
+
 function desenharHoje() {
   const el = hojeEl();
   if (!el || !painelHoje) return;
@@ -372,6 +412,7 @@ function desenharHoje() {
   el.querySelector("#hoje-revisao").hidden = ![0, 6].includes(new Date().getDay());
   desenharNotados();
   desenharPlanos();
+  desenharExtrasHoje();
 }
 
 async function carregarHoje() {
@@ -382,6 +423,10 @@ async function carregarHoje() {
   if (pl.result) planosHoje = pl.result.planos;
   if (no.result) notadosHoje = no.result.notados;
   desenharHoje();
+  // O resto chega por trás, cada um por si.
+  window.nx.rpc("weather.now").then(r => { climaHoje = r.result && typeof r.result.temperatura === "number" ? r.result : null; desenharExtrasHoje(); }).catch(() => {});
+  window.nx.rpc("presets.list").then(r => { presetsHoje = r.result?.presets ?? []; desenharExtrasHoje(); }).catch(() => {});
+  window.nx.rpc("spotify.nowPlaying").then(r => { musicaHoje = r.result?.nowPlaying?.track ? r.result.nowPlaying : null; desenharExtrasHoje(); }).catch(() => {});
   // Os timers contam ao vivo enquanto a aba está aberta; fora dela, o tique para.
   clearInterval(tiqueHoje);
   tiqueHoje = setInterval(() => {
@@ -414,6 +459,17 @@ hojeEl()?.addEventListener("click", async (e) => {
     return;
   }
   if (alvo("[data-hoje-gerenciar]")) { gerenciarHabitos(); return; }
+  if (alvo("[data-hoje-play]")) {
+    if (musicaHoje) { musicaHoje.isPlaying = !musicaHoje.isPlaying; desenharExtrasHoje(); }
+    void window.nx.rpc("media.control", { operation: "play" });
+    return;
+  }
+  const pr = alvo("[data-hoje-preset]");
+  if (pr) {
+    const r = await window.nx.rpc("presets.run", { name: pr.dataset.hojePreset });
+    showToast(r.error ?? r.result?.reply ?? "Pronto.", !!r.error);
+    return;
+  }
   if (alvo("[data-hoje-novo-plano]")) { novoPlano(); return; }
   const pa = alvo("[data-plano-abrir]");
   if (pa) { abrirPlano(pa.dataset.planoAbrir); return; }

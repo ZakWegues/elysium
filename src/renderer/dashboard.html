@@ -265,7 +265,9 @@
       <small id="hoje-data"></small>
       <h2 id="hoje-saudacao">Olá.</h2>
       <p id="hoje-clima-linha" class="hoje-clima-linha"></p>
+      <div id="hoje-horas" class="hoje-horas"></div>
     </header>
+    <div id="hoje-musica" class="hoje-musica" hidden></div>
     <section id="hoje-notou-sec" class="hoje-bloco" hidden>
       <h3>A Ely notou</h3>
       <div id="hoje-notou"></div>
@@ -307,6 +309,7 @@
           <button type="submit" class="hoje-acao"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-plus"/></svg><span>Adicionar</span></button>
         </form>
         <div id="hoje-agenda"></div>
+        <div id="hoje-proximos"></div>
         <div id="hoje-tarefas"></div>
         <div id="hoje-habitos" class="hoje-habitos-chips"></div>
       </section>
@@ -315,6 +318,14 @@
         <div id="hoje-planos"></div>
       </section>
     </div>
+    <section id="hoje-atalhos-sec" class="hoje-bloco" hidden>
+      <h3>Atalhos</h3>
+      <div id="hoje-atalhos" class="hoje-atalhos"></div>
+    </section>
+    <section id="hoje-fez-sec" class="hoje-bloco" hidden>
+      <h3>O que a Ely fez hoje</h3>
+      <div id="hoje-fez"></div>
+    </section>
     <div class="hoje-rodape">
       <button id="hoje-btn-tarefas-cheia"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-layers"/></svg><span>Todas as tarefas</span></button>
       <button data-hoje-rotinas="1"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-repeat"/></svg><span>Automações</span></button>
