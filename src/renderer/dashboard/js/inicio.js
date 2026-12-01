@@ -186,7 +186,9 @@ const CARDS = {
       const icoVol = vol === null ? "volume" : vol === 0 ? "volume-x" : vol < 50 ? "volume-1" : "volume";
       const repetindo = n.repeat && n.repeat !== "off";
 
-      return `<div class="mus-topo">
+      // 01/12: o card na cor da capa, com a luz andando devagar enquanto toca (css: .mus-viva).
+      const cor = /^#[0-9a-f]{6}$/i.test(n.cor ?? "") ? n.cor : "";
+      return `<div class="mus-viva${n.isPlaying ? " tocando" : ""}"${cor ? ` style="--mus-cor:${cor}"` : ""}><span class="mus-luz" aria-hidden="true"></span><div class="mus-topo">
         ${capa}
         <div class="mus-txt">
           <div class="mus-faixa" title="${escHtml(n.track ?? "")}">${escHtml(n.track ?? "—")}</div>
@@ -218,7 +220,7 @@ const CARDS = {
         ${ico(icoVol, "ico-sm")}
         <input type="range" id="mus-vol" min="0" max="100" value="${vol}" title="Volume">
         <span id="mus-vol-val">${vol}</span>
-      </div>`}${mgHtml(3)}`;
+      </div>`}</div>${mgHtml(3)}`;
     },
   },
 

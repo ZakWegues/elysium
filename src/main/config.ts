@@ -179,6 +179,8 @@ export interface AppConfig {
    * valem). Ver `semCensura.ts`.
    */
   semCensuraSoLocal?: boolean;
+  /** 01/12: o "Ei, Ely" foi desligado uma vez, a pedido do dono (economia de RAM/CPU). */
+  palavraDesligada0112?: boolean;
   /** 29/10: a troca única para o qwen3.5:4b já rodou. */
   modeloLocalQwen35Aplicado?: boolean;
   /** 05/11: a troca única para o qwen3.5-heretic:4b (sem censura) já rodou. */
@@ -597,6 +599,12 @@ export function migrarModeloLocal(o: Partial<AppConfig>): Partial<AppConfig> | n
  * 12/11: troca única para a voz do VoiceStudio (pedido do dono, depois de usar no Roamies). Sem o
  * estúdio aberto, a fala segue pelo Gemini/Edge sozinha (vozStudioStream.ts).
  */
+/** 01/12: o dono pediu o "Ei, Ely" desligado (o PowerShell de escuta ficava de pé o tempo todo). Uma vez só. Pura. */
+export function migrarPalavraDeAtivacao(o: Partial<AppConfig>): Partial<AppConfig> | null {
+  if (o.palavraDesligada0112) return null;
+  return { palavraDeAtivacao: false, palavraDesligada0112: true };
+}
+
 export function migrarVozStudio(o: Partial<AppConfig>): Partial<AppConfig> | null {
   if (o.vozStudioAplicado) return null;
   return { vozStudioAplicado: true, vozProvedor: "voicestudio" };
@@ -604,7 +612,7 @@ export function migrarVozStudio(o: Partial<AppConfig>): Partial<AppConfig> | nul
 
 export function getConfig(): AppConfig {
   let overrides = store.get("overrides", {} as Partial<AppConfig>);
-  const trocas = { ...(migrarVozFeminina(overrides) ?? {}), ...(migrarTemaStark(overrides) ?? {}), ...(migrarCerebroHibrido(overrides) ?? {}), ...(migrarVozThalita(overrides) ?? {}), ...(migrarModeloLocal(overrides) ?? {}), ...(migrarVozStudio(overrides) ?? {}) };
+  const trocas = { ...(migrarVozFeminina(overrides) ?? {}), ...(migrarTemaStark(overrides) ?? {}), ...(migrarCerebroHibrido(overrides) ?? {}), ...(migrarVozThalita(overrides) ?? {}), ...(migrarModeloLocal(overrides) ?? {}), ...(migrarVozStudio(overrides) ?? {}), ...(migrarPalavraDeAtivacao(overrides) ?? {}) };
   if (Object.keys(trocas).length) {
     overrides = { ...overrides, ...trocas };
     store.set("overrides", overrides);

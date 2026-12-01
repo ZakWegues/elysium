@@ -251,8 +251,25 @@ class UiaHost {
     }
   }
 
+  /**
+   * 01/12: o leitor de janelas fica de pé enquanto é usado (o Ctrl+Espaço lê o teclado por ele) e
+   * desliga depois de 30 min parado (~75 MB); o primeiro uso depois disso leva ~1,5 s a mais.
+   */
+  private ocioso: NodeJS.Timeout | null = null;
+  private marcarUso(): void {
+    if (this.ocioso) clearTimeout(this.ocioso);
+    this.ocioso = setTimeout(() => {
+      if (this.pend.length || !this.proc) return;
+      const p = this.proc;
+      this.proc = null;
+      try { p.stdin.end(); p.kill(); } catch { /* já foi */ }
+    }, 30 * 60_000);
+    this.ocioso.unref?.();
+  }
+
   private pedir(linha: string, prazoMs: number): Promise<string> {
     if (/[\r\n]/.test(linha)) return Promise.reject(new Error("comando com quebra de linha"));
+    this.marcarUso();
     const p = this.iniciar();
     return new Promise((ok, falha) => {
       // Travou (janela que não responde à acessibilidade): derruba o host; o próximo pedido sobe outro.

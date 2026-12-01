@@ -28,7 +28,7 @@ import type { Fonte } from "../contextoComando";
  * - Qualquer falha devolve `null`: quem chama cai no cérebro de sempre e marca "reserva".
  */
 
-export type EstadoHermes = "desligado" | "sem-hermes" | "subindo" | "pronto" | "erro";
+export type EstadoHermes = "desligado" | "dormindo" | "sem-hermes" | "subindo" | "pronto" | "erro";
 
 interface Pendente {
   metodo: string;
@@ -63,7 +63,33 @@ const s = {
   trocouModeloEm: 0,
   /** 27/11: o último reinício por modelo (último recurso: no máximo 1 por hora). */
   reiniciouPorModeloEm: 0,
+  /** 01/12: o último pedido (conversa ou pesquisa) — 30 min sem nada, o Hermes dorme. */
+  ultimoUso: Date.now(),
 };
+
+/**
+ * 01/12 (o dono: "o PC puxa muita RAM"; escolheu "dorme sem uso"): o Hermes (~630 MB de Python)
+ * dorme depois de 30 min sem pedidos. O pedido seguinte o acorda; enquanto ele sobe (~30 s), a Ely
+ * responde pela reserva. Pura a decisão.
+ */
+export const SONO_DO_HERMES_MS = 30 * 60_000;
+export function deveDormir(e: { pronto: boolean; ocupado: boolean; ultimoUso: number; agora: number }): boolean {
+  return e.pronto && !e.ocupado && e.agora - e.ultimoUso >= SONO_DO_HERMES_MS;
+}
+let vigiaDoSono: NodeJS.Timeout | null = null;
+function vigiarSono(): void {
+  if (vigiaDoSono) return;
+  vigiaDoSono = setInterval(() => {
+    if (!deveDormir({ pronto: hermesPronto(), ocupado: !!s.pedido || s.pesquisando > 0 || !!s.esclarecimento, ultimoUso: s.ultimoUso, agora: Date.now() })) return;
+    console.log("[hermes] dormindo (30 min sem pedidos) — acorda no próximo");
+    encerrarProcesso();
+    s.con = null;
+    s.sessao = null;
+    s.sessaoPesquisa = null;
+    s.estado = "dormindo";
+  }, 5 * 60_000);
+  vigiaDoSono.unref?.();
+}
 
 /** Pausa depois de travar: 1ª vez nada, depois 2, 4… até 15 min. Pura. */
 export function pausaDoHermes(falhas: number): number {
@@ -163,6 +189,8 @@ export function reiniciarHermesPorModelo(): void {
 
 export async function iniciarHermes(): Promise<void> {
   if (getConfig().cerebro !== "hermes" || s.saindo) return;
+  vigiarSono();
+  s.ultimoUso = Date.now();
   if (s.estado === "subindo" || hermesPronto()) return;
   const exe = acharHermes();
   if (!exe) { s.estado = "sem-hermes"; s.erro = "Hermes não instalado"; return; }
@@ -179,7 +207,8 @@ export async function iniciarHermes(): Promise<void> {
     const t0 = Date.now();
     // A chave do Gemini vai só no ambiente do processo (nunca para arquivo do Hermes).
     s.servidor = await subirServidor(exe, perfil(), undefined, chaveGemini ? { GEMINI_API_KEY: chaveGemini } : {});
-    s.servidor.filho.on("exit", () => { if (!s.saindo) reiniciarDepois("o processo do Hermes saiu"); });
+    // 01/12: dormir também encerra o processo — isso não é queda.
+    s.servidor.filho.on("exit", () => { if (!s.saindo && s.estado !== "dormindo") reiniciarDepois("o processo do Hermes saiu"); });
     const con = new ConexaoHermes();
     await con.abrir(s.servidor.url);
     con.responderPedidosCom((metodo, params) => tratarPedido(metodo, params));
@@ -300,9 +329,10 @@ export function blocoForaDoHermes(agora = Date.now()): string {
 export async function agirViaHermes(texto: string, op: { canal?: Canal; onToken?: (t: string) => void } = {}): Promise<RespostaHermes | null> {
   // 25/11: acabou de travar duas vezes → vai direto à reserva, em vez de esperar o prazo.
   // 27/11: sem cota NÃO pula mais o Hermes: troca o principal (sem reiniciar) e a fila cobre.
+  s.ultimoUso = Date.now();
   if (Date.now() < s.ruimAte) return null;
   if (hermesSemCota(getConfig().geminiModelo)) await trocarModeloSemCota();
-  if (!hermesPronto()) { if (s.estado === "erro" || s.estado === "desligado") void iniciarHermes(); return null; }
+  if (!hermesPronto()) { if (s.estado === "erro" || s.estado === "desligado" || s.estado === "dormindo") void iniciarHermes(); return null; }
   const con = s.con!;
   let sessao;
   try { sessao = await sessaoAtual(); } catch (e) { console.warn("[hermes] sem sessão:", e instanceof Error ? e.message : e); return null; }
@@ -403,7 +433,8 @@ export async function responderEsclarecimentoHermes(texto: string): Promise<stri
  * quem chama cai na busca de sempre. A sessão de pesquisa é renovada a cada 10 min ou 8 pesquisas.
  */
 export async function pesquisarViaHermes(pergunta: string, canal: Canal, prazoMs = 75_000): Promise<{ texto: string; fontes: Fonte[] } | null> {
-  if (!hermesPronto()) return null;
+  s.ultimoUso = Date.now();
+  if (!hermesPronto()) { if (s.estado === "dormindo") void iniciarHermes(); return null; }
   const con = s.con!;
   try {
     const sp = s.sessaoPesquisa;

@@ -1,5 +1,6 @@
 import * as crypto from "node:crypto";
 import { shell } from "electron";
+import { corDaCapa } from "./corDaCapa";
 import Store from "electron-store";
 import { cifrarTexto, decifrarTexto, getConfig } from "../main/config";
 import { observarFaixa } from "./gostos";
@@ -229,6 +230,8 @@ export interface NowPlaying {
   artist: string;
   album: string;
   albumArt: string | null;
+  /** 01/12: a cor que manda na capa (#RRGGBB), para o player pintar o fundo. */
+  cor: string | null;
   progressMs: number;
   durationMs: number;
   device: string | null;
@@ -262,6 +265,7 @@ export async function getNowPlaying(): Promise<NowPlaying | null> {
     album:      data.item.album?.name ?? "",
     // A primeira imagem é a maior; o app reduz na exibição.
     albumArt:   data.item.album?.images?.[0]?.url ?? null,
+    cor:        await corDaCapa(data.item.album?.images?.[data.item.album.images.length - 1]?.url ?? data.item.album?.images?.[0]?.url),
     progressMs: data.progress_ms ?? 0,
     durationMs: data.item.duration_ms ?? 0,
     device:     data.device?.name ?? null,

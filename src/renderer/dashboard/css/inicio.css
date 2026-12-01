@@ -268,6 +268,27 @@ body.redimensionando, body.redimensionando * { user-select: none !important; cur
    O card usava 3 das 8 operações que a ponte IPC já suportava e descartava 6 dos 11
    campos de `NowPlaying`. Agora usa tudo: posição, volume, aleatório, repetir,
    álbum e o dispositivo que está tocando. */
+/* 01/12 (o dono: "o player colorido junto com a música"): o card ganha a cor da capa — uma luz
+   atrás de tudo que anda devagar enquanto toca, a capa respirando e os controles na mesma cor.
+   Só transform/opacity (compositor); parado, nada anima. */
+.home-card:has(.mus-viva) { isolation: isolate; overflow: hidden; }
+.mus-viva { --mus-cor: var(--purple-bright); }
+.mus-luz {
+  position: absolute; inset: -20%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(45% 55% at 25% 30%, color-mix(in srgb, var(--mus-cor) 42%, transparent), transparent 72%),
+    radial-gradient(40% 50% at 80% 78%, color-mix(in srgb, var(--mus-cor) 26%, transparent), transparent 72%);
+  opacity: 0.75; transition: opacity 0.6s ease;
+}
+.mus-viva.tocando .mus-luz { opacity: 1; animation: mus-luz 16s ease-in-out infinite alternate; }
+@keyframes mus-luz { from { transform: translate(-6%, -4%) scale(1); } to { transform: translate(6%, 5%) scale(1.12); } }
+.mus-viva.tocando .mus-capa { animation: mus-respira 5s ease-in-out infinite alternate; box-shadow: 0 8px 26px color-mix(in srgb, var(--mus-cor) 40%, transparent); }
+@keyframes mus-respira { from { transform: scale(1); } to { transform: scale(1.035); } }
+.mus-viva .mus-seek-trilha { background: color-mix(in srgb, var(--mus-cor) 20%, transparent); }
+.mus-viva .mus-seek-trilha > i { background: var(--mus-cor); }
+.mus-viva .mus-ctrl button.principal { background: var(--mus-cor); color: #fff; border-color: transparent; }
+.mus-viva .mus-ctrl button.secundario.aceso { color: var(--mus-cor); background: color-mix(in srgb, var(--mus-cor) 16%, transparent); }
+@media (prefers-reduced-motion: reduce) { .mus-viva .mus-luz, .mus-viva .mus-capa { animation: none !important; } }
 .mus-topo { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .mus-capa { width: 72px; height: 72px; border-radius: var(--radius-8); object-fit: cover; flex-shrink: 0; }
 .mus-capa.vazia { display: flex; align-items: center; justify-content: center; background: rgba(var(--purple-rgb),0.10); color: var(--muted); }

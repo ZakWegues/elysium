@@ -23,6 +23,9 @@ import { deveReabrir, MarcaDoApp, PORTA_DESPERTADOR, tokensQueValem, urlDoDesper
  */
 
 app.disableHardwareAcceleration();
+// 01/12: sem janela nenhuma — nem processo de GPU nem rasterizador de reserva.
+app.commandLine.appendSwitch("disable-gpu");
+app.commandLine.appendSwitch("disable-software-rasterizer");
 
 const dados = app.getPath("userData");
 const arquivoDaMarca = path.join(dados, "despertador.json");

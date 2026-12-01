@@ -35,3 +35,14 @@ describe("sessão nova do Hermes no meio da conversa (27/11)", () => {
     expect(b).toMatch(/Ely: Não tenho/);
   });
 });
+
+describe("Hermes dorme sem uso (01/12)", () => {
+  it("30 min sem pedido e sem nada rodando: dorme", async () => {
+    const { deveDormir, SONO_DO_HERMES_MS } = await import("../src/services/hermes/cerebro");
+    const agora = 10_000_000;
+    expect(deveDormir({ pronto: true, ocupado: false, ultimoUso: agora - SONO_DO_HERMES_MS, agora })).toBe(true);
+    expect(deveDormir({ pronto: true, ocupado: false, ultimoUso: agora - SONO_DO_HERMES_MS + 1, agora })).toBe(false);
+    expect(deveDormir({ pronto: true, ocupado: true, ultimoUso: 0, agora })).toBe(false);
+    expect(deveDormir({ pronto: false, ocupado: false, ultimoUso: 0, agora })).toBe(false);
+  });
+});

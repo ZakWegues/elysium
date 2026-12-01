@@ -354,8 +354,21 @@ class InputHost {
     return this.pedir(line).then(() => undefined);
   }
 
+  /**
+   * 01/12 (o dono: "o PC puxa muito recurso"): o PowerShell do teclado/mouse ficava de pé para
+   * sempre (~75 MB) depois do primeiro uso. Agora desliga após 5 min parado; o próximo uso o sobe
+   * de novo (~1,5 s só na primeira vez).
+   */
+  private ocioso: NodeJS.Timeout | null = null;
+  private marcarUso(): void {
+    if (this.ocioso) clearTimeout(this.ocioso);
+    this.ocioso = setTimeout(() => { if (!this.pending.length) this.stop(); }, 5 * 60_000);
+    this.ocioso.unref?.();
+  }
+
   /** Como `send`, mas devolve o que vem depois do `OK` (VOLGET, VOLSTEP). */
   private pedir(line: string): Promise<string> {
+    this.marcarUso();
     this.start();
     const proc = this.proc;
     if (!proc) return Promise.reject(new Error("não foi possível iniciar o host de entrada"));
