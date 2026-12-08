@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────
 // 12/11: a tabela THEMES mora em temas-paleta.js (a Ely flutuante usa as mesmas cores).
 
-const GRUPOS_DE_TEMA = [["dark", "Dark"], ["glass", "Glass"], ["stark", "Stark"]];
+const GRUPOS_DE_TEMA = [["dark", "Dark"], ["glass", "Soft Glass"], ["stark", "Stark"]];
 
 /** Todas as famílias existentes, para limpar a classe anterior sem adivinhação. */
 const THEME_FAMILIES = ["ely"];

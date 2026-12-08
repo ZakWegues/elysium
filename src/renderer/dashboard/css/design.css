@@ -7,14 +7,19 @@
    escura da cor do tema (`--glass-ink`). Nada de branco por cima — era o "leitoso". Só um fio
    de luz de 1 px no topo das superfícies. */
 body.theme-gl {
-  --glass-blur: blur(26px) saturate(160%);
-  --vidro-card: rgba(var(--glass-ink), 0.46);
-  --vidro-barra: rgba(var(--glass-ink), 0.55);
-  --vidro-gaveta: rgba(var(--glass-ink), 0.86);
-  --vidro-painel: rgba(var(--glass-ink), 0.92);
-  --border: rgba(255,255,255,0.10);
+  /* 07/12 — Soft Glass (o vidro da HyperOS 4, igual ao do celular): mais fosco, a tinta puxa um
+     âmbar suave ("quente"), a borda de luz no alto mais clara e uma luz macia logo abaixo dela,
+     e os cantos mais redondos. */
+  --glass-blur: blur(30px) saturate(170%);
+  --vidro-card: rgba(var(--glass-ink), 0.40);
+  --vidro-barra: rgba(var(--glass-ink), 0.50);
+  --vidro-gaveta: rgba(var(--glass-ink), 0.84);
+  --vidro-painel: rgba(var(--glass-ink), 0.90);
+  --border: rgba(255,255,255,0.12);
   --border2: rgba(255,255,255,0.08);
-  --gl-fio: inset 0 1px 0 rgba(255,255,255,0.10);
+  --gl-fio: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 18px 28px -22px rgba(255,255,255,0.14);
+  --gl-calor: linear-gradient(180deg, rgba(255,214,160,0.045), rgba(255,214,160,0) 55%);
+  --radius-8: 22px; --radius-9: 24px; --radius-10: 28px; --radius-12: 28px; --radius-14: 34px;
 }
 body.theme-gl #ely-shafts { display: none; }
 /* Manchas mais fortes: o vidro precisa de cor e forma atrás para parecer vidro. */
@@ -26,7 +31,7 @@ body.theme-gl .rotina,
 body.theme-gl .rot-card,
 body.theme-gl .chart-wrap,
 body.theme-gl .bubble.assistant {
-  background: var(--vidro-card);
+  background: var(--gl-calor), var(--vidro-card);
   border-color: var(--border);
   box-shadow: var(--gl-fio), 0 10px 30px rgba(0,0,0,0.28);
   backdrop-filter: var(--glass-blur);

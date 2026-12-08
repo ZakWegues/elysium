@@ -4,6 +4,7 @@
 // descartada pela própria guarda dela. Ver src/main/migrateUserData.ts.
 // Fase 23.2: antes de qualquer ipcMain.handle — todo canal confere a origem (ver ipcSeguro.ts).
 import { dentroDoApp } from "./ipcSeguro";
+import { listaDeRam, nomeDoApp, porApp } from "../services/nomeDoApp";
 import "./migrateUserData";
 import { migrarLembretesParaTarefas } from "../actions/memoryActions";
 import { app, BrowserWindow, globalShortcut, ipcMain, clipboard, nativeImage, dialog, shell, powerMonitor, screen } from "electron";
@@ -110,7 +111,7 @@ import {
   aoMudarAtualizacao, estadoAtualizacao, iniciarAtualizacoes, instalarAtualizacaoDesktop, verificarAtualizacoes,
   marcarNovidadesVistas, novidadesPendentes, limparInstaladorCopiado,
 } from "../services/atualizacao";
-import { startMonitor, getDashboardTelemetry, killProcess, cpuERam, type DashboardTelemetry } from "../actions/systemInfo";
+import { startMonitor, getDashboardTelemetry, killProcess, cpuERam, maioresEmRam, type DashboardTelemetry } from "../actions/systemInfo";
 import type { BrainAction } from "../services/brain";
 import { mediaControl } from "../actions/mediaControl";
 import { logAnomaly, getAnomalyHistory, getInsights } from "../services/telemetryLog";
@@ -399,7 +400,7 @@ function startTelemetryLoop(): void {
           logAnomaly({
             type: "cpu_sustained",
             value: t.cpu_pct,
-            topProcess: t.processes[0]?.name,
+            topProcess: t.processes[0]?.name ? nomeDoApp(t.processes[0].name) : undefined,
             details: `CPU ${t.cpu_pct}% por ~6 s`,
           });
           _cpuHighCount = 0;
@@ -413,7 +414,7 @@ function startTelemetryLoop(): void {
         logAnomaly({
           type: "spike",
           value: t.cpu_pct,
-          topProcess: t.processes[0]?.name,
+          topProcess: t.processes[0]?.name ? nomeDoApp(t.processes[0].name) : undefined,
           details: `Pico CPU: ${_prevCpuPct}% → ${t.cpu_pct}%`,
         });
       }
@@ -425,16 +426,18 @@ function startTelemetryLoop(): void {
         logAnomaly({
           type: "ram_high",
           value: t.ram_pct,
-          topProcess: t.processes[0]?.name,
+          topProcess: t.processes[0]?.name ? nomeDoApp(t.processes[0].name) : undefined,
           details: `RAM ${t.ram_pct}%`,
         });
         // Só a RAM alta vira push: ela é sustentada e costuma exigir ação. Pico de CPU
         // é passageiro demais e viraria spam no celular.
-        void sendPush(
-          "anomaly",
-          "PC sob pressão",
-          `RAM em ${t.ram_pct}%${t.processes[0]?.name ? ` — maior consumo: ${t.processes[0].name}` : ""}`,
-        );
+        // 07/12: com os programas de verdade que mais usam memória, somados ("Google Chrome
+        // (3,1 GB), Claude (1,8 GB)…"), e não o nome cru do processo que mais usa CPU.
+        const ram = Math.round(t.ram_pct);
+        void maioresEmRam().then((lista) => {
+          const apps = porApp(lista, "ram");
+          void sendPush("anomaly", `Memória do PC em ${ram}%`, apps.length ? `O que mais usa: ${listaDeRam(apps, 3)}.` : "Abra a aba PC para ver o que está pesando.");
+        }).catch(() => { void sendPush("anomaly", `Memória do PC em ${ram}%`, "Abra a aba PC para ver o que está pesando."); });
       }
 
       // Gatilhos de rotina (bloco 79): CPU e RAM acima de 85% por 2 minutos seguidos (40
@@ -442,8 +445,11 @@ function startTelemetryLoop(): void {
       // sustentado, não um pico. Dispara uma vez por episódio: zera ao cair.
       _cpuAltaTiques = t.cpu_pct >= 85 ? _cpuAltaTiques + 1 : 0;
       _ramAltaTiques = t.ram_pct >= 85 ? _ramAltaTiques + 1 : 0;
-      if (_cpuAltaTiques === 40) emitirEvento("cpu.alta", { valor: Math.round(t.cpu_pct), maior: t.processes[0]?.name?.replace(/#\d+$/, "") });
-      if (_ramAltaTiques === 40) emitirEvento("ram.alta", { valor: Math.round(t.ram_pct), maior: t.processes[0]?.name?.replace(/#\d+$/, "") });
+      if (_cpuAltaTiques === 40) emitirEvento("cpu.alta", { valor: Math.round(t.cpu_pct), maior: t.processes[0]?.name ? nomeDoApp(t.processes[0].name) : undefined });
+      if (_ramAltaTiques === 40) {
+        const valor = Math.round(t.ram_pct);
+        void maioresEmRam().then((l) => emitirEvento("ram.alta", { valor, maior: porApp(l, "ram")[0]?.app })).catch(() => emitirEvento("ram.alta", { valor }));
+      }
 
       if (!visivel || !dashWin) return;
       dashWin.webContents.send("dash:telemetry", t);

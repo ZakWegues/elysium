@@ -1,5 +1,6 @@
 import { cancelReminder } from "./scheduler";
 import { avisarEstadoAoVivo, estadoDaFerramenta } from "./estadoAoVivo";
+import { listaDeRam, porApp } from "./nomeDoApp";
 import { acharTarefa, concluirTarefa, criarTarefa, editarTarefa, listarTarefas } from "./tarefas";
 import { criarLembreteComTarefa, reagendarTarefa } from "../actions/memoryActions";
 import { adiarPara, interpretarTexto, type Adiamento } from "./planoDeLembrete";
@@ -33,7 +34,7 @@ import type { DefinicaoDeFerramenta } from "./llm";
 import { actionSummary, type BrainAction } from "./brain";
 import { contaComoAtividade, registrarAtividade } from "./atividade";
 import { routeAction } from "../actions/router";
-import { getRunningApps, getTopProcesses, getDashboardTelemetry } from "../actions/systemInfo";
+import { getRunningApps, getTopProcesses, getDashboardTelemetry, maioresEmRam } from "../actions/systemInfo";
 import { climaFalado } from "./clima";
 import { listPending } from "./scheduler";
 import { listFacts, removeFactById } from "./memoryStore";
@@ -222,13 +223,13 @@ export const FERRAMENTAS: Ferramenta[] = [
     description: "Os processos que mais consomem CPU e memória agora, com PID. Use para 'o que está pesando', 'quem está usando a CPU'.",
     parameters: obj({}),
     executar: async () => {
-      const p = await getTopProcesses();
-      if (!p.length) return "Sem leitura de processos.";
-      // Frase falável: os três primeiros com CPU e memória; o resto só o nome. O resultado
-      // vira a resposta quando o modelo não acrescenta nada (agente.ts).
-      const top = p.slice(0, 3).map(x => `${x.name.replace(/#\d+$/, "")} com ${Math.min(100, Math.round(x.cpu))}% de CPU e ${Math.round(x.ramMB)} MB`);
-      const resto = p.slice(3, 8).map(x => x.name.replace(/#\d+$/, ""));
-      return `Os mais pesados: ${top.join("; ")}.${resto.length ? ` Depois vêm ${resto.join(", ")}.` : ""}`;
+      // 07/12: pelo programa de verdade ("Google Chrome", "Antivírus do Windows"), com as partes
+      // de cada um somadas — não "chrome#14" nem "MsMpEng".
+      const [cpu, ram] = await Promise.all([getTopProcesses(), maioresEmRam()]);
+      if (!cpu.length && !ram.length) return "Sem leitura de processos.";
+      const porCpu = porApp(cpu, "cpu").filter(a => a.cpu >= 3).slice(0, 3).map(a => `${a.app} (${Math.min(100, Math.round(a.cpu))}%)`);
+      const porRam = listaDeRam(porApp(ram, "ram"), 3);
+      return [porRam ? `Na memória, o que mais usa: ${porRam}.` : "", porCpu.length ? `No processador: ${porCpu.join(", ")}.` : "O processador está tranquilo."].filter(Boolean).join(" ");
     },
   },
   {

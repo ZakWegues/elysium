@@ -22,6 +22,7 @@
  */
 
 import * as os from "node:os";
+import { porApp } from "./nomeDoApp";
 import { clipboard } from "electron";
 import { listAll } from "./scheduler";
 import { getDashboardTelemetry, getTopProcesses } from "../actions/systemInfo";
@@ -145,11 +146,11 @@ async function candidatas(): Promise<Sugestao[]> {
 
   await tentar(async () => {
     const procs = await getTopProcesses();
-    const pesado = procs.slice().sort((a, b) => (b.cpu ?? 0) - (a.cpu ?? 0))[0];
-    if (pesado && (pesado.cpu ?? 0) >= 35) {
+    // 07/12: o programa de verdade, com as partes somadas ("Google Chrome", não "chrome#2").
+    const pesado = porApp(procs, "cpu")[0];
+    if (pesado && pesado.cpu >= 35) {
       c.push({
-        // "chrome#2" é o sufixo de instância dos contadores de desempenho; ninguém fala assim.
-        texto: `${pesado.name.replace(/#\d+$/, "")} em ${Math.min(100, Math.round(pesado.cpu ?? 0))}% de CPU`,
+        texto: `${pesado.app} em ${Math.min(100, Math.round(pesado.cpu))}% de CPU`,
         icone: "cpu",
         detalhe: "Ver os processos",
         peso: 5,

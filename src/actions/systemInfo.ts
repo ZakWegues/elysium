@@ -203,6 +203,30 @@ try {
 }
 `;
 
+/**
+ * 07/12 — quem mais usa MEMÓRIA, por programa (o dono: "o aviso de RAM diz 'MCP', 'EP' e um número").
+ * Antes o aviso usava a lista ordenada por CPU (apontava o programa errado) e o nome cru do
+ * executável. Aqui: todos os processos agrupados pelo executável, a memória somada e a descrição
+ * (a que o Gerenciador de Tarefas mostra), para o `nomeDoApp` dar o nome de verdade.
+ */
+const RAM_POR_APP_SCRIPT = `
+try {
+  $g = Get-Process | Where-Object { $_.Id -ne 0 } | Group-Object ProcessName | ForEach-Object {
+    $d = ''
+    foreach ($p in $_.Group) { try { if ($p.Description) { $d = [string]$p.Description; break } } catch {} }
+    @{ name=$_.Name; ramMB=[math]::Round((($_.Group | Measure-Object WorkingSet64 -Sum).Sum)/1MB); cpu=0; descricao=$d }
+  } | Sort-Object { $_.ramMB } -Descending | Select-Object -First 12
+  ConvertTo-Json -Compress -InputObject @($g)
+} catch { "[]" }
+`;
+
+export async function maioresEmRam(): Promise<{ name: string; ramMB: number; cpu: number; descricao: string }[]> {
+  try {
+    const p = JSON.parse(await runPs(RAM_POR_APP_SCRIPT));
+    return Array.isArray(p) ? p : [];
+  } catch { return []; }
+}
+
 export async function getTopProcesses(): Promise<ProcessEntry[]> {
   const raw = await runPs(TOP_PROC_SCRIPT);
   try {
