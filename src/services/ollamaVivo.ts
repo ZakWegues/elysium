@@ -13,9 +13,12 @@ import * as path from "node:path";
  * O sintoma era "Não entendi o que você pediu", sem pista nenhuma da causa.
  *
  * Só age com endereço local (127.0.0.1/localhost): Ollama em outra máquina não é nosso para
- * ligar. Prefere o "ollama app.exe" — o mesmo que o atalho de inicialização abre, com ícone
- * na bandeja —, e cai no `ollama serve` se ele não existir. No máximo uma tentativa por
- * minuto: se o Ollama não sobe, repetir a cada pedido só atrasaria a resposta da Groq.
+ * ligar. No máximo uma tentativa por minuto: se o Ollama não sobe, repetir a cada pedido só
+ * atrasaria a resposta da Groq.
+ *
+ * 08/12: só pelo clique do dono ("Ligar o Ollama" no celular ou na Saúde) — subir sozinho abria a
+ * janela do Ollama no meio do jogo. E prefere o `ollama serve` escondido, sem janela; o
+ * "ollama app.exe" (o da bandeja, que abre janela nas versões novas) fica de reserva.
  */
 
 const INTERVALO_TENTATIVAS_MS = 60_000;
@@ -37,15 +40,15 @@ async function responde(base: string, ms: number): Promise<boolean> {
 function executaveis(): { exe: string; args: string[] }[] {
   const pasta = path.join(process.env["LOCALAPPDATA"] ?? "", "Programs", "Ollama");
   const lista: { exe: string; args: string[] }[] = [];
-  if (fs.existsSync(path.join(pasta, "ollama app.exe"))) lista.push({ exe: path.join(pasta, "ollama app.exe"), args: [] });
   if (fs.existsSync(path.join(pasta, "ollama.exe"))) lista.push({ exe: path.join(pasta, "ollama.exe"), args: ["serve"] });
   lista.push({ exe: "ollama", args: ["serve"] });
+  if (fs.existsSync(path.join(pasta, "ollama app.exe"))) lista.push({ exe: path.join(pasta, "ollama app.exe"), args: [] });
   return lista;
 }
 
 /**
  * `true` se o Ollama estiver respondendo (já estava, ou acabou de subir). `forcar` fura a
- * trava de uma tentativa por minuto: é o clique do dono em "Subir o Ollama", não um pedido
+ * trava de uma tentativa por minuto: é o clique do dono em "Ligar o Ollama", não um pedido
  * automático repetido.
  */
 export function garantirOllama(base: string, forcar = false): Promise<boolean> {
@@ -88,10 +91,4 @@ export function garantirOllama(base: string, forcar = false): Promise<boolean> {
     return false;
   })();
   return subindo.finally(() => { subindo = null; });
-}
-
-/** Erro de conexão (servidor fora do ar), não um HTTP de erro do Ollama. */
-export function falhaDeConexao(e: unknown): boolean {
-  const txt = `${String(e)} ${String((e as { cause?: unknown })?.cause ?? "")}`;
-  return /fetch failed|ECONNREFUSED|ECONNRESET|connect/i.test(txt);
 }

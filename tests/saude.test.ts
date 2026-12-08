@@ -30,8 +30,9 @@ describe("saúde do ELYSIUM (fase 12)", () => {
     f.discos = [{ name: "C", freeGB: 25, totalGB: 476, usedPct: 95 }];
     const itens = avaliarSaude(f);
     const por = Object.fromEntries(itens.map(i => [i.id, i]));
-    expect(por.cerebro.nivel).toBe("erro");
-    expect(por.cerebro.conserto?.valor).toBe("ollama");
+    // 08/12: desligado é escolha do dono — aviso, com o "Ligar o Ollama".
+    expect(por.cerebro.nivel).toBe("aviso");
+    expect(por.cerebro.conserto).toMatchObject({ rotulo: "Ligar o Ollama", valor: "ollama" });
     expect(por.groq.nivel).toBe("aviso");
     expect(por.inicio.conserto?.valor).toBe("inicio");
     expect(por.disco.conserto).toMatchObject({ tipo: "painel", valor: "armazenamento" });

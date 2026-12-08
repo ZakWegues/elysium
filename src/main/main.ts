@@ -79,7 +79,8 @@ import { podeAvisarAlto } from "../services/avisos";
 import { quandoChegarImportante } from "../services/notificacoesDoCelular";
 import { olharIniciativa } from "../services/iniciativa";
 import { conferirVigias } from "../services/vigias";
-import { appAbriu, donoSaiu, garantirDespertador } from "../services/despertadorApp";
+import { garantirDespertador } from "../services/despertadorApp";
+import { emJogo } from "../services/modoJogo";
 import { problemasParaAvisar, verificarSaude } from "../services/saude";
 import { ligarSegundoPlano } from "../services/segundoPlano";
 import { quemOcupaGpu } from "../services/gpuGuard";
@@ -88,7 +89,8 @@ import { ElysiumError } from "../services/errors";
 import { processCommand, processCommandStream, executarComando } from "../services/command";
 import { lerPedido, refDoAlvo } from "../services/destino";
 import { definirAberturaNoCelular } from "../services/tocar";
-import { atenderDaPonte, derrubarAparelho, startServer, setActiveToken, broadcastMailboxEvent, broadcastNotify, broadcastEstadoPc, broadcastModo, broadcastPomodoro, ligarMcp } from "../services/server";
+import { atenderDaPonte, derrubarAparelho, startServer, setActiveToken, broadcastMailboxEvent, broadcastNotify, broadcastEstadoPc, broadcastModo, broadcastPcTrabalhando, broadcastPomodoro, ligarMcp } from "../services/server";
+import { criarPcTrabalhando } from "../services/pcTrabalhando";
 import { iniciarPomodoro, pararRelogioPomodoro, pomodoroParaCliente } from "../services/pomodoro";
 import { aoMudarModo, modoParaCliente } from "../services/modos";
 import { iniciarRotinas, pararRotinas, enfileirarEntrega, listarRotinas, type Entrega } from "../services/rotinas";
@@ -98,8 +100,7 @@ import { definirUrlDoMcp, iniciarHermes, interromperHermes, pararHermes, pedidoD
 import { buscarNovidades } from "../services/novidades";
 import { emitirEvento, MARCOS_OCIOSO } from "../services/eventos";
 import { getRunningApps } from "../actions/systemInfo";
-import { baseDoOllama, ollamaDisponivel } from "../services/llm";
-import { garantirOllama } from "../services/ollamaVivo";
+import { ollamaDisponivel } from "../services/llm";
 import { registerRpcBridge } from "./rpcBridge";
 import { vigiarDisco } from "../actions/armazenamento";
 import { comecarFoco, estadoFoco, iniciarFoco, pararFoco } from "../services/foco";
@@ -1513,6 +1514,10 @@ definirMarcadorNaTela(async (texto) => {
 });
 // 13/11: o que ela está fazendo agora ("Pesquisando…", "Abrindo o Chrome…"), na bolota.
 aoMudarEstadoAoVivo((t) => enviarAoFlutuante("flutuante:status", t));
+// 08/12: o mesmo estado vai para a Hyper Island do celular; some quando a Ely volta a ficar ociosa.
+const pcTrabalhando = criarPcTrabalhando(broadcastPcTrabalhando);
+aoMudarEstadoAoVivo((t) => pcTrabalhando.estado(t));
+state.on("change", (s) => { if (s === "idle") pcTrabalhando.fim(); });
 
 /** Grava um patch de config e aplica os efeitos (atalhos, Hermes, palavra, início com o Windows). */
 async function aplicarConfig(patchBruto: Partial<AppConfig>): Promise<void> {
@@ -2095,9 +2100,8 @@ app.on("ready", async () => {
   setTimeout(() => { void buscarNovidades().catch(() => {}); }, 90_000).unref?.();
   setInterval(() => { void buscarNovidades().catch(() => {}); }, 3600_000).unref?.();
   iniciarAtualizacoes({ sair: () => quit("atualizando"), ocupado: () => state.get() !== "idle" });
-  // Cérebro local: se o Ollama estiver parado, sobe já — antes do primeiro pedido pagar a espera.
-  // "auto" (fase 16) também usa o local para a conversa curta.
-  if ((cfg.routerProvider === "ollama" || cfg.chatProvider !== "groq") && (!getGeminiKey() || cfg.ollamaReserva)) void garantirOllama(baseDoOllama());
+  // 08/12: o Ollama não sobe mais sozinho (abria a janela dele no meio do jogo). Só pelo botão
+  // "Ligar o Ollama" do celular ou da Saúde (`system.saude.consertar`).
   // Modo foco (fase 12): distração vira balão no PC; o resumo do fim vai também ao celular.
   iniciarFoco({
     avisar: (titulo, corpo) => {
@@ -2262,10 +2266,8 @@ app.on("ready", async () => {
   // O PowerShell da escuta é filho do app; sem isto ele ficaria órfão escutando depois
   // de "Sair" na bandeja.
   app.on("before-quit", () => desligarPalavraDeAtivacao());
-  // 29/11: o despertador ("Abrir ELYSIUM no PC" pelo celular, e reabrir se o app cair).
-  appAbriu();
+  // 29/11: o despertador ("Abrir ELYSIUM no PC" pelo celular). 08/12: só abre por pedido.
   void garantirDespertador().catch((e) => console.warn("[despertador]", e instanceof Error ? e.message : e));
-  app.on("before-quit", () => donoSaiu());
 
   // Antes de registrar o nome novo: senão sobram duas entradas em HKCU\...\Run, e a
   // antiga aponta para o caminho da instalação NEUROAXIS.
@@ -2275,11 +2277,14 @@ app.on("ready", async () => {
   if (!hasApiKey()) openConfigWindow();
   if (!ok) notify("ELYSIUM — Aviso", `Atalho ${cfg.shortcut} não pôde ser registrado. Tente via bandeja.`);
 
+  // 08/12: aberto pelo celular (o despertador passa `--pelo-celular`), sobe quieto na bandeja: sem
+  // aviso nem fala de abertura — o dono pode estar jogando ou longe do PC.
+  if (process.argv.includes("--pelo-celular")) { console.log("[inicio] aberto pelo celular, quieto na bandeja"); return; }
   notify("ELYSIUM", "Sistemas no ar. Ctrl+Shift+J para falar.");
   // Fase 16, a persona FRIDAY: a fala de arranque é um status curto, com o tratamento.
   const tratamento = tratamentoSorteado(getConfig().tratamento ?? "");
-  // Em desenvolvimento o app reinicia toda hora: falar a cada arranque só incomoda.
-  if (app.isPackaged) speak(fraseDeArranque(tratamento, new Date().getHours())).catch(() => { /* best-effort */ });
+  // Em desenvolvimento o app reinicia toda hora: falar a cada arranque só incomoda. 08/12: nem com jogo na frente.
+  if (app.isPackaged) void emJogo().then((jogo) => { if (!jogo) speak(fraseDeArranque(tratamento, new Date().getHours())).catch(() => { /* best-effort */ }); });
 });
 
 app.on("window-all-closed", () => { /* intentional no-op */ });

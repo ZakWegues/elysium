@@ -84,7 +84,8 @@ export function avaliarSaude(f: FatosSaude): ItemSaude[] {
   if (f.cerebroLocal) {
     if (f.ollama.ok) itens.push({ id: "cerebro", titulo: "Cérebro local", nivel: "ok", detalhe: `${f.modeloLocal} pronto no Ollama` });
     else if (/não foi baixado/.test(f.ollama.detalhe)) itens.push({ id: "cerebro", titulo: "Cérebro local", nivel: "erro", detalhe: f.ollama.detalhe });
-    else itens.push({ id: "cerebro", titulo: "Cérebro local", nivel: "erro", detalhe: "o Ollama não está rodando — tudo vai para a Groq, que tem limite por minuto", conserto: { rotulo: "Subir o Ollama", tipo: "consertar", valor: "ollama" } });
+    // 08/12: o Ollama parado é escolha do dono (ele liga pelo celular quando quer), não defeito.
+    else itens.push({ id: "cerebro", titulo: "Cérebro local", nivel: "aviso", detalhe: "o Ollama está desligado — a Ely usa a nuvem; ligue quando quiser", conserto: { rotulo: "Ligar o Ollama", tipo: "consertar", valor: "ollama" } });
   } else {
     itens.push({ id: "cerebro", titulo: "Cérebro", nivel: "ok", detalhe: "na nuvem (Groq), por escolha em Ajustes" });
   }

@@ -8,7 +8,6 @@ vi.mock("../src/main/config", () => ({
   getGeminiKey: () => chave,
   marcarModeloMorto: () => {},
 }));
-vi.mock("../src/services/ollamaVivo", () => ({ falhaDeConexao: () => false, garantirOllama: async () => false }));
 vi.mock("../src/services/gemini", () => ({ modelosGemini: async () => ({ flash: ["gemini-2.5-flash"], lite: ["gemini-2.5-flash-lite"] }) }));
 const { callChat, callChatComFerramentas } = await import("../src/services/llm");
 

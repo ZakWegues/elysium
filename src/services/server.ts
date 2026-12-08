@@ -223,6 +223,15 @@ export function broadcastEstadoPc(estado: object): void {
   }
 }
 
+/** 08/12: o que a Ely faz no PC agora (null = terminou) — a Hyper Island do celular mostra. */
+export function broadcastPcTrabalhando(texto: string | null): void {
+  if (wsClients.size === 0) return;
+  const frame = buildTextFrame(JSON.stringify({ type: "pc.trabalhando", texto }));
+  for (const c of wsClients) {
+    try { c.socket.write(frame); } catch { wsClients.delete(c); }
+  }
+}
+
 /** O pomodoro mudou de fase (fase 20): o card do celular acompanha na hora. */
 export function broadcastPomodoro(pomodoro: object): void {
   if (wsClients.size === 0) return;

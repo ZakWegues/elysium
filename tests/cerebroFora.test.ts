@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { motivoDaFalha } from "../src/services/brain";
-import { enderecoLocal, falhaDeConexao } from "../src/services/ollamaVivo";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { enderecoLocal } from "../src/services/ollamaVivo";
 
 describe("cérebro fora do ar (fase 12)", () => {
   it("diz a causa em vez de 'não entendi'", () => {
@@ -9,11 +11,16 @@ describe("cérebro fora do ar (fase 12)", () => {
     expect(motivoDaFalha("resposta sem ação aproveitável")).toMatch(/não respondeu/);
   });
 
-  it("só tenta subir Ollama local e só por falha de conexão", () => {
+  it("só tenta subir Ollama local", () => {
     expect(enderecoLocal("http://127.0.0.1:11434")).toBe(true);
     expect(enderecoLocal("http://localhost:11434")).toBe(true);
     expect(enderecoLocal("http://192.168.0.40:11434")).toBe(false);
-    expect(falhaDeConexao(new TypeError("fetch failed"))).toBe(true);
-    expect(falhaDeConexao(new Error("HTTP 404 model not found"))).toBe(false);
+  });
+
+  it("08/12: o Ollama só liga pelo clique (Saúde/celular), nunca sozinho no pedido nem ao abrir", () => {
+    const ler = (a: string) => fs.readFileSync(path.join(__dirname, "..", a), "utf8");
+    expect(ler("src/services/llm.ts")).not.toMatch(/garantirOllama/);
+    expect(ler("src/main/main.ts")).not.toMatch(/garantirOllama/);
+    expect(ler("src/services/saude.ts")).toMatch(/garantirOllama\(baseDoOllama\(\), true\)/);
   });
 });

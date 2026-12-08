@@ -1,22 +1,18 @@
 import { describe, expect, it } from "vitest";
 import * as crypto from "node:crypto";
-import { deveReabrir, tokensQueValem, urlDoDespertador } from "../src/despertador/regras";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { tokensQueValem, urlDoDespertador } from "../src/despertador/regras";
 
 const agora = 1_800_000_000_000;
 
 describe("despertador (29/11)", () => {
-  it("reabre só quando o app caiu de verdade, e no máximo 3 vezes em 10 min", () => {
-    const base = { jaEsteveVivo: true, falhasSeguidas: 2, marca: {}, reaberturas: [] as number[], agora };
-    expect(deveReabrir(base)).toBe(true);
-    expect(deveReabrir({ ...base, falhasSeguidas: 1 })).toBe(false);
-    expect(deveReabrir({ ...base, jaEsteveVivo: false })).toBe(false);
-    // O dono saiu pelo "Sair": fica fechado (o botão do celular ainda abre).
-    expect(deveReabrir({ ...base, marca: { saiu: true } })).toBe(false);
-    // Instalando atualização.
-    expect(deveReabrir({ ...base, marca: { pausaAte: agora + 60_000 } })).toBe(false);
-    expect(deveReabrir({ ...base, marca: { pausaAte: agora - 1 } })).toBe(true);
-    expect(deveReabrir({ ...base, reaberturas: [agora - 60_000, agora - 120_000, agora - 180_000] })).toBe(false);
-    expect(deveReabrir({ ...base, reaberturas: [agora - 11 * 60_000, agora - 120_000, agora - 180_000] })).toBe(true);
+  it("08/12: só abre o app por pedido do celular — nada de reabrir sozinho no meio de um jogo", () => {
+    const fonte = fs.readFileSync(path.join(__dirname, "../src/despertador/despertador.ts"), "utf8");
+    const aberturas = fonte.match(/abrirApp\("[^"]+"\)/g) ?? [];
+    expect(aberturas.length).toBeGreaterThan(0);
+    for (const a of aberturas) expect(a).toMatch(/pedido do celular/);
+    expect(fonte).toContain("--pelo-celular");
   });
 
   it("endereço na ponte só com https e sala válida", () => {

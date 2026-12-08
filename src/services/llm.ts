@@ -1,4 +1,3 @@
-import { falhaDeConexao, garantirOllama } from "./ollamaVivo";
 import { getApiKey, getConfig, getGeminiKey, marcarModeloMorto } from "../main/config";
 import { apiKeyError, networkError } from "./errors";
 import { modelosGemini } from "./gemini";
@@ -159,19 +158,6 @@ function baseOllama(): string {
 }
 
 /**
- * `fetch` para o Ollama que, se o servidor estiver fora do ar, tenta subi-lo uma vez e
- * repete o pedido (ver `ollamaVivo.ts`). Erro HTTP do Ollama passa direto: esse não se
- * resolve ligando nada.
- */
-async function fetchOllama(url: string, init: RequestInit): Promise<Response> {
-  try { return await fetch(url, init); }
-  catch (e) {
-    if (!falhaDeConexao(e) || !(await garantirOllama(baseOllama()))) throw e;
-    return fetch(url, init);
-  }
-}
-
-/**
  * Quando a Groq recusou por limite (429) pela última vez. O card "Saúde" usa: limite
  * recente com o Ollama fora do ar é exatamente o "não responde" de 29/09/2026.
  */
@@ -248,7 +234,7 @@ async function chamarOllama(p: ChatPedido): Promise<string> {
   let res: Response;
   const conexao = sinalDeConexao(p);
   try {
-    res = await fetchOllama(`${baseOllama()}/api/chat`, {
+    res = await fetch(`${baseOllama()}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -425,7 +411,7 @@ export async function callChatComFerramentas(p: PedidoComFerramentas): Promise<R
   const cfg = getConfig();
   let res: Response;
   try {
-    res = await fetchOllama(`${baseOllama()}/api/chat`, {
+    res = await fetch(`${baseOllama()}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

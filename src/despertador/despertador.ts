@@ -7,7 +7,7 @@ import * as http from "node:http";
 import * as net from "node:net";
 import * as path from "node:path";
 import { NoncesVistos, verificarAssinatura } from "../services/assinatura";
-import { deveReabrir, MarcaDoApp, PORTA_DESPERTADOR, tokensQueValem, urlDoDespertador } from "./regras";
+import { PORTA_DESPERTADOR, tokensQueValem, urlDoDespertador } from "./regras";
 
 /**
  * O despertador (29/11): `ELYSIUM.exe --despertador`, sem janela e sem o resto do app (~50 MB).
@@ -16,8 +16,8 @@ import { deveReabrir, MarcaDoApp, PORTA_DESPERTADOR, tokensQueValem, urlDoDesper
  *   pede `/acordar/<sala>` com a credencial dele e a ponte manda "acordar" para cá.
  * - **Pela rede de casa** (internet fora): `POST :4199/acordar`, com a mesma assinatura por pedido
  *   do servidor do app (tokens por aparelho).
- * - **Se o app cair**, reabre (ver `deveReabrir`). O "Sair" do dono e a instalação de atualização
- *   ficam marcados em `despertador.json` e não contam.
+ * - **Só por pedido** (08/12): fechado o app, ele fica fechado. Abre só quando o dono pede pelo
+ *   celular, e abre quieto na bandeja (`--pelo-celular`), sem janela e sem tirar o foco de um jogo.
  *
  * Um só por vez: quem não consegue a porta 4199 sai.
  */
@@ -28,7 +28,6 @@ app.commandLine.appendSwitch("disable-gpu");
 app.commandLine.appendSwitch("disable-software-rasterizer");
 
 const dados = app.getPath("userData");
-const arquivoDaMarca = path.join(dados, "despertador.json");
 const arquivoDeLog = path.join(dados, "logs", "despertador.log");
 
 function log(texto: string): void {
@@ -37,10 +36,6 @@ function log(texto: string): void {
     if (fs.existsSync(arquivoDeLog) && fs.statSync(arquivoDeLog).size > 200_000) fs.renameSync(arquivoDeLog, `${arquivoDeLog}.1`);
     fs.appendFileSync(arquivoDeLog, `${new Date().toISOString()} ${texto}\n`);
   } catch { /* sem log não para nada */ }
-}
-
-function lerMarca(): MarcaDoApp {
-  try { return JSON.parse(fs.readFileSync(arquivoDaMarca, "utf8")) as MarcaDoApp; } catch { return {}; }
 }
 
 /** O app está de pé? A porta 4200 aceita conexão. */
@@ -55,9 +50,8 @@ function appVivo(): Promise<boolean> {
 }
 
 let abriuEm = 0;
-const reaberturas: number[] = [];
 
-/** Abre o ELYSIUM (o mesmo executável, sem o `--despertador`). */
+/** Abre o ELYSIUM (o mesmo executável, sem o `--despertador`), quieto na bandeja. */
 async function abrirApp(motivo: string): Promise<"abrindo" | "ja-ligado"> {
   if (await appVivo()) return "ja-ligado";
   if (Date.now() - abriuEm < 20_000) return "abrindo";
@@ -66,7 +60,7 @@ async function abrirApp(motivo: string): Promise<"abrindo" | "ja-ligado"> {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   // Instalado, o executável é o próprio ELYSIUM; em desenvolvimento, o electron precisa da pasta do app.
-  spawn(process.execPath, app.isPackaged ? [] : [app.getAppPath()], { detached: true, stdio: "ignore", windowsHide: false, env }).unref();
+  spawn(process.execPath, app.isPackaged ? ["--pelo-celular"] : [app.getAppPath(), "--pelo-celular"], { detached: true, stdio: "ignore", windowsHide: false, env }).unref();
   return "abrindo";
 }
 
@@ -131,29 +125,10 @@ servidor.on("error", (e: NodeJS.ErrnoException) => {
   log(`servidor: ${e.message}`);
 });
 
-// ── o vigia ──────────────────────────────────────────────────────────────────
-
-let jaEsteveVivo = false;
-let falhasSeguidas = 0;
-
-async function vigiar(): Promise<void> {
-  const vivo = await appVivo();
-  if (vivo) { jaEsteveVivo = true; falhasSeguidas = 0; return; }
-  falhasSeguidas++;
-  const agora = Date.now();
-  if (deveReabrir({ jaEsteveVivo, falhasSeguidas, marca: lerMarca(), reaberturas, agora })) {
-    reaberturas.push(agora);
-    jaEsteveVivo = false;
-    void abrirApp("o app caiu");
-  }
-}
-
 app.whenReady().then(() => {
   servidor.listen(PORTA_DESPERTADOR, "0.0.0.0", () => {
     log(`de pé (pid ${process.pid})`);
     ligarPonte();
-    setInterval(() => { void vigiar(); }, 20_000);
-    void vigiar();
   });
 });
 // Sem janela nenhuma: o processo não sai quando "todas as janelas fecham".
