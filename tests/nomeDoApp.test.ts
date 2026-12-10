@@ -7,6 +7,9 @@ describe("o nome de verdade do programa (07/12)", () => {
     expect(nomeDoApp("chrome#14")).toBe("Google Chrome");
     expect(nomeDoApp("Memory Compression")).toBe("Compressão de memória do Windows");
     expect(nomeDoApp("vmmemWSL")).toBe("Máquina virtual (WSL/Docker)");
+    expect(nomeDoApp("WmiPrvSE#2")).toBe("Instrumentação do Windows (WMI)");
+    expect(nomeDoApp("StartMenuExperienceHost")).toBe("Menu Iniciar");
+    expect(nomeDoApp("FortniteClient-Win64-Shipping")).toBe("Fortnite");
   });
   it("sem tabela, usa a descrição do executável; sem ela, o nome limpo", () => {
     expect(nomeDoApp("xyzapp", "Meu Programa Bacana")).toBe("Meu Programa Bacana");

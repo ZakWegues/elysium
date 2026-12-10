@@ -41,6 +41,8 @@ import { NoncesVistos, verificarAssinatura } from "./assinatura";
 import type { Socket } from "node:net";
 import { transcribe } from "./stt";
 import { getSystemTelemetry } from "../actions/systemInfo";
+import { contadores } from "./contadoresVivos";
+import { uptime as tempoLigado, totalmem, freemem } from "node:os";
 import {
   addMessage, listMessages, getMessageContent, ackMessage, getAttachmentFile,
   AttachmentTooLargeError, MailboxKind, MAILBOX_MAX_FILE_BYTES, receberUpload, UploadIncompletoError,
@@ -1281,7 +1283,16 @@ export function startServer(
     lendo = true;
     try {
       const telem = await getSystemTelemetry();
-      broadcastTelemetry(telem);
+      // 09/12: GPU, temperatura e rede (um PowerShell só, de pé enquanto o Monitor está aberto),
+      // e há quanto tempo o PC está ligado e a RAM em GB, para o Monitor do celular.
+      const GB = 1024 ** 3;
+      broadcastTelemetry({
+        ...telem,
+        ...(contadores() ?? {}),
+        uptime_sec: Math.round(tempoLigado()),
+        ram_total_gb: Math.round((totalmem() / GB) * 10) / 10,
+        ram_used_gb: Math.round(((totalmem() - freemem()) / GB) * 10) / 10,
+      });
     } catch { /* best effort */ } finally { lendo = false; }
   }, 5_000);
 }

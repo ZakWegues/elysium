@@ -36,6 +36,9 @@ export interface Clima {
   sensacao?: number;
   umidade?: number;
   ventoKmh?: number;
+  /** 09/12 (PC 2.75.0+): índice UV de agora e de onde vem o vento (graus, 0 = norte), para os cartões da página de clima. */
+  uv?: number;
+  ventoDir?: number;
   /** As próximas 6 horas cheias: hora local (0–23), temperatura e ícone. */
   horas?: { hora: number; temp: number; icone: string; chuva: boolean }[];
   /** Amanhã, só o resumo: máxima, mínima e ícone do dia. */
@@ -116,7 +119,7 @@ export async function climaAgora(): Promise<Clima | null> {
 
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-    `&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m` +
+    `&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,uv_index` +
     `&hourly=temperature_2m,weather_code,precipitation_probability` +
     `&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,precipitation_probability_max` +
     `&timezone=auto&forecast_days=7`;
@@ -131,7 +134,7 @@ export async function climaAgora(): Promise<Clima | null> {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
 
     const j = await r.json() as {
-      current?: { temperature_2m?: number; weather_code?: number; apparent_temperature?: number; relative_humidity_2m?: number; wind_speed_10m?: number };
+      current?: { temperature_2m?: number; weather_code?: number; apparent_temperature?: number; relative_humidity_2m?: number; wind_speed_10m?: number; wind_direction_10m?: number; uv_index?: number };
       hourly?: { time?: string[]; temperature_2m?: number[]; weather_code?: number[]; precipitation_probability?: (number | null)[] };
       daily?: { time?: string[]; temperature_2m_max?: number[]; temperature_2m_min?: number[]; weather_code?: number[]; sunrise?: string[]; sunset?: string[]; precipitation_probability_max?: (number | null)[] };
     };
@@ -151,6 +154,8 @@ export async function climaAgora(): Promise<Clima | null> {
       sensacao: j.current?.apparent_temperature,
       umidade: j.current?.relative_humidity_2m,
       ventoKmh: j.current?.wind_speed_10m,
+      uv: typeof j.current?.uv_index === "number" ? Math.round(j.current.uv_index * 10) / 10 : undefined,
+      ventoDir: typeof j.current?.wind_direction_10m === "number" ? Math.round(j.current.wind_direction_10m) : undefined,
     };
 
     // As próximas 6 horas a partir da hora cheia atual. A API devolve 48 entradas em hora

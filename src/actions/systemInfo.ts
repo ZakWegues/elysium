@@ -182,12 +182,15 @@ export interface ProcessEntry {
   cpu:      number;
   ramMB:    number;
   isSystem: boolean;
+  /** 09/12: a descrição do executável (a do Gerenciador de Tarefas), para o nome de gente. */
+  descricao?: string;
 }
 
 const TOP_PROC_SCRIPT = `
 try {
   $pathMap = @{}
-  try { Get-Process | ForEach-Object { try { $pathMap[[string]$_.Id] = if ($_.Path) { $_.Path } else { '' } } catch {} } } catch {}
+  $descMap = @{}
+  try { Get-Process | ForEach-Object { try { $pathMap[[string]$_.Id] = if ($_.Path) { $_.Path } else { '' }; $descMap[[string]$_.Id] = [string]$_.Description } catch {} } } catch {}
   $raw = Get-WmiObject Win32_PerfFormattedData_PerfProc_Process -ErrorAction Stop |
     Where-Object { $_.Name -notmatch '^_Total$|^Idle$' } |
     Sort-Object PercentProcessorTime -Descending |
@@ -195,7 +198,7 @@ try {
   $out = $raw | ForEach-Object {
     $p = $pathMap[[string]$_.IDProcess]
     $sys = (-not $p) -or $p -match '^C:\\\\Windows\\\\' -or $p -match 'WindowsApps'
-    @{ name=$_.Name; pid=[int]$_.IDProcess; cpu=[int]$_.PercentProcessorTime; ramMB=[math]::Round($_.WorkingSet/1MB,1); isSystem=[bool]$sys }
+    @{ name=$_.Name; pid=[int]$_.IDProcess; cpu=[int]$_.PercentProcessorTime; ramMB=[math]::Round($_.WorkingSet/1MB,1); isSystem=[bool]$sys; descricao=[string]$descMap[[string]$_.IDProcess] }
   }
   ConvertTo-Json -Compress -InputObject @($out)
 } catch {

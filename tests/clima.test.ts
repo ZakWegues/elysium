@@ -9,7 +9,7 @@ const config = { climaCidade: "Recife", climaLat: -8.05, climaLon: -34.88 };
 vi.mock("../src/main/config", () => ({ getConfig: () => config }));
 
 const resposta = {
-  current: { temperature_2m: 21.6, weather_code: 3, apparent_temperature: 23.1, relative_humidity_2m: 67, wind_speed_10m: 5.2 },
+  current: { temperature_2m: 21.6, weather_code: 3, apparent_temperature: 23.1, relative_humidity_2m: 67, wind_speed_10m: 5.2, wind_direction_10m: 135.4, uv_index: 6.27 },
   hourly: {
     time: ["2026-09-18T13:00", "2026-09-18T14:00", "2026-09-18T15:00", "2026-09-18T16:00", "2026-09-18T17:00", "2026-09-18T18:00", "2026-09-18T19:00", "2026-09-18T20:00"],
     temperature_2m: [21, 22, 22, 20, 19, 17, 17, 16],
@@ -44,6 +44,8 @@ describe("clima — parse", () => {
     expect(c!.icone).toBe("cloud");
     expect(c!.sensacao).toBe(23.1);
     expect(c!.umidade).toBe(67);
+    expect(c!.uv).toBe(6.3);
+    expect(c!.ventoDir).toBe(135);
     // 13:00 é a hora atual; as próximas seis começam em 14h.
     expect(c!.horas!.map(h => h.hora)).toEqual([14, 15, 16, 17, 18, 19]);
     expect(c!.horas![2]).toMatchObject({ hora: 16, icone: "droplet", chuva: true });

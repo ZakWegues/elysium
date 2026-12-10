@@ -43,7 +43,9 @@ import {
   getDashboardTelemetry, getTopProcesses, getDiskDetails, killProcess, getRunningApps,
 } from "../actions/systemInfo";
 import { openApp } from "../actions/openApp";
-import { closeApp } from "../actions/closeApp";
+import { closeApp, fecharProcesso } from "../actions/closeApp";
+import { appsInstalados, abrirInstalado, iconeDoApp } from "../actions/appsInstalados";
+import { nomeDoApp, semSufixo } from "./nomeDoApp";
 import { powerControl, PowerOperation } from "../actions/powerControl";
 import { mediaControl, MediaOperation } from "../actions/mediaControl";
 import { lerVolume, volumeControl } from "../actions/volumeControl";
@@ -316,8 +318,11 @@ const METHODS: Record<string, MethodDef> = {
   "system.telemetry": {
     handler: async () => getDashboardTelemetry(),
   },
+  // 09/12: com o nome de gente ("Antivírus do Windows (Defender)", não "MsMpEng") e sem o "#2".
   "system.processes": {
-    handler: async () => ({ processes: await getTopProcesses() }),
+    handler: async () => ({
+      processes: (await getTopProcesses()).map((p) => ({ ...p, name: semSufixo(p.name), app: nomeDoApp(p.name, p.descricao) })),
+    }),
   },
   "system.disks": {
     handler: async () => ({ disks: await getDiskDetails() }),
@@ -333,8 +338,13 @@ const METHODS: Record<string, MethodDef> = {
   },
 
   // — apps —
+  // 09/12: `instalados` é o que o Menu Iniciar mostra (o celular novo usa esse); `apps` continua o
+  // catálogo dos comandos de voz, para o celular antigo.
   "apps.list": {
-    handler: async () => ({ apps: listApps() }),
+    handler: async (params) => ({ apps: listApps(), instalados: await appsInstalados(params.forcar === true) }),
+  },
+  "apps.icone": {
+    handler: async (params) => ({ png: await iconeDoApp(requireString(params, "appId")) }),
   },
   // Processos COM JANELA — o que "aberto" quer dizer para quem olha a tela. Diferente de
   // `system.processes`, que é o top-15 por CPU e deixava o Chrome ocioso de fora.
@@ -343,6 +353,11 @@ const METHODS: Record<string, MethodDef> = {
   },
   "apps.open": {
     handler: async (params) => {
+      const appId = optionalString(params, "appId");
+      if (appId) {
+        try { return { ok: true, message: await abrirInstalado(appId) }; }
+        catch (e) { throw new RpcError(404, e instanceof Error ? e.message : String(e)); }
+      }
       const name = requireString(params, "name");
       return { ok: true, message: await openApp(name) };
     },
@@ -350,6 +365,8 @@ const METHODS: Record<string, MethodDef> = {
   "apps.close": {
     destructive: true,
     handler: async (params) => {
+      const processo = optionalString(params, "processo");
+      if (processo) return { ok: true, message: await fecharProcesso(processo, optionalString(params, "name") ?? processo) };
       const name = requireString(params, "name");
       return { ok: true, message: await closeApp(name) };
     },

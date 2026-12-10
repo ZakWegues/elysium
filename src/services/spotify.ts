@@ -1,6 +1,6 @@
 import * as crypto from "node:crypto";
 import { shell } from "electron";
-import { corDaCapa } from "./corDaCapa";
+import { corDaCapa, coresDaCapa } from "./corDaCapa";
 import Store from "electron-store";
 import { cifrarTexto, decifrarTexto, getConfig } from "../main/config";
 import { observarFaixa } from "./gostos";
@@ -232,6 +232,8 @@ export interface NowPlaying {
   albumArt: string | null;
   /** 01/12: a cor que manda na capa (#RRGGBB), para o player pintar o fundo. */
   cor: string | null;
+  /** 09/12 (PC 2.75.0+): até 4 cores da capa, da mais forte para a mais fraca (o gradiente vivo). */
+  cores?: string[] | null;
   progressMs: number;
   durationMs: number;
   device: string | null;
@@ -258,6 +260,7 @@ export async function getNowPlaying(): Promise<NowPlaying | null> {
 
   if (!data?.item) { observarFaixa(null); return null; }
 
+  const capaPequena = data.item.album?.images?.[data.item.album.images.length - 1]?.url ?? data.item.album?.images?.[0]?.url;
   const agora: NowPlaying = {
     isPlaying:  !!data.is_playing,
     track:      data.item.name ?? "",
@@ -265,7 +268,8 @@ export async function getNowPlaying(): Promise<NowPlaying | null> {
     album:      data.item.album?.name ?? "",
     // A primeira imagem é a maior; o app reduz na exibição.
     albumArt:   data.item.album?.images?.[0]?.url ?? null,
-    cor:        await corDaCapa(data.item.album?.images?.[data.item.album.images.length - 1]?.url ?? data.item.album?.images?.[0]?.url),
+    cor:        await corDaCapa(capaPequena),
+    cores:      await coresDaCapa(capaPequena, 0),
     progressMs: data.progress_ms ?? 0,
     durationMs: data.item.duration_ms ?? 0,
     device:     data.device?.name ?? null,

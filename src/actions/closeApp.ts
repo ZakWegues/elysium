@@ -72,3 +72,18 @@ export async function closeApp(appName: string): Promise<string> {
   const r = await rodarPs(script, { NX_NOMES: names.join("|") }, { timeoutMs: 15_000 });
   return r.codigo === -1 ? `Não consegui fechar ${appName}.` : `${appName} fechado.`;
 }
+
+/**
+ * 09/12: fecha pelo nome do processo — a lista de instalados do celular cruza o executável com os
+ * abertos e manda o nome dele. Os protegidos (explorer, csrss…) e o próprio ELYSIUM ficam.
+ */
+export async function fecharProcesso(processo: string, rotulo = processo): Promise<string> {
+  const nome = processo.replace(/\.exe$/i, "").trim();
+  if (!nomeDeProcessoValido(nome) || !livre([nome]).length) return `Não fecho "${rotulo}".`;
+  const script = [
+    "$ErrorActionPreference='SilentlyContinue'",
+    "Stop-Process -Name $env:NX_NOMES -Force",
+  ].join("\n");
+  const r = await rodarPs(script, { NX_NOMES: nome }, { timeoutMs: 15_000 });
+  return r.codigo === -1 ? `Não consegui fechar ${rotulo}.` : `${rotulo} fechado.`;
+}
