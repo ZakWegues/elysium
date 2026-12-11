@@ -219,7 +219,7 @@ export async function registrarEpisodio(turnos: { role: "user" | "assistant"; co
     .join("\n");
   try {
     const bruto = await callChat({
-      provider, model, json: true, temperature: 0.1, maxTokens: 300, timeoutMs: 45_000,
+      provider, model, json: true, temperature: 0.1, maxTokens: 300, timeoutMs: 45_000, fundo: true,
       messages: [
         { role: "system", content: PROMPT },
         { role: "user", content: `${antes ? `ANTES DISSO (resumo): ${antes}\n\n` : ""}CONVERSA:\n${conversa}` },

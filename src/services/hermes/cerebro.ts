@@ -1,3 +1,4 @@
+import { marcarMotivoReserva } from "../contextoComando";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -330,12 +331,12 @@ export async function agirViaHermes(texto: string, op: { canal?: Canal; onToken?
   // 25/11: acabou de travar duas vezes → vai direto à reserva, em vez de esperar o prazo.
   // 27/11: sem cota NÃO pula mais o Hermes: troca o principal (sem reiniciar) e a fila cobre.
   s.ultimoUso = Date.now();
-  if (Date.now() < s.ruimAte) return null;
+  if (Date.now() < s.ruimAte) { marcarMotivoReserva("hermes-em-pausa"); return null; }
   if (hermesSemCota(getConfig().geminiModelo)) await trocarModeloSemCota();
-  if (!hermesPronto()) { if (s.estado === "erro" || s.estado === "desligado" || s.estado === "dormindo") void iniciarHermes(); return null; }
+  if (!hermesPronto()) { marcarMotivoReserva(`hermes-${s.estado}`); if (s.estado === "erro" || s.estado === "desligado" || s.estado === "dormindo") void iniciarHermes(); return null; }
   const con = s.con!;
   let sessao;
-  try { sessao = await sessaoAtual(); } catch (e) { console.warn("[hermes] sem sessão:", e instanceof Error ? e.message : e); return null; }
+  try { sessao = await sessaoAtual(); } catch (e) { console.warn("[hermes] sem sessão:", e instanceof Error ? e.message : e); marcarMotivoReserva("hermes-sem-sessao"); return null; }
   const cfg = getConfig();
   const canal = op.canal ?? "voz";
   const primeiro = sessao.turnos === 0;
@@ -371,6 +372,7 @@ async function tratarFim(fim: FimDoTurno, noTurno: boolean): Promise<RespostaHer
   if (fim.tipo === "erro") {
     s.pedido = "";
     console.warn(`[hermes] turno falhou: ${fim.motivo}`);
+    if (noTurno) marcarMotivoReserva(`hermes-erro: ${fim.motivo}`);
     s.ruimAte = Date.now() + pausaDoHermes(++s.falhasSeguidas);
     void trocarModeloSemCota();
     // Sessão que demorou a começar pode estar presa: a próxima abre outra.

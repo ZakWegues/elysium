@@ -4,6 +4,8 @@ import type { AlvoNoCelular } from "./destino";
 import { opinar, opiniaoSobreIniciativa } from "./iniciativa";
 import { perguntaDoFundo, pedeSegundoPlano, porEmSegundoPlano, situacaoDoFundo } from "./segundoPlano";
 import { comandoDeVigia, criarVigia, pedeVigia } from "./vigias";
+import { desfazerArrumacao, ehDesfazerArrumacao } from "./memoriaArrumada";
+import { substituirFatos } from "./memoryStore";
 import { aplicarPedidoDeAssunto, pedidoDeAssunto } from "./assuntosDoBriefing";
 import { buscarNovidades } from "./novidades";
 import { aprenderDaFala, musicasParecidas, pedeParecidas } from "./musicaConversa";
@@ -19,7 +21,8 @@ import { trackUsage } from "./history";
 import { getApiKey, getConfig } from "../main/config";
 import { respostaSemSaber, viaRapida } from "./cerebroHibrido";
 import type { Canal } from "./estiloResposta";
-import { aberturaDoPedido, comContexto, Fonte, fontesDoPedido, marcarReserva, musicasDaResposta, MusicasDaResposta, registrarFontes, registrarMusicas, usouReserva } from "./contextoComando";
+import { aberturaDoPedido, caminhoDoPedido, comContexto, Fonte, fontesDoPedido, marcarCaminho, marcarReserva, modeloDoPedido, motivoDaReserva, musicasDaResposta, MusicasDaResposta, registrarFontes, registrarModelo, registrarMusicas, usouReserva } from "./contextoComando";
+import { estadoHermes } from "./hermes/cerebro";
 import { agirViaHermes, registrarForaDoHermes, responderEsclarecimentoHermes } from "./hermes/cerebro";
 import { criarFiltroDeFontes, separarFontes } from "./hermes/pesquisa";
 import { ehEntradaDoLive } from "./live";
@@ -50,6 +53,12 @@ export type ResultadoComando = {
   abrir?: AlvoNoCelular;
   /** 23/11: músicas sugeridas, com botões de tocar embaixo da resposta. */
   musicas?: MusicasDaResposta;
+  /** 10/12: por onde passou, quem escreveu e quanto demorou (log `[comando]` e bancada). */
+  caminho?: string;
+  modelo?: string;
+  motivoReserva?: string;
+  msPrimeira?: number;
+  msTotal?: number;
 };
 
 /**
@@ -86,14 +95,21 @@ export function executarComando(text: string, ganchos: GanchosComando = {}): Pro
     // 19/10: o "chefe" na medida — sorteado por resposta, só na primeira frase (vocativo.ts).
     const permitido = decidirVocativo();
     const antes = ultimoDesfazer()?.id;
-    const r = await executarNoContexto(text, ganchos);
+    const t0 = Date.now();
+    let tPrimeira = 0;
+    const repassar = ganchos.onToken;
+    const comTempo: GanchosComando = { ...ganchos, onToken: (t) => { if (!tPrimeira && t) tPrimeira = Date.now(); repassar?.(t); } };
+    const r = await executarNoContexto(text, comTempo);
+    const msTotal = Date.now() - t0, msPrimeira = (tPrimeira || Date.now()) - t0;
+    const caminho = caminhoDoPedido() ?? (r.atalho ? "atalho" : "roteador"), modelo = modeloDoPedido(), motivoReserva = motivoDaReserva();
+    console.log(`[comando] ${caminho}${motivoReserva ? ` (Hermes: ${motivoReserva})` : ""}${modelo ? ` · ${modelo}` : ""} · 1ª palavra ${msPrimeira} ms · total ${msTotal} ms`);
     const reply = dosarTratamento(r.reply, getConfig().tratamento ?? "", permitido);
     const novo = ultimoDesfazer();
     const memoria = fatosUsados(text, reply);
     const abrir = aberturaDoPedido(), musicas = musicasDaResposta();
     // Em segundo plano: o gosto que ele disse nesta fala (a lista de parecidas já aprende sozinha).
     if (!musicas) void aprenderDaFala(text).catch(() => {});
-    return { ...r, reply, fontes: fontesDoPedido(), ...(abrir ? { abrir } : {}), ...(musicas ? { musicas } : {}), ...(usouReserva() ? { local: true } : {}), ...(novo && novo.id !== antes ? { desfazer: novo.rotulo } : {}), ...(memoria.length ? { memoria } : {}) };
+    return { ...r, reply, fontes: fontesDoPedido(), ...(abrir ? { abrir } : {}), ...(musicas ? { musicas } : {}), ...(usouReserva() ? { local: true } : {}), ...(novo && novo.id !== antes ? { desfazer: novo.rotulo } : {}), ...(memoria.length ? { memoria } : {}), caminho, ...(modelo ? { modelo } : {}), ...(motivoReserva ? { motivoReserva } : {}), msPrimeira, msTotal };
   }, text, ganchos.doCelular ? "celular" : "pc", ganchos.doCelular?.abre === true);
 }
 
@@ -183,7 +199,7 @@ async function executarNoContexto(
   if (!ganchos.deFundo) {
     const fundo = pedeSegundoPlano(text);
     const vigia = fundo ? null : pedeVigia(text);
-    const reply = perguntaDoFundo(text) ? situacaoDoFundo() : fundo ? porEmSegundoPlano(fundo) : vigia ? criarVigia(vigia, text) : comandoDeVigia(text);
+    const reply = perguntaDoFundo(text) ? situacaoDoFundo() : fundo ? porEmSegundoPlano(fundo) : vigia ? criarVigia(vigia, text) : ehDesfazerArrumacao(text) ? desfazerArrumacao(substituirFatos) : comandoDeVigia(text);
     if (reply) {
       registrarTurnoUsuario(text);
       recordAssistantReply(reply);
@@ -265,6 +281,7 @@ async function executarNoContexto(
     turnoRegistrado = true;
     const sc = await responderSemCensura(text, ganchos.canal ?? "voz", ganchos.onToken);
     if (sc.reply !== null) {
+      marcarCaminho("sem-censura");
       recordAssistantReply(sc.reply);
       trackUsage(text, { action: "chat" });
       return { actions: sc.acoes, reply: sc.reply, atalho: false, semCensura: true };
@@ -273,7 +290,7 @@ async function executarNoContexto(
   }
   // 12/11: a via rápida — conhecimento atemporal (sem internet, PC ou vida dele) vai direto à
   // composição de conversa em streaming: ~0,8 s em vez de 6–7 s pelo Hermes. Falhou → Hermes.
-  if (!actions && getConfig().cerebro === "hermes" && getConfig().viaRapida !== false && getApiKey() && viaRapida(text)) {
+  if (!actions && getConfig().viaRapida !== false && getApiKey() && viaRapida(text)) {
     registrarTurnoUsuario(text);
     turnoRegistrado = true;
     // 27/11: a resposta rápida chega inteira (~1 s) antes de aparecer: se ela disser que não sabe
@@ -281,6 +298,7 @@ async function executarNoContexto(
     const rapida = await composeChatReply(text, undefined, ganchos.canal ?? "voz").catch((e) => { console.warn("[via rápida] falhou; vai pelo Hermes:", e instanceof Error ? e.message : e); return null; });
     if (rapida && respostaSemSaber(rapida)) console.log("[via rápida] respondeu que não sabe; vai pelo Hermes");
     else if (rapida) {
+      marcarCaminho("via-rapida");
       ganchos.onToken?.(rapida);
       registrarForaDoHermes(text, rapida);
       recordAssistantReply(rapida);
@@ -295,6 +313,8 @@ async function executarNoContexto(
     const filtro = criarFiltroDeFontes(ganchos.onToken);
     const h = await agirViaHermes(text, { canal: ganchos.canal, onToken: filtro.empurrar });
     if (h) {
+      marcarCaminho("hermes");
+      registrarModelo(`hermes/${estadoHermes().modelo ?? "?"}`);
       const { texto: semFontes, fontes } = separarFontes(h.reply);
       if (fontes.length) registrarFontes(fontes);
       const reply = semMarcas(semFontes);
@@ -310,6 +330,7 @@ async function executarNoContexto(
   // clássico logo abaixo — ele continua inteiro como rede de segurança.
   if (!actions && getConfig().cerebroFerramentas !== false) {
     if (!turnoRegistrado) registrarTurnoUsuario(text);
+    marcarCaminho("agente");
     const r = await agir(text, {
       canal: ganchos.canal,
       onChamada: (nome, args) => { const eq = ferramentaComoAcao(nome, args); if (eq) ganchos.onActions?.([eq]); },
@@ -324,10 +345,11 @@ async function executarNoContexto(
     } else if (r?.modo === "chat") {
       actions = [{ action: "chat" }];
     } else {
+      marcarCaminho("roteador");
       actions = await decideBrain(text, true);
     }
   }
-  if (!actions) actions = await decideBrain(text, turnoRegistrado);
+  if (!actions) { if (!caminhoDoPedido() || caminhoDoPedido() === "agente") marcarCaminho("roteador"); actions = await decideBrain(text, turnoRegistrado); }
   ganchos.onActions?.(actions);
 
   const replies: string[] = [];

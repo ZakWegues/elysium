@@ -50,7 +50,7 @@ export async function sugerirContinuacoes(pergunta: string, resposta: string): P
   const model = provider === "ollama" ? cfg.ollamaChatModel : cfg.brainModel;
   try {
     const bruto = await callChat({
-      provider, model, json: true, temperature: 0.5, maxTokens: 200, timeoutMs: 25_000,
+      provider, model, json: true, temperature: 0.5, maxTokens: 200, timeoutMs: 25_000, fundo: true,
       messages: [
         { role: "system", content: PROMPT },
         { role: "user", content: `PERGUNTA: ${pergunta.slice(0, 600)}\n\nRESPOSTA: ${resposta.slice(0, 2000)}` },

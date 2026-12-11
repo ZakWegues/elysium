@@ -12,6 +12,8 @@ vi.mock("../src/services/llm", () => ({
 }));
 
 const executadas: string[] = [];
+// 10/12: sem nuvem livre na cadeia — o laço testado aqui é o do provedor configurado.
+vi.mock("../src/services/cadeia", () => ({ elosLivres: () => [], naCadeia: vi.fn() }));
 vi.mock("../src/services/ferramentas", () => ({
   definicoesDeFerramentas: () => [],
   ferramenta: (nome: string) => (nome === "fechar_programa" ? { acao: (a: Record<string, unknown>) => ({ action: "close_app", app_name: a.nome }) } : undefined),

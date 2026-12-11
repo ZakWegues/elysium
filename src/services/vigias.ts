@@ -9,7 +9,7 @@ import { searchWeb } from "./webSearch";
  * Ela confere de tempos em tempos e avisa uma vez. Pesquisa é a cada 4 h (não serve para placar ao
  * vivo, e ela diz isso); CI, a cada 5 min.
  */
-export interface Vigia { id: string; tipo: "web" | "ci"; pedido: string; alvo: string; criadoEm: number; conferidoEm: number }
+export interface Vigia { id: string; tipo: "web" | "ci"; pedido: string; alvo: string; criadoEm: number; conferidoEm: number; /** 10/12: de quanto em quanto conferir (a ferramenta `acompanhar`); sem = 4 h. */ intervaloMs?: number }
 const MAXIMO = 8;
 const WEB_MS = 4 * 3_600_000, CI_MS = 5 * 60_000, VALIDADE_MS = 60 * 86_400_000;
 
@@ -36,12 +36,13 @@ export function lerVeredito(r: string): string | null {
 const store = new Store<{ vigias: Vigia[] }>({ name: "vigias", defaults: { vigias: [] } });
 export function listarVigias(agora = Date.now()): Vigia[] { return store.get("vigias").filter((v) => agora - v.criadoEm < VALIDADE_MS); }
 
-export function criarVigia(p: { tipo: "web" | "ci"; alvo: string }, pedido: string, agora = Date.now()): string {
+export function criarVigia(p: { tipo: "web" | "ci"; alvo: string; intervaloMs?: number }, pedido: string, agora = Date.now()): string {
   const l = listarVigias(agora);
   if (l.some((v) => semAcento(v.alvo) === semAcento(p.alvo))) return "Já estou de olho nisso.";
   if (l.length >= MAXIMO) return `Já estou vigiando ${MAXIMO} coisas. Diga "para de vigiar" e o nome de uma.`;
   store.set("vigias", [...l, { id: crypto.randomBytes(4).toString("hex"), ...p, pedido: pedido.slice(0, 200), criadoEm: agora, conferidoEm: 0 }]);
-  return p.tipo === "ci" ? `De olho no CI de ${p.alvo}. Aviso assim que mudar.` : `De olho: ${p.alvo}. Confiro algumas vezes por dia e te aviso.`;
+  const cada = p.intervaloMs ? Math.round(p.intervaloMs / 3_600_000) : 4;
+  return p.tipo === "ci" ? `De olho no CI de ${p.alvo}. Aviso assim que mudar.` : `De olho: ${p.alvo}. Confiro a cada ${cada} h e te aviso no celular.`;
 }
 
 /** "o que você está vigiando?", "para de vigiar X". null = não é daqui. */
@@ -68,7 +69,7 @@ export async function conferirVigias(agora = Date.now()): Promise<{ titulo: stri
   const vivos = listarVigias(agora);
   let mudou = vivos.length !== store.get("vigias").length;
   const acabaram = new Set<string>();
-  const pendentes = vivos.filter((v) => agora - v.conferidoEm >= (v.tipo === "ci" ? CI_MS : WEB_MS));
+  const pendentes = vivos.filter((v) => agora - v.conferidoEm >= (v.tipo === "ci" ? CI_MS : v.intervaloMs ?? WEB_MS));
   const web = pendentes.filter((v) => v.tipo === "web").sort((a, b) => a.conferidoEm - b.conferidoEm).slice(0, 1);
   for (const v of [...pendentes.filter((x) => x.tipo === "ci"), ...web]) {
     v.conferidoEm = agora; mudou = true;

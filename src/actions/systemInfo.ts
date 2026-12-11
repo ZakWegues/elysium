@@ -370,7 +370,21 @@ if ($procs.Count -eq 0) {
 } | ConvertTo-Json -Compress -Depth 4
 `;
 
-export async function getDashboardTelemetry(): Promise<DashboardTelemetry> {
+/**
+ * 10/12: um PowerShell por leitura levou 15–17 s com a CPU cheia (bancada de velocidade). Quem
+ * aceita um dado de alguns segundos atrás (a ferramenta `estado_do_pc`) passa `maxIdadeMs` e
+ * reaproveita a última leitura; leituras ao mesmo tempo dividem o mesmo PowerShell.
+ */
+let ultimaTelemetria: { em: number; t: DashboardTelemetry } | null = null;
+let telemetriaEmVoo: Promise<DashboardTelemetry> | null = null;
+export async function getDashboardTelemetry(maxIdadeMs = 0): Promise<DashboardTelemetry> {
+  if (maxIdadeMs > 0 && ultimaTelemetria && Date.now() - ultimaTelemetria.em < maxIdadeMs) return ultimaTelemetria.t;
+  if (telemetriaEmVoo) return telemetriaEmVoo;
+  telemetriaEmVoo = lerTelemetria().then((t) => { if (t.cpu_pct || t.disks.length) ultimaTelemetria = { em: Date.now(), t }; return t; }).finally(() => { telemetriaEmVoo = null; });
+  return telemetriaEmVoo;
+}
+
+async function lerTelemetria(): Promise<DashboardTelemetry> {
   const raw = await runPs(DASH_TELEMETRY_SCRIPT);
   const fallback: DashboardTelemetry = {
     timestamp: Date.now(), cpu_pct: 0, ram_pct: 0,

@@ -46,7 +46,7 @@ export async function aprenderDaConversa(falasDoUsuario: string[]): Promise<Suge
   const sabidos = listFacts().map(f => `- ${f.text}`).join("\n") || "(nada)";
   try {
     const bruto = await callChat({
-      provider, model, json: true, temperature: 0.1, maxTokens: 300, timeoutMs: 45_000,
+      provider, model, json: true, temperature: 0.1, maxTokens: 300, timeoutMs: 45_000, fundo: true,
       messages: [
         { role: "system", content: PROMPT },
         { role: "user", content: `JÁ SABIDO:\n${sabidos}\n\nFALAS DO USUÁRIO:\n${falas.map(f => `- ${f}`).join("\n")}` },

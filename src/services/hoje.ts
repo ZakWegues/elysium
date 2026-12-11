@@ -136,7 +136,7 @@ async function fraseHumana(p: Omit<PainelHoje, "frase" | "geradoEm" | "ideia" | 
   const cfg = getConfig();
   try {
     const texto = await callChat({
-      provider,
+      provider, fundo: true,
       model: provider === "groq" ? cfg.brainModel : cfg.ollamaChatModel,
       temperature: 0.7,
       // O gpt-oss raciocina antes de responder e o raciocínio conta no teto: com 160 a

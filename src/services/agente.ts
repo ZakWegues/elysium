@@ -9,6 +9,9 @@ import { buildMemoryBlock } from "./memoryStore";
 import { callChatComFerramentas, ChatMessage, ChamadaDeFerramenta, Provider } from "./llm";
 import { definicoesDeFerramentas, executarFerramenta, ferramenta, normalizarArgs } from "./ferramentas";
 import { contextoRecente, falasRecentes, provedorDoRoteador, BrainAction } from "./brain";
+import { elosLivres, naCadeia } from "./cadeia";
+import { marcarReserva } from "./contextoComando";
+import { ferramentasDoPedido } from "./ferramentasDoPedido";
 
 /**
  * O cérebro com ferramentas (bloco 78) — o laço "olha, age, responde".
@@ -175,10 +178,19 @@ export async function agir(
     { role: "user", content: texto },
   ];
 
+  // 10/12: só as ferramentas do assunto (~9 mil tokens → ~2 mil), e a fala anterior dele conta
+  // ("e no celular?" depois de "manda o arquivo").
+  // 10/12 (o dono: "priorizo muito a velocidade"): com chave de nuvem, a 1ª rodada vai pela cadeia
+  // rápida (Groq → Gemini → OpenRouter → Mistral), pulando o que estiver sem cota agora. As rodadas
+  // seguintes ficam no mesmo modelo — o histórico das ferramentas é do formato dele.
+  const pelaCadeia = elosLivres("ferramentas").some((e) => e.provider !== "ollama");
+  const anterior = falasRecentes(4).filter((f) => f.role === "user" && f.content !== texto).at(-1)?.content ?? "";
+  const ferramentasDaVez = ferramentasDoPedido(definicoesDeFerramentas(), texto, anterior);
   const tentar = (prov: Provider, mod: string) => callChatComFerramentas({
-    provider: prov, model: mod, messages, tools: definicoesDeFerramentas(),
-    temperature: 0.1, maxTokens: 600,
+    provider: prov, model: mod, messages, tools: ferramentasDaVez,
+    temperature: 0.1, maxTokens: 600, soLocal: pelaCadeia && prov === "ollama",
   });
+
 
   const chamadas: ResultadoAgente["chamadas"] = [];
   const acoes: BrainAction[] = [];
@@ -202,12 +214,18 @@ export async function agir(
   for (let rodada = 0; rodada < maxRodadas; rodada++) {
     let resposta;
     try {
-      resposta = await tentar(prov, mod);
+      if (rodada === 0 && pelaCadeia) {
+        const r = await naCadeia("ferramentas", (elo) => tentar(elo.provider, elo.model));
+        prov = r.elo.provider; mod = r.elo.model;
+        // Só o modelo local é "reserva" de verdade (mais fraco): aí a bolha ganha o selo.
+        if (prov === "ollama") marcarReserva();
+        resposta = r.valor;
+      } else resposta = await tentar(prov, mod);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       // O local falhou (fora do ar, sem suporte a ferramentas): mesma rede de segurança do
       // roteador clássico — repete na nuvem uma vez, se houver chave.
-      if (prov === "ollama" && cfg.fallbackToGroq && getApiKey() && rodada === 0) {
+      if (!pelaCadeia && prov === "ollama" && cfg.fallbackToGroq && getApiKey() && rodada === 0) {
         console.warn(`[agente] o local falhou (${msg}); repetindo na Groq.`);
         prov = "groq"; mod = cfg.routerModel;
         try { resposta = await tentar(prov, mod); }

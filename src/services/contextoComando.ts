@@ -16,7 +16,7 @@ export interface Fonte { titulo: string; url: string }
 /** 23/11: as músicas sugeridas nesta resposta, com os botões de tocar embaixo dela. */
 export interface MusicasDaResposta { itens: { id: number; titulo: string; artista: string; capa: string | null; motivo: string }[]; aprendi: string[] }
 
-interface Contexto { canal: Canal; fontes: Fonte[]; pedido?: string; reserva?: boolean; origem: Aparelho; abreNoCelular: boolean; abrir?: AlvoNoCelular; musicas?: MusicasDaResposta }
+interface Contexto { canal: Canal; fontes: Fonte[]; pedido?: string; reserva?: boolean; origem: Aparelho; abreNoCelular: boolean; abrir?: AlvoNoCelular; musicas?: MusicasDaResposta; caminho?: Caminho; motivoReserva?: string; modelo?: string }
 
 const als = new AsyncLocalStorage<Contexto>();
 
@@ -82,4 +82,35 @@ export function usouReserva(): boolean {
 
 export function fontesDoPedido(): Fonte[] {
   return als.getStore()?.fontes.slice(0, 5) ?? [];
+}
+
+/**
+ * 10/12 (o dono: "as últimas 5 vezes falou que a reserva respondeu"): por onde o pedido passou e
+ * qual modelo escreveu a resposta — vai no log `[comando]` e no frame `reply`, e a bancada
+ * (`scripts/testeVelocidade.mjs`) mede cada caminho.
+ */
+export type Caminho = "atalho" | "sem-censura" | "via-rapida" | "hermes" | "agente" | "roteador";
+
+export function marcarCaminho(c: Caminho): void {
+  const x = als.getStore();
+  if (x) x.caminho = c;
+}
+export function caminhoDoPedido(): Caminho | undefined {
+  return als.getStore()?.caminho;
+}
+/** Por que o Hermes não respondeu (o pedido seguiu por outro caminho). */
+export function marcarMotivoReserva(motivo: string): void {
+  const x = als.getStore();
+  if (x) x.motivoReserva = motivo;
+}
+export function motivoDaReserva(): string | undefined {
+  return als.getStore()?.motivoReserva;
+}
+/** O modelo que acabou de responder neste pedido ("groq/openai/gpt-oss-120b"). O último vale. */
+export function registrarModelo(provedorEModelo: string): void {
+  const x = als.getStore();
+  if (x) x.modelo = provedorEModelo;
+}
+export function modeloDoPedido(): string | undefined {
+  return als.getStore()?.modelo;
 }

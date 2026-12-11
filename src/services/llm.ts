@@ -1,7 +1,9 @@
-import { getApiKey, getConfig, getGeminiKey, marcarModeloMorto } from "../main/config";
+import { getApiKey, getConfig, getGeminiKey, getMistralKey, getOpenRouterKey, marcarModeloMorto } from "../main/config";
 import { apiKeyError, networkError } from "./errors";
 import { modelosGemini } from "./gemini";
 import { registrarUsoGemini } from "./cotaGemini";
+import { registrarModelo } from "./contextoComando";
+import { modeloBloqueado, registrarFalha, registrarSucesso } from "./cotaProvedores";
 
 /**
  * Uma porta só para os dois provedores de chat: a Groq (nuvem) e o Ollama (local).
@@ -29,24 +31,49 @@ import { registrarUsoGemini } from "./cotaGemini";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 /** O Gemini fala o mesmo dialeto da Groq (OpenAI) neste endereço — ver `noGemini`. */
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+/** 10/12: as reservas grátis, no mesmo dialeto OpenAI (o dono: "a cota estoura"). */
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
+
+type Nuvem = Exclude<Provider, "ollama">;
+const URLS: Record<Nuvem, string> = { groq: GROQ_URL, gemini: GEMINI_URL, openrouter: OPENROUTER_URL, mistral: MISTRAL_URL };
+/** A chave de cada provedor de nuvem (vazia = fora da cadeia). */
+export function chaveDoProvedor(p: Provider): string {
+  if (p === "groq") return getApiKey();
+  if (p === "gemini") return getGeminiKey();
+  if (p === "openrouter") return getOpenRouterKey();
+  if (p === "mistral") return getMistralKey();
+  return "";
+}
+function cabecalhos(p: Nuvem, chave: string): Record<string, string> {
+  const h: Record<string, string> = { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" };
+  // O OpenRouter pede (opcional) quem chama; sem dado pessoal.
+  if (p === "openrouter") { h["HTTP-Referer"] = "https://github.com/elysium"; h["X-Title"] = "ELYSIUM"; }
+  return h;
+}
 
 /**
  * 24/10: com a chave do Gemini, o que ia para o Ollama (as rotinas de fundo e a conversa curta)
  * vai para o Flash-Lite — sem modelo de 2,6 GB na GPU nem servidor local para manter de pé. O
  * Ollama só entra se o Gemini falhar e a reserva offline estiver ligada em Ajustes.
  */
-function noGemini(p: { provider: Provider }): boolean {
-  return p.provider === "ollama" && !!getGeminiKey();
+function noGemini(p: { provider: Provider; soLocal?: boolean }): boolean {
+  // 10/12: `soLocal` = é o modelo local mesmo (a cadeia já tentou a nuvem antes).
+  return p.provider === "ollama" && !p.soLocal && !!getGeminiKey();
 }
 let ultimoModeloLeve = "";
 async function modeloLeveGemini(): Promise<string> {
-  ultimoModeloLeve = (await modelosGemini(getGeminiKey())).lite[0];
+  // 10/12: pula o Flash-Lite que acabou de tomar 429 (cotaProvedores); todos fora = falha na hora.
+  const lista = (await modelosGemini(getGeminiKey())).lite;
+  const livre = lista.find((m) => !modeloBloqueado("gemini", m));
+  if (!livre) throw new ProviderError("gemini", "todos os Flash-Lite estão sem cota agora", 429, "");
+  ultimoModeloLeve = livre;
   return ultimoModeloLeve;
 }
 
-export type Provider = "groq" | "ollama";
+export type Provider = "groq" | "ollama" | "gemini" | "openrouter" | "mistral";
 /** Quem respondeu de fato: o Gemini atende os pedidos "ollama" quando há chave (24/10). */
-type ProvedorReal = Provider | "gemini";
+type ProvedorReal = Provider;
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -96,6 +123,8 @@ export interface PedidoComFerramentas {
   temperature: number;
   maxTokens: number;
   timeoutMs?: number;
+  /** 10/12: é o modelo local de verdade (sem o desvio para o Gemini). */
+  soLocal?: boolean;
 }
 
 export interface ChatPedido {
@@ -124,11 +153,16 @@ export interface ChatPedido {
   onToken?: (token: string) => void;
   /** 05/11: vai direto ao Ollama, sem passar pelo Gemini (modo sem censura). */
   soLocal?: boolean;
+  /**
+   * 10/12: tarefa de fundo (ideias, aprendizado, resumo…). Vai pela cadeia "fundo" (Mistral e
+   * OpenRouter primeiro), e `provider`/`model` só valem se não houver nenhuma reserva.
+   */
+  fundo?: boolean;
 }
 
 /** Erro de provedor com a causa legível, para quem chama decidir se cai no fallback. */
 export class ProviderError extends Error {
-  constructor(public provider: ProvedorReal, message: string) {
+  constructor(public provider: ProvedorReal, message: string, public status?: number, public corpo?: string) {
     super(message);
     this.name = "ProviderError";
   }
@@ -170,46 +204,56 @@ export function baseDoOllama(): string {
   return baseOllama();
 }
 
-async function chamarGroq(p: ChatPedido, gemini = false): Promise<string> {
-  const apiKey = gemini ? getGeminiKey() : getApiKey();
+/**
+ * Uma chamada a um provedor de nuvem no dialeto OpenAI (Groq, Gemini, OpenRouter, Mistral). Era só
+ * Groq/Gemini (`chamarGroq`); 10/12 os quatro passam por aqui, com a cota anotada em
+ * `cotaProvedores` para a cadeia pular o que acabou de recusar.
+ */
+async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
+  const apiKey = chaveDoProvedor(prov);
   if (!apiKey) throw apiKeyError();
-  const nome: ProvedorReal = gemini ? "gemini" : "groq";
+  const gemini = prov === "gemini";
 
   let res: Response;
+  let modeloUsado = p.model;
   const conexao = sinalDeConexao(p);
   try {
-    res = await fetch(gemini ? GEMINI_URL : GROQ_URL, {
+    res = await fetch(URLS[prov], {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      headers: cabecalhos(prov, apiKey),
       body: JSON.stringify({
-        model: gemini ? await modeloLeveGemini() : p.model,
+        model: modeloUsado = gemini && (p.provider === "ollama" || !p.model) ? await modeloLeveGemini() : p.model,
         messages: p.messages,
         temperature: p.temperature,
         max_tokens: p.maxTokens,
         ...(p.json ? { response_format: { type: "json_object" } } : {}),
         ...(p.onToken ? { stream: true } : {}),
-        ...(p.esforco && /gpt-oss/i.test(p.model) ? { reasoning_effort: p.esforco } : {}),
+        ...(p.esforco && prov === "groq" && /gpt-oss/i.test(p.model) ? { reasoning_effort: p.esforco } : {}),
       }),
       signal: conexao.signal,
     });
   } catch (e) {
+    registrarFalha(prov, modeloUsado, { rede: true });
     throw networkError(String(e));
   } finally {
     conexao.liberar();
   }
 
-  if (gemini) registrarUsoGemini("texto", ultimoModeloLeve, res.status);
-  if (res.status === 401) throw apiKeyError();
+  if (gemini) registrarUsoGemini("texto", modeloUsado, res.status);
   if (!res.ok) {
     const corpo = await corpoCurto(res);
+    registrarFalha(prov, modeloUsado, { status: res.status, corpo });
+    if (res.status === 401) throw apiKeyError();
     // Modelo aposentado: anota para o `getConfig()` seguinte já devolver o padrão, em
     // vez de bater no mesmo id morto em todo comando até alguém editar o código.
-    if (!gemini && res.status === 404 && /model_not_found|does not exist/i.test(corpo)) {
+    if (prov === "groq" && res.status === 404 && /model_not_found|does not exist/i.test(corpo)) {
       marcarModeloMorto("groq", p.model);
     }
-    if (!gemini && res.status === 429) ultimoLimiteGroq = Date.now();
-    throw new ProviderError(nome, `HTTP ${res.status} ${corpo}`);
+    if (prov === "groq" && res.status === 429) ultimoLimiteGroq = Date.now();
+    throw new ProviderError(prov, `HTTP ${res.status} ${corpo.slice(0, 300)}`, res.status, corpo);
   }
+  registrarSucesso(prov, modeloUsado);
+  registrarModelo(`${prov}/${modeloUsado}`);
 
   if (p.onToken) {
     // SSE: linhas "data: {...}" separadas por linha em branco, terminando em "data: [DONE]".
@@ -257,6 +301,7 @@ async function chamarOllama(p: ChatPedido): Promise<string> {
       signal: conexao.signal,
     });
   } catch (e) {
+    registrarFalha("ollama", p.model, { rede: true });
     throw new ProviderError("ollama", `não consegui falar com o Ollama: ${String(e)}`);
   } finally {
     conexao.liberar();
@@ -272,6 +317,7 @@ async function chamarOllama(p: ChatPedido): Promise<string> {
     }
     throw new ProviderError("ollama", `HTTP ${res.status} ${corpo}`);
   }
+  registrarModelo(`ollama/${p.model}`);
 
   if (p.onToken) {
     // NDJSON: um objeto por linha, `message.content` com o pedaço, `done: true` no fim.
@@ -334,11 +380,19 @@ async function lerLinhas(
 }
 
 export async function callChat(p: ChatPedido): Promise<string> {
+  if (p.fundo && !p.soLocal) {
+    // Import tardio: a cadeia importa este arquivo.
+    const { elosLivres, naCadeia } = await import("./cadeia");
+    if (elosLivres("fundo").length) {
+      const r = await naCadeia("fundo", (elo) => elo.provider === "ollama" ? chamarOllama({ ...p, provider: "ollama", model: elo.model }) : chamarNuvem({ ...p, provider: elo.provider, model: elo.model }, elo.provider));
+      return r.valor;
+    }
+  }
   if (!p.soLocal && noGemini(p)) {
-    try { return await chamarGroq(p, true); }
+    try { return await chamarNuvem(p, "gemini"); }
     catch (e) { if (!getConfig().ollamaReserva) throw e; }
   }
-  return p.provider === "ollama" ? chamarOllama(p) : chamarGroq(p);
+  return p.provider === "ollama" ? chamarOllama(p) : chamarNuvem(p, p.provider);
 }
 
 /** Mensagens no formato de cada provedor: a Groq quer `arguments` em string, o Ollama em objeto. */
@@ -350,14 +404,14 @@ function mensagensParaFerramentas(msgs: ChatMessage[], provider: Provider): unkn
         content: m.content ?? "",
         tool_calls: m.tool_calls.map(c => ({
           id: c.id, type: "function",
-          function: { name: c.name, arguments: provider === "groq" ? JSON.stringify(c.args) : c.args },
+          function: { name: c.name, arguments: provider !== "ollama" ? JSON.stringify(c.args) : c.args },
           // Sem isto o Gemini 3 recusa a 2ª rodada: "missing a thought_signature" (HTTP 400).
           ...(c.extra ? { extra_content: c.extra } : {}),
         })),
       };
     }
     if (m.role === "tool") {
-      return provider === "groq"
+      return provider !== "ollama"
         ? { role: "tool", tool_call_id: m.tool_call_id, content: m.content }
         : { role: "tool", tool_name: m.name, content: m.content };
     }
@@ -381,28 +435,33 @@ function lerChamadas(brutas: unknown): ChamadaDeFerramenta[] {
 export async function callChatComFerramentas(p: PedidoComFerramentas): Promise<RespostaComFerramentas> {
   const tools = p.tools.map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } }));
   const gemini = noGemini(p);
-  const messages = mensagensParaFerramentas(p.messages, gemini ? "groq" : p.provider);
+  const prov: Provider = gemini ? "gemini" : p.provider;
+  const messages = mensagensParaFerramentas(p.messages, prov);
 
-  if (p.provider === "groq" || gemini) {
-    const apiKey = gemini ? getGeminiKey() : getApiKey();
+  if (prov !== "ollama") {
+    const apiKey = chaveDoProvedor(prov);
     if (!apiKey) throw apiKeyError();
     let res: Response;
+    let modeloUsado = p.model;
     try {
-      res = await fetch(gemini ? GEMINI_URL : GROQ_URL, {
+      res = await fetch(URLS[prov], {
         method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: gemini ? await modeloLeveGemini() : p.model, messages, tools, tool_choice: "auto", temperature: p.temperature, max_tokens: p.maxTokens }),
+        headers: cabecalhos(prov, apiKey),
+        body: JSON.stringify({ model: modeloUsado = prov === "gemini" && (gemini || !p.model) ? await modeloLeveGemini() : p.model, messages, tools, tool_choice: "auto", temperature: p.temperature, max_tokens: p.maxTokens }),
         signal: AbortSignal.timeout(p.timeoutMs ?? 30_000),
       });
-    } catch (e) { throw networkError(String(e)); }
-    if (gemini) registrarUsoGemini("texto", ultimoModeloLeve, res.status);
-    if (res.status === 401) throw apiKeyError();
+    } catch (e) { registrarFalha(prov, modeloUsado, { rede: true }); throw networkError(String(e)); }
+    if (prov === "gemini") registrarUsoGemini("texto", modeloUsado, res.status);
     if (!res.ok) {
       const corpo = await corpoCurto(res);
-      if (!gemini && res.status === 404 && /model_not_found|does not exist/i.test(corpo)) marcarModeloMorto("groq", p.model);
-      if (!gemini && res.status === 429) ultimoLimiteGroq = Date.now();
-    throw new ProviderError(gemini ? "gemini" : "groq", `HTTP ${res.status} ${corpo}`);
+      registrarFalha(prov, modeloUsado, { status: res.status, corpo });
+      if (res.status === 401) throw apiKeyError();
+      if (prov === "groq" && res.status === 404 && /model_not_found|does not exist/i.test(corpo)) marcarModeloMorto("groq", p.model);
+      if (prov === "groq" && res.status === 429) ultimoLimiteGroq = Date.now();
+      throw new ProviderError(prov, `HTTP ${res.status} ${corpo.slice(0, 300)}`, res.status, corpo);
     }
+    registrarSucesso(prov, modeloUsado);
+    registrarModelo(`${prov}/${modeloUsado}`);
     const dados = await res.json() as { choices?: { message?: { content?: string | null; tool_calls?: unknown } }[] };
     const msg = dados.choices?.[0]?.message;
     return { content: msg?.content ?? "", toolCalls: lerChamadas(msg?.tool_calls) };
@@ -421,12 +480,13 @@ export async function callChatComFerramentas(p: PedidoComFerramentas): Promise<R
       }),
       signal: AbortSignal.timeout(p.timeoutMs ?? 60_000),
     });
-  } catch (e) { throw new ProviderError("ollama", `não consegui falar com o Ollama: ${String(e)}`); }
+  } catch (e) { registrarFalha("ollama", p.model, { rede: true }); throw new ProviderError("ollama", `não consegui falar com o Ollama: ${String(e)}`); }
   if (!res.ok) {
     const corpo = await corpoCurto(res);
     if ((res.status === 404 && /not found/i.test(corpo)) || (res.status === 400 && /invalid model/i.test(corpo))) marcarModeloMorto("ollama", p.model);
     throw new ProviderError("ollama", `HTTP ${res.status} ${corpo}`);
   }
+  registrarModelo(`ollama/${p.model}`);
   const dados = await res.json() as { message?: { content?: string; tool_calls?: unknown } };
   return { content: dados.message?.content ?? "", toolCalls: lerChamadas(dados.message?.tool_calls) };
 }
@@ -450,5 +510,6 @@ export async function ollamaDisponivel(modelo?: string): Promise<{ ok: boolean; 
 }
 
 async function corpoCurto(res: Response): Promise<string> {
-  try { return (await res.text()).slice(0, 300); } catch { return ""; }
+  // 10/12: 2 mil caracteres — o `quotaId` do Gemini (por minuto ou por dia) vem lá embaixo.
+  try { return (await res.text()).slice(0, 2000); } catch { return ""; }
 }

@@ -1,3 +1,5 @@
+import { pedidoAtual } from "./contextoComando";
+import { comandoDeVigia, criarVigia } from "./vigias";
 import { cancelReminder } from "./scheduler";
 import { avisarEstadoAoVivo, estadoDaFerramenta } from "./estadoAoVivo";
 import { listaDeRam, porApp } from "./nomeDoApp";
@@ -162,10 +164,10 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "estado_do_pc",
-    description: "CPU, memória RAM em uso, discos, temperatura, bateria e há quanto tempo o PC está ligado. Use para 'como está o PC', 'quanto de RAM', 'quanto de memória o PC está usando', 'está pesado?'.",
+    description: "CPU, memória RAM em uso, espaço livre nos discos, temperatura, bateria e há quanto tempo o PC está ligado. Use para 'como está o PC', 'quanto de RAM', 'quanto espaço livre tem no disco', 'está pesado?'.",
     parameters: obj({}),
     executar: async () => {
-      const t = await getDashboardTelemetry();
+      const t = await getDashboardTelemetry(20_000);
       const disco = t.disks.find(d => /^c/i.test(d.name)) ?? t.disks[0];
       const top = t.processes.slice(0, 3).map(p => `${p.name.replace(/#\d+$/, "")} ${Math.min(100, Math.round(p.cpu))}%`).join(", ");
       const h = Math.floor(t.uptime_sec / 3600), m = Math.floor((t.uptime_sec % 3600) / 60);
@@ -182,7 +184,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "espaco_em_disco",
-    description: "O que está ocupando o disco: Downloads, temporários, Lixeira e os maiores arquivos de Downloads. Use para 'o que está enchendo o disco', 'onde libero espaço'.",
+    description: "O que está OCUPANDO o disco: Downloads, temporários, Lixeira e os maiores arquivos de Downloads (demora: varre pastas). Use só para 'o que está enchendo o disco', 'onde libero espaço'. Para quanto há livre, use estado_do_pc.",
     parameters: obj({}),
     executar: async () => {
       const a = await lerArmazenamento();
@@ -943,6 +945,35 @@ export const FERRAMENTAS: Ferramenta[] = [
       const p = proximoDisparo(r);
       return `Rotina "${r.nome}" criada para as ${r.hora}${p ? `, primeira vez ${new Date(p).toLocaleString("pt-BR", { weekday: "long", hour: "2-digit", minute: "2-digit" })}` : ""}.`;
     },
+  },
+  // 10/12: tarefas longas pela conversa — "me avisa quando X", "fica de olho em Y" em qualquer jeito de
+  // falar (antes só a frase exata, em command.ts). Viram vigias (vigias.ts), conferidas em segundo
+  // plano, e o aviso vai ao celular.
+  {
+    name: "acompanhar",
+    description: "Fica de olho em algo do mundo e AVISA quando acontecer: 'me avisa quando a RTX 5060 baixar de R$ 2000', 'fica de olho se saiu o trailer de X', 'me avisa quando abrir a venda de ingressos'. Confere sozinha a cada N horas pesquisando na web. Não é para lembrete com hora marcada (criar_lembrete) nem para relatório fixo toda semana (criar_rotina).",
+    parameters: obj({
+      o_que: s("O que vigiar, completo e com o critério: 'preço da RTX 5060 abaixo de R$ 2000 no Brasil'"),
+      a_cada_horas: { type: "integer", description: "De quanto em quanto tempo conferir (1 a 24). Padrão 4." },
+    }, ["o_que"]),
+    executar: async (a) => {
+      const alvo = str(a, "o_que").trim();
+      if (alvo.length < 4) return "Diga o que vigiar.";
+      const h = Math.min(24, Math.max(1, Math.round(Number(a.a_cada_horas) || 4)));
+      return criarVigia({ tipo: "web", alvo: alvo.slice(0, 140), intervaloMs: h * 3_600_000 }, pedidoAtual() ?? alvo);
+    },
+  },
+  {
+    name: "ver_acompanhamentos",
+    description: "Lista o que a Ely está vigiando para avisar ('o que você está acompanhando?', 'quais avisos estão ligados?').",
+    parameters: obj({}),
+    executar: async () => comandoDeVigia("o que você está vigiando") ?? "Não estou vigiando nada.",
+  },
+  {
+    name: "cancelar_acompanhamento",
+    description: "Para de vigiar algo ('para de ficar de olho na RTX', 'cancela os avisos'). Sem nome, para tudo.",
+    parameters: obj({ qual: s("Parte do nome do que vigiar; vazio = tudo") }),
+    executar: async (a) => comandoDeVigia(`para de vigiar ${str(a, "qual")}`.trim()) ?? "Não achei essa vigia.",
   },
   // 01/12: planos — rotina, lista e lembrete num lugar só, com fichas (ver services/planos.ts).
   {

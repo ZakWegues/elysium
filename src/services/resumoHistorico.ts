@@ -108,7 +108,7 @@ async function compactarComModelo(resumoAtual: string, turnos: TurnoResumo[]): P
   const model = provider === "ollama" ? cfg.ollamaChatModel : cfg.brainModel;
   const conversa = turnos.map(t => (t.role === "user" ? `Usuário: ${t.content}` : `Ely: ${t.content}`)).join("\n");
   return callChat({
-    provider, model, temperature: 0.2, maxTokens: 180, timeoutMs: 20_000,
+    provider, model, temperature: 0.2, maxTokens: 180, timeoutMs: 20_000, fundo: true,
     messages: [
       { role: "system", content: `Você resume conversas entre o ${nomeDoUsuario()} e o ELYSIUM, o assistente do PC dele. Escreva UM parágrafo curto em português, em terceira pessoa, com só o que ainda importa para continuar a conversa: assuntos, nomes, decisões, pedidos feitos, o que foi respondido. Sem cumprimentos, sem listas, sem markdown, no máximo 80 palavras.` },
       { role: "user", content: `${resumoAtual ? `Resumo até agora:\n${resumoAtual}\n\n` : ""}Turnos novos:\n${conversa}\n\nResumo atualizado:` },

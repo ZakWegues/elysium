@@ -193,6 +193,8 @@ export interface AppConfig {
   voiceStudioVoz?: string;
   /** 12/11: a troca única para o VoiceStudio já rodou (ver `migrarVozStudio`). */
   vozStudioAplicado?: boolean;
+  /** 10/12: a troca única para o cérebro rápido (o agente do ELYSIUM) já foi feita. */
+  cerebroRapidoAplicado?: boolean;
   /** 12/11: pergunta de conhecimento atemporal responde sem o Hermes (ver `viaRapida`). Desligado = tudo pelo Hermes. */
   viaRapida?: boolean;
   /**
@@ -323,9 +325,11 @@ export const DEFAULTS: AppConfig = {
   semCensuraSoLocal: false,
   fallbackToGroq: true,
   cerebroFerramentas: true,
-  // Fase 21: decisão do dono (09/10) — o Hermes responde tudo que não é atalho. Sem o Hermes
-  // instalado, o estado fica "sem-hermes" e tudo segue pelo cérebro de sempre.
-  cerebro: "hermes",
+  // Fase 21: decisão do dono (09/10) — o Hermes responde tudo que não é atalho.
+  // 10/12: medido na bancada (scripts/testeVelocidade.mjs), o Hermes levou 41 s para subir e 5–65 s
+  // por resposta; o agente do ELYSIUM na Groq, 0,6–1,8 s. O dono escolheu "medir e decidir pelos
+  // números": o padrão vira o cérebro rápido, e o Hermes fica como opção nos Ajustes.
+  cerebro: "elysium",
   // 19/10: um perfil só — o mesmo Hermes que o dono usa direto (sessões e memória em comum).
   hermesPerfil: "default",
   hermesContextoPessoal: false,
@@ -389,9 +393,9 @@ function loadDefaults(): AppConfig {
 }
 
 // Store seguro no userData. A API key vive aqui.
-const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; mcpToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string }>({
+const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; mcpToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string; mistralKey: string }>({
   name: "elysium-config",
-  defaults: { apiKey: "", overrides: {}, serverToken: "", mcpToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "" },
+  defaults: { apiKey: "", overrides: {}, serverToken: "", mcpToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "", mistralKey: "" },
 });
 
 const fileDefaults = loadDefaults();
@@ -610,9 +614,15 @@ export function migrarVozStudio(o: Partial<AppConfig>): Partial<AppConfig> | nul
   return { vozStudioAplicado: true, vozProvedor: "voicestudio" };
 }
 
+/** 10/12: uma vez só, quem estava no Hermes passa ao cérebro rápido (ver o comentário do padrão). Pura. */
+export function migrarCerebroRapido(o: Partial<AppConfig>): Partial<AppConfig> | null {
+  if (o.cerebroRapidoAplicado) return null;
+  return { cerebroRapidoAplicado: true, cerebro: "elysium" };
+}
+
 export function getConfig(): AppConfig {
   let overrides = store.get("overrides", {} as Partial<AppConfig>);
-  const trocas = { ...(migrarVozFeminina(overrides) ?? {}), ...(migrarTemaStark(overrides) ?? {}), ...(migrarCerebroHibrido(overrides) ?? {}), ...(migrarVozThalita(overrides) ?? {}), ...(migrarModeloLocal(overrides) ?? {}), ...(migrarVozStudio(overrides) ?? {}), ...(migrarPalavraDeAtivacao(overrides) ?? {}) };
+  const trocas = { ...(migrarCerebroRapido(overrides) ?? {}), ...(migrarVozFeminina(overrides) ?? {}), ...(migrarTemaStark(overrides) ?? {}), ...(migrarCerebroHibrido(overrides) ?? {}), ...(migrarVozThalita(overrides) ?? {}), ...(migrarModeloLocal(overrides) ?? {}), ...(migrarVozStudio(overrides) ?? {}), ...(migrarPalavraDeAtivacao(overrides) ?? {}) };
   if (Object.keys(trocas).length) {
     overrides = { ...overrides, ...trocas };
     store.set("overrides", overrides);
@@ -731,7 +741,7 @@ export function setApiKey(key: string): void {
 // Migração preguiçosa: o primeiro acesso a um segredo antigo em texto puro o regrava cifrado.
 // Sem cifra disponível (raro), fica como estava — perder a chave seria pior.
 // O `serverToken` NÃO entra: ele já viaja no QR para o celular, e os scripts locais o leem.
-type ChaveSecreta = "apiKey" | "githubToken" | "googleClientSecret" | "geminiApiKey";
+type ChaveSecreta = "apiKey" | "githubToken" | "googleClientSecret" | "geminiApiKey" | "openrouterKey" | "mistralKey";
 const PREFIXO_CIFRA = "enc:v1:";
 
 function cifraDisponivel(): boolean {
@@ -793,6 +803,23 @@ export function getGeminiKey(): string {
 
 export function setGeminiKey(chave: string): void {
   gravarSegredo("geminiApiKey", chave);
+}
+
+/**
+ * 10/12: as chaves de reserva grátis (o dono: "a cota estoura"). OpenRouter = os modelos `:free`;
+ * Mistral = o plano grátis. Cifradas como as outras; vazias = o provedor fica fora da cadeia.
+ */
+export function getOpenRouterKey(): string {
+  return lerSegredo("openrouterKey") || (process.env.OPENROUTER_API_KEY ?? "").trim();
+}
+export function setOpenRouterKey(chave: string): void {
+  gravarSegredo("openrouterKey", chave);
+}
+export function getMistralKey(): string {
+  return lerSegredo("mistralKey") || (process.env.MISTRAL_API_KEY ?? "").trim();
+}
+export function setMistralKey(chave: string): void {
+  gravarSegredo("mistralKey", chave);
 }
 
 /**

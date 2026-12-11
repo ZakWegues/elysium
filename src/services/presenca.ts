@@ -17,7 +17,7 @@ import type { Plano } from "./planos";
  * Aparece na aba Hoje; o que é importante de verdade também vira notificação (com limite por dia).
  */
 
-export type TipoNotado = "mensagem" | "plano" | "pc" | "retomar";
+export type TipoNotado = "mensagem" | "plano" | "pc" | "retomar" | "memoria";
 export interface Notado {
   id: string;
   tipo: TipoNotado;
@@ -73,7 +73,7 @@ export async function triarMensagens(novas: Conversa[], agora = Date.now()): Pro
   store.set("triadoAte", agora);
   if (!cs.length) return [];
   const cfg = getConfig();
-  const texto = await callChat({ provider: "groq", model: cfg.brainModel, temperature: 0, maxTokens: 900, timeoutMs: 30_000, esforco: "low", messages: [{ role: "user", content: promptDaTriagem(cs, nomeDoUsuario()) }] }).catch(() => "");
+  const texto = await callChat({ provider: "groq", model: cfg.brainModel, fundo: true, temperature: 0, maxTokens: 900, timeoutMs: 30_000, esforco: "low", messages: [{ role: "user", content: promptDaTriagem(cs, nomeDoUsuario()) }] }).catch(() => "");
   const ja = new Set(store.get("mensagens").map((m) => m.id));
   const novos = lerTriagem(texto, cs, agora).filter((n) => !ja.has(n.id));
   if (novos.length) store.set("mensagens", [...store.get("mensagens").filter((m) => agora - m.em < VALIDADE_MS), ...novos].slice(-30));
@@ -125,7 +125,10 @@ export async function oQueNotei(agora = Date.now()): Promise<Notado[]> {
   const { listarPlanos } = await import("./planos");
   const { pendentesDeAcompanhamento } = await import("./acompanhamento");
   const retomar: Notado[] = pendentesDeAcompanhamento(agora).map((a) => ({ id: `r:${a.id}`, tipo: "retomar", titulo: "Quero saber", texto: a.pergunta, em: a.em }));
-  return juntarNotados([mensagensNotadas(), notadosDePlanos(listarPlanos(), agora), notadosDoPc(), retomar], dispensados(), agora);
+  const { ultimaArrumacao } = await import("./memoriaArrumada");
+  const a = ultimaArrumacao(agora);
+  const memoria: Notado[] = a ? [{ id: `m:${a.em}`, tipo: "memoria", titulo: "Arrumei a memória", texto: `Juntei ${a.juntou} ${a.juntou === 1 ? "lembrança repetida" : "lembranças repetidas"}.`, em: a.em, acao: { rotulo: "Desfazer", pedido: "desfaz a arrumação da memória" } }] : [];
+  return juntarNotados([mensagensNotadas(), notadosDePlanos(listarPlanos(), agora), notadosDoPc(), retomar, memoria], dispensados(), agora);
 }
 
 export function dispensar(id: string): void {

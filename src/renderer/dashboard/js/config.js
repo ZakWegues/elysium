@@ -117,6 +117,42 @@ document.getElementById("gemini-save").addEventListener("click", async () => {
 });
 void mostrarGemini();
 
+// ── 10/12: chaves de reserva (OpenRouter, Mistral) e o uso do dia por provedor. ──
+async function mostrarReservas() {
+  try {
+    const st = await window.nx.cerebroStatus();
+    for (const qual of ["openrouter", "mistral"]) {
+      const input = document.getElementById(`${qual}-input`);
+      if (st?.chaves?.[qual]) { input.value = ""; input.placeholder = "Chave salva (cole outra para trocar; vazio + Salvar remove)"; }
+    }
+    const el = document.getElementById("provedores-hoje");
+    const usos = Object.entries(st?.usos ?? {}).map(([p, u]) => `${p} ${u.ok}${u.falhas ? ` (${u.falhas} recusas)` : ""}`);
+    const fora = (st?.fora ?? []).map((f) => `${f.modelo}: ${f.motivo}`);
+    el.textContent = (usos.length ? `Respostas: ${usos.join(" · ")}` : "Nenhuma resposta ainda hoje") + (fora.length ? ` — fora agora: ${fora.join("; ")}` : "");
+  } catch { /* ignore */ }
+}
+for (const qual of ["openrouter", "mistral"]) {
+  document.getElementById(`${qual}-save`).addEventListener("click", async () => {
+    const input = document.getElementById(`${qual}-input`);
+    const k = input.value.trim();
+    const nome = qual === "openrouter" ? "OpenRouter" : "Mistral";
+    if (!k && !(await confirmarNaTela(`Remover a chave da ${nome}?`, "Ela sai da cadeia de reserva.", "Remover"))) return;
+    try {
+      const r = await window.nx.setReservaKey(qual, k);
+      addBubble(r?.ok ? "system" : "error", r?.ok ? (k ? `Chave da ${nome} salva. ${r.teste ?? ""}` : `Chave da ${nome} removida.`) : `Não salvei: ${r?.erro ?? "chave inválida"}`);
+      input.value = "";
+      void mostrarReservas();
+    } catch { addBubble("error", `Falha ao salvar a chave da ${nome}.`); }
+  });
+}
+void mostrarReservas();
+setInterval(mostrarReservas, 60_000);
+document.getElementById("chaves-celular").addEventListener("click", async () => {
+  const ate = await window.nx.liberarChavesCelular();
+  const st = document.getElementById("chaves-celular-status");
+  st.textContent = `Liberado até ${new Date(ate).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. No celular: Ajustes → Ely sem o PC → Buscar chaves do PC.`;
+});
+
 // ─────────────────────────────────────────────────
 // CONFIG
 // ─────────────────────────────────────────────────

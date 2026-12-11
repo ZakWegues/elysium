@@ -44,8 +44,8 @@ const AJUSTES = [
     campos: [
       // Fase 21: o Hermes Agent instalado no PC pensa e age; o resto desta seção vira a reserva.
       { chave: "cerebro", rotulo: "Cérebro principal", tipo: "select", opcoes: [
-        ["hermes", "Hermes — o agente instalado neste PC (com reserva)"], ["elysium", "ELYSIUM — Groq e modelo local"]],
-        dica: "Com o Hermes, tudo que não é atalho vai para ele, com a voz e o jeito da Ely. Se ele estiver fora do ar ou demorar, responde o cérebro de baixo e a resposta ganha o selo “reserva”." },
+        ["elysium", "Rápido — o agente do ELYSIUM (recomendado)"], ["hermes", "Hermes — o agente instalado neste PC (mais lento)"]],
+        dica: "Rápido: responde em ~1 s pela cadeia Groq → Gemini → OpenRouter → Mistral, pulando o que estiver sem cota. Hermes: tudo que não é atalho vai para ele (medido: 5 a 65 s por resposta, e ~40 s para acordar)." },
       { chave: "hermesContextoPessoal", rotulo: "Mandar minha memória ao Hermes", tipo: "bool",
         dica: "Desligado: o Hermes recebe só seu nome, o tratamento e suas instruções. Ligado, também os fatos guardados na memória — que vão para o modelo na nuvem que o Hermes usa." },
       // 12/11: a via rápida (cerebroHibrido.viaRapida).
@@ -204,7 +204,7 @@ const SECOES_AJUSTES = [
   { id: "atalho", titulo: "Atalho e conta", icone: "key", nos: ["#sec-atalho"],
     resumo: (c) => c.shortcut || "Ctrl+Shift+J" },
   { id: "cerebro", titulo: "Cérebro", icone: "cpu", nos: ["#sec-gemini", "[data-secao='cerebro']", "[data-secao='modelos-da-groq']"],
-    resumo: (c) => (c.cerebro !== "elysium" ? "Hermes · reserva " : "") + (c.routerProvider === "groq" ? "Nuvem" : "Local") + " · " + (c.chatProvider === "groq" ? "responde na nuvem" : c.chatProvider === "auto" ? "híbrido" : "responde local"),
+    resumo: (c) => (c.cerebro !== "elysium" ? "Hermes · reserva " : "Rápido · ") + (c.routerProvider === "groq" ? "Nuvem" : "Local") + " · " + (c.chatProvider === "groq" ? "responde na nuvem" : c.chatProvider === "auto" ? "híbrido" : "responde local"),
     aoAbrir: () => desenharEstadoHermes() },
   { id: "voz", titulo: "Voz", icone: "mic", nos: ["[data-secao='voz']"],
     resumo: (c) => c.vozProvedor === "voicestudio" ? `VoiceStudio${c.voiceStudioVoz ? ` · ${c.voiceStudioVoz}` : ""}` : c.vozProvedor !== "edge" ? `Gemini · ${c.vozGemini || "Kore"}` : ((String(c.voice || "").match(/pt-BR-([A-Za-z]+?)(Multilingual)?Neural/)?.[1]) || "Francisca"),

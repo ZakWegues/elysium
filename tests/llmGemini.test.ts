@@ -12,9 +12,10 @@ vi.mock("../src/services/gemini", () => ({ modelosGemini: async () => ({ flash: 
 const { callChat, callChatComFerramentas } = await import("../src/services/llm");
 
 const pedido = { provider: "ollama" as const, model: "qwen2.5:7b", messages: [{ role: "user" as const, content: "oi" }], temperature: 0, maxTokens: 10 };
-
+
+import { zerarCotas } from "../src/services/cotaProvedores";
 describe("rotinas do Ollama no Gemini (24/10)", () => {
-  beforeEach(() => { chave = "chave-de-teste"; cfg.ollamaReserva = false; vi.unstubAllGlobals(); });
+  beforeEach(() => { chave = "chave-de-teste"; cfg.ollamaReserva = false; vi.unstubAllGlobals(); zerarCotas(); });
 
   it("com chave, o pedido \"ollama\" vai ao Flash-Lite pelo endpoint OpenAI do Gemini", async () => {
     const chamadas: { url: string; corpo: { model: string } }[] = [];
@@ -52,7 +53,7 @@ describe("rotinas do Ollama no Gemini (24/10)", () => {
 });
 
 describe("ferramentas no Gemini: thought_signature (27/11)", () => {
-  beforeEach(() => { chave = "chave-de-teste"; vi.unstubAllGlobals(); });
+  beforeEach(() => { chave = "chave-de-teste"; vi.unstubAllGlobals(); zerarCotas(); });
 
   it("a assinatura que veio na chamada volta igual na rodada seguinte", async () => {
     const corpos: { messages: { tool_calls?: { extra_content?: unknown }[] }[] }[] = [];

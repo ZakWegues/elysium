@@ -34,7 +34,9 @@ import { esquecerAparelhos, listarAparelhos } from "../services/aparelhos";
 import { avisarQuandoMudar, esquecerPareados, idDoQr, listarPareados, revogar, tokenDoAparelho, tokensVivos } from "../services/aparelhosTokens";
 import { estadoDaPonte, iniciarPonte, ligarPonte, permitidosMudaram } from "../services/ponte";
 import * as QRCode from "qrcode";
-import { getConfig, getApiKey, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS } from "./config";
+import { getConfig, getApiKey, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, getMistralKey, setOpenRouterKey, setMistralKey } from "./config";
+import { agendarMedicao, conferirChave, medirProvedores } from "../services/medirProvedores";
+import { resumoDosProvedores } from "../services/cotaProvedores";
 import { limparCacheClima } from "../services/clima";
 import { getLocalIPv4, getAllLocalIPv4 } from "./network";
 import { inputHost } from "../services/inputHost";
@@ -1443,6 +1445,24 @@ ipcMain.handle("config:set-gemini-key", (_e, chave: unknown) => {
   return { ok: true };
 });
 ipcMain.handle("config:gemini-status", () => ({ temChave: !!getGeminiKey(), modelo: getConfig().geminiModelo || null }));
+// 10/12: as chaves de reserva (OpenRouter, Mistral). Conferidas antes de guardar; nunca voltam à tela.
+ipcMain.handle("celular:liberar-chaves", async () => (await import("../services/chavesCelular")).liberarChaves());
+// 10/12: voz ao vivo com o Gemini Live (services/liveGemini.ts; a sessão roda no dashboard).
+ipcMain.handle("aoVivo:config", async () => (await import("../services/liveGemini")).configDoAoVivo());
+ipcMain.handle("aoVivo:esquecer-modelo", async () => (await import("../services/liveGemini")).esquecerModeloLive());
+ipcMain.handle("config:set-reserva-key", async (_e, qual: unknown, chave: unknown) => {
+  if ((qual !== "openrouter" && qual !== "mistral") || typeof chave !== "string" || chave.length > 300) return { ok: false, erro: "pedido inválido" };
+  const k = chave.trim();
+  const gravar = qual === "openrouter" ? setOpenRouterKey : setMistralKey;
+  if (!k) { gravar(""); return { ok: true }; }
+  const c = await conferirChave(qual, k);
+  if (!c.ok) return { ok: false, erro: c.erro };
+  gravar(k);
+  // Mede os modelos novos em segundo plano: a cadeia passa a usar os mais rápidos.
+  void medirProvedores({ comOpenRouter: qual === "openrouter" }).catch(() => {});
+  return { ok: true, teste: "Medindo a velocidade dos modelos dela em segundo plano." };
+});
+ipcMain.handle("cerebro:status", () => ({ chaves: { openrouter: !!getOpenRouterKey(), mistral: !!getMistralKey() }, ...resumoDosProvedores() }));
 // 26/10: Ajustes → Voz — a amostra toca a voz escolhida agora (já gravada pelo change do campo) e
 // a cota do dia (uso por modelo, do app e do Hermes; limites aprendidos dos 429).
 ipcMain.handle("voz:amostra", () => { interruptAll(); void speak("Oi! Eu sou a Ely. Assim fica a minha voz — gostou?"); return true; });
@@ -2069,6 +2089,15 @@ app.on("ready", async () => {
       for (const a of avisos) { notify(a.titulo, a.corpo); mandarAoCelular("aviso", a.titulo, a.corpo, { push: "reminder" }); registrarFalaDaEly(`${a.titulo}: ${a.corpo}`); }
     }).catch(() => {});
   });
+  // 10/12: memória que se arruma — de madrugada, PC parado, fora de jogo (services/memoriaArrumada.ts).
+  aCada(15 * 60_000, "memoria-arrumada", () => {
+    void (async () => {
+      const m = await import("../services/memoriaArrumada");
+      const { substituirFatos } = await import("../services/memoryStore");
+      if (!m.horaDeArrumar(new Date(), Math.floor(powerMonitor.getSystemIdleTime() / 60), await emJogo(), m.ultimaArrumacaoEm())) return;
+      await m.arrumarMemoria(substituirFatos);
+    })().catch((e) => console.warn("[memoria] arrumação falhou:", e instanceof Error ? e.message : e));
+  });
   // 25/11: tarefas em segundo plano: terminou, avisa aqui e no celular.
   ligarSegundoPlano(
     async (pedido) => (await executarComando(pedido, { canal: "texto", deFundo: true })).reply,
@@ -2085,6 +2114,8 @@ app.on("ready", async () => {
   const serverToken = getOrCreateServerToken();
   const cfg = getConfig();
   startServer(serverToken, processCommand, cfg.serverPort ?? 4200, processCommandStream);
+  // 10/12: a cadeia aprende quais modelos estão mais rápidos (1×/dia, sem jogo aberto).
+  agendarMedicao();
   avisarQuandoMudar(permitidosMudaram);
   iniciarPonte({ tokens: () => tokensVivos(getOrCreateServerToken()), atender: atenderDaPonte });
   // Fase 21: o Hermes como cérebro. As ferramentas do ELYSIUM vão para ele por MCP (só a lista

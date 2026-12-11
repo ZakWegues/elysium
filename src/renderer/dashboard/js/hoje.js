@@ -227,7 +227,7 @@ function desenharTarefasDeHoje(tarefas) {
     </div>`).join("");
 }
 
-const ICONE_NOTADO = { mensagem: "message-circle", plano: "calendar", pc: "monitor", retomar: "sparkles" };
+const ICONE_NOTADO = { mensagem: "message-circle", plano: "calendar", pc: "monitor", retomar: "sparkles", memoria: "bookmark" };
 function desenharNotados() {
   const sec = document.getElementById("hoje-notou-sec");
   if (!sec) return;

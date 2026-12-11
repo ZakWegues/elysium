@@ -35,6 +35,9 @@ import { marcarPeloPedido } from "./marcarNaTela";
 import { apagarTelaSalva, atualizarEstadoSalvo, listarTelasSalvas, obterTelaSalva, salvarTela } from "./telasSalvas";
 import { getConfig, patchDeConfigSeguro, setOverride, type AppConfig } from "../main/config";
 import { aplicarConfigHermes, estadoHermes } from "./hermes/cerebro";
+import { resumoDosProvedores } from "./cotaProvedores";
+import { rankingAtual } from "./cadeia";
+import { medirProvedores } from "./medirProvedores";
 
 function hostnameOf(): string {
   try { return os.hostname(); } catch { return "PC"; }
@@ -1861,6 +1864,26 @@ const METHODS: Record<string, MethodDef> = {
   // "Saúde do ELYSIUM" (fase 12): o que está quebrado, com o conserto de um clique.
   "system.saude": {
     handler: async () => ({ itens: await verificarSaude() }),
+  },
+  // 10/12: a cadeia de provedores — o que respondeu hoje, o que está fora e a medição de velocidade.
+  "cerebro.status": {
+    handler: async () => ({ ...resumoDosProvedores(), ranking: rankingAtual() }),
+  },
+  // 10/12: a Ely do celular sem o PC (chavesCelular.ts) — só depois do OK nos Ajustes do PC.
+  "celular.chaves": {
+    handler: async () => {
+      const { entregarChaves } = await import("./chavesCelular");
+      const chaves = entregarChaves();
+      if (!chaves) throw new RpcError(403, "Libere no PC: Ajustes → Gemini → Mandar chaves ao celular.");
+      return { chaves };
+    },
+  },
+  // 10/12: bancada do Gemini Live (liveGemini.ts) — a sessão toda, sem microfone.
+  "aoVivo.testar": {
+    handler: async () => (await import("./liveGemini")).testarAoVivo(),
+  },
+  "cerebro.medir": {
+    handler: async (params) => ({ medidas: await medirProvedores({ comOpenRouter: params["openrouter"] === true }) }),
   },
   "system.saude.consertar": {
     handler: async (params) => ({ message: await consertarSaude(requireEnum(params, "item", ["ollama", "inicio", "tailscale"] as const)) }),

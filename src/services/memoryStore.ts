@@ -224,3 +224,8 @@ export function fatosUsados(pedido: string, resposta: string, fatos = listFacts(
     .slice(0, 3)
     .map(f => ({ id: f.id, text: f.text }));
 }
+
+/** 10/12: troca a lista inteira (a arrumação da memória e o desfazer dela — memoriaArrumada.ts). */
+export function substituirFatos(fatos: MemoryFact[]): void {
+  store.set("facts", fatos.slice(-MEMORY_MAX_FACTS));
+}

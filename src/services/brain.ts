@@ -6,6 +6,7 @@ import { getApiKey, getConfig, getGeminiKey, AppConfig, nomeDoUsuario } from "..
 import { blocoDeInstrucoes, Canal, estiloValido, maxTokensDaConversa, personaStark, regrasDaConversa } from "./estiloResposta";
 import { apiKeyError } from "./errors";
 import { callChat, ChatMessage, Provider } from "./llm";
+import { elosLivres, naCadeia } from "./cadeia";
 import { quemOcupaGpu } from "./gpuGuard";
 import { contextoDoMomento } from "./persona";
 import { lerHumor, linhaDoHumor } from "./humor";
@@ -502,10 +503,12 @@ export async function decideBrain(text: string, jaRegistrado = false): Promise<B
   let actions: BrainAction[] | null = null;
   let falha = "";
 
+  // 10/12: com nuvem livre, o roteador também vai pela cadeia rápida (pulando o que está sem cota).
+  const nuvem = elosLivres("ferramentas").some((e) => e.provider !== "ollama");
   try {
-    const content = await callChat({
-      provider, model: modelo, messages, temperature: 0.1, maxTokens: 1500, json: true,
-    });
+    const content = nuvem
+      ? (await naCadeia("ferramentas", (elo) => callChat({ provider: elo.provider, model: elo.model, soLocal: elo.provider === "ollama", messages, temperature: 0.1, maxTokens: 1500, json: true }))).valor
+      : await callChat({ provider, model: modelo, messages, temperature: 0.1, maxTokens: 1500, json: true });
     actions = interpretarAcoes(content);
     if (!actions) falha = "resposta sem ação aproveitável";
   } catch (e) {
@@ -514,7 +517,7 @@ export async function decideBrain(text: string, jaRegistrado = false): Promise<B
 
   // Rede de segurança. Vale só quando o local falhou: repetir na nuvem o que a nuvem já
   // recusou seria pagar duas vezes pelo mesmo erro.
-  if (!actions && provider === "ollama" && cfg.fallbackToGroq && getApiKey()) {
+  if (!actions && !nuvem && provider === "ollama" && cfg.fallbackToGroq && getApiKey()) {
     console.warn(`[brain] o roteador local falhou (${falha}); repetindo na Groq.`);
     try {
       const content = await callChat({
@@ -604,12 +607,12 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
   // responder, o fallback não pode recomeçar do zero — o cliente veria a resposta do
   // primeiro seguida da do segundo. Nesse caso o parcial é a resposta.
   let parcial = "";
-  const tentar = async (provider: Provider): Promise<string | null> => {
+  const tentar = async (provider: Provider, modelo?: string): Promise<string | null> => {
     if (provider === "groq" && !getApiKey()) return null;
-    const model = provider === "ollama" ? cfg.ollamaChatModel : cfg.brainModel;
+    const model = modelo ?? (provider === "ollama" ? cfg.ollamaChatModel : cfg.brainModel);
     parcial = "";
     const texto = await callChat({
-      provider, model, messages, soLocal: !!semCensura, temperature: 0.6, maxTokens: maxTokensDaConversa(canal, estiloValido(cfg.estiloResposta)), timeoutMs: canal === "texto" ? 90_000 : 30_000,
+      provider, model, messages, soLocal: !!semCensura || (!!modelo && provider === "ollama"), temperature: 0.6, maxTokens: maxTokensDaConversa(canal, estiloValido(cfg.estiloResposta)), timeoutMs: canal === "texto" ? 90_000 : 30_000,
       onToken: onToken ? (t) => { parcial += t; onToken(t); } : undefined,
     });
     return texto.trim() || null;
@@ -623,6 +626,24 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
 
   // Fase 16: "auto" escolhe por pedido — conhecimento e chat escrito na Groq, o resto local.
   const primeiro: Provider = provedorDaConversa(cfg.chatProvider, userText, canal, !!getApiKey(), !!modo?.nuvem);
+
+  // 10/12: na nuvem, a cadeia rápida (Groq → Gemini → OpenRouter → Mistral) pula o que estiver sem
+  // cota agora. Se um provedor cair DEPOIS de começar a escrever, o parcial é a resposta (o celular
+  // já mostrou aqueles pedaços).
+  // O "auto" mandava a conversa curta de voz ao modelo local (lento, GPU); com nuvem livre, vai à nuvem.
+  if (cfg.chatProvider !== "ollama" && elosLivres("conversa").some((e) => e.provider !== "ollama")) {
+    try {
+      const r = await naCadeia("conversa", async (elo) => {
+        try { const t = await tentar(elo.provider, elo.model); if (!t) throw new Error("resposta vazia"); return t; }
+        catch (e) { if (parcial.trim()) return parcial.trim(); throw e; }
+      });
+      if (r.elo.provider === "ollama") marcarReserva();
+      return r.valor;
+    } catch (e) {
+      console.error("[brain] nenhum provedor da cadeia escreveu a conversa:", e instanceof Error ? e.message : e);
+      return parcial.trim() || null;
+    }
+  }
 
   try {
     const reply = await tentar(primeiro);

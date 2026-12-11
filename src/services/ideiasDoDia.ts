@@ -21,7 +21,7 @@ async function perguntar(sistema: string, usuario: string): Promise<string | nul
   const cfg = getConfig();
   try {
     const texto = await callChat({
-      provider,
+      provider, fundo: true,
       model: provider === "groq" ? cfg.brainModel : cfg.ollamaChatModel,
       temperature: 0.9,
       // O gpt-oss gasta parte do teto raciocinando — com teto curto a resposta sai vazia.

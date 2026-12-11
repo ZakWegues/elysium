@@ -6,7 +6,7 @@
      HTML (nucleo.js), mas se um dia algo escapar, esta política impede que vire script:
      só roda JS dos arquivos do próprio app, nenhum inline e nenhum de fora. Imagens podem vir
      de https (capa do Spotify), data:/blob: (anexos colados) e file: (anexos da Caixa). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob: https:; media-src 'self' file: data: blob: https://*.dzcdn.net; font-src 'self' file: data:; connect-src 'self' https://geocoding-api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob: https:; media-src 'self' file: data: blob: https://*.dzcdn.net; font-src 'self' file: data:; connect-src 'self' https://geocoding-api.open-meteo.com wss://generativelanguage.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ELYSIUM</title>
 <!-- O CSS e o JS moram em dashboard/css e dashboard/js (bloco 76). A ordem das tags é a
      ordem em que o código estava no arquivo único — cascata e escopo global preservados. -->
@@ -522,6 +522,28 @@
               <button class="save-btn" id="gemini-save">Salvar</button>
             </div>
           </div>
+          <!-- 10/12: as reservas grátis quando a cota da Groq ou do Gemini estoura. -->
+          <div class="cfg-row">
+            <label>Chave do OpenRouter<small id="openrouter-status">Reserva grátis (modelos “:free”): entra quando a Groq ou o Gemini estão sem cota. openrouter.ai/keys</small></label>
+            <div class="cfg-controle cfg-inline">
+              <input id="openrouter-input" type="password" placeholder="sk-or-…" autocomplete="off">
+              <button class="save-btn" id="openrouter-save">Salvar</button>
+            </div>
+          </div>
+          <div class="cfg-row">
+            <label>Chave da Mistral<small id="mistral-status">Opcional. Plano grátis: cuida das tarefas de fundo para não gastar a cota da conversa. console.mistral.ai</small></label>
+            <div class="cfg-controle cfg-inline">
+              <input id="mistral-input" type="password" placeholder="Chave da Mistral" autocomplete="off">
+              <button class="save-btn" id="mistral-save">Salvar</button>
+            </div>
+          </div>
+          <div class="cfg-row">
+            <label>Provedores hoje<small id="provedores-hoje">—</small></label>
+          </div>
+          <div class="cfg-row">
+            <label>Ely no celular sem o PC<small id="chaves-celular-status">Manda as chaves acima ao celular, para ele responder mesmo com o PC desligado. Vale por 10 min: depois toque em “Buscar chaves do PC” nos Ajustes do celular.</small></label>
+            <div class="cfg-controle"><button class="save-btn" id="chaves-celular">Mandar chaves ao celular</button></div>
+          </div>
         </section>
 
         <section class="cfg-grupo" id="sec-clima">
@@ -677,6 +699,7 @@
 <script src="dashboard/js/esfera.js"></script>
 <script src="dashboard/js/temas-paleta.js"></script>
 <script src="dashboard/js/temas.js"></script>
+<script src="dashboard/js/aoVivo.js"></script>
 <script src="dashboard/js/voz.js"></script>
 <script src="dashboard/js/conversas.js"></script>
 <script src="dashboard/js/telas.js"></script>
