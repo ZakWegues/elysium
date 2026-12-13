@@ -105,9 +105,9 @@ export function agendarMedicao(): void {
   setInterval(() => void rodar(), 24 * 60 * 60_000).unref?.();
 }
 
-/** Confere a chave nova antes de guardar: o OpenRouter e a Mistral aceitam? Não gasta cota de modelo. */
-export async function conferirChave(qual: "openrouter" | "mistral", chave: string): Promise<{ ok: boolean; erro?: string }> {
-  const url = qual === "openrouter" ? "https://openrouter.ai/api/v1/key" : "https://api.mistral.ai/v1/models";
+/** Confere a chave nova antes de guardar: o OpenRouter aceita? Não gasta cota de modelo. */
+export async function conferirChave(_qual: "openrouter", chave: string): Promise<{ ok: boolean; erro?: string }> {
+  const url = "https://openrouter.ai/api/v1/key";
   try {
     const res = await fetch(url, { headers: { Authorization: `Bearer ${chave}` }, signal: AbortSignal.timeout(10_000) });
     if (res.ok) return { ok: true };

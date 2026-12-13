@@ -20,7 +20,7 @@ export function entregarChaves(agora = Date.now()): Record<string, string> | nul
   if (!chavesLiberadas(agora)) return null;
   liberadoAte = 0;
   const saida: Record<string, string> = {};
-  for (const p of ["groq", "gemini", "openrouter", "mistral"] as const) {
+  for (const p of ["groq", "gemini", "openrouter"] as const) {
     const k = chaveDoProvedor(p);
     if (k) saida[p] = k;
   }

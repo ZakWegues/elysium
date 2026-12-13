@@ -34,7 +34,7 @@ export const AJUSTES_REMOTOS: GrupoRemoto[] = [
       { chave: "semCensuraSoLocal", rotulo: "Sem censura — só o PC", tipo: "bool",
         dica: "Dentro do modo sem censura, nada vai para o Gemini, nem a pesquisa." },
       { chave: "cerebro", rotulo: "Cérebro principal", tipo: "select", opcoes: [["elysium", "Rápido (recomendado)"], ["hermes", "Hermes (mais lento)"]],
-        dica: "Rápido: ~1 s pela cadeia Groq → Gemini → OpenRouter → Mistral. Hermes: o agente instalado no PC, de 5 a 65 s por resposta." },
+        dica: "Rápido: ~1 s pela cadeia Groq → Gemini → OpenRouter. Hermes: o agente instalado no PC, de 5 a 65 s por resposta." },
       { chave: "viaRapida", rotulo: "Resposta rápida para conhecimento", tipo: "bool",
         dica: "Pergunta de conhecimento que não depende de hoje responde em menos de 1 s, sem o Hermes." },
       { chave: "hermesContextoPessoal", rotulo: "Mandar minha memória ao Hermes", tipo: "bool",

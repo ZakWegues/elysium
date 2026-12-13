@@ -393,10 +393,12 @@ function loadDefaults(): AppConfig {
 }
 
 // Store seguro no userData. A API key vive aqui.
-const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; mcpToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string; mistralKey: string }>({
+const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; mcpToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string }>({
   name: "elysium-config",
-  defaults: { apiKey: "", overrides: {}, serverToken: "", mcpToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "", mistralKey: "" },
+  defaults: { apiKey: "", overrides: {}, serverToken: "", mcpToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "" },
 });
+// 13/12: a Mistral saiu (o plano grátis da API acabou); some a chave que tenha ficado guardada.
+{ const s = store as unknown as { get(k: string): unknown; delete(k: string): void }; if (s.get("mistralKey")) s.delete("mistralKey"); }
 
 const fileDefaults = loadDefaults();
 
@@ -741,7 +743,7 @@ export function setApiKey(key: string): void {
 // Migração preguiçosa: o primeiro acesso a um segredo antigo em texto puro o regrava cifrado.
 // Sem cifra disponível (raro), fica como estava — perder a chave seria pior.
 // O `serverToken` NÃO entra: ele já viaja no QR para o celular, e os scripts locais o leem.
-type ChaveSecreta = "apiKey" | "githubToken" | "googleClientSecret" | "geminiApiKey" | "openrouterKey" | "mistralKey";
+type ChaveSecreta = "apiKey" | "githubToken" | "googleClientSecret" | "geminiApiKey" | "openrouterKey";
 const PREFIXO_CIFRA = "enc:v1:";
 
 function cifraDisponivel(): boolean {
@@ -806,20 +808,14 @@ export function setGeminiKey(chave: string): void {
 }
 
 /**
- * 10/12: as chaves de reserva grátis (o dono: "a cota estoura"). OpenRouter = os modelos `:free`;
- * Mistral = o plano grátis. Cifradas como as outras; vazias = o provedor fica fora da cadeia.
+ * 10/12: a chave de reserva grátis (o dono: "a cota estoura"): os modelos `:free` do OpenRouter.
+ * Cifrada como as outras; vazia = o OpenRouter fica fora da cadeia.
  */
 export function getOpenRouterKey(): string {
   return lerSegredo("openrouterKey") || (process.env.OPENROUTER_API_KEY ?? "").trim();
 }
 export function setOpenRouterKey(chave: string): void {
   gravarSegredo("openrouterKey", chave);
-}
-export function getMistralKey(): string {
-  return lerSegredo("mistralKey") || (process.env.MISTRAL_API_KEY ?? "").trim();
-}
-export function setMistralKey(chave: string): void {
-  gravarSegredo("mistralKey", chave);
 }
 
 /**

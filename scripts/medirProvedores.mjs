@@ -5,7 +5,7 @@
  * O token sai do `elysium-config.json` lendo SÓ o campo `serverToken`; ele nunca é impresso.
  *
  * USO
- *   node scripts/medirProvedores.mjs            → Groq, Gemini, Mistral
+ *   node scripts/medirProvedores.mjs            → Groq e Gemini
  *   node scripts/medirProvedores.mjs --openrouter → também todos os `:free` do OpenRouter
  *   node scripts/medirProvedores.mjs --status   → só o que respondeu hoje e o ranking guardado
  */

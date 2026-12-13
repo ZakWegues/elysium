@@ -1,4 +1,4 @@
-import { getApiKey, getConfig, getGeminiKey, getMistralKey, getOpenRouterKey, marcarModeloMorto } from "../main/config";
+import { getApiKey, getConfig, getGeminiKey, getOpenRouterKey, marcarModeloMorto } from "../main/config";
 import { apiKeyError, networkError } from "./errors";
 import { modelosGemini } from "./gemini";
 import { registrarUsoGemini } from "./cotaGemini";
@@ -33,16 +33,14 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 /** 10/12: as reservas grátis, no mesmo dialeto OpenAI (o dono: "a cota estoura"). */
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
 
 type Nuvem = Exclude<Provider, "ollama">;
-const URLS: Record<Nuvem, string> = { groq: GROQ_URL, gemini: GEMINI_URL, openrouter: OPENROUTER_URL, mistral: MISTRAL_URL };
+const URLS: Record<Nuvem, string> = { groq: GROQ_URL, gemini: GEMINI_URL, openrouter: OPENROUTER_URL };
 /** A chave de cada provedor de nuvem (vazia = fora da cadeia). */
 export function chaveDoProvedor(p: Provider): string {
   if (p === "groq") return getApiKey();
   if (p === "gemini") return getGeminiKey();
   if (p === "openrouter") return getOpenRouterKey();
-  if (p === "mistral") return getMistralKey();
   return "";
 }
 function cabecalhos(p: Nuvem, chave: string): Record<string, string> {
@@ -71,7 +69,7 @@ async function modeloLeveGemini(): Promise<string> {
   return ultimoModeloLeve;
 }
 
-export type Provider = "groq" | "ollama" | "gemini" | "openrouter" | "mistral";
+export type Provider = "groq" | "ollama" | "gemini" | "openrouter";
 /** Quem respondeu de fato: o Gemini atende os pedidos "ollama" quando há chave (24/10). */
 type ProvedorReal = Provider;
 
@@ -154,7 +152,7 @@ export interface ChatPedido {
   /** 05/11: vai direto ao Ollama, sem passar pelo Gemini (modo sem censura). */
   soLocal?: boolean;
   /**
-   * 10/12: tarefa de fundo (ideias, aprendizado, resumo…). Vai pela cadeia "fundo" (Mistral e
+   * 10/12: tarefa de fundo (ideias, aprendizado, resumo…). Vai pela cadeia "fundo" (o
    * OpenRouter primeiro), e `provider`/`model` só valem se não houver nenhuma reserva.
    */
   fundo?: boolean;
@@ -205,7 +203,7 @@ export function baseDoOllama(): string {
 }
 
 /**
- * Uma chamada a um provedor de nuvem no dialeto OpenAI (Groq, Gemini, OpenRouter, Mistral). Era só
+ * Uma chamada a um provedor de nuvem no dialeto OpenAI (Groq, Gemini, OpenRouter). Era só
  * Groq/Gemini (`chamarGroq`); 10/12 os quatro passam por aqui, com a cota anotada em
  * `cotaProvedores` para a cadeia pular o que acabou de recusar.
  */

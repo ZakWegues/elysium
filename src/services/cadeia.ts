@@ -10,10 +10,10 @@ import { modeloBloqueado } from "./cotaProvedores";
  * pelo tempo certo (`cotaProvedores`) — o pedido seguinte já começa no próximo, sem esperar:
  *
  *  - conversa e ferramentas: os mais rápidos primeiro (Groq gpt-oss, Gemini Flash-Lite), depois os
- *    grátis do OpenRouter na ordem da medição (`medirProvedores.ts`), a Mistral e, por último, o
+ *    grátis do OpenRouter na ordem da medição (`medirProvedores.ts`) e, por último, o
  *    modelo local (só com a reserva do Ollama ligada);
  *  - fundo (ideias do dia, aprendizado, resumo do histórico…): começa pelos que NÃO são os da
- *    conversa — Mistral e OpenRouter —, para o fundo não gastar a cota que o dono usa falando
+ *    conversa — o OpenRouter —, para o fundo não gastar a cota que o dono usa falando
  *    (medido 10/12: o resumo de fundo e o agente brigavam pelos 8 mil tokens/min do gpt-oss-120b).
  *
  * Provedor sem chave não entra. Puro o que dá (`montarCadeia`); o resto lê config e a rede.
@@ -32,7 +32,6 @@ export const OPENROUTER_PREFERIDOS = [
   "nvidia/nemotron-3.5-super-vl:free",
   "nvidia/nemotron-3-ultra-550b-a55b:free",
 ];
-export const MISTRAL_MODELOS = ["mistral-small-latest", "mistral-medium-latest"];
 export const GROQ_LEVE = "openai/gpt-oss-20b";
 /**
  * Para as ferramentas, outro modelo da Groq com cota POR MINUTO própria: o gpt-oss-120b aceita 8 mil
@@ -60,7 +59,7 @@ export function ordenarPelaMedicao(ids: string[], ranking: Record<string, { ms: 
  */
 export function montarCadeia(
   tarefa: Tarefa,
-  d: { groq: boolean; gemini: boolean; openrouter: boolean; mistral: boolean; ollama: boolean; groqModelo: string; ollamaModelo: string; openrouterLivres: string[]; ranking: Record<string, { ms: number; ferramentas?: boolean }> },
+  d: { groq: boolean; gemini: boolean; openrouter: boolean; ollama: boolean; groqModelo: string; ollamaModelo: string; openrouterLivres: string[]; ranking: Record<string, { ms: number; ferramentas?: boolean }> },
 ): Elo[] {
   const groq: Elo[] = d.groq ? [{ provider: "groq", model: d.groqModelo }, ...(d.groqModelo !== GROQ_LEVE ? [{ provider: "groq" as const, model: GROQ_LEVE }] : [])] : [];
   const gemini: Elo[] = d.gemini ? [{ provider: "gemini", model: "" }] : [];
@@ -69,12 +68,11 @@ export function montarCadeia(
   const livres = d.openrouterLivres.length ? d.openrouterLivres : OPENROUTER_PREFERIDOS;
   const base = [...OPENROUTER_PREFERIDOS.filter((m) => livres.includes(m)), ...livres.filter((m) => !OPENROUTER_PREFERIDOS.includes(m))];
   const openrouter: Elo[] = d.openrouter ? ordenarPelaMedicao(base, rankOr, tarefa === "ferramentas").slice(0, 5).map((model) => ({ provider: "openrouter", model })) : [];
-  const mistral: Elo[] = d.mistral ? MISTRAL_MODELOS.map((model) => ({ provider: "mistral", model })) : [];
   const ollama: Elo[] = d.ollama ? [{ provider: "ollama", model: d.ollamaModelo }] : [];
   const scout: Elo[] = d.groq ? [{ provider: "groq", model: GROQ_FERRAMENTAS }] : [];
   // Fundo: os que a conversa menos usa primeiro. Nunca o modelo que o agente usa primeiro (medido
   // 10/12: o resumo de fundo gastava os ~7 mil tokens/min do qwen3.8 e o agente caía no Gemini).
-  if (tarefa === "fundo") return [...mistral, ...openrouter, ...groq.slice(-1), ...gemini, ...ollama];
+  if (tarefa === "fundo") return [...openrouter, ...groq.slice(-1), ...gemini, ...ollama];
   // Conversa e ferramentas: o gpt-oss-120b (o melhor rápido) → Gemini → o 20b (mesma Groq, cota
   // própria). O Gemini só passa à frente se a medição o achar MUITO mais rápido (50 ms não troca o
   // modelo bom pelo fraco).
@@ -85,8 +83,8 @@ export function montarCadeia(
   // Ferramentas: o Scout primeiro (cota folgada e rápido), a menos que a medição diga que ele não
   // chama ferramentas direito; na conversa ele fica de reserva depois dos outros da Groq.
   const scoutOk = d.ranking[`groq/${GROQ_FERRAMENTAS}`]?.ferramentas !== false;
-  if (tarefa === "ferramentas") return [...(scoutOk ? scout : []), ...rapidos, ...openrouter, ...mistral, ...(scoutOk ? [] : scout), ...ollama];
-  return [...rapidos, ...scout, ...openrouter, ...mistral, ...ollama];
+  if (tarefa === "ferramentas") return [...(scoutOk ? scout : []), ...rapidos, ...openrouter, ...(scoutOk ? [] : scout), ...ollama];
+  return [...rapidos, ...scout, ...openrouter, ...ollama];
 }
 
 /** A cadeia de agora: chaves, a lista do OpenRouter guardada e o ranking da última medição. */
@@ -97,7 +95,6 @@ export function cadeiaDe(tarefa: Tarefa): Elo[] {
     groq: !!chaveDoProvedor("groq"),
     gemini: !!chaveDoProvedor("gemini"),
     openrouter: !!chaveDoProvedor("openrouter"),
-    mistral: !!chaveDoProvedor("mistral"),
     ollama: cfg.ollamaReserva === true,
     groqModelo: cfg.brainModel,
     ollamaModelo: cfg.ollamaChatModel,

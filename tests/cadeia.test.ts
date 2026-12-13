@@ -8,7 +8,7 @@ import { modeloBloqueado, pausaPorFalha, registrarFalha, registrarSucesso, resum
 import { ferramentasDoPedido, nomesDoPedido, SEMPRE } from "../src/services/ferramentasDoPedido";
 import { migrarCerebroRapido } from "../src/main/config";
 
-const base = { groq: true, gemini: true, openrouter: false, mistral: false, ollama: false, groqModelo: "openai/gpt-oss-120b", ollamaModelo: "qwen", openrouterLivres: [], ranking: {} };
+const base = { groq: true, gemini: true, openrouter: false, ollama: false, groqModelo: "openai/gpt-oss-120b", ollamaModelo: "qwen", openrouterLivres: [], ranking: {} };
 const nomes = (c: { provider: string; model: string }[]) => c.map((e) => `${e.provider}/${e.model}`);
 
 describe("cadeia de provedores (10/12)", () => {
@@ -25,8 +25,8 @@ describe("cadeia de provedores (10/12)", () => {
   });
 
   it("fundo: as reservas primeiro e nunca o modelo que o agente usa primeiro", () => {
-    const c = nomes(montarCadeia("fundo", { ...base, openrouter: true, mistral: true, ollama: true }));
-    expect(c[0]).toBe("mistral/mistral-small-latest");
+    const c = nomes(montarCadeia("fundo", { ...base, openrouter: true, ollama: true, openrouterLivres: ["a/b:free"] }));
+    expect(c[0]).toBe("openrouter/a/b:free");
     expect(c).not.toContain(`groq/${GROQ_FERRAMENTAS}`);
     expect(c).not.toContain("groq/openai/gpt-oss-120b");
     expect(c.at(-1)).toBe("ollama/qwen");

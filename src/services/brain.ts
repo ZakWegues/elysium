@@ -627,7 +627,7 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
   // Fase 16: "auto" escolhe por pedido — conhecimento e chat escrito na Groq, o resto local.
   const primeiro: Provider = provedorDaConversa(cfg.chatProvider, userText, canal, !!getApiKey(), !!modo?.nuvem);
 
-  // 10/12: na nuvem, a cadeia rápida (Groq → Gemini → OpenRouter → Mistral) pula o que estiver sem
+  // 10/12: na nuvem, a cadeia rápida (Groq → Gemini → OpenRouter) pula o que estiver sem
   // cota agora. Se um provedor cair DEPOIS de começar a escrever, o parcial é a resposta (o celular
   // já mostrou aqueles pedaços).
   // O "auto" mandava a conversa curta de voz ao modelo local (lento, GPU); com nuvem livre, vai à nuvem.

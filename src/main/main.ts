@@ -34,7 +34,7 @@ import { esquecerAparelhos, listarAparelhos } from "../services/aparelhos";
 import { avisarQuandoMudar, esquecerPareados, idDoQr, listarPareados, revogar, tokenDoAparelho, tokensVivos } from "../services/aparelhosTokens";
 import { estadoDaPonte, iniciarPonte, ligarPonte, permitidosMudaram } from "../services/ponte";
 import * as QRCode from "qrcode";
-import { getConfig, getApiKey, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, getMistralKey, setOpenRouterKey, setMistralKey } from "./config";
+import { getConfig, getApiKey, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, setOpenRouterKey } from "./config";
 import { agendarMedicao, conferirChave, medirProvedores } from "../services/medirProvedores";
 import { resumoDosProvedores } from "../services/cotaProvedores";
 import { limparCacheClima } from "../services/clima";
@@ -1445,24 +1445,24 @@ ipcMain.handle("config:set-gemini-key", (_e, chave: unknown) => {
   return { ok: true };
 });
 ipcMain.handle("config:gemini-status", () => ({ temChave: !!getGeminiKey(), modelo: getConfig().geminiModelo || null }));
-// 10/12: as chaves de reserva (OpenRouter, Mistral). Conferidas antes de guardar; nunca voltam à tela.
+// 10/12: a chave de reserva (OpenRouter). Conferida antes de guardar; nunca volta à tela.
 ipcMain.handle("celular:liberar-chaves", async () => (await import("../services/chavesCelular")).liberarChaves());
 // 10/12: voz ao vivo com o Gemini Live (services/liveGemini.ts; a sessão roda no dashboard).
 ipcMain.handle("aoVivo:config", async () => (await import("../services/liveGemini")).configDoAoVivo());
 ipcMain.handle("aoVivo:esquecer-modelo", async () => (await import("../services/liveGemini")).esquecerModeloLive());
 ipcMain.handle("config:set-reserva-key", async (_e, qual: unknown, chave: unknown) => {
-  if ((qual !== "openrouter" && qual !== "mistral") || typeof chave !== "string" || chave.length > 300) return { ok: false, erro: "pedido inválido" };
+  if (qual !== "openrouter" || typeof chave !== "string" || chave.length > 300) return { ok: false, erro: "pedido inválido" };
   const k = chave.trim();
-  const gravar = qual === "openrouter" ? setOpenRouterKey : setMistralKey;
+  const gravar = setOpenRouterKey;
   if (!k) { gravar(""); return { ok: true }; }
   const c = await conferirChave(qual, k);
   if (!c.ok) return { ok: false, erro: c.erro };
   gravar(k);
   // Mede os modelos novos em segundo plano: a cadeia passa a usar os mais rápidos.
-  void medirProvedores({ comOpenRouter: qual === "openrouter" }).catch(() => {});
+  void medirProvedores({ comOpenRouter: true }).catch(() => {});
   return { ok: true, teste: "Medindo a velocidade dos modelos dela em segundo plano." };
 });
-ipcMain.handle("cerebro:status", () => ({ chaves: { openrouter: !!getOpenRouterKey(), mistral: !!getMistralKey() }, ...resumoDosProvedores() }));
+ipcMain.handle("cerebro:status", () => ({ chaves: { openrouter: !!getOpenRouterKey() }, ...resumoDosProvedores() }));
 // 26/10: Ajustes → Voz — a amostra toca a voz escolhida agora (já gravada pelo change do campo) e
 // a cota do dia (uso por modelo, do app e do Hermes; limites aprendidos dos 429).
 ipcMain.handle("voz:amostra", () => { interruptAll(); void speak("Oi! Eu sou a Ely. Assim fica a minha voz — gostou?"); return true; });

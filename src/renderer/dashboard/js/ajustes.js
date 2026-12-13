@@ -45,7 +45,7 @@ const AJUSTES = [
       // Fase 21: o Hermes Agent instalado no PC pensa e age; o resto desta seção vira a reserva.
       { chave: "cerebro", rotulo: "Cérebro principal", tipo: "select", opcoes: [
         ["elysium", "Rápido — o agente do ELYSIUM (recomendado)"], ["hermes", "Hermes — o agente instalado neste PC (mais lento)"]],
-        dica: "Rápido: responde em ~1 s pela cadeia Groq → Gemini → OpenRouter → Mistral, pulando o que estiver sem cota. Hermes: tudo que não é atalho vai para ele (medido: 5 a 65 s por resposta, e ~40 s para acordar)." },
+        dica: "Rápido: responde em ~1 s pela cadeia Groq → Gemini → OpenRouter, pulando o que estiver sem cota. Hermes: tudo que não é atalho vai para ele (medido: 5 a 65 s por resposta, e ~40 s para acordar)." },
       { chave: "hermesContextoPessoal", rotulo: "Mandar minha memória ao Hermes", tipo: "bool",
         dica: "Desligado: o Hermes recebe só seu nome, o tratamento e suas instruções. Ligado, também os fatos guardados na memória — que vão para o modelo na nuvem que o Hermes usa." },
       // 12/11: a via rápida (cerebroHibrido.viaRapida).

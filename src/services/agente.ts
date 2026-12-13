@@ -181,7 +181,7 @@ export async function agir(
   // 10/12: só as ferramentas do assunto (~9 mil tokens → ~2 mil), e a fala anterior dele conta
   // ("e no celular?" depois de "manda o arquivo").
   // 10/12 (o dono: "priorizo muito a velocidade"): com chave de nuvem, a 1ª rodada vai pela cadeia
-  // rápida (Groq → Gemini → OpenRouter → Mistral), pulando o que estiver sem cota agora. As rodadas
+  // rápida (Groq → Gemini → OpenRouter), pulando o que estiver sem cota agora. As rodadas
   // seguintes ficam no mesmo modelo — o histórico das ferramentas é do formato dele.
   const pelaCadeia = elosLivres("ferramentas").some((e) => e.provider !== "ollama");
   const anterior = falasRecentes(4).filter((f) => f.role === "user" && f.content !== texto).at(-1)?.content ?? "";

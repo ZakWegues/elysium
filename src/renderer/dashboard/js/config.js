@@ -117,11 +117,11 @@ document.getElementById("gemini-save").addEventListener("click", async () => {
 });
 void mostrarGemini();
 
-// ── 10/12: chaves de reserva (OpenRouter, Mistral) e o uso do dia por provedor. ──
+// ── 10/12: a chave de reserva (OpenRouter) e o uso do dia por provedor. ──
 async function mostrarReservas() {
   try {
     const st = await window.nx.cerebroStatus();
-    for (const qual of ["openrouter", "mistral"]) {
+    for (const qual of ["openrouter"]) {
       const input = document.getElementById(`${qual}-input`);
       if (st?.chaves?.[qual]) { input.value = ""; input.placeholder = "Chave salva (cole outra para trocar; vazio + Salvar remove)"; }
     }
@@ -131,11 +131,11 @@ async function mostrarReservas() {
     el.textContent = (usos.length ? `Respostas: ${usos.join(" · ")}` : "Nenhuma resposta ainda hoje") + (fora.length ? ` — fora agora: ${fora.join("; ")}` : "");
   } catch { /* ignore */ }
 }
-for (const qual of ["openrouter", "mistral"]) {
+for (const qual of ["openrouter"]) {
   document.getElementById(`${qual}-save`).addEventListener("click", async () => {
     const input = document.getElementById(`${qual}-input`);
     const k = input.value.trim();
-    const nome = qual === "openrouter" ? "OpenRouter" : "Mistral";
+    const nome = "OpenRouter";
     if (!k && !(await confirmarNaTela(`Remover a chave da ${nome}?`, "Ela sai da cadeia de reserva.", "Remover"))) return;
     try {
       const r = await window.nx.setReservaKey(qual, k);
