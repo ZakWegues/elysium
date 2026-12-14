@@ -62,7 +62,7 @@ import { aCada, esperarOcioso, pararIntervalos } from "./proativo";
 import { notify } from "./notify";
 import { createTray, refreshTray, updateLastCommand, buildIcon as iconePadrao, aoInterromperFala, marcarFalaNaBandeja } from "./tray";
 import { transcribe } from "../services/stt";
-import { clearHistory, desfazerUltimoTurno, registrarEstadoDaTela, registrarFalaDaEly, ultimaConversaEm, registrarTelaMostrada, telaMostrada } from "../services/brain";
+import { conversaRecente, clearHistory, desfazerUltimoTurno, registrarEstadoDaTela, registrarFalaDaEly, ultimaConversaEm, registrarTelaMostrada, telaMostrada } from "../services/brain";
 import { modelosDaGroq } from "../services/catalogoGroq";
 import { desligarPalavraDeAtivacao, escutarDuranteFala, ligarPalavraDeAtivacao, Ouvido, podeInterromper } from "../services/palavraAtivacao";
 
@@ -1337,7 +1337,7 @@ async function telaNoChat(pergunta: string, resposta: string, comResposta = fals
   if (comResposta) enviarAoDash("chat:reply", "Montando a tela…");
   enviarAoDash("chat:tela", { id, estado: "gerando" });
   try {
-    const tela = await gerarTela(pergunta, resposta, gerador, undefined, controle.signal);
+    const tela = await gerarTela(pergunta, resposta, gerador, undefined, controle.signal, conversaRecente(12));
     if (tela) {
       console.log(`[UI] tela em ${tela.ms} ms (${tela.tentativas}ª, ${tela.modelo ?? tela.provedor})`);
       enviarAoDash("chat:tela", { id, programa: tela.programa, ...(comResposta ? { texto: origem === "oferta" ? "Pronto, aqui está como tela." : "Pronto, aqui está a tela." } : {}) });
@@ -1380,7 +1380,7 @@ ipcMain.handle("ui:ver-como-tela", async (_e, pergunta: unknown, resposta: unkno
   const chave = typeof id === "string" && id.length <= 40 ? id : null;
   if (chave) telasEmCurso.set(chave, controle);
   try {
-    const tela = await gerarTela(typeof pergunta === "string" ? pergunta.slice(0, 2000) : "", resposta.slice(0, 6000), gerador, undefined, controle.signal);
+    const tela = await gerarTela(typeof pergunta === "string" ? pergunta.slice(0, 2000) : "", resposta.slice(0, 6000), gerador, undefined, controle.signal, conversaRecente(12));
     if (tela) return { programa: tela.programa };
     return controle.signal.aborted ? { cancelada: true } : { erro: "Não consegui montar a tela agora." };
   } finally {

@@ -20,6 +20,7 @@ import { buildMemoryBlock } from "./memoryStore";
 import { aprenderDaConversa } from "./aprendizado";
 import { buildRouterPromptBase } from "./routerPrompt";
 import { blocoDoResumo, guardarTurnosPodados, limparResumo } from "./resumoHistorico";
+import { blocoDoAppAgora } from "./conhecerOApp";
 
 
 export type BrainAction =
@@ -596,7 +597,7 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
   if (modo) tocarModo();
   const ultimo = recent[recent.length - 1];
   const messages: ChatMessage[] = [
-    { role: "system", content: CHAT_SYSTEM_PROMPT(canal) + blocoDoModo(modo, canal) + blocoDoMomento(userText) + blocoDeInstrucoes(cfg.instrucoesPessoais) + buildMemoryBlock(userText) + blocoDasConversasAnteriores(userText) + (blocoDoResumo() ? `\n\n[O QUE VEIO ANTES NESTA CONVERSA]\n${blocoDoResumo()}` : "") + blocoDaTela() + blocoSemCensura(semCensura) },
+    { role: "system", content: CHAT_SYSTEM_PROMPT(canal) + blocoDoModo(modo, canal) + blocoDoMomento(userText) + blocoDeInstrucoes(cfg.instrucoesPessoais) + buildMemoryBlock(userText) + blocoDoAppAgora(userText) + blocoDasConversasAnteriores(userText) + (blocoDoResumo() ? `\n\n[O QUE VEIO ANTES NESTA CONVERSA]\n${blocoDoResumo()}` : "") + blocoDaTela() + blocoSemCensura(semCensura) },
     ...recent.map(m => ({ role: m.role, content: m.content })),
     // Rede de segurança: se alguém chamar a composição sem passar pelo roteador, o
     // pedido não estaria no histórico e o modelo responderia ao turno anterior.

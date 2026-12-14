@@ -85,14 +85,24 @@ export function promptDasTelas(): string {
 }
 
 /** O pedido do turno: a pergunta e a resposta em texto que a tela tem de mostrar. Puro. */
-export function pedidoDaTela(pergunta: string, respostaTexto: string): string {
+export function pedidoDaTela(pergunta: string, respostaTexto: string, contexto = ""): string {
   const comTexto = respostaTexto.trim().length > 0;
+  // 13/12 noite (o dono: "a gente estava falando de processador e placa-mãe e foi para negócio
+  // imobiliário"): "monta uma tela com a explicação completa" não diz o assunto — ele está na
+  // conversa. Ela vai junto, e o assunto sai dela; inventar outro é o erro que ele viu.
+  const comConversa = contexto.trim().length > 0;
   return [
     comTexto
       ? "Monte uma tela interativa (OpenUI Lang) para este pedido do usuário, com o conteúdo da resposta em texto abaixo."
       : "Monte uma tela interativa (OpenUI Lang) que responda a este pedido do usuário.",
     "Responda SÓ com o programa, começando por `root = `. Não use ferramentas.",
     "Cubra TUDO o que foi pedido e tudo o que está na resposta em texto (todos os itens, dias, passos, números e dicas), no formato que combina com o conteúdo.",
+    "",
+    ...(comConversa ? [
+      "",
+      "Conversa até aqui (o ASSUNTO da tela é o desta conversa, a não ser que o pedido diga outro; quando o pedido diz só \"a explicação\", \"isso\", \"completo\", é sobre o último assunto dela; NUNCA invente outro assunto):",
+      contexto.slice(-5000),
+    ] : []),
     "",
     `Pedido do usuário: ${pergunta.slice(0, 2000)}`,
     ...(comTexto ? ["", "Resposta em texto da Ely (o conteúdo que a tela deve mostrar, de forma visual e interativa):", respostaTexto.slice(0, 6000)] : []),
@@ -237,7 +247,7 @@ export function estadoEmTexto(programa: string, vars: Record<string, unknown>, m
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 
-async function gerarTelaCrua(pergunta: string, respostaTexto: string, gerador: Gerador, registro?: (r: { tentativa: number; ok: boolean; erros: string[]; ms: number; provedor?: string; modelo?: string | null }) => void, sinal?: AbortSignal): Promise<Tela | null> {
+async function gerarTelaCrua(pergunta: string, respostaTexto: string, gerador: Gerador, registro?: (r: { tentativa: number; ok: boolean; erros: string[]; ms: number; provedor?: string; modelo?: string | null }) => void, sinal?: AbortSignal, contexto = ""): Promise<Tela | null> {
   const v = carregarValidador();
   const sistema = promptDasTelas();
   const t0 = Date.now();
@@ -265,14 +275,14 @@ async function gerarTelaCrua(pergunta: string, respostaTexto: string, gerador: G
   const conversa = await ouCancela(abrindo);
   if (!conversa) { registro?.({ tentativa: 1, ok: false, erros: [sinal?.aborted ? "cancelada" : "sem gerador"], ms: Date.now() - t0 }); return null; }
   try {
-    let usuario = pedidoDaTela(pergunta, respostaTexto);
+    let usuario = pedidoDaTela(pergunta, respostaTexto, contexto);
     // 1ª e 2ª (correção) no mesmo modelo; errou as duas: uma 3ª, do zero, no próximo modelo da lista
     // (23/10: o nemotron às vezes erra a ordem dos argumentos duas vezes seguidas).
     for (let tentativa = 1; tentativa <= 3; tentativa++) {
       if (sinal?.aborted) return null;
       if (tentativa === 3) {
         if (!conversa.trocar?.()) return null;
-        usuario = pedidoDaTela(pergunta, respostaTexto);
+        usuario = pedidoDaTela(pergunta, respostaTexto, contexto);
       }
       const t1 = Date.now();
       const r = await ouCancela(conversa.enviar(usuario).catch(falhou));

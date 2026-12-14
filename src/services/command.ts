@@ -21,7 +21,7 @@ import { trackUsage } from "./history";
 import { getApiKey, getConfig } from "../main/config";
 import { respostaSemSaber, viaRapida } from "./cerebroHibrido";
 import type { Canal } from "./estiloResposta";
-import { aberturaDoPedido, caminhoDoPedido, comContexto, Fonte, fontesDoPedido, marcarCaminho, marcarReserva, modeloDoPedido, motivoDaReserva, musicasDaResposta, MusicasDaResposta, registrarFontes, registrarModelo, registrarMusicas, usouReserva } from "./contextoComando";
+import { abrirNoCelularAtual, aberturaDoPedido, caminhoDoPedido, comContexto, Fonte, fontesDoPedido, marcarCaminho, marcarReserva, modeloDoPedido, motivoDaReserva, musicasDaResposta, MusicasDaResposta, registrarFontes, registrarModelo, registrarMusicas, usouReserva } from "./contextoComando";
 import { estadoHermes } from "./hermes/cerebro";
 import { agirViaHermes, registrarForaDoHermes, responderEsclarecimentoHermes } from "./hermes/cerebro";
 import { criarFiltroDeFontes, separarFontes } from "./hermes/pesquisa";
@@ -32,6 +32,7 @@ import { decidirVocativo, dosarTratamento } from "./vocativo";
 import { desfazerUltima, ehPedidoDeDesfazer, ultimoDesfazer } from "./desfazer";
 import { fatosUsados } from "./memoryStore";
 import { pedidoDeModoCensura, responderSemCensura, semCensuraLigado, trocarModoCensura } from "./semCensura";
+import { paginaPedida } from "./manualDoApp";
 
 export type ResultadoComando = {
   actions: BrainAction[];
@@ -127,6 +128,17 @@ async function executarNoContexto(
     registrarTurnoUsuario(text);
     recordAssistantReply(confirmado);
     return { actions: [], reply: confirmado, atalho: true };
+  }
+
+  // 13/12 noite: "me leva para a página de monitorar o PC" falado no celular → o celular abre a
+  // página dele (`elysium://ir/…`), sem modelo. Do PC não vale: lá não tem essas páginas.
+  const pagina = paginaPedida(text);
+  if (pagina && abrirNoCelularAtual({ rotulo: pagina.rotulo, url: `elysium://ir/${pagina.tela}` })) {
+    const reply = `Abrindo ${pagina.rotulo}.`;
+    registrarTurnoUsuario(text);
+    recordAssistantReply(reply);
+    ganchos.onToken?.(reply);
+    return { actions: [], reply, atalho: true };
   }
 
   // 05/11: "modo sem censura" / "modo com censura" liga e desliga sem modelo nenhum.

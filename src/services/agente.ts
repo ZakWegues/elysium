@@ -12,6 +12,7 @@ import { contextoRecente, falasRecentes, provedorDoRoteador, BrainAction } from 
 import { elosLivres, naCadeia } from "./cadeia";
 import { marcarReserva } from "./contextoComando";
 import { ferramentasDoPedido } from "./ferramentasDoPedido";
+import { blocoDoAppAgora } from "./conhecerOApp";
 
 /**
  * O cérebro com ferramentas (bloco 78) — o laço "olha, age, responde".
@@ -89,7 +90,7 @@ Como agir
 - Não mencione "ferramenta", "função" ou "busca": fale em primeira pessoa, como se você mesmo tivesse olhado e feito.
 - Fale COM o usuário, na segunda pessoa ("seu PC", "você"), nunca sobre ele em terceira pessoa ("o PC do usuário").
 - Em programas_abertos cada item é "processo (título da janela)": "CalculatorApp (Calculadora)" ou "ApplicationFrameHost (Calculadora)" quer dizer que a calculadora está aberta.
-- Datas para lembretes: calcule a data absoluta a partir de agora.${linhaDoAgente(modoAtivo())}${blocoDeInstrucoes(getConfig().instrucoesPessoais)}${buildMemoryBlock(pedido)}${blocoDasConversasAnteriores(pedido)}`;
+- Datas para lembretes: calcule a data absoluta a partir de agora.${linhaDoAgente(modoAtivo())}${blocoDeInstrucoes(getConfig().instrucoesPessoais)}${buildMemoryBlock(pedido)}${blocoDoAppAgora(pedido)}${blocoDasConversasAnteriores(pedido)}`;
 }
 
 /**

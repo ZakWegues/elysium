@@ -1,3 +1,4 @@
+import { conversaRecente } from "./brain";
 import { ehSim } from "./confirmacao";
 import { pedeResposta } from "./live";
 import { decidirTela, gerarTela, OFERTA, pediuTela, type Gerador, type ModoInterativo } from "./telaInteligente";
@@ -18,6 +19,10 @@ let oferta: { pergunta: string; resposta: string; em: number } | null = null;
 let ultima: { pergunta: string; resposta: string } | null = null;
 
 const VALIDADE_OFERTA_MS = 15 * 60_000;
+/** 13/12 noite: o último pedido de tela, para refazer quando ele diz "não foi isso". */
+let ultimoPedidoDeTela: { pergunta: string; resposta: string; em: number } | null = null;
+/** "Nada a ver", "não foi isso que eu pedi", "errou o assunto"… logo depois de uma tela. */
+export const REJEITOU_TELA = /\b(nada a ver|n[aã]o (foi|era|é) (isso|esse|essa)|n[aã]o (foi|era) (o )?que eu pedi|errou|errad[oa]|outro assunto|assunto errado|tela errada)\b/i;
 const FALA_DE_CONTEXTO = /\b(disso|isso|dessa|desse|essa|esse|acima|anterior)\b/i;
 
 export type Atalho = { pergunta: string; resposta: string; daOferta: boolean };
@@ -32,8 +37,20 @@ export function atalhoDeTela(texto: string, refazer: boolean, modo: ModoInterati
   oferta = null;
   if (refazer) return null;
   if (o && ehSim(texto)) return { pergunta: o.pergunta, resposta: o.resposta, daOferta: true };
+  // 13/12 noite (o dono: "quando eu pedi para fazer o certo, ela me pediu o contexto"): rejeitou a
+  // tela que acabou de sair → refaz, agora presa ao assunto da conversa (que vai junto no gerador).
+  const anterior = ultimoPedidoDeTela && agora - ultimoPedidoDeTela.em < VALIDADE_OFERTA_MS ? ultimoPedidoDeTela : null;
+  if (anterior && modo !== "nunca" && temGerador && texto.length < 160 && REJEITOU_TELA.test(texto)) {
+    ultimoPedidoDeTela = null;
+    return {
+      pergunta: `${anterior.pergunta}\n(A tela anterior saiu sobre o assunto ERRADO e o usuário reclamou: "${texto.slice(0, 160)}". Refaça sobre o assunto da conversa.)`,
+      resposta: anterior.resposta, daOferta: false,
+    };
+  }
   if (modo !== "nunca" && temGerador && pediuTela(texto)) {
-    return { pergunta: texto, resposta: FALA_DE_CONTEXTO.test(texto) && ultima ? ultima.resposta : "", daOferta: false };
+    const resposta = FALA_DE_CONTEXTO.test(texto) && ultima ? ultima.resposta : "";
+    ultimoPedidoDeTela = { pergunta: texto, resposta, em: agora };
+    return { pergunta: texto, resposta, daOferta: false };
   }
   return null;
 }
@@ -77,7 +94,8 @@ export async function gerarParaCelular(
   if (id) emCurso.set(id, controle);
   try {
     enviar({ estado: "gerando" });
-    const tela = await gerarTela(pergunta, resposta, gerador, undefined, controle.signal).catch(() => null);
+    // 13/12 noite: a conversa vai junto — "monta uma tela com a explicação completa" é sobre ELA.
+    const tela = await gerarTela(pergunta, resposta, gerador, undefined, controle.signal, conversaRecente(12)).catch(() => null);
     if (tela) {
       console.log(`[UI] tela do celular em ${tela.ms} ms (${tela.tentativas}ª, ${tela.modelo ?? tela.provedor})`);
       enviar({ programa: tela.programa, ...(textos.pronto ? { texto: textos.pronto } : {}) });
@@ -95,4 +113,5 @@ export async function gerarParaCelular(
 export function zerarTelasDoCelular(): void {
   oferta = null;
   ultima = null;
+  ultimoPedidoDeTela = null;
 }

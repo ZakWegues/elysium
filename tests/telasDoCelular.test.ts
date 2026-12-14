@@ -98,3 +98,25 @@ describe("telas no celular: frames ui (22/10)", () => {
     expect(JSON.parse(c.at(-1)!).programa).toBe(BOM);
   });
 });
+
+describe("13/12 noite: tela presa ao assunto da conversa", () => {
+  it("a conversa vai no pedido da tela e manda não inventar assunto", async () => {
+    const { pedidoDaTela } = await import("../src/services/telaInteligente");
+    const p = pedidoDaTela("Monta uma tela com a explicação completa", "", "Usuário: troco a placa-mãe A520M?\nEly: vale uma B550 com 4 slots");
+    expect(p).toContain("A520M");
+    expect(p).toMatch(/NUNCA invente outro assunto/);
+    expect(pedidoDaTela("x", "")).not.toContain("Conversa até aqui");
+  });
+  it("\"nada a ver\" logo depois de uma tela refaz a mesma, avisando do erro", async () => {
+    const m = await import("../src/services/telasDoCelular");
+    m.zerarTelasDoCelular();
+    const t0 = 1_000_000;
+    expect(m.atalhoDeTela("Monta uma tela com a explicação completa", false, "oferecer", true, t0)).toMatchObject({ pergunta: "Monta uma tela com a explicação completa" });
+    const refaz = m.atalhoDeTela("Nada a ver, não foi isso que eu pedi não.", false, "oferecer", true, t0 + 60_000);
+    expect(refaz?.pergunta).toMatch(/explicação completa[\s\S]*assunto ERRADO/);
+    // Uma vez só; e depois de 15 min não vale.
+    expect(m.atalhoDeTela("nada a ver", false, "oferecer", true, t0 + 70_000)).toBeNull();
+    m.atalhoDeTela("monta uma tela disso", false, "oferecer", true, t0);
+    expect(m.atalhoDeTela("nada a ver", false, "oferecer", true, t0 + 16 * 60_000)).toBeNull();
+  });
+});

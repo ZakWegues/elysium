@@ -17,6 +17,7 @@ import { FimDoTurno, PRAZO_SINAL_FRIO_MS, PRAZO_SINAL_QUENTE_MS, rodarTurno } fr
 import { aprovacaoPerigosa, descricaoDaAprovacao, falaDoEsclarecimento, respostaDeRecusa, respostasDoEsclarecimento, tipoDaPergunta } from "./aprovacoes";
 import { limparParaVoz, promptDePesquisa, separarFontes } from "./pesquisa";
 import type { Fonte } from "../contextoComando";
+import { blocoDoAppAgora } from "../conhecerOApp";
 
 /**
  * O Hermes como cérebro da Ely (fase 21, bloco 213): o servidor, a sessão e a ponte com o
@@ -352,6 +353,7 @@ export async function agirViaHermes(texto: string, op: { canal?: Canal; onToken?
     modo: modoAtivo(),
     memoria: cfg.hermesContextoPessoal ? buildMemoryBlock(texto) : undefined,
     tela: telaMostrada() ?? undefined,
+    app: blocoDoAppAgora(texto) || undefined,
   }, primeiro);
   sessao.turnos++;
   sessao.ultimoUso = Date.now();

@@ -28,7 +28,7 @@
 import * as http from "node:http";
 import * as https from "node:https";
 import { assinarImpressao, certificadoDoServidor } from "./tlsCert";
-import { desfazerTurno, desfazerUltimoTurno, registrarEstadoDaTela, telaMostrada } from "./brain";
+import { desfazerTurno, desfazerUltimoTurno, registrarEstadoDaTela, telaMostrada, registrarTurnoUsuario, recordAssistantReply } from "./brain";
 import type { ResultadoComando } from "./command";
 import type { Fonte } from "./contextoComando";
 import { deveSugerir, sugerirContinuacoes } from "./continuacoes";
@@ -68,6 +68,7 @@ import { abrirPedido, enviarUi, idValido, parar, pedaco, retomar, soltarDestino,
 import { atalhoDeTela, cancelarTelaDoCelular, depoisDaResposta, gerarParaCelular } from "./telasDoCelular";
 import { estadoEmTexto, pediuTela, textoDaTela } from "./telaInteligente";
 import { geradorDeTelas, provedorDeTelas } from "./geradorDeTelas";
+import { registrarEstadoDoCelular } from "./conhecerOApp";
 
 const WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
@@ -1011,6 +1012,9 @@ function handleUpgrade(
     const atalho = comTelas ? atalhoDeTela(texto, refazer, modoTelas, provedorDeTelas() !== null) : null;
     if (atalho) {
       // "Sim" à oferta ou pedido explícito: direto para o gerador, sem passar pelo agente.
+      // 13/12 noite: o pedido entra no histórico da Ely — a próxima fala ("não foi isso") sabe do que se trata.
+      registrarTurnoUsuario(texto);
+      recordAssistantReply("(montei uma tela para esse pedido)");
       terminar(p, { type: "reply", reply: "Montando a tela…" });
       void gerarParaCelular(atalho.pergunta, atalho.resposta, geradorDeTelas(), paraUi(p), atalho.daOferta
         ? { pronto: "Pronto, aqui está como tela.", falhou: "Não consegui montar a tela agora. A resposta em texto continua aí em cima." }
@@ -1034,7 +1038,7 @@ function handleUpgrade(
 
   function handleTextFrame(text: string): void {
     try {
-      const msg = JSON.parse(text) as { type?: string; text?: string; canal?: string; refazer?: boolean; ev?: unknown; id?: unknown; telas?: unknown; abre?: unknown; pergunta?: unknown; resposta?: unknown; programa?: unknown; vars?: unknown; ligado?: unknown };
+      const msg = JSON.parse(text) as { type?: string; text?: string; canal?: string; refazer?: boolean; ev?: unknown; id?: unknown; telas?: unknown; abre?: unknown; estadoApp?: unknown; pergunta?: unknown; resposta?: unknown; programa?: unknown; vars?: unknown; ligado?: unknown };
       // 21/10: batimento do celular — sem resposta em 2 tentativas ele reabre o socket.
       if (msg.type === "semTelemetria") { client.semTelemetria = true; return; }
       // 25/11: o Modo Mesa abriu (ou fechou) no celular: o que toca e o volume vêm ao vivo, só quando mudam.
@@ -1082,6 +1086,7 @@ function handleUpgrade(
         // Pedido com id: a resposta fica guardada para retomar se o socket cair.
         // 22/10 (Fase 4): o app que desenha telas avisa (`telas: true`); só ele recebe oferta e tela.
         const comTelas = msg.telas === true && msg.canal === "texto";
+        registrarEstadoDoCelular(msg.estadoApp);
         if (msg.refazer === true) desfazerUltimoTurno();
         const p = abrirPedido(msg.id, msg.text, enviarAqui);
         if (!p) { retomar(msg.id, enviarAqui); return; } // o mesmo pedido chegou de novo: só reconecta
