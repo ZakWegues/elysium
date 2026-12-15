@@ -66,6 +66,7 @@ import { gerarTela } from "./telaInteligente";
 import { geradorDeTelas } from "./geradorDeTelas";
 import { modelosDaGroq } from "./catalogoGroq";
 import { adicionarNaLista, alternarItem, apagarLista, limparFeitos, listarListas, removerItem, separarItens } from "./listas";
+import { mudouDepois } from "./maisRecente";
 import { apagarHabito, apagarMeta, avancarMeta, listarHabitos, listarMetas, marcarHabito, pausarHabito, resumirHabito, salvarHabito, salvarMeta } from "./habitos";
 import { fatosDoDia, montarPainelHoje } from "./hoje";
 import { apagarCorrida, apagarTreino, importarTreinos, lerPerfil, marcarTreino, montarPainelCorpo, registrarCorrida, registrarPeso, salvarPerfil, salvarTreino, type PerfilCorpo } from "./corpo";
@@ -1258,6 +1259,8 @@ const METHODS: Record<string, MethodDef> = {
   },
   "listas.toggle": {
     handler: async (params) => {
+      const atual = listarListas().find((x) => x.id === params["listaId"]);
+      if (atual && mudouDepois(atual.itens.find((i) => i.id === params["itemId"])?.mudouEm, params["em"])) return { lista: atual, ignorado: true };
       const l = alternarItem(requireString(params, "listaId"), requireString(params, "itemId"), params["feito"] === true);
       if (!l) throw new RpcError(404, "lista ou item não existe");
       return { lista: l };
@@ -1265,6 +1268,8 @@ const METHODS: Record<string, MethodDef> = {
   },
   "listas.remove": {
     handler: async (params) => {
+      const atual = listarListas().find((x) => x.id === params["listaId"]);
+      if (atual && mudouDepois(atual.itens.find((i) => i.id === params["itemId"])?.mudouEm, params["em"])) return { lista: atual, ignorado: true };
       const l = removerItem(requireString(params, "listaId"), requireString(params, "itemId"));
       if (!l) throw new RpcError(404, "lista não existe");
       return { lista: l };
@@ -1291,14 +1296,19 @@ const METHODS: Record<string, MethodDef> = {
     },
   },
   "planos.listar": {
-    handler: async () => {
-      const { listarPlanos } = await import("./planos");
+    handler: async (params) => {
+      const { listarPlanos, marcarCelularLembra } = await import("./planos");
+      // 16/12: o celular que agenda os lembretes dos planos nele mesmo avisa aqui (o PC para de mandar o push deles).
+      if (params["lembraNoCelular"] === true) marcarCelularLembra();
       return { planos: listarPlanos() };
     },
   },
   "planos.marcar": {
     handler: async (params) => {
-      const { marcarItem } = await import("./planos");
+      const { marcarItem, obterPlano } = await import("./planos");
+      // 16/12: mudança feita no celular sem internet que chega depois — vale a mais recente.
+      const antes = obterPlano(requireString(params, "plano"));
+      if (antes && mudouDepois(antes.itens.find((i) => i.id === params["item"])?.mudouEm, params["em"])) return { plano: antes, ignorado: true };
       const p = marcarItem(requireString(params, "plano"), requireString(params, "item"), params["feito"] !== false);
       if (!p) throw new RpcError(404, "plano ou item não encontrado");
       return { plano: p };
@@ -1314,9 +1324,23 @@ const METHODS: Record<string, MethodDef> = {
   },
   "planos.removerItem": {
     handler: async (params) => {
-      const { removerItem } = await import("./planos");
+      const { removerItem, obterPlano } = await import("./planos");
+      const antes = obterPlano(requireString(params, "plano"));
+      if (antes && mudouDepois(antes.itens.find((i) => i.id === params["item"])?.mudouEm, params["em"])) return { plano: antes, ignorado: true };
       const p = removerItem(requireString(params, "plano"), requireString(params, "item"));
       if (!p) throw new RpcError(404, "plano ou item não encontrado");
+      return { plano: p };
+    },
+  },
+  // 16/12: pôr um item à mão no plano (o "+ Adicionar" do celular, com ou sem internet).
+  "planos.adicionarItem": {
+    handler: async (params) => {
+      const { adicionarItens, precoDe } = await import("./planos");
+      const titulo = requireString(params, "titulo").trim().slice(0, 120);
+      if (!titulo) throw new RpcError(400, "o item precisa de um nome");
+      const preco = precoDe(params["preco"] ?? undefined);
+      const p = adicionarItens(requireString(params, "plano"), [{ titulo, ...(optionalString(params, "secao") ? { secao: optionalString(params, "secao")!.slice(0, 30) } : {}), ...(preco !== null ? { preco } : {}) }]);
+      if (!p) throw new RpcError(404, "plano não encontrado");
       return { plano: p };
     },
   },
@@ -1345,7 +1369,9 @@ const METHODS: Record<string, MethodDef> = {
   // 14/12: preço, seção ou nome de um item (o celular edita no próprio plano).
   "planos.editarItem": {
     handler: async (params) => {
-      const { editarItem, precoDe } = await import("./planos");
+      const { editarItem, obterPlano, precoDe } = await import("./planos");
+      const antes = obterPlano(requireString(params, "plano"));
+      if (antes && mudouDepois(antes.itens.find((i) => i.id === params["item"])?.mudouEm, params["em"])) return { plano: antes, ignorado: true };
       const preco = params["preco"] === null ? null : precoDe(params["preco"] ?? undefined);
       const p = editarItem(requireString(params, "plano"), requireString(params, "item"), {
         titulo: optionalString(params, "titulo"),
@@ -1358,7 +1384,10 @@ const METHODS: Record<string, MethodDef> = {
   },
   "planos.apagar": {
     handler: async (params) => {
-      const { apagarPlano } = await import("./planos");
+      const { apagarPlano, obterPlano } = await import("./planos");
+      // Apagado na rua, mas mexido no PC depois: fica (vale o mais recente).
+      const antes = obterPlano(requireString(params, "id"));
+      if (antes && mudouDepois(antes.atualizadoEm, params["em"])) return { ok: true, ignorado: true };
       if (!apagarPlano(requireString(params, "id"))) throw new RpcError(404, "plano não encontrado");
       return { ok: true };
     },
@@ -1458,6 +1487,7 @@ const METHODS: Record<string, MethodDef> = {
       const id = requireString(params, "id");
       const para = requireEnum(params, "para", ["1h", "hoje16", "amanha", "semana"] as const) as Adiamento;
       if (!obterTarefa(id)) throw new RpcError(404, "tarefa não encontrada");
+      if (mudouDepois(obterTarefa(id)?.mudouEm, params["em"])) return { tarefa: obterTarefa(id), tarefas: listarTarefas(), mensagem: "", ignorado: true };
       const r = adiarTarefaPor(id, para);
       if (!r.ok) throw new RpcError(400, r.mensagem);
       return { tarefa: r.tarefa, tarefas: listarTarefas(), mensagem: r.mensagem };
@@ -1479,6 +1509,7 @@ const METHODS: Record<string, MethodDef> = {
     handler: async (params) => {
       // Fase 20: a mesma regra da voz e do agente (`operacoes.ts`) — avisos cancelados e a
       // próxima repetição criada uma vez só.
+      if (mudouDepois(obterTarefa(requireString(params, "id"))?.mudouEm, params["em"])) return { tarefa: obterTarefa(requireString(params, "id")), tarefas: listarTarefas(), ignorado: true };
       const r = concluirTarefaCompleta(requireString(params, "id"), optionalString(params, "ressalva"));
       if (!r) throw new RpcError(404, "tarefa não encontrada");
       return { tarefa: r.tarefa, tarefas: listarTarefas(), ...(r.proxima ? { proxima: r.proxima } : {}) };
@@ -1487,6 +1518,7 @@ const METHODS: Record<string, MethodDef> = {
   "tarefas.reabrir": {
     handler: async (params) => {
       const antes = obterTarefa(requireString(params, "id"));
+      if (mudouDepois(antes?.mudouEm, params["em"])) return { tarefa: antes, tarefas: listarTarefas(), ignorado: true };
       const t = reabrirTarefa(requireString(params, "id"));
       if (!t) throw new RpcError(404, "tarefa não encontrada");
       // Desfazer a conclusão de uma tarefa que repete apaga a "próxima" que ela tinha criado.

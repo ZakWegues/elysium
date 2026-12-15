@@ -2062,10 +2062,11 @@ app.on("ready", async () => {
   });
   // 01/12: planos com lembrete — na hora, o PRÓXIMO item (o filme de hoje, o que falta comprar).
   aCada(30_000, "planos", () => {
-    void import("../services/planos").then(({ lembrarPlanosAgora }) => {
+    void import("../services/planos").then(({ lembrarPlanosAgora, celularLembraPlanos }) => {
       for (const l of lembrarPlanosAgora()) {
         notify(l.titulo, l.corpo);
-        mandarAoCelular("aviso", l.titulo, l.corpo, { push: "reminder", ref: `plano:${l.plano.id}`, dados: { ref: `plano:${l.plano.id}` } });
+        // 16/12: o celular que agenda o lembrete nele mesmo não recebe o push (tocava duas vezes).
+        mandarAoCelular("aviso", l.titulo, l.corpo, { ...(celularLembraPlanos() ? {} : { push: "reminder" as const }), ref: `plano:${l.plano.id}`, dados: { ref: `plano:${l.plano.id}` } });
         registrarFalaDaEly(`${l.titulo}: ${l.corpo}`);
       }
     }).catch(() => {});

@@ -36,6 +36,8 @@ export interface Tarefa {
   repete?: "diaria" | "semanal";
   /** A ocorrência seguinte que esta conclusão criou — reabrir apaga ela (senão duplicava). */
   proximaId?: string;
+  /** 16/12: quando mudou por último (a fila do celular sem internet compara: vale a mais recente). */
+  mudouEm?: number;
 }
 
 /** O instante em que a tarefa passa a contar como atrasada. Sem hora = fim daquele dia. Pura. */
@@ -143,7 +145,7 @@ export function editarTarefa(id: string, m: { texto?: string; prazo?: number | n
   if (!t) return null;
   const texto = m.texto !== undefined ? m.texto.trim().slice(0, 200) : t.texto;
   if (!texto) throw new Error("a tarefa precisa de um texto");
-  const nova: Tarefa = { ...t, texto };
+  const nova: Tarefa = { ...t, texto, mudouEm: Date.now() };
   if (m.prazo === null) { delete nova.prazo; delete nova.semHora; delete nova.repete; }
   else if (m.prazo !== undefined && Number.isFinite(m.prazo)) { nova.prazo = m.prazo; if (m.semHora) nova.semHora = true; else delete nova.semHora; }
   if (m.lembreteIds === null) delete nova.lembreteIds; else if (m.lembreteIds) nova.lembreteIds = m.lembreteIds.length ? m.lembreteIds : undefined;
@@ -165,7 +167,7 @@ export function concluirTarefa(id: string, ressalva?: string): { tarefa: Tarefa;
   // Já concluída (toque duplo no widget, repetição do pedido depois de um tempo esgotado):
   // não conclui de novo — e quem chama não gera outra "próxima" da repetição.
   if (t.feita) return { tarefa: t, lembretes: [], jaEstava: true };
-  const nova: Tarefa = { ...t, feita: true, feitaEm: Date.now(), ressalva: ressalva?.trim().slice(0, 300) || undefined };
+  const nova: Tarefa = { ...t, feita: true, feitaEm: Date.now(), mudouEm: Date.now(), ressalva: ressalva?.trim().slice(0, 300) || undefined };
   gravar(ts.map(x => x.id === id ? nova : x));
   return { tarefa: nova, lembretes: t.lembreteIds ?? [] };
 }
@@ -174,7 +176,7 @@ export function reabrirTarefa(id: string): Tarefa | null {
   const ts = todas();
   const t = ts.find(x => x.id === id);
   if (!t) return null;
-  const nova: Tarefa = { ...t, feita: false, feitaEm: undefined, ressalva: undefined, proximaId: undefined };
+  const nova: Tarefa = { ...t, feita: false, feitaEm: undefined, ressalva: undefined, proximaId: undefined, mudouEm: Date.now() };
   gravar(ts.map(x => x.id === id ? nova : x));
   return nova;
 }

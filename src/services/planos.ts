@@ -46,6 +46,8 @@ export interface ItemPlano {
   preco?: number;
   /** 14/12: o preço foi estimado pela pesquisa (faixa), não dito por ele. */
   precoEstimado?: string;
+  /** 16/12: quando mudou por último (a fila do celular sem internet compara: vale a mais recente). */
+  mudouEm?: number;
 }
 
 export interface LembreteDoPlano {
@@ -79,7 +81,7 @@ export interface Plano {
   pendente?: { pedido: string; jaFez: string[]; tentativas: number };
 }
 
-const store = new Store<{ planos: Plano[] }>({ name: "planos", defaults: { planos: [] } });
+const store = new Store<{ planos: Plano[]; celularLembraEm?: number }>({ name: "planos", defaults: { planos: [] } });
 let aoMudar: () => void = () => {};
 export function avisarQuandoMudarPlanos(f: () => void): void { aoMudar = f; }
 function todos(): Plano[] { return store.get("planos"); }
@@ -319,6 +321,7 @@ export function marcarItem(planoId: string, itemId: string, feito: boolean): Pla
     if (!it) return null;
     it.feito = feito;
     if (feito) it.feitoEm = Date.now(); else delete it.feitoEm;
+    it.mudouEm = Date.now();
     return p;
   });
 }
@@ -326,7 +329,7 @@ export function marcarItem(planoId: string, itemId: string, feito: boolean): Pla
 export function adicionarItens(planoId: string, itens: Omit<ItemPlano, "id" | "feito">[]): Plano | null {
   return mudar(planoId, (p) => {
     const ja = new Set(p.itens.map((x) => semAcento(x.titulo).toLowerCase()));
-    for (const i of itens) if (!ja.has(semAcento(i.titulo).toLowerCase())) p.itens.push({ ...i, id: novoId(), feito: false });
+    for (const i of itens) if (!ja.has(semAcento(i.titulo).toLowerCase())) p.itens.push({ ...i, id: novoId(), feito: false, mudouEm: Date.now() });
     return p;
   });
 }
@@ -342,6 +345,7 @@ export function editarItem(planoId: string, itemId: string, m: { titulo?: string
     if (m.precoEstimado === null) delete it.precoEstimado; else if (m.precoEstimado) it.precoEstimado = m.precoEstimado.slice(0, 40);
     if (m.link === null) delete it.link; else if (m.link && /^https?:\/\/\S+$/.test(m.link)) it.link = m.link;
     if (m.prazo === null) delete it.prazo; else if (m.prazo) it.prazo = m.prazo;
+    it.mudouEm = Date.now();
     return p;
   });
 }
@@ -458,6 +462,13 @@ export async function completarFichasPendentes(enriquecer: (pedido: string, tipo
 export function marcarLembrado(id: string, agora = Date.now()): void {
   mudar(id, (p) => (p.lembrete ? { ...p, lembrete: { ...p.lembrete, lembradoEm: dia(agora) } } : p));
 }
+
+/**
+ * 16/12: o celular agenda o lembrete do plano nele mesmo (toca sem internet). Ele avisa ao ler os
+ * planos; enquanto avisar (últimos 7 dias), o PC não manda o push do lembrete — senão tocava duas vezes.
+ */
+export function marcarCelularLembra(agora = Date.now()): void { store.set("celularLembraEm", agora); }
+export function celularLembraPlanos(agora = Date.now()): boolean { return agora - (store.get("celularLembraEm") ?? 0) < 7 * 24 * 3600_000; }
 
 /** Os planos que tocam agora (e já ficam marcados). */
 export function lembrarPlanosAgora(agora = Date.now()): { plano: Plano; titulo: string; corpo: string }[] {

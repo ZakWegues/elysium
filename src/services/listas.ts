@@ -12,7 +12,8 @@ import { semAcento } from "./texto";
  * topo, para teste; o resto é o store.
  */
 
-export interface ItemLista { id: string; texto: string; feito: boolean; em: number }
+/** `mudouEm` (16/12): a fila do celular sem internet compara — vale a mudança mais recente. */
+export interface ItemLista { id: string; texto: string; feito: boolean; em: number; mudouEm?: number }
 export interface Lista { id: string; nome: string; itens: ItemLista[]; atualizadaEm: number }
 
 const semAcentoLocal = (s: string) => semAcento(s).trim();
@@ -140,7 +141,7 @@ export function marcarItem(nome: string, texto: string, feito = true): ItemLista
   if (!lista) return null;
   const item = acharItem(lista, texto);
   if (!item) return null;
-  const nova = { ...lista, atualizadaEm: Date.now(), itens: lista.itens.map(i => i.id === item.id ? { ...i, feito } : i) };
+  const nova = { ...lista, atualizadaEm: Date.now(), itens: lista.itens.map(i => i.id === item.id ? { ...i, feito, mudouEm: Date.now() } : i) };
   gravar(store.get("listas", []).map(l => l.id === lista.id ? nova : l));
   return { ...item, feito };
 }
@@ -149,7 +150,7 @@ export function marcarItem(nome: string, texto: string, feito = true): ItemLista
 export function alternarItem(listaId: string, itemId: string, feito: boolean): Lista | null {
   const lista = store.get("listas", []).find(l => l.id === listaId);
   if (!lista) return null;
-  const nova = { ...lista, atualizadaEm: Date.now(), itens: lista.itens.map(i => i.id === itemId ? { ...i, feito } : i) };
+  const nova = { ...lista, atualizadaEm: Date.now(), itens: lista.itens.map(i => i.id === itemId ? { ...i, feito, mudouEm: Date.now() } : i) };
   gravar(store.get("listas", []).map(l => l.id === listaId ? nova : l));
   return nova;
 }
