@@ -29,7 +29,7 @@ describe("Gemini (24/10)", () => {
 
   it("fica o Flash estável mais novo; o Lite é a reserva; preview/imagem/pro não entram", () => {
     expect(escolherModelos(LISTA.models.map((m) => m.name))).toEqual({ flash: ["gemini-3-flash", "gemini-2.5-flash"], lite: ["gemini-2.5-flash-lite"] });
-    expect(escolherModelos([])).toEqual({ flash: ["gemini-2.5-flash"], lite: ["gemini-2.5-flash-lite"] });
+    expect(escolherModelos([])).toEqual({ flash: ["gemini-3.5-flash"], lite: ["gemini-3.5-flash-lite"] });
   });
 
   it("a chave vai no cabeçalho, nunca na URL; a lista fica em cache", async () => {

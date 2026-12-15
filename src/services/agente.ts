@@ -9,7 +9,7 @@ import { buildMemoryBlock } from "./memoryStore";
 import { callChatComFerramentas, ChatMessage, ChamadaDeFerramenta, Provider } from "./llm";
 import { definicoesDeFerramentas, executarFerramenta, ferramenta, normalizarArgs } from "./ferramentas";
 import { contextoRecente, falasRecentes, provedorDoRoteador, BrainAction } from "./brain";
-import { elosLivres, naCadeia } from "./cadeia";
+import { elosLivres, naCadeia, cabeNoLimite, estimarTokens } from "./cadeia";
 import { marcarReserva } from "./contextoComando";
 import { ferramentasDoPedido } from "./ferramentasDoPedido";
 import { blocoDoAppAgora } from "./conhecerOApp";
@@ -85,6 +85,9 @@ Como agir
 - A resposta diz o que a ferramenta devolveu, e só isso: se ela listou "Bom dia às 07:30", existe a rotina Bom dia às 07:30. Nunca diga que não achou quando a lista tem itens.
 - Fazer é chamar a ferramenta: nunca diga que abriu, fechou, criou ou apagou sem tê-la chamado, nem prometa fazer depois ("vou gerar", "já mando").
 - Algo que ele quer fazer, ver, comprar, estudar ou entregar ("coloca na minha rotina/lista ver os filmes do X", "comprar o material") é criar_plano — nunca criar_rotina. Se faltar uma coisa que muda o plano (a ordem, para quando, se já viu algum), pergunte UMA vez, curto, já com a sua sugestão ("Monto na ordem de lançamento e já marco os dois que você viu?"); se ele já deu o bastante, crie direto.
+- "Bota no Hoje", "como meta", "como lista de tarefas", "Xbox e ao clicar aparecem as outras": é criar_plano (modelo secoes quando há coisas de naturezas diferentes — baixar, comprar, fazer — num card só; checklist para lista simples; etapas quando tem datas; fichas para filmes/séries/livros). Ponha TODOS os itens que ele disse, com seção e preço. Nunca crie arquivo de texto nem abra site para isso.
+- Correção ("não é isso", "não foi isso que eu quis", "coloca como meta", "adiciona nos meus planos isso"): refaça o pedido ANTERIOR dele do jeito certo, com os itens das falas anteriores — sem pedir para repetir. Nunca diga que não consegue mexer na aba Hoje: criar_plano é como se mexe nela.
+- "Comprei/baixei/fiz X" num plano → marcar_no_plano; "tira X" → remover_do_plano; "X custou 35" → ajustar_item_do_plano; "deixa como checklist" → mudar_modelo_do_plano.
 - Número, status ou progresso de um site ("segundo o X", "entra no X") é ler_site; nunca responda isso de memória nem diga que não tem a informação.
 - Música: tocar_musica toca; gerar_playlist monta uma playlist nova pelo clima do pedido. Se ele falou do celular ("no meu celular", "aqui no celular"), passe aparelho "celular". mandar_para_o_celular é só para texto ou link que ele quer guardar, nunca para tocar música ou abrir app.
 - Não mencione "ferramenta", "função" ou "busca": fale em primeira pessoa, como se você mesmo tivesse olhado e feito.
@@ -185,7 +188,8 @@ export async function agir(
   // rápida (Groq → Gemini → OpenRouter), pulando o que estiver sem cota agora. As rodadas
   // seguintes ficam no mesmo modelo — o histórico das ferramentas é do formato dele.
   const pelaCadeia = elosLivres("ferramentas").some((e) => e.provider !== "ollama");
-  const anterior = falasRecentes(4).filter((f) => f.role === "user" && f.content !== texto).at(-1)?.content ?? "";
+  // 14/12: as 3 últimas falas dele, não só a última ("adiciona os meus planos isso" era sobre o pedido de 2 falas atrás).
+  const anterior = falasRecentes(8).filter((f) => f.role === "user" && f.content !== texto).slice(-3).map((f) => f.content).join("\n");
   const ferramentasDaVez = ferramentasDoPedido(definicoesDeFerramentas(), texto, anterior);
   const tentar = (prov: Provider, mod: string) => callChatComFerramentas({
     provider: prov, model: mod, messages, tools: ferramentasDaVez,
@@ -216,7 +220,9 @@ export async function agir(
     let resposta;
     try {
       if (rodada === 0 && pelaCadeia) {
-        const r = await naCadeia("ferramentas", (elo) => tentar(elo.provider, elo.model));
+        // 14/12: o elo cujo limite por minuto não comporta o pedido nem tenta (o 413 da Groq).
+        const tam = estimarTokens(messages, ferramentasDaVez);
+        const r = await naCadeia("ferramentas", (elo) => tentar(elo.provider, elo.model), { pular: (elo) => !cabeNoLimite(elo, tam + 600) });
         prov = r.elo.provider; mod = r.elo.model;
         // Só o modelo local é "reserva" de verdade (mais fraco): aí a bolha ganha o selo.
         if (prov === "ollama") marcarReserva();
@@ -231,6 +237,23 @@ export async function agir(
         prov = "groq"; mod = cfg.routerModel;
         try { resposta = await tentar(prov, mod); }
         catch (e2) { console.error("[agente] a Groq também falhou:", e2); return null; }
+      } else if (pelaCadeia && rodada > 0) {
+        // 14/12: na 2ª rodada o pedido cresce (o resultado da busca entra) e a Groq recusava
+        // (413: maior que o limite por minuto; 429). Antes isso caía no roteador antigo, que fez
+        // um .txt na Área de Trabalho e abriu o Google no PC. Agora o mesmo histórico vai ao
+        // próximo elo da cadeia (todos falam o formato OpenAI, inclusive o Gemini).
+        console.warn(`[agente] ${prov}/${mod} caiu na rodada ${rodada + 1} (${msg.slice(0, 120)}); seguindo na cadeia`);
+        try {
+          const atual = { prov, mod };
+          const tam = estimarTokens(messages, ferramentasDaVez);
+          const r = await naCadeia("ferramentas", (elo) => tentar(elo.provider, elo.model), { pular: (elo) => (elo.provider === atual.prov && elo.model === atual.mod) || !cabeNoLimite(elo, tam + 600) });
+          prov = r.elo.provider; mod = r.elo.model;
+          if (prov === "ollama") marcarReserva();
+          resposta = r.valor;
+        } catch (e2) {
+          console.error(`[agente] a cadeia inteira falhou na rodada ${rodada + 1}: ${e2 instanceof Error ? e2.message.slice(0, 160) : e2}`);
+          return null;
+        }
       } else {
         console.error(`[agente] falha do provedor "${prov}": ${msg}`);
         return null;

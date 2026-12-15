@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; media-src mediastream: blob:; img-src blob:; object-src 'none'; base-uri 'none'">
+<title>ELYSIUM ao vivo</title>
+<!-- 14/12: captura da tela para o trackpad do celular (src/services/telaAoVivo.ts). Janela nunca aparece.
+     O vídeo do getDisplayMedia traz o cursor (o thumbnail do desktopCapturer não trazia) e sai a
+     ~6–9 ms por quadro; o desktopCapturer.getSources levava ~350 ms. -->
+</head>
+<body>
+<script>
+(async () => {
+  let ajuste = { largura: 960, fps: 12, qualidade: 0.55 };
+  window.aoVivo.aoAjuste((a) => { ajuste = { ...ajuste, ...a }; });
+  try {
+    const st = await navigator.mediaDevices.getDisplayMedia({ video: { width: 1280, frameRate: 30 }, audio: false });
+    const v = document.createElement("video");
+    v.srcObject = st; v.muted = true;
+    await v.play();
+    const c = new OffscreenCanvas(16, 16);
+    const g = c.getContext("2d");
+    for (;;) {
+      const t = performance.now();
+      if (v.videoWidth) {
+        const W = Math.min(ajuste.largura, v.videoWidth), H = Math.round(W * v.videoHeight / v.videoWidth);
+        if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+        g.drawImage(v, 0, 0, W, H);
+        const b = await c.convertToBlob({ type: "image/jpeg", quality: ajuste.qualidade });
+        window.aoVivo.quadro(await b.arrayBuffer(), W, H);
+      }
+      await new Promise((r) => setTimeout(r, Math.max(0, 1000 / ajuste.fps - (performance.now() - t))));
+    }
+  } catch (e) { window.aoVivo.erro(String(e && e.message || e)); }
+})();
+</script>
+</body>
+</html>

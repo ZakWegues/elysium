@@ -362,6 +362,8 @@ async function executarNoContexto(
     }
   }
   if (!actions) { if (!caminhoDoPedido() || caminhoDoPedido() === "agente") marcarCaminho("roteador"); actions = await decideBrain(text, turnoRegistrado); }
+  // 14/12: o roteador antigo (a rede de segurança) não inventa efeito no PC que ele não pediu.
+  if (caminhoDoPedido() === "roteador") actions = semEfeitoNaoPedido(actions, text);
   ganchos.onActions?.(actions);
 
   const replies: string[] = [];
@@ -387,6 +389,19 @@ async function executarNoContexto(
   if (reply && !shortcut && getConfig().cerebro === "hermes" && usouReserva()) registrarForaDoHermes(text, reply);
 
   return { actions, reply, atalho: shortcut !== null };
+}
+
+/**
+ * 14/12: "bota tudo na aba Hoje" caiu no roteador antigo, que gravou um .txt na Área de Trabalho e
+ * abriu o Google no PC — nada disso foi pedido. Arquivo só com "arquivo/txt/documento/salva";
+ * site só com "abre/entra/acessa/site/link". O resto vira conversa. Pura.
+ */
+export function semEfeitoNaoPedido(actions: BrainAction[], texto: string): BrainAction[] {
+  const t = texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const pediuArquivo = /\b(arquivo|txt|documento|bloco de notas|notepad|salva (um|num|em)|escreve (um|num) (arquivo|texto))\b/.test(t);
+  const pediuSite = /\b(abr\w*|entr[ae]|acess\w*|vai (no|na|pro|pra)|site|link|pagina|https?:|www\.)\b/.test(t);
+  const filtradas = actions.filter((a) => !((a.action === "create_file" || a.action === "write_text") && !pediuArquivo) && !(a.action === "open_url" && !pediuSite));
+  return filtradas.length ? filtradas : [{ action: "chat" }];
 }
 
 /** A ação equivalente a uma ferramenta, para o rótulo "Abrindo o Chrome…" enquanto ela roda. */

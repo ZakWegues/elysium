@@ -102,6 +102,10 @@ async function seguro<T>(fn: () => Promise<T> | T, padrao: T): Promise<T> {
  * Qualquer falha (sem rede, sem modelo, demorou) cai na frase fixa.
  */
 let cacheHumano: { chave: string; frase: string; em: number } | null = null;
+/** 14/12: a frase em andamento (o celular abre o Hoje várias vezes seguidas: um pedido só). */
+let fraseEmCurso: { chave: string; promessa: Promise<string> } | null = null;
+/** 14/12: o modelo falhou para esta chave — usa a reserva por 10 min em vez de gastar a cota de novo. */
+let falhaHumana: { chave: string; em: number } | null = null;
 
 /** Os fatos em linhas curtas, do mais importante ao menos. Pura, para teste. */
 export function fatosDoDia(p: Omit<PainelHoje, "frase" | "geradoEm" | "ideia" | "novidades" | "elysium" | "amanha" | "ocultos" | "acompanhamentos">, agora = new Date()): string[] {
@@ -132,6 +136,16 @@ async function fraseHumana(p: Omit<PainelHoje, "frase" | "geradoEm" | "ideia" | 
   const fatos = fatosDoDia(p, agora);
   const chave = `${agora.getHours() < 12 ? "m" : agora.getHours() < 18 ? "t" : "n"}|${tratamento}|${fatos.join("|")}`;
   if (cacheHumano && cacheHumano.chave === chave && Date.now() - cacheHumano.em < 20 * 60_000) return cacheHumano.frase;
+  // 14/12: "frase do modelo descartada (0 caracteres)" ×21 num dia — cada abertura do Hoje refazia a
+  // cadeia de fundo (e em dobro), queimando a cota grátis do dia do OpenRouter.
+  if (falhaHumana && falhaHumana.chave === chave && Date.now() - falhaHumana.em < 10 * 60_000) return reserva;
+  if (fraseEmCurso?.chave === chave) return fraseEmCurso.promessa;
+  const promessa = gerarFraseHumana(fatos, reserva, tratamento, agora, chave).finally(() => { if (fraseEmCurso?.promessa === promessa) fraseEmCurso = null; });
+  fraseEmCurso = { chave, promessa };
+  return promessa;
+}
+
+async function gerarFraseHumana(fatos: string[], reserva: string, tratamento: string, agora: Date, chave: string): Promise<string> {
   const provider = getApiKey() ? "groq" : "ollama";
   const cfg = getConfig();
   try {
@@ -150,10 +164,11 @@ async function fraseHumana(p: Omit<PainelHoje, "frase" | "geradoEm" | "ideia" | 
       ],
     });
     const frase = texto.replace(/^["“]|["”]$/g, "").replace(/\s+/g, " ").trim();
-    if (!frase || frase.length > 400) { console.warn(`[hoje] frase do modelo descartada (${frase.length} caracteres)`); return reserva; }
+    if (!frase || frase.length > 400) { console.warn(`[hoje] frase do modelo descartada (${frase.length} caracteres)`); falhaHumana = { chave, em: Date.now() }; return reserva; }
     cacheHumano = { chave, frase, em: Date.now() };
     return frase;
   } catch {
+    falhaHumana = { chave, em: Date.now() };
     return reserva;
   }
 }

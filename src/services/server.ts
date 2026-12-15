@@ -25,6 +25,7 @@
  * Telemetry: every 5 s, sends { type:"telemetry", ...SystemTelemetry } to all WS clients.
  */
 
+import { ElysiumError } from "./errors";
 import * as http from "node:http";
 import * as https from "node:https";
 import { assinarImpressao, certificadoDoServidor } from "./tlsCert";
@@ -91,6 +92,12 @@ const RATE_LIMIT_MAX_REQUESTS = 600;
  * A mensagem que vai para o celular quando algo quebra: só o texto do erro, sem pilha nem
  * nome de classe — o detalhe fica no log do PC (08/10).
  */
+/** 14/12: a frase em português de um ElysiumError, com a próxima ação quando houver. Pura. */
+export function falaDoErro(e: unknown): string | null {
+  if (!(e instanceof ElysiumError) || !e.spoken) return null;
+  return e.kind === "app_not_found" ? `${e.spoken} Quer que eu procure para instalar, ou abro no celular?` : e.spoken;
+}
+
 function mensagemDeErro(e: unknown): string {
   return e instanceof Error && e.message ? e.message.slice(0, 300) : "erro interno no PC";
 }
@@ -972,7 +979,7 @@ function handleUpgrade(
   // função; o socket caindo só a solta — o pedido segue e outro socket pode retomar.
   const enviarAqui = (t: string) => sendToClient(client, t);
   let largarMesa: (() => void) | null = null;
-  socket.on("close", () => { fechado = true; soltarDestino(enviarAqui); largarMesa?.(); largarMesa = null; });
+  socket.on("close", () => { fechado = true; soltarDestino(enviarAqui); largarMesa?.(); largarMesa = null; desligarVivo(); });
 
   const executar = async (texto: string, canal: "voz" | "texto" = "voz", aoPedaco?: (t: string) => void, abre = false): Promise<{ abrir?: ResultadoComando["abrir"]; reply: string; fontes?: Fonte[]; local?: boolean; semCensura?: boolean; rapidas?: Rapidas; conversa?: boolean; desfazer?: string; memoria?: { id: string; text: string }[]; musicas?: ResultadoComando["musicas"]; medida?: { caminho?: string; modelo?: string; motivoReserva?: string; msPrimeira?: number; msTotal?: number } }> => {
     if (!processStream) return { reply: await processCommand(texto, canal) };
@@ -998,6 +1005,15 @@ function handleUpgrade(
   // primeiro frame de entrada — e é aí que o acesso do aparelho é registrado, uma vez só.
   let canalInput: CanalDeInput | null = null;
   let errosDeInput = 0;
+  // 14/12: tela ao vivo do trackpad (telaAoVivo.ts) — só com o trackpad aberto.
+  const idAoVivo = `ws-${Math.random().toString(36).slice(2)}`;
+  let aoVivo: { cursor: ReturnType<typeof setInterval>; ultimo: string } | null = null;
+  const desligarVivo = () => {
+    if (!aoVivo) return;
+    clearInterval(aoVivo.cursor);
+    aoVivo = null;
+    void import("./telaAoVivo").then((m) => m.desligarAoVivo(idAoVivo)).catch(() => {});
+  };
 
   // 31/10: o celular novo anuncia o próximo áudio (`{type:"audio", id, telas}`) antes do frame
   // binário — aí o áudio vira pedido com id (retomada, tela, oferta), como o texto.
@@ -1032,7 +1048,10 @@ function handleUpgrade(
       })
       .catch(err => {
         console.error("[WS] falha ao processar comando:", err);
-        terminar(p, { type: "error", error: mensagemDeErro(err) });
+        // 14/12: erro com frase pronta ("Programa não encontrado: nuvio") vira resposta normal, não erro cru.
+        const fala = falaDoErro(err);
+        if (fala) terminar(p, { type: "reply", reply: fala });
+        else terminar(p, { type: "error", error: mensagemDeErro(err) });
       });
   }
 
@@ -1095,6 +1114,33 @@ function handleUpgrade(
       }
       if (msg.type === "audio") {
         audioAnunciado = idValido(msg.id) ? { id: msg.id, telas: msg.telas === true, abre: msg.abre === true } : null;
+        return;
+      }
+      if (msg.type === "aoVivo") {
+        const m = msg as { ligado?: unknown; largura?: unknown; fps?: unknown; qualidade?: unknown };
+        if (m.ligado !== true) { desligarVivo(); return; }
+        registrarAcesso(req, true);
+        void import("./telaAoVivo").then((tv) => {
+          if (fechado) return;
+          tv.ajustarAoVivo({ largura: Number(m.largura) || undefined, fps: Number(m.fps) || undefined, qualidade: Number(m.qualidade) || undefined });
+          if (aoVivo) return;
+          // Folga no socket: com mais de ~256 KB esperando (rede lenta, ponte), o quadro é pulado —
+          // o celular sempre vê o mais novo, sem fila de atraso.
+          const folga = () => socket.writableLength < 256 * 1024;
+          tv.ligarAoVivo(idAoVivo, (q) => {
+            if (fechado || !folga()) return;
+            sendToClient(client, JSON.stringify({ type: "aoVivo.quadro", jpeg: q.jpeg.toString("base64"), w: q.w, h: q.h, cursor: q.cursor, tela: tv.telaEmPx(), t: Date.now() }));
+          });
+          // O cursor sozinho, 30×/s quando mexe: o mouse anda liso mesmo entre os quadros.
+          aoVivo = { ultimo: "", cursor: setInterval(() => {
+            if (!aoVivo || fechado || !folga()) return;
+            const c = tv.cursorAgora();
+            const k = `${c.x},${c.y}`;
+            if (k === aoVivo.ultimo) return;
+            aoVivo.ultimo = k;
+            sendToClient(client, JSON.stringify({ type: "aoVivo.cursor", x: c.x, y: c.y }));
+          }, 33) };
+        }).catch((e) => console.warn("[aoVivo]", e instanceof Error ? e.message : e));
         return;
       }
       if (msg.type === "input") {

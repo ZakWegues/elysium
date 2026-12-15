@@ -2054,6 +2054,10 @@ app.on("ready", async () => {
         notify(`${p.emoji} Fichas prontas`, corpo);
         mandarAoCelular("aviso", `${p.emoji} Fichas prontas`, corpo, { push: "reminder", ref: `plano:${p.id}` });
       }
+      // 14/12: preços que a pesquisa não trouxe na hora (sem cota) — tenta de novo.
+      const { planosComPrecoPendente } = await import("../services/planos");
+      const { pesquisarPrecos } = await import("../services/montarPlano");
+      for (const p of planosComPrecoPendente()) await pesquisarPrecos(p.id).catch(() => 0);
     })().catch(() => {});
   });
   // 01/12: planos com lembrete — na hora, o PRÓXIMO item (o filme de hoje, o que falta comprar).

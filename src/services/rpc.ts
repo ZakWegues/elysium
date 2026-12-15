@@ -1322,7 +1322,7 @@ const METHODS: Record<string, MethodDef> = {
   },
   "planos.editar": {
     handler: async (params) => {
-      const { editarPlano, horaValida } = await import("./planos");
+      const { editarPlano, horaValida, modeloValido } = await import("./planos");
       const l = params["lembrete"];
       let lembrete: { hora: string; dias?: number[] } | null | undefined;
       if (l === null) lembrete = null;
@@ -1336,8 +1336,23 @@ const METHODS: Record<string, MethodDef> = {
         titulo: optionalString(params, "titulo"),
         ...(lembrete !== undefined ? { lembrete } : {}),
         ...(typeof params["arquivado"] === "boolean" ? { arquivado: params["arquivado"] as boolean } : {}),
+        ...(modeloValido(params["modelo"]) ? { modelo: modeloValido(params["modelo"]) } : {}),
       });
       if (!p) throw new RpcError(404, "plano não encontrado");
+      return { plano: p };
+    },
+  },
+  // 14/12: preço, seção ou nome de um item (o celular edita no próprio plano).
+  "planos.editarItem": {
+    handler: async (params) => {
+      const { editarItem, precoDe } = await import("./planos");
+      const preco = params["preco"] === null ? null : precoDe(params["preco"] ?? undefined);
+      const p = editarItem(requireString(params, "plano"), requireString(params, "item"), {
+        titulo: optionalString(params, "titulo"),
+        ...(params["secao"] === null ? { secao: null } : optionalString(params, "secao") ? { secao: optionalString(params, "secao") } : {}),
+        ...(params["preco"] === null ? { preco: null } : preco !== null ? { preco, precoEstimado: null } : {}),
+      });
+      if (!p) throw new RpcError(404, "plano ou item não encontrado");
       return { plano: p };
     },
   },
@@ -1354,7 +1369,14 @@ const METHODS: Record<string, MethodDef> = {
       const pedido = requireString(params, "pedido").slice(0, 600);
       const tipo = optionalString(params, "tipo") ?? "geral";
       const { ferramenta } = await import("./ferramentas");
-      const mensagem = await ferramenta("criar_plano")!.executar({ pedido, tipo, ...(optionalString(params, "hora") ? { hora_do_lembrete: optionalString(params, "hora") } : {}) });
+      // 14/12: o modelo escolhido no "+" e o plano montado sem o PC (itens/seções prontos) sobem juntos.
+      const extras: Record<string, unknown> = {};
+      if (optionalString(params, "modelo")) extras["modelo"] = optionalString(params, "modelo");
+      if (optionalString(params, "titulo")) extras["titulo"] = optionalString(params, "titulo");
+      if (Array.isArray(params["secoes"])) extras["secoes"] = (params["secoes"] as unknown[]).slice(0, 12);
+      if (Array.isArray(params["itens"])) extras["itens"] = (params["itens"] as unknown[]).slice(0, 60);
+      if (Array.isArray(params["ja_fez"])) extras["ja_fez"] = (params["ja_fez"] as unknown[]).slice(0, 60);
+      const mensagem = await ferramenta("criar_plano")!.executar({ pedido, tipo, ...extras, ...(optionalString(params, "hora") ? { hora_do_lembrete: optionalString(params, "hora") } : {}) });
       const { listarPlanos } = await import("./planos");
       return { mensagem, planos: listarPlanos() };
     },

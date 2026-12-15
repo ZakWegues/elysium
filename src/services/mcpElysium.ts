@@ -29,6 +29,8 @@ export const FERRAMENTAS_DO_HERMES = new Set([
   "buscar_na_web", "ler_site",
   // 01/12: planos (rotina, lista e lembrete num lugar só).
   "criar_plano", "ver_planos", "marcar_no_plano", "adicionar_ao_plano", "lembrete_do_plano",
+  // 14/12: mexer no plano pela voz e trocar o modelo.
+  "remover_do_plano", "ajustar_item_do_plano", "mudar_modelo_do_plano",
   // Ação
   "tocar_musica", "gerar_playlist", "midia", "volume", "janela", "modo_foco", "abrir_programa", "fechar_programa",
   "adicionar_na_lista", "concluir_tarefa", "adiar_tarefa", "editar_tarefa", "anotar_varias", "marcar_item",

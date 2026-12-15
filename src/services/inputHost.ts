@@ -200,7 +200,9 @@ while ($true) {
         [NxInput]::Keys($vks, $ESTENDIDAS)
       }
 
-      'UP' {
+      # 14/12: era 'UP', igual ao soltar do mouse — o switch do PowerShell roda os dois casos e
+      # soltar o botão dava "nao converte left para UInt16" (o botão ficava preso no trackpad).
+      'KEYUP' {
         $vks = [uint16[]]($arg.Split(',') | ForEach-Object { [uint16]$_ })
         [NxInput]::Up($vks)
       }
@@ -276,6 +278,9 @@ while ($true) {
 `;
 
 /** O script com o C# da Core Audio e as teclas estendidas encaixados. */
+/** Para teste: os casos do switch de comandos não podem repetir (o PowerShell roda todos que casam). */
+export function _scriptDoHost(): string { return scriptDoHost(); }
+
 function scriptDoHost(): string {
   return HOST_SCRIPT
     .replace("__CORE_AUDIO__", () => CORE_AUDIO_CS)
@@ -436,7 +441,7 @@ class InputHost {
   soltar(vks: number[]): Promise<void> {
     const lista = vks.filter(v => Number.isInteger(v) && v > 0 && v < 256);
     if (!lista.length) return Promise.resolve();
-    return this.send(`UP ${lista.join(",")}`);
+    return this.send(`KEYUP ${lista.join(",")}`);
   }
   media(op: MidiaDoHost): Promise<void> {
     return this.send(`MEDIA ${op}`);

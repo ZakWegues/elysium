@@ -978,10 +978,12 @@ export const FERRAMENTAS: Ferramenta[] = [
   // 01/12: planos — rotina, lista e lembrete num lugar só, com fichas (ver services/planos.ts).
   {
     name: "criar_plano",
-    description: "Cria um PLANO: algo que ele quer fazer, ver, comprar, estudar ou entregar, com itens para marcar e fichas detalhadas (filmes com ano, gênero, nota, onde assistir e resumo; compras com quantidade e preço; estudo com matéria). Use para 'coloca na minha rotina/lista que quero ver os filmes do X', 'comprar os materiais de matemática', 'prova de cálculo sexta', 'trabalho de história'. Pode ter um lembrete diário/semanal que avisa o PRÓXIMO item. Não precisa de confirmação.",
+    description: "Cria um PLANO na aba Hoje: algo que ele quer fazer, ver, comprar, estudar ou entregar, com itens para marcar. Use para 'coloca no Hoje', 'como meta', 'lista de tarefas com…', 'coloca na minha rotina/lista que quero ver os filmes do X', 'comprar os materiais', 'prova sexta'. Escolha o MODELO: fichas (filmes, séries, livros, jogos: cada item com ano, nota, onde assistir); secoes (coisas de naturezas diferentes num card só — ex.: Xbox: Baixar [a loja, o tema], Comprar [pendrive 64GB R$30, cabo HDMI], Fazer [limpeza R$100]); checklist (lista simples); etapas (passo a passo com data: estudo, projeto, viagem). Passe TODOS os itens que ele citou (em secoes, com a seção e o preço dito). Se ele está CORRIGINDO ('não é isso, é no Hoje', 'como meta'), use os itens das falas anteriores dele. Nunca crie arquivo de texto para isso.",
     parameters: obj({
       pedido: s("O que ele quer, com todos os detalhes que disse (ordem, quantidade, gosto, para quando)"),
       tipo: s("O tipo", { enum: ["filmes", "series", "livros", "compras", "estudo", "trabalho", "evento", "geral"] }),
+      modelo: s("Como o plano se desenha", { enum: ["fichas", "secoes", "checklist", "etapas"] }),
+      secoes: { type: "array", description: "Só no modelo secoes: [{nome: \"Comprar\", itens: [{titulo: \"Pendrive 64 GB\", preco: 30}]}]", items: { type: "object", properties: { nome: { type: "string" }, itens: { type: "array", items: { type: "object", properties: { titulo: { type: "string" }, preco: { type: "number" } }, required: ["titulo"] } } }, required: ["nome", "itens"] } },
       titulo: s("Nome curto do plano (ex.: 'Filmes do Tim Burton')"),
       itens: { type: "array", items: { type: "string" }, description: "Os itens que ELE citou, se citou (senão a Ely monta)" },
       ja_fez: { type: "array", items: { type: "string" }, description: "O que ele já viu/fez/comprou (entra marcado)" },
@@ -990,35 +992,39 @@ export const FERRAMENTAS: Ferramenta[] = [
       prazo: s("Data alvo do plano inteiro, se houver: AAAA-MM-DD ou AAAA-MM-DDTHH:MM"),
     }, ["pedido", "tipo"]),
     executar: async (a) => {
-      const { criarPlano, horaValida, itensLimpos, marcarItem, fraseDoLembrete, progresso, tipoValido, tituloDoPedido } = await import("./planos");
-      const { enriquecerPlano } = await import("./enriquecerPlano");
-      const tipo = tipoValido(str(a, "tipo"));
-      const citados = Array.isArray(a.itens) ? (a.itens as unknown[]).map(String) : [];
-      const jaFez = Array.isArray(a.ja_fez) ? (a.ja_fez as unknown[]).map(String) : [];
-      const pedido = [str(a, "pedido"), citados.length ? `Itens que ele citou: ${citados.join("; ")}` : ""].filter(Boolean).join("\n");
-      const fichas = await enriquecerPlano(pedido, tipo, jaFez).catch(() => null);
-      const hora = horaValida(str(a, "hora_do_lembrete"));
-      const prazoTxt = str(a, "prazo");
-      const prazo = /^\d{4}-\d{2}-\d{2}/.test(prazoTxt) ? new Date(prazoTxt.length === 10 ? `${prazoTxt}T12:00` : prazoTxt).getTime() : undefined;
-      const itens = fichas?.itens.length ? fichas.itens.map(({ feito: _f, ...i }) => i) : itensLimpos(citados);
-      const p = criarPlano({
-        titulo: str(a, "titulo") || fichas?.titulo || tituloDoPedido(str(a, "pedido")),
-        tipo, descricao: fichas?.descricao, itens,
-        // Pesquisa sem cota agora: o plano nasce com o que ele citou e as fichas chegam depois.
-        ...(!fichas?.itens.length ? { pendente: { pedido, jaFez, tentativas: 0 } } : {}),
-        ...(prazo && Number.isFinite(prazo) ? { prazo } : {}),
-        ...(hora ? { lembrete: { hora, dias: Array.isArray(a.dias) ? (a.dias as unknown[]).map(Number).filter((d) => d >= 0 && d <= 6) : [] } } : {}),
+      // 14/12: seções, checklist e etapas pelo montarPlano; fichas (filmes, livros…) pelo caminho de sempre.
+      const { criarPlanoComModelo } = await import("./montarPlano");
+      return criarPlanoComModelo(a as unknown as import("./montarPlano").ArgsCriarPlano, async () => {
+        const { criarPlano, horaValida, itensLimpos, marcarItem, fraseDoLembrete, progresso, tipoValido, tituloDoPedido } = await import("./planos");
+        const { enriquecerPlano } = await import("./enriquecerPlano");
+        const tipo = tipoValido(str(a, "tipo"));
+        const citados = Array.isArray(a.itens) ? (a.itens as unknown[]).map(String) : [];
+        const jaFez = Array.isArray(a.ja_fez) ? (a.ja_fez as unknown[]).map(String) : [];
+        const pedido = [str(a, "pedido"), citados.length ? `Itens que ele citou: ${citados.join("; ")}` : ""].filter(Boolean).join("\n");
+        const fichas = await enriquecerPlano(pedido, tipo, jaFez).catch(() => null);
+        const hora = horaValida(str(a, "hora_do_lembrete"));
+        const prazoTxt = str(a, "prazo");
+        const prazo = /^\d{4}-\d{2}-\d{2}/.test(prazoTxt) ? new Date(prazoTxt.length === 10 ? `${prazoTxt}T12:00` : prazoTxt).getTime() : undefined;
+        const itens = fichas?.itens.length ? fichas.itens.map(({ feito: _f, ...i }) => i) : itensLimpos(citados);
+        const p = criarPlano({
+          titulo: str(a, "titulo") || fichas?.titulo || tituloDoPedido(str(a, "pedido")),
+          tipo, descricao: fichas?.descricao, itens,
+          // Pesquisa sem cota agora: o plano nasce com o que ele citou e as fichas chegam depois.
+          ...(!fichas?.itens.length ? { pendente: { pedido, jaFez, tentativas: 0 } } : {}),
+          ...(prazo && Number.isFinite(prazo) ? { prazo } : {}),
+          ...(hora ? { lembrete: { hora, dias: Array.isArray(a.dias) ? (a.dias as unknown[]).map(Number).filter((d) => d >= 0 && d <= 6) : [] } } : {}),
+        });
+        // Os que ele já fez entram marcados (pela ficha ou pelo nome citado).
+        const feitos = new Set([...(fichas?.itens.filter((i) => i.feito).map((i) => i.titulo) ?? [])]);
+        const { acharItens } = await import("./planos");
+        for (const i of acharItens(p, jaFez)) feitos.add(i.titulo);
+        let final = p;
+        for (const i of p.itens) if (feitos.has(i.titulo)) final = marcarItem(p.id, i.id, true) ?? final;
+        const { feitos: f, total } = progresso(final);
+        const prox = fraseDoLembrete(final).corpo;
+        if (final.pendente) return `Plano "${final.titulo}" criado. A pesquisa está sem cota agora, então as fichas (${tipo === "filmes" ? "filmes, ano, onde assistir" : "os itens com os detalhes"}) chegam sozinhas assim que ela voltar — te aviso.${hora ? ` O lembrete das ${hora} já está valendo.` : ""}`;
+        return `Plano "${final.titulo}" criado${total ? ` com ${total} ${tipo === "filmes" ? "filmes" : "itens"}${f ? ` (${f} já feito${f > 1 ? "s" : ""})` : ""}` : ""}. ${prox}.${hora ? ` Te lembro ${final.lembrete?.dias.length ? "nesses dias" : "todo dia"} às ${hora}, sempre com o próximo.` : ""} Está na aba Hoje, com as fichas.`;
       });
-      // Os que ele já fez entram marcados (pela ficha ou pelo nome citado).
-      const feitos = new Set([...(fichas?.itens.filter((i) => i.feito).map((i) => i.titulo) ?? [])]);
-      const { acharItens } = await import("./planos");
-      for (const i of acharItens(p, jaFez)) feitos.add(i.titulo);
-      let final = p;
-      for (const i of p.itens) if (feitos.has(i.titulo)) final = marcarItem(p.id, i.id, true) ?? final;
-      const { feitos: f, total } = progresso(final);
-      const prox = fraseDoLembrete(final).corpo;
-      if (final.pendente) return `Plano "${final.titulo}" criado. A pesquisa está sem cota agora, então as fichas (${tipo === "filmes" ? "filmes, ano, onde assistir" : "os itens com os detalhes"}) chegam sozinhas assim que ela voltar — te aviso.${hora ? ` O lembrete das ${hora} já está valendo.` : ""}`;
-      return `Plano "${final.titulo}" criado${total ? ` com ${total} ${tipo === "filmes" ? "filmes" : "itens"}${f ? ` (${f} já feito${f > 1 ? "s" : ""})` : ""}` : ""}. ${prox}.${hora ? ` Te lembro ${final.lembrete?.dias.length ? "nesses dias" : "todo dia"} às ${hora}, sempre com o próximo.` : ""} Está na aba Hoje, com as fichas.`;
     },
     acao: a => ({ action: "chat" }) as BrainAction,
   },
@@ -1032,7 +1038,14 @@ export const FERRAMENTAS: Ferramenta[] = [
       if (!ps.length) return "Nenhum plano ainda.";
       const nome = str(a, "nome");
       const p = nome ? acharPlano(ps, nome) : undefined;
-      if (p) return `${p.emoji} ${p.titulo}: ${p.itens.map((i) => `${i.feito ? "✓" : "○"} ${i.titulo}${i.campos?.["Ano"] ? ` (${i.campos["Ano"]})` : ""}`).join("; ")}.`;
+      if (p) {
+        // 14/12: com seções e preços, a resposta segue as seções e fecha com o total.
+        const { secoesDoPlano, totalDoPlano, reais, modeloDe } = await import("./planos");
+        const item = (i: (typeof p.itens)[number]) => `${i.feito ? "✓" : "○"} ${i.titulo}${i.campos?.["Ano"] ? ` (${i.campos["Ano"]})` : ""}${typeof i.preco === "number" ? ` ${reais(i.preco)}` : ""}`;
+        const t = totalDoPlano(p);
+        const corpo = modeloDe(p) === "secoes" ? secoesDoPlano(p).map((sec) => `${sec.nome}: ${sec.itens.map(item).join("; ")}`).join(" | ") : p.itens.map(item).join("; ");
+        return `${p.emoji} ${p.titulo}: ${corpo}.${t.total ? ` Total ${reais(t.total)}, falta ${reais(t.falta)}.` : ""}`;
+      }
       return ps.map((x) => { const g = progresso(x); const n = proximoItem(x); return `${x.emoji} ${x.titulo} — ${g.feitos}/${g.total}${n ? `, próximo: ${n.titulo}` : ", tudo feito"}`; }).join("\n");
     },
   },
@@ -1060,17 +1073,83 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "adicionar_ao_plano",
-    description: "Põe itens num plano que já existe ('põe também Beetlejuice 2 nos filmes do Tim Burton'), com ficha.",
-    parameters: obj({ plano: s("Nome (ou parte) do plano"), itens: { type: "array", items: { type: "string" }, description: "Os itens" } }, ["plano", "itens"]),
+    description: "Põe itens num plano que já existe ('põe também Beetlejuice 2 nos filmes do Tim Burton', 'põe um controle em Comprar no Xbox, uns 150').",
+    parameters: obj({
+      plano: s("Nome (ou parte) do plano"),
+      itens: { type: "array", items: { type: "string" }, description: "Os itens" },
+      secao: s("A seção (só em planos com seções: Baixar, Comprar, Fazer…)"),
+      preco: { type: "number", description: "Preço em reais, se ele disse (vale para um item só)" },
+    }, ["plano", "itens"]),
     executar: async (a) => {
-      const { listarPlanos, acharPlano, adicionarItens, itensLimpos } = await import("./planos");
+      const { listarPlanos, acharPlano, adicionarItens, itensLimpos, modeloDe, precoDe } = await import("./planos");
       const p = acharPlano(listarPlanos(), str(a, "plano"));
       if (!p) return "Não achei esse plano.";
       const nomes = Array.isArray(a.itens) ? (a.itens as unknown[]).map(String) : [];
+      // 14/12: fora do modelo fichas, o item entra como ele disse (com seção e preço), sem pesquisar ficha.
+      if (modeloDe(p) !== "fichas") {
+        const secao = str(a, "secao");
+        const preco = typeof a.preco === "number" ? a.preco : null;
+        const itens = itensLimpos(nomes.map((n) => ({ titulo: n.replace(/\s*[—–-]?\s*r\$\s*[\d.,]+\s*$/i, ""), ...(secao ? { secao } : {}), preco: (nomes.length === 1 ? preco : null) ?? precoDe(n) ?? undefined })));
+        const r = adicionarItens(p.id, itens);
+        if (r) { const { semPrecoParaPesquisar, pesquisarPrecos } = await import("./montarPlano"); if (semPrecoParaPesquisar(r).length) void pesquisarPrecos(r.id).catch(() => {}); }
+        return r ? `Pus em "${p.titulo}"${secao ? ` (${secao})` : ""}: ${itens.map((i) => i.titulo).join(", ")}.` : "Não consegui pôr.";
+      }
       const { enriquecerPlano } = await import("./enriquecerPlano");
       const fichas = await enriquecerPlano(`Só estes itens, para o plano "${p.titulo}": ${nomes.join("; ")}`, p.tipo).catch(() => null);
       const r = adicionarItens(p.id, fichas?.itens.length ? fichas.itens.map(({ feito: _f, ...i }) => i) : itensLimpos(nomes));
       return r ? `Pus em "${p.titulo}": ${nomes.join(", ")}.` : "Não consegui pôr.";
+    },
+  },
+  {
+    name: "remover_do_plano",
+    description: "Tira itens de um plano ('tira o tema do Xbox', 'remove o cabo da lista').",
+    parameters: obj({ plano: s("Nome (ou parte) do plano"), itens: { type: "array", items: { type: "string" }, description: "Os itens (nome ou parte)" } }, ["itens"]),
+    executar: async (a) => {
+      const { listarPlanos, acharPlano, acharItens, removerItem } = await import("./planos");
+      const ps = listarPlanos();
+      const nomes = Array.isArray(a.itens) ? (a.itens as unknown[]).map(String) : [];
+      const p = acharPlano(ps, str(a, "plano")) ?? ps.find((x) => acharItens(x, nomes).length);
+      if (!p) return "Não achei esse plano.";
+      const achados = acharItens(p, nomes);
+      if (!achados.length) return `Não achei ${nomes.join(", ")} em "${p.titulo}".`;
+      for (const i of achados) removerItem(p.id, i.id);
+      return `Tirei ${achados.map((i) => i.titulo).join(", ")} de "${p.titulo}".`;
+    },
+  },
+  {
+    name: "ajustar_item_do_plano",
+    description: "Muda o preço, a seção ou o nome de um item de plano ('o cabo foi 35 reais', 'passa a limpeza para Fazer').",
+    parameters: obj({
+      plano: s("Nome (ou parte) do plano"),
+      item: s("O item (nome ou parte)"),
+      preco: { type: "number", description: "Novo preço em reais" },
+      secao: s("Nova seção"),
+      titulo: s("Novo nome"),
+    }, ["item"]),
+    executar: async (a) => {
+      const { listarPlanos, acharPlano, acharItens, editarItem, reais } = await import("./planos");
+      const ps = listarPlanos();
+      const p = acharPlano(ps, str(a, "plano")) ?? ps.find((x) => acharItens(x, [str(a, "item")]).length);
+      if (!p) return "Não achei esse plano.";
+      const [it] = acharItens(p, [str(a, "item")]);
+      if (!it) return `Não achei "${str(a, "item")}" em "${p.titulo}".`;
+      const preco = typeof a.preco === "number" && Number.isFinite(a.preco) ? a.preco : undefined;
+      editarItem(p.id, it.id, { ...(preco !== undefined ? { preco, precoEstimado: null } : {}), ...(str(a, "secao") ? { secao: str(a, "secao") } : {}), ...(str(a, "titulo") ? { titulo: str(a, "titulo") } : {}) });
+      return `Pronto: ${str(a, "titulo") || it.titulo}${preco !== undefined ? ` agora ${reais(preco)}` : ""}${str(a, "secao") ? ` em ${str(a, "secao")}` : ""}.`;
+    },
+  },
+  {
+    name: "mudar_modelo_do_plano",
+    description: "Troca o jeito de um plano aparecer: fichas, secoes (seções com preço e total), checklist ou etapas ('deixa o Xbox como checklist').",
+    parameters: obj({ plano: s("Nome (ou parte) do plano"), modelo: s("O modelo", { enum: ["fichas", "secoes", "checklist", "etapas"] }) }, ["plano", "modelo"]),
+    executar: async (a) => {
+      const { listarPlanos, acharPlano, editarPlano, modeloValido, ROTULO_MODELO } = await import("./planos");
+      const p = acharPlano(listarPlanos(), str(a, "plano"));
+      if (!p) return "Não achei esse plano.";
+      const m = modeloValido(str(a, "modelo"));
+      if (!m) return "Os modelos são fichas, seções, checklist e etapas.";
+      editarPlano(p.id, { modelo: m });
+      return `"${p.titulo}" agora aparece como ${ROTULO_MODELO[m].toLowerCase()}.`;
     },
   },
   {

@@ -21,25 +21,29 @@ const SITE_MAP: Record<string, string> = {
 const YT_SEARCH = "https://www.youtube.com/results?search_query=";
 const GOOGLE_SEARCH = "https://www.google.com/search?q=";
 
-export async function openUrl(urlOrQuery: string): Promise<string> {
-  // Already a valid URL
+/** O endereço que abre para o pedido (URL, site conhecido ou busca do Google). Pura. */
+export function urlDoPedido(urlOrQuery: string): { url: string; busca: boolean } {
   try {
     const u = new URL(urlOrQuery);
-    if (u.protocol === "http:" || u.protocol === "https:") {
-      await shell.openExternal(urlOrQuery);
-      return `Abrindo ${urlOrQuery}.`;
-    }
-  } catch { /* not a URL */ }
+    if (u.protocol === "http:" || u.protocol === "https:") return { url: urlOrQuery, busca: false };
+  } catch { /* não é URL */ }
+  const conhecido = SITE_MAP[urlOrQuery.toLowerCase().trim()];
+  if (conhecido) return { url: conhecido, busca: false };
+  return { url: GOOGLE_SEARCH + encodeURIComponent(urlOrQuery), busca: true };
+}
 
-  // Known site name
-  const key = urlOrQuery.toLowerCase().trim();
-  const knownUrl = SITE_MAP[key];
-  if (knownUrl) {
-    await shell.openExternal(knownUrl);
-    return `Abrindo ${urlOrQuery}.`;
+/** "no PC", "no computador", "no notebook" dito no pedido. Pura. */
+export function pediuNoPc(texto: string | undefined): boolean {
+  return /\b(n[oa]|pel[oa]|pr[oa]) (meu |minha )?(pc|computador|notebook|desktop)\b/i.test(texto ?? "");
+}
+
+export async function openUrl(urlOrQuery: string): Promise<string> {
+  const { url, busca } = urlDoPedido(urlOrQuery);
+  // 14/12: pedido do celular abre no celular ("nada abre sozinho no PC"); só com "no PC" vai para lá.
+  const { abrirNoCelularAtual, pedidoAtual } = await import("../services/contextoComando");
+  if (!pediuNoPc(pedidoAtual()) && abrirNoCelularAtual({ rotulo: busca ? `Pesquisa: ${urlOrQuery.slice(0, 40)}` : urlOrQuery.slice(0, 40), url })) {
+    return busca ? `Abri a pesquisa de "${urlOrQuery}" aqui no celular.` : `Abrindo ${urlOrQuery} no celular.`;
   }
-
-  // Generic search → Google
-  await shell.openExternal(GOOGLE_SEARCH + encodeURIComponent(urlOrQuery));
-  return `Pesquisando "${urlOrQuery}" no Google.`;
+  await shell.openExternal(url);
+  return busca ? `Pesquisando "${urlOrQuery}" no Google.` : `Abrindo ${urlOrQuery}.`;
 }

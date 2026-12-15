@@ -32,7 +32,8 @@ const GRUPOS: { re: RegExp; nomes: string[] }[] = [
   { re: /timer|cronometro|contagem|\bminutos?\b|\bsegundos?\b/, nomes: ["criar_timer", "ver_timers", "cancelar_timer"] },
   { re: /lembra que|lembre que|esquec|sobre mim|minha memoria|conversamos|falamos|eu (te )?(disse|falei|contei)|da outra vez/, nomes: ["esquecer_fato", "lembrar_conversa"] },
   { re: /rotina|automat|todo dia|toda (segunda|terca|quarta|quinta|sexta|manha|noite)|preset|modo (trabalho|jogo|estudo)/, nomes: ["rotinas", "criar_rotina", "apagar_rotina", "pausar_rotina", "rodar_rotina", "presets", "rodar_preset"] },
-  { re: /plano|planos|filme|serie|assistir|livro|ler |comprar|wishlist|quero ver|quero fazer/, nomes: ["criar_plano", "ver_planos", "marcar_no_plano", "adicionar_ao_plano", "lembrete_do_plano"] },
+  // 14/12: "como meta, na aba Hoje" e "adiciona os meus planos isso" ficavam sem o criar_plano.
+  { re: /plano|planos|planej|filme|serie|assistir|livro|ler |compr|wishlist|quero ver|quero fazer|\bmetas?\b|objetivo|aba hoje|\bno hoje\b|\bna hoje\b|lista de (tarefas|coisas|compras)|checklist|to-?do|(coloca|bota|poe|adiciona|salva|guarda) (isso|tudo|essas?|esses?)|comprei|baixei|secao|secoes|sessao|sessoes|etapas?|passo a passo|tira (o|a|os|as) .{0,30}(do|da) (plano|lista)/, nomes: ["criar_plano", "ver_planos", "marcar_no_plano", "adicionar_ao_plano", "lembrete_do_plano", "remover_do_plano", "ajustar_item_do_plano", "mudar_modelo_do_plano"] },
   { re: /tela|print|screenshot|captura|olha (isso|aqui|a)|ve (isso|aqui)|que erro|essa imagem|na minha frente|estou vendo/, nomes: ["olhar_a_tela", "tirar_print", "janela_em_foco"] },
   { re: /escrev|redig|traduz|corrig|resum|e-?mail|mensagem|copiei|copiado|clipboard|area de transferencia|texto|arquivo de texto|salva (um|o) arquivo/, nomes: ["escrever_texto", "comando_de_ia", "area_de_transferencia", "criar_arquivo", "resumir_link"] },
   { re: /celular|telefone|smartphone|manda (pra|para) mim|manda (o|a|esse|essa) (arquivo|foto|video|pdf)|caixa do app/, nomes: ["mandar_para_o_celular", "mandar_arquivo_para_o_celular"] },
@@ -45,7 +46,7 @@ function normalizar(t: string): string {
   return t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
-/** Os nomes que este pedido leva. `anterior` = a fala anterior dele (para pedidos de continuação). Pura. */
+/** Os nomes que este pedido leva. `anterior` = as falas anteriores dele (14/12: as 3 últimas — "isso" pode ser de duas falas atrás). Pura. */
 export function nomesDoPedido(texto: string, anterior = ""): Set<string> {
   const t = normalizar(`${texto}\n${anterior}`);
   const nomes = new Set(SEMPRE);

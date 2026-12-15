@@ -12,6 +12,17 @@ import { semAcento } from "./texto";
  * livres (o que fizer sentido para o tipo): ano, gênero, nota, onde assistir, preço, loja, data…
  */
 
+/**
+ * 14/12 (o dono: "não quero que se aplique só ao Xbox; quero modelos prontos, como as telas"):
+ * - fichas: cada item é uma ficha (filmes do Tim Burton: ano, nota, onde assistir, resumo);
+ * - secoes: um card só e, dentro, seções (Baixar / Comprar / Fazer), com preço e total;
+ * - checklist: lista simples de marcar;
+ * - etapas: passo a passo com data em cada etapa (estudo, projeto, viagem).
+ */
+export type ModeloPlano = "fichas" | "secoes" | "checklist" | "etapas";
+export const MODELOS: ModeloPlano[] = ["fichas", "secoes", "checklist", "etapas"];
+export const ROTULO_MODELO: Record<ModeloPlano, string> = { fichas: "Fichas", secoes: "Seções", checklist: "Checklist", etapas: "Etapas" };
+
 export type TipoPlano = "filmes" | "series" | "livros" | "compras" | "estudo" | "trabalho" | "evento" | "geral";
 export const TIPOS: TipoPlano[] = ["filmes", "series", "livros", "compras", "estudo", "trabalho", "evento", "geral"];
 const EMOJI: Record<TipoPlano, string> = { filmes: "🎬", series: "📺", livros: "📚", compras: "🛒", estudo: "📝", trabalho: "💼", evento: "📅", geral: "✨" };
@@ -29,6 +40,12 @@ export interface ItemPlano {
   link?: string;
   /** Prazo do item, se tiver (ms). */
   prazo?: number;
+  /** 14/12: a seção dentro do plano ("Baixar", "Comprar", "Fazer") — modelo "secoes". */
+  secao?: string;
+  /** 14/12: preço em reais (para o total do plano). */
+  preco?: number;
+  /** 14/12: o preço foi estimado pela pesquisa (faixa), não dito por ele. */
+  precoEstimado?: string;
 }
 
 export interface LembreteDoPlano {
@@ -54,6 +71,10 @@ export interface Plano {
   criadoEm: number;
   atualizadoEm: number;
   arquivado?: boolean;
+  /** 14/12: como o plano se desenha (ver `ModeloPlano`). Sem campo = "fichas" (os planos antigos). */
+  modelo?: ModeloPlano;
+  /** 14/12: itens de comprar sem preço esperando a pesquisa (tenta de novo como as fichas). */
+  precosPendentes?: number;
   /** 01/12: a pesquisa estava sem cota quando ele pediu — as fichas chegam depois (ver `completarFichasPendentes`). */
   pendente?: { pedido: string; jaFez: string[]; tentativas: number };
 }
@@ -69,6 +90,75 @@ const novoId = () => crypto.randomBytes(6).toString("hex");
 
 export function tipoValido(t: unknown): TipoPlano {
   return TIPOS.includes(t as TipoPlano) ? (t as TipoPlano) : "geral";
+}
+
+export function modeloValido(m: unknown): ModeloPlano | undefined {
+  const t = semAcento(String(m ?? "")).toLowerCase().trim().replace(/^sessoes?$/, "secoes").replace(/^secao$/, "secoes").replace(/^etapa$/, "etapas").replace(/^ficha$/, "fichas");
+  return MODELOS.includes(t as ModeloPlano) ? (t as ModeloPlano) : undefined;
+}
+
+/** O modelo de um plano (antigo = fichas). Pura. */
+export function modeloDe(p: Pick<Plano, "modelo">): ModeloPlano { return p.modelo ?? "fichas"; }
+
+/**
+ * O modelo que combina com o pedido, quando ele não disse: filmes/séries/livros → fichas; coisas de
+ * naturezas diferentes (baixar + comprar + fazer) → seções; datas ou passo a passo → etapas;
+ * o resto → checklist. Pura.
+ */
+export function modeloDoPedido(texto: string, tipo: TipoPlano, secoes = 0): ModeloPlano {
+  const t = semAcento(texto).toLowerCase();
+  if (/\b(se[cs]s?o(es)?|sessoes|por categoria|separad[oa]s? por)\b/.test(t) || secoes >= 2) return "secoes";
+  if (/\b(checklist|so (pra|para) marcar|lista simples)\b/.test(t)) return "checklist";
+  if (/\b(etapas?|passo a passo|cronograma|ate (o )?dia \d|dia \d{1,2}\b|semana que vem|cada semana|por semana|prazo)\b/.test(t)) return "etapas";
+  if (tipo === "filmes" || tipo === "series" || tipo === "livros" || /\b(jogos|games|animes?|discos|albuns)\b/.test(t)) return "fichas";
+  const naturezas = [
+    /\b(baix\w*|instal\w*|download)\b/, /\b(compr\w*|r\$|reais|preco|pendrive|cabo)\b/,
+    /\b(fazer|limp\w*|levar|consert\w*|arrum\w*|marcar|agendar|ligar para)\b/,
+  ].filter((re) => re.test(t)).length;
+  if (naturezas >= 2) return "secoes";
+  if (tipo === "estudo" || tipo === "trabalho" || tipo === "evento") return "etapas";
+  return "checklist";
+}
+
+/** "R$ 30", "30 reais", "uns 150", "R$100,00" → 30 / 150 / 100. Null se não tem número. Pura. */
+export function precoDe(t: unknown): number | null {
+  if (typeof t === "number") return Number.isFinite(t) && t >= 0 && t < 1e7 ? Math.round(t * 100) / 100 : null;
+  const s = String(t ?? "").replace(/\s+/g, " ").trim();
+  const NUM = "(\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,(\\d{1,2}))?";
+  // O número colado no "R$" ou no "reais" ganha; sem isso, só um texto que É o número ("uns 150").
+  const m = new RegExp(`r\\$\\s*${NUM}`, "i").exec(s)
+    ?? new RegExp(`${NUM}\\s*(?:reais|real|conto|pila)`, "i").exec(s)
+    ?? new RegExp(`^(?:uns |umas |por |tipo |~)?${NUM}$`, "i").exec(s);
+  if (!m) return null;
+  const n = Number(m[1].replace(/\./g, "")) + (m[2] ? Number(m[2].padEnd(2, "0")) / 100 : 0);
+  return Number.isFinite(n) && n < 1e7 ? n : null;
+}
+
+/** Soma dos preços: total, quanto falta (itens não feitos) e quantos itens de comprar estão sem preço. Pura. */
+export function totalDoPlano(p: Pick<Plano, "itens" | "tipo">): { total: number; falta: number; semPreco: number; comPreco: number } {
+  let total = 0, falta = 0, semPreco = 0, comPreco = 0;
+  for (const i of p.itens) {
+    if (typeof i.preco === "number") { total += i.preco; comPreco++; if (!i.feito) falta += i.preco; }
+    else if (/compr/i.test(semAcento(i.secao ?? "")) || (p.tipo === "compras" && !i.secao)) semPreco++;
+  }
+  return { total: Math.round(total * 100) / 100, falta: Math.round(falta * 100) / 100, semPreco, comPreco };
+}
+
+/** As seções na ordem em que aparecem (item sem seção vai para "Outros", no fim). Pura. */
+export function secoesDoPlano(p: Pick<Plano, "itens">): { nome: string; itens: ItemPlano[] }[] {
+  const mapa = new Map<string, ItemPlano[]>();
+  for (const i of p.itens) {
+    const nome = i.secao?.trim() || "Outros";
+    if (!mapa.has(nome)) mapa.set(nome, []);
+    mapa.get(nome)!.push(i);
+  }
+  const lista = [...mapa.entries()].map(([nome, itens]) => ({ nome, itens }));
+  return [...lista.filter((s) => s.nome !== "Outros"), ...lista.filter((s) => s.nome === "Outros")];
+}
+
+/** "R$ 130" / "R$ 1.250,50". Pura. */
+export function reais(n: number): string {
+  return `R$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 }
 
 /** "19h", "19:00", "7 da noite", "9" → "19:00" / "09:00". Null se não der. Pura. */
@@ -103,7 +193,17 @@ export function itensLimpos(brutos: unknown, max = 40): Omit<ItemPlano, "id" | "
     }
     const resumo = String(o?.resumo ?? "").replace(/\s+/g, " ").trim().slice(0, 400);
     const link = /^https?:\/\/\S+$/.test(String(o?.link ?? "")) ? String(o.link) : undefined;
-    saida.push({ titulo, ...(resumo ? { resumo } : {}), ...(Object.keys(campos).length ? { campos } : {}), ...(link ? { link } : {}) });
+    // 14/12: seção, preço (dito ou do campo "Preço") e prazo da etapa (AAAA-MM-DD).
+    const secao = typeof o?.secao === "string" ? o.secao.replace(/\s+/g, " ").trim().slice(0, 30) : "";
+    const preco = precoDe(o?.preco ?? campos["Preço"] ?? campos["Preço médio"] ?? null);
+    const precoEstimado = typeof o?.precoEstimado === "string" ? o.precoEstimado.trim().slice(0, 40) : "";
+    const prazoTxt = String(o?.prazo ?? "");
+    const prazo = /^\d{4}-\d{2}-\d{2}/.test(prazoTxt) ? new Date(prazoTxt.length === 10 ? `${prazoTxt}T12:00` : prazoTxt).getTime() : NaN;
+    saida.push({
+      titulo, ...(resumo ? { resumo } : {}), ...(Object.keys(campos).length ? { campos } : {}), ...(link ? { link } : {}),
+      ...(secao ? { secao: secao.charAt(0).toUpperCase() + secao.slice(1) } : {}), ...(preco !== null ? { preco } : {}),
+      ...(precoEstimado ? { precoEstimado } : {}), ...(Number.isFinite(prazo) ? { prazo } : {}),
+    });
     if (saida.length >= max) break;
   }
   return saida;
@@ -184,11 +284,12 @@ export function listarPlanos(incluirArquivados = false): Plano[] {
 }
 export function obterPlano(id: string): Plano | undefined { return todos().find((p) => p.id === id); }
 
-export function criarPlano(d: { titulo: string; tipo?: unknown; descricao?: string; itens?: Omit<ItemPlano, "id" | "feito">[]; prazo?: number; lembrete?: { hora: string; dias?: number[] }; pendente?: Plano["pendente"] }): Plano {
+export function criarPlano(d: { titulo: string; tipo?: unknown; modelo?: ModeloPlano; descricao?: string; itens?: Omit<ItemPlano, "id" | "feito">[]; prazo?: number; lembrete?: { hora: string; dias?: number[] }; pendente?: Plano["pendente"] }): Plano {
   const agora = Date.now();
   const tipo = tipoValido(d.tipo);
   const p: Plano = {
     id: novoId(), titulo: d.titulo.trim().slice(0, 80) || "Plano", tipo, emoji: EMOJI[tipo],
+    ...(d.modelo ? { modelo: d.modelo } : {}),
     ...(d.descricao?.trim() ? { descricao: d.descricao.trim().slice(0, 200) } : {}),
     itens: (d.itens ?? []).map((i) => ({ ...i, id: novoId(), feito: false })),
     ...(d.prazo ? { prazo: d.prazo } : {}),
@@ -230,6 +331,31 @@ export function adicionarItens(planoId: string, itens: Omit<ItemPlano, "id" | "f
   });
 }
 
+/** 14/12: muda título, seção, preço ou prazo de um item ("põe o cabo em Comprar, uns 40"). */
+export function editarItem(planoId: string, itemId: string, m: { titulo?: string; secao?: string | null; preco?: number | null; precoEstimado?: string | null; link?: string | null; prazo?: number | null }): Plano | null {
+  return mudar(planoId, (p) => {
+    const it = p.itens.find((x) => x.id === itemId);
+    if (!it) return null;
+    if (m.titulo?.trim()) it.titulo = m.titulo.trim().slice(0, 120);
+    if (m.secao === null) delete it.secao; else if (m.secao?.trim()) it.secao = m.secao.trim().slice(0, 30);
+    if (m.preco === null) { delete it.preco; delete it.precoEstimado; } else if (typeof m.preco === "number" && Number.isFinite(m.preco)) it.preco = m.preco;
+    if (m.precoEstimado === null) delete it.precoEstimado; else if (m.precoEstimado) it.precoEstimado = m.precoEstimado.slice(0, 40);
+    if (m.link === null) delete it.link; else if (m.link && /^https?:\/\/\S+$/.test(m.link)) it.link = m.link;
+    if (m.prazo === null) delete it.prazo; else if (m.prazo) it.prazo = m.prazo;
+    return p;
+  });
+}
+
+/** 14/12: quantas vezes a pesquisa de preço já tentou (0 = nada pendente). */
+export function definirPrecosPendentes(id: string, n: number): void {
+  mudar(id, (p) => { if (n > 0) p.precosPendentes = n; else delete p.precosPendentes; return p; });
+}
+
+/** Os planos com preço esperando a pesquisa. */
+export function planosComPrecoPendente(): Plano[] {
+  return todos().filter((p) => !p.arquivado && (p.precosPendentes ?? 0) > 0);
+}
+
 export function removerItem(planoId: string, itemId: string): Plano | null {
   return mudar(planoId, (p) => ({ ...p, itens: p.itens.filter((x) => x.id !== itemId) }));
 }
@@ -244,8 +370,9 @@ export function moverItem(planoId: string, itemId: string, para: number): Plano 
   });
 }
 
-export function editarPlano(id: string, m: { titulo?: string; descricao?: string | null; lembrete?: { hora: string; dias?: number[] } | null; prazo?: number | null; arquivado?: boolean }): Plano | null {
+export function editarPlano(id: string, m: { titulo?: string; descricao?: string | null; lembrete?: { hora: string; dias?: number[] } | null; prazo?: number | null; arquivado?: boolean; modelo?: ModeloPlano }): Plano | null {
   return mudar(id, (p) => {
+    if (m.modelo) p.modelo = m.modelo;
     if (m.titulo?.trim()) p.titulo = m.titulo.trim().slice(0, 80);
     if (m.descricao === null) delete p.descricao; else if (m.descricao !== undefined) p.descricao = m.descricao.slice(0, 200);
     if (m.lembrete === null) delete p.lembrete; else if (m.lembrete) p.lembrete = { hora: m.lembrete.hora, dias: m.lembrete.dias ?? [] };

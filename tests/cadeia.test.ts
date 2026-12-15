@@ -121,3 +121,13 @@ describe("modelo do Gemini Live no PC (10/12)", () => {
     expect(escolherModeloLive([])).toBeNull();
   });
 });
+
+describe("limite por minuto da Groq (14/12: o 413 do qwen)", async () => {
+  const { cabeNoLimite, estimarTokens } = await import("../src/services/cadeia");
+  it("pedido maior que o limite pula o elo; fora da Groq não tem limite", () => {
+    expect(cabeNoLimite({ provider: "groq", model: "qwen/qwen3.8-27b" }, 7322)).toBe(false);
+    expect(cabeNoLimite({ provider: "groq", model: "qwen/qwen3.8-27b" }, 3000)).toBe(true);
+    expect(cabeNoLimite({ provider: "gemini", model: "" }, 50_000)).toBe(true);
+    expect(estimarTokens("a".repeat(350), [{ x: 1 }])).toBe(103);
+  });
+});

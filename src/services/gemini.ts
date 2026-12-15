@@ -12,7 +12,8 @@ import { cotaEsgotada, registrarUsoGemini } from "./cotaGemini";
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 const VALIDADE_LISTA_MS = 6 * 60 * 60_000;
-const RESERVA = { flash: ["gemini-2.5-flash"], lite: ["gemini-2.5-flash-lite"] };
+// 14/12: o 2.5 saiu do ar (404 no log); a reserva, só usada sem a lista da API, é o 3.5 que responde.
+const RESERVA = { flash: ["gemini-3.5-flash"], lite: ["gemini-3.5-flash-lite"] };
 
 export type Busca = (url: string, init?: RequestInit) => Promise<Response>;
 export type Modelos = { flash: string[]; lite: string[] };

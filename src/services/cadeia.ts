@@ -110,6 +110,22 @@ export function elosLivres(tarefa: Tarefa, agora = Date.now()): Elo[] {
 }
 
 /** Erro que vale tentar no próximo elo (cota, rede, servidor, chave, modelo fora). Pura. */
+/**
+ * 14/12: tokens por minuto do plano grátis da Groq por modelo (o 413 do qwen: 7322 pedidos, limite 7000).
+ * Pedido estimado maior que o limite nem tenta: vai direto ao próximo elo. Fora da tabela = sem limite conhecido.
+ */
+const LIMITE_POR_MINUTO: [RegExp, number][] = [[/qwen/i, 7000], [/gpt-oss-120b/i, 8000], [/gpt-oss-20b/i, 8000], [/llama-3\.1-8b|instant/i, 6000]];
+export function cabeNoLimite(elo: Elo, tokens: number): boolean {
+  if (elo.provider !== "groq") return true;
+  const lim = LIMITE_POR_MINUTO.find(([re]) => re.test(elo.model))?.[1];
+  return lim === undefined || tokens < lim * 0.9;
+}
+
+/** Estimativa barata de tokens de um pedido (≈ 3,5 caracteres por token em português + JSON). Pura. */
+export function estimarTokens(...partes: unknown[]): number {
+  return Math.ceil(partes.reduce<number>((n, p) => n + (typeof p === "string" ? p.length : JSON.stringify(p ?? "").length), 0) / 3.5);
+}
+
 export function valeTentarOProximo(e: unknown): boolean {
   // 400 também: um grátis do OpenRouter pode não aceitar `response_format` e o próximo aceitar.
   return e instanceof ProviderError || e instanceof Error;
