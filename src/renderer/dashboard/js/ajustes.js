@@ -175,8 +175,8 @@ const AJUSTES = [
     grupo: "Sistema",
     campos: [
       { chave: "autoLaunch", rotulo: "Iniciar com o Windows", tipo: "bool" },
-      { chave: "atualizarDeMadrugada", rotulo: "Atualizar sozinho de madrugada", tipo: "bool",
-        dica: "Versão nova já baixada instala entre 3 e 5 h, só com o PC parado há 15 minutos e o ELYSIUM ocioso. Desligado, ela espera o botão em Ajustes → Sobre." },
+      { chave: "atualizarDeMadrugada", rotulo: "Instalar atualização assim que baixar", tipo: "bool",
+        dica: "Versão nova instala sozinha logo que termina de baixar (espera só o jogo acabar e a Ely ficar livre; o app fecha uns segundos e volta). Desligado, ela espera o botão em Ajustes → Sobre." },
       { chave: "acessoRemotoNaSaude", rotulo: "Acompanhar o acesso de fora (Tailscale)", tipo: "bool",
         dica: "Mostra no card Saúde, no resumo do dia e no celular se o Tailscale está ligado no PC e no celular. Desligado, ninguém fala dele." },
     ],

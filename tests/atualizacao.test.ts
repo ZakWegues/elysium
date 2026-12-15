@@ -25,11 +25,10 @@ describe("atualização automática (bloco 95)", () => {
 
 describe("instalar sozinho com o PC parado", async () => {
   const { horaDeInstalarSozinho } = await import("../src/services/atualizacao");
-  it("qualquer hora, com o PC parado, o app ocioso e o celular quieto", () => {
-    expect(horaDeInstalarSozinho(20 * 60, false, 10 * 60_000)).toBe(true);   // 10 h, ninguém usando
-    expect(horaDeInstalarSozinho(5 * 60, false, 10 * 60_000)).toBe(false);   // alguém mexeu no PC
-    expect(horaDeInstalarSozinho(20 * 60, true, 10 * 60_000)).toBe(false);   // ELYSIUM falando
-    expect(horaDeInstalarSozinho(20 * 60, false, 2 * 60_000)).toBe(false);   // pedido do celular agora há pouco
+  it("16/12: assim que baixar — só espera a Ely ficar livre e 1 min sem pedido", () => {
+    expect(horaDeInstalarSozinho(false, 10 * 60_000)).toBe(true);   // mesmo com ele usando o PC
+    expect(horaDeInstalarSozinho(true, 10 * 60_000)).toBe(false);   // ELYSIUM falando
+    expect(horaDeInstalarSozinho(false, 20_000)).toBe(false);       // pedido agora há pouco
   });
 });
 

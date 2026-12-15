@@ -1,5 +1,5 @@
 import { rodarPs } from "../actions/ps";
-import { app, powerMonitor } from "electron";
+import { app } from "electron";
 import { execFile, spawn } from "node:child_process";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
@@ -627,13 +627,15 @@ export async function notasDaVersaoAtual(): Promise<{ versao: string; texto: str
 // 15/12: a 2.78 baixou às 06:00 e o dono testou às 10 h na 2.77 (só instalava entre 3 e 5 h).
 // Agora vale qualquer hora com o PC parado, sem jogo e sem pedido do celular nos últimos 5 min
 // (o PC parado não quer dizer que ninguém está usando: o dono pode estar falando pelo celular).
+// 16/12 (o dono: "sempre instala a atualização no PC quando tiver disponível. Baixa e instala"):
+// instala assim que termina de baixar — sem esperar o PC parado. Só espera o jogo acabar, a Ely
+// terminar de ouvir/pensar/falar e 1 min sem pedido (não corta um comando no meio).
 
-const OCIOSO_MIN_SEG = 15 * 60;
-const CELULAR_QUIETO_MS = 5 * 60_000;
+const PEDIDO_QUIETO_MS = 60_000;
 
-/** A janela de instalação automática. Pura, para teste. */
-export function horaDeInstalarSozinho(pcParadoSeg: number, appOcupado: boolean, msDesdeUltimoPedido: number): boolean {
-  return pcParadoSeg >= OCIOSO_MIN_SEG && !appOcupado && msDesdeUltimoPedido >= CELULAR_QUIETO_MS;
+/** A hora de instalar sozinho. Pura, para teste. */
+export function horaDeInstalarSozinho(appOcupado: boolean, msDesdeUltimoPedido: number): boolean {
+  return !appOcupado && msDesdeUltimoPedido >= PEDIDO_QUIETO_MS;
 }
 
 let ultimoPedidoEm = 0;
@@ -646,9 +648,9 @@ let timerMadrugada: NodeJS.Timeout | null = null;
 async function conferirMadrugada(): Promise<void> {
   try {
     if (!estado.desktop?.pronto || !app.isPackaged || getConfig().atualizarDeMadrugada === false) return;
-    if (!horaDeInstalarSozinho(powerMonitor.getSystemIdleTime(), ocupado(), Date.now() - ultimoPedidoEm)) return;
+    if (!horaDeInstalarSozinho(ocupado(), Date.now() - ultimoPedidoEm)) return;
     if (await emJogo()) return;
-    console.log("[atualizacao] PC parado: instalando sozinho.");
+    console.log("[atualizacao] versão nova baixada: instalando sozinho.");
     void instalarAtualizacaoDesktop();
   } catch (e) { console.warn("[atualizacao] instalar sozinho falhou:", e); }
 }
@@ -660,5 +662,5 @@ export function iniciarAtualizacoes(opcoes: { sair: () => void; ocupado?: () => 
   if (timer) return;
   setTimeout(() => { void verificarAtualizacoes(); }, PRIMEIRA_VERIFICACAO_MS);
   timer = setInterval(() => { void verificarAtualizacoes(); }, INTERVALO_MS);
-  timerMadrugada = setInterval(() => { void conferirMadrugada(); }, 5 * 60 * 1000);
+  timerMadrugada = setInterval(() => { void conferirMadrugada(); }, 60 * 1000);
 }

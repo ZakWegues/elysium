@@ -78,7 +78,7 @@ export const AJUSTES_REMOTOS: GrupoRemoto[] = [
     grupo: "Sistema do PC",
     campos: [
       { chave: "autoLaunch", rotulo: "Iniciar com o Windows", tipo: "bool" },
-      { chave: "atualizarDeMadrugada", rotulo: "Atualizar sozinho de madrugada", tipo: "bool" },
+      { chave: "atualizarDeMadrugada", rotulo: "Instalar atualização assim que baixar", tipo: "bool" },
       { chave: "acessoRemotoNaSaude", rotulo: "Acompanhar o acesso de fora (Tailscale)", tipo: "bool" },
     ],
   },
