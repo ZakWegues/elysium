@@ -47,7 +47,7 @@ describe("agente — política do laço", () => {
     const r = await agir("qual a capital da Austrália?");
     expect(r?.modo).toBe("chat");
     expect(executadas).toEqual([]);
-  });
+  }, 20_000); // 1º do arquivo: carrega o agente a frio (no CI passou de 5 s duas vezes; local ~50 ms).
 
   it("CHAT depois de uma leitura irrelevante também é chat", async () => {
     respostas.push({ content: "", toolCalls: [{ id: "1", name: "clima", args: {} }] });
