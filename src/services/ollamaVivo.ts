@@ -1,7 +1,8 @@
 import { shell } from "electron";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { emJogo } from "./modoJogo";
 
 /**
  * Sobe o Ollama quando ele está instalado mas parado (fase 12).
@@ -19,6 +20,11 @@ import * as path from "node:path";
  * 08/12: só pelo clique do dono ("Ligar o Ollama" no celular ou na Saúde) — subir sozinho abria a
  * janela do Ollama no meio do jogo. E prefere o `ollama serve` escondido, sem janela; o
  * "ollama app.exe" (o da bandeja, que abre janela nas versões novas) fica de reserva.
+ *
+ * 15/12 (o dono: "deixa a IA local 100% funcional"): quando a nuvem inteira falha, o pedido sobe o
+ * Ollama sozinho — só o `ollama serve` escondido (sem janela, sem foco) e nunca com jogo na frente.
+ * O app da bandeja continua só pelo clique. Os modelos moram no D: (`OLLAMA_MODELS` do usuário);
+ * o processo do ELYSIUM pode ter nascido antes dessa variável, então ela é lida do registro.
  */
 
 const INTERVALO_TENTATIVAS_MS = 60_000;
@@ -35,6 +41,14 @@ export function enderecoLocal(base: string): boolean {
 
 async function responde(base: string, ms: number): Promise<boolean> {
   try { return (await fetch(`${base}/api/tags`, { signal: AbortSignal.timeout(ms) })).ok; } catch { return false; }
+}
+
+/** A pasta dos modelos gravada nas variáveis do usuário (o processo pode ter a antiga). */
+function pastaDosModelos(): string | undefined {
+  try {
+    const saida = execFileSync("reg", ["query", "HKCU\\Environment", "/v", "OLLAMA_MODELS"], { encoding: "utf8", windowsHide: true, timeout: 3000 });
+    return /OLLAMA_MODELS\s+REG_\w+\s+(.+)/.exec(saida)?.[1]?.trim() || undefined;
+  } catch { return process.env["OLLAMA_MODELS"]; }
 }
 
 function executaveis(): { exe: string; args: string[] }[] {
@@ -58,7 +72,10 @@ export function garantirOllama(base: string, forcar = false): Promise<boolean> {
     if (await responde(base, 1500)) return true;
     if (!forcar && Date.now() - ultimaTentativa < INTERVALO_TENTATIVAS_MS) return false;
     ultimaTentativa = Date.now();
-    for (const { exe, args } of executaveis()) {
+    // Sozinho (sem o clique): nunca no meio do jogo, e só o servidor escondido.
+    if (!forcar && (await emJogo())) return false;
+    const modelos = pastaDosModelos();
+    for (const { exe, args } of executaveis().filter((x) => forcar || x.args.length)) {
       try {
         let falhou: boolean;
         if (!args.length) {
@@ -68,7 +85,7 @@ export function garantirOllama(base: string, forcar = false): Promise<boolean> {
           // instância que já tinha morrido. O shell cria o processo sem herança.
           falhou = (await shell.openPath(exe)) !== "";
         } else {
-          const filho = spawn(exe, args, { detached: true, stdio: "ignore", windowsHide: true });
+          const filho = spawn(exe, args, { detached: true, stdio: "ignore", windowsHide: true, env: { ...process.env, ...(modelos ? { OLLAMA_MODELS: modelos } : {}) } });
           // Sem ouvinte de erro, um ENOENT derrubaria o processo principal.
           falhou = await new Promise<boolean>(res => {
             filho.once("error", () => res(true));

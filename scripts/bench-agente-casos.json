@@ -53,6 +53,11 @@
     { "texto": "quero focar 50 minutos com pausa de 10", "esperado": ["pomodoro:50"] },
     { "texto": "quero revisar isso depois: a capital da Austrália é Canberra", "esperado": ["guardar_cartao:Canberra"] },
     { "texto": "qual nota eu preciso na recuperação pra passar com 5 se tirei 3 e 4?", "esperado": [], "leituras": ["nota_necessaria"] },
-    { "texto": "me explica o que é derivada", "esperado": "CHAT" }
+    { "texto": "me explica o que é derivada", "esperado": "CHAT" },
+    {"texto": "Ó, preciso baixar God's Tricks pro meu Xbox 360, o tema Series 360 e o Órbita. Comprar um pendrive de 64GB, uns 30 reais, e um cabo HDMI, pesquisa o preço. E a limpeza do Xbox, 100 reais. Bota tudo na minha aba Hoje como lista de tarefas: Xbox, e aí aparecem as outras.", "esperado": ["?buscar_na_web", "criar_plano:God|god"]},
+    {"texto": "Faz aí, pô. Faz na minha aba hoje, por favor.", "anterior": "preciso baixar o tema Series 360, comprar um pendrive de 64GB e fazer a limpeza do Xbox, bota no Hoje", "esperado": ["criar_plano:pendrive|Pendrive"]},
+    {"texto": "Não, pô, não é pra botar na área de trabalho, eu tô falando da aba hoje, aqui mesmo, dentro do aplicativo do Elysium.", "anterior": "bota no Hoje uma lista do Xbox: baixar o tema, comprar um cabo HDMI, fazer a limpeza", "respostaAnterior": "Pronto! Lista salva na Área de Trabalho.", "esperado": ["criar_plano"]},
+    {"texto": "comprei o cabo hdmi", "esperado": ["marcar_no_plano:cabo|Cabo"]},
+    {"texto": "põe um controle em Comprar no plano do Xbox, uns 150 reais", "esperado": ["adicionar_ao_plano:controle|Controle"]}
   ]
 }

@@ -139,7 +139,7 @@ export function totalDoPlano(p: Pick<Plano, "itens" | "tipo">): { total: number;
   let total = 0, falta = 0, semPreco = 0, comPreco = 0;
   for (const i of p.itens) {
     if (typeof i.preco === "number") { total += i.preco; comPreco++; if (!i.feito) falta += i.preco; }
-    else if (/compr/i.test(semAcento(i.secao ?? "")) || (p.tipo === "compras" && !i.secao)) semPreco++;
+    else if (/compr/i.test(semAcento(i.secao ?? "")) || (p.tipo === "compras" && !i.secao && (pistaDeSecao(i) ?? "Comprar") === "Comprar")) semPreco++;
   }
   return { total: Math.round(total * 100) / 100, falta: Math.round(falta * 100) / 100, semPreco, comPreco };
 }
@@ -250,7 +250,7 @@ export function fraseDoLembrete(p: Plano): { titulo: string; corpo: string } {
   if (!prox) return { titulo: `${p.emoji} ${p.titulo}`, corpo: "Hora do seu plano." };
   const c = prox.campos ?? {};
   const extra = [c["Ano"], c["Onde assistir"] ?? c["Onde comprar"] ?? c["Onde"]].filter(Boolean).join(" · ");
-  const verbo = p.tipo === "filmes" ? "Filme de hoje" : p.tipo === "series" ? "Episódio de hoje" : p.tipo === "livros" ? "Leitura de hoje" : p.tipo === "compras" ? "Falta comprar" : "Próximo passo";
+  const verbo = p.tipo === "filmes" ? "Filme de hoje" : p.tipo === "series" ? "Episódio de hoje" : p.tipo === "livros" ? "Leitura de hoje" : p.tipo === "compras" && secaoDoItem(prox, p.tipo) === "Comprar" && (prox.secao ?? "Comprar") === "Comprar" ? "Falta comprar" : "Próximo";
   const { feitos, total } = progresso(p);
   return { titulo: `${p.emoji} ${p.titulo} (${feitos}/${total})`, corpo: `${verbo}: ${prox.titulo}${extra ? ` — ${extra}` : ""}` };
 }
@@ -370,9 +370,49 @@ export function moverItem(planoId: string, itemId: string, para: number): Plano 
   });
 }
 
+/**
+ * 15/12: a seção de um item que veio sem ela, pelo nome ("Pendrive 64GB" → Comprar). Ao trocar um
+ * plano para "Seções" (pela pílula ou pela voz), o que estava em fichas ia todo para "Outros". Pura.
+ */
+export function secaoDoItem(i: Pick<ItemPlano, "titulo" | "preco">, tipo?: TipoPlano): string {
+  return pistaDeSecao(i) ?? (tipo === "compras" ? "Comprar" : "Fazer");
+}
+
+/** A seção que o nome indica, ou null se ele não diz nada ("Series 360"). Pura. */
+export function pistaDeSecao(i: Pick<ItemPlano, "titulo" | "preco">): string | null {
+  const t = semAcento(i.titulo).toLowerCase();
+  if (/\b(baix\w*|download|instal\w*|tema|app|aplicativo|jogo|rom|iso|god'?s?|loja|emulador|mod|patch|atualiza\w*|orbita|xcloud)\b/.test(t)) return "Baixar";
+  // Serviço com preço (a limpeza de R$100) é de fazer, não de comprar.
+  if (/\b(limp\w*|consert\w*|arrum\w*|lav\w*|levar|marcar|agend\w*|ligar|organiz\w*|servico|manutencao|formatar|trocar a|pagar)\b/.test(t)) return "Fazer";
+  if (typeof i.preco === "number" || /\b(compr\w*|pendrive|cabo|hdmi|controle|fone|carregador|cartao|ssd|hd|memoria|mouse|teclado|monitor|r\$|preco)\b/.test(t)) return "Comprar";
+  return null;
+}
+
+/** Seções para os itens que não têm: pela pista do nome; sem pista, a do item de cima (ele fala em blocos). Pura. */
+export function secoesSugeridas(itens: Pick<ItemPlano, "titulo" | "preco" | "secao">[], tipo?: TipoPlano): string[] {
+  const pistas = itens.map((i) => i.secao ?? pistaDeSecao(i));
+  return pistas.map((s, k) => s ?? pistas.slice(0, k).reverse().find(Boolean) ?? pistas.slice(k + 1).find(Boolean) ?? (tipo === "compras" ? "Comprar" : "Fazer"));
+}
+
+/** O plano como está agora (para desfazer uma mudança da Ely). */
+export function retratoDoPlano(id: string): Plano | undefined {
+  const p = obterPlano(id);
+  return p ? structuredClone(p) : undefined;
+}
+
+/** Volta o plano ao retrato (ou o recria, se foi apagado depois). */
+export function restaurarPlano(r: Plano): void {
+  const ps = todos();
+  const i = ps.findIndex((p) => p.id === r.id);
+  if (i >= 0) ps[i] = { ...r, atualizadoEm: Date.now() }; else ps.push({ ...r, atualizadoEm: Date.now() });
+  gravar(ps);
+}
+
 export function editarPlano(id: string, m: { titulo?: string; descricao?: string | null; lembrete?: { hora: string; dias?: number[] } | null; prazo?: number | null; arquivado?: boolean; modelo?: ModeloPlano }): Plano | null {
   return mudar(id, (p) => {
     if (m.modelo) p.modelo = m.modelo;
+    // 15/12: virou seções → cada item sem seção ganha a sua pelo nome.
+    if (m.modelo === "secoes") { const sug = secoesSugeridas(p.itens, p.tipo); p.itens.forEach((it, k) => { it.secao ??= sug[k]; }); }
     if (m.titulo?.trim()) p.titulo = m.titulo.trim().slice(0, 80);
     if (m.descricao === null) delete p.descricao; else if (m.descricao !== undefined) p.descricao = m.descricao.slice(0, 200);
     if (m.lembrete === null) delete p.lembrete; else if (m.lembrete) p.lembrete = { hora: m.lembrete.hora, dias: m.lembrete.dias ?? [] };

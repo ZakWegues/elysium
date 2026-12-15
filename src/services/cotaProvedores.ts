@@ -24,12 +24,14 @@ const chave = (provedor: string, modelo: string) => `${provedor}/${modelo}`;
 const hoje = (agora: number) => new Date(agora).toISOString().slice(0, 10);
 
 /** Por quanto tempo tirar um modelo da fila depois desta falha (ms), e por quê. Pura. */
-export function pausaPorFalha(f: Falha): { ms: number; motivo: string } {
+export function pausaPorFalha(f: Falha, agora = Date.now()): { ms: number; motivo: string } {
   const corpo = (f.corpo ?? "").toLowerCase();
   if (f.status === 429) {
     // O Gemini diz no `quotaId` qual cota foi (…PerMinute… ou …PerDay…); a Groq, no texto.
     if (/perminute|per minute|tokens per min|requests per min|\btpm\b|\brpm\b|try again in \d+(\.\d+)?s/.test(corpo)) return { ms: 65_000, motivo: "limite por minuto" };
-    if (/perday|per day|\brpd\b|\btpd\b|daily|free-models-per-day/.test(corpo)) return { ms: 60 * 60_000, motivo: "cota do dia" };
+    // 15/12: a cota grátis do OpenRouter (50 pedidos/dia sem crédito) só volta na virada do dia em UTC.
+    if (/free-models-per-day/.test(corpo)) return { ms: Math.max(60 * 60_000, ateViradaUtc(agora)), motivo: "cota grátis do dia" };
+    if (/perday|per day|\brpd\b|\btpd\b|daily/.test(corpo)) return { ms: 60 * 60_000, motivo: "cota do dia" };
     if (/quota|exhausted/.test(corpo)) return { ms: 5 * 60_000, motivo: "cota" };
     return { ms: 65_000, motivo: "limite" };
   }
@@ -38,6 +40,18 @@ export function pausaPorFalha(f: Falha): { ms: number; motivo: string } {
   if (f.status === 402) return { ms: 6 * 60 * 60_000, motivo: "sem crédito" };
   if (f.status === 400) return { ms: 0, motivo: "pedido recusado" };
   return { ms: 30_000, motivo: f.rede ? "sem conexão" : `falhou${f.status ? ` (${f.status})` : ""}` };
+}
+
+/** Quanto falta para a meia-noite em UTC (quando as cotas diárias do OpenRouter voltam). Pura. */
+export function ateViradaUtc(agora: number): number {
+  const d = new Date(agora);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - agora;
+}
+
+/** Pedidos (certos e errados) feitos hoje a um provedor. */
+export function usosDoDia(provedor: string, agora = Date.now()): number {
+  const u = usos.get(provedor);
+  return u && u.dia === hoje(agora) ? u.ok + u.falhas : 0;
 }
 
 export function modeloBloqueado(provedor: string, modelo: string, agora = Date.now()): boolean {
@@ -60,7 +74,7 @@ export function registrarSucesso(provedor: string, modelo: string, agora = Date.
 
 /** Anota a falha e devolve quanto tempo o modelo fica fora (0 = não sai da fila). */
 export function registrarFalha(provedor: string, modelo: string, f: Falha, agora = Date.now()): number {
-  const { ms, motivo } = pausaPorFalha(f);
+  const { ms, motivo } = pausaPorFalha(f, agora);
   contar(provedor, false, agora);
   if (ms > 0) {
     bloqueios.set(chave(provedor, modelo), { ate: agora + ms, motivo });

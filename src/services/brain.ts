@@ -621,7 +621,7 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
 
   // 05/11: sem censura, só o modelo local responde — cair no Gemini ou na Groq traria a censura de volta.
   if (semCensura) {
-    try { return await tentar("ollama"); }
+    try { return await tentar("ollama", cfg.ollamaSemCensuraModel || cfg.ollamaChatModel); }
     catch (e) { console.error("[brain] o modelo local (sem censura) falhou:", e); return parcial.trim() || null; }
   }
 

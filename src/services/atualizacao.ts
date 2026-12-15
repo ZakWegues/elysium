@@ -6,6 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Readable } from "node:stream";
 import { getConfig, getGithubToken } from "../main/config";
+import { emJogo } from "./modoJogo";
 
 /**
  * Atualização automática (bloco 95).
@@ -620,28 +621,36 @@ export async function notasDaVersaoAtual(): Promise<{ versao: string; texto: str
 // ── De madrugada ─────────────────────────────────────────────────────────────
 //
 // O botão "instalar" quase nunca é clicado: o app vive na bandeja e a versão nova ficava
-// baixada esperando. Com `atualizarDeMadrugada` (padrão ligado), ela instala sozinha entre
-// 3 e 5 h — só com o PC parado há 15 min e o ELYSIUM sem ouvir, pensar ou falar. Instalar
-// fecha o app por uns segundos; é a hora em que isso não atrapalha ninguém.
+// baixada esperando. Com `atualizarDeMadrugada` (padrão ligado), ela instala sozinha — só com
+// o PC parado há 15 min e o ELYSIUM sem ouvir, pensar ou falar. Instalar fecha o app por uns
+// segundos.
+// 15/12: a 2.78 baixou às 06:00 e o dono testou às 10 h na 2.77 (só instalava entre 3 e 5 h).
+// Agora vale qualquer hora com o PC parado, sem jogo e sem pedido do celular nos últimos 5 min
+// (o PC parado não quer dizer que ninguém está usando: o dono pode estar falando pelo celular).
 
 const OCIOSO_MIN_SEG = 15 * 60;
+const CELULAR_QUIETO_MS = 5 * 60_000;
 
 /** A janela de instalação automática. Pura, para teste. */
-export function horaDeInstalarSozinho(agora: Date, pcParadoSeg: number, appOcupado: boolean): boolean {
-  const h = agora.getHours();
-  return h >= 3 && h < 5 && pcParadoSeg >= OCIOSO_MIN_SEG && !appOcupado;
+export function horaDeInstalarSozinho(pcParadoSeg: number, appOcupado: boolean, msDesdeUltimoPedido: number): boolean {
+  return pcParadoSeg >= OCIOSO_MIN_SEG && !appOcupado && msDesdeUltimoPedido >= CELULAR_QUIETO_MS;
 }
+
+let ultimoPedidoEm = 0;
+/** Chamado a cada pedido (do celular ou do PC): adia a instalação automática. */
+export function marcarPedido(agora = Date.now()): void { ultimoPedidoEm = agora; }
 
 let ocupado: () => boolean = () => false;
 let timerMadrugada: NodeJS.Timeout | null = null;
 
-function conferirMadrugada(): void {
+async function conferirMadrugada(): Promise<void> {
   try {
     if (!estado.desktop?.pronto || !app.isPackaged || getConfig().atualizarDeMadrugada === false) return;
-    if (!horaDeInstalarSozinho(new Date(), powerMonitor.getSystemIdleTime(), ocupado())) return;
-    console.log("[atualizacao] madrugada e PC parado: instalando sozinho.");
+    if (!horaDeInstalarSozinho(powerMonitor.getSystemIdleTime(), ocupado(), Date.now() - ultimoPedidoEm)) return;
+    if (await emJogo()) return;
+    console.log("[atualizacao] PC parado: instalando sozinho.");
     void instalarAtualizacaoDesktop();
-  } catch (e) { console.warn("[atualizacao] madrugada falhou:", e); }
+  } catch (e) { console.warn("[atualizacao] instalar sozinho falhou:", e); }
 }
 
 export function iniciarAtualizacoes(opcoes: { sair: () => void; ocupado?: () => boolean }): void {
@@ -651,5 +660,5 @@ export function iniciarAtualizacoes(opcoes: { sair: () => void; ocupado?: () => 
   if (timer) return;
   setTimeout(() => { void verificarAtualizacoes(); }, PRIMEIRA_VERIFICACAO_MS);
   timer = setInterval(() => { void verificarAtualizacoes(); }, INTERVALO_MS);
-  timerMadrugada = setInterval(conferirMadrugada, 10 * 60 * 1000);
+  timerMadrugada = setInterval(() => { void conferirMadrugada(); }, 5 * 60 * 1000);
 }

@@ -981,7 +981,7 @@ function handleUpgrade(
   let largarMesa: (() => void) | null = null;
   socket.on("close", () => { fechado = true; soltarDestino(enviarAqui); largarMesa?.(); largarMesa = null; desligarVivo(); });
 
-  const executar = async (texto: string, canal: "voz" | "texto" = "voz", aoPedaco?: (t: string) => void, abre = false): Promise<{ abrir?: ResultadoComando["abrir"]; reply: string; fontes?: Fonte[]; local?: boolean; semCensura?: boolean; rapidas?: Rapidas; conversa?: boolean; desfazer?: string; memoria?: { id: string; text: string }[]; musicas?: ResultadoComando["musicas"]; medida?: { caminho?: string; modelo?: string; motivoReserva?: string; msPrimeira?: number; msTotal?: number } }> => {
+  const executar = async (texto: string, canal: "voz" | "texto" = "voz", aoPedaco?: (t: string) => void, abre = false): Promise<{ abrir?: ResultadoComando["abrir"]; reply: string; fontes?: Fonte[]; local?: boolean; semCensura?: boolean; rapidas?: Rapidas; conversa?: boolean; desfazer?: string; memoria?: { id: string; text: string }[]; musicas?: ResultadoComando["musicas"]; plano?: ResultadoComando["plano"]; medida?: { caminho?: string; modelo?: string; motivoReserva?: string; msPrimeira?: number; msTotal?: number } }> => {
     if (!processStream) return { reply: await processCommand(texto, canal) };
     const r = await processStream(texto, aoPedaco ?? ((token) => sendToClient(client, JSON.stringify({ type: "chunk", text: token }))), canal, abre);
     // Bloco 132: as sugestões chegam DEPOIS do reply, numa mensagem própria — o celular já
@@ -995,7 +995,7 @@ function handleUpgrade(
     }
     // `conversa` é o critério da tela (só conversa, sem ação no PC) — vale também para a voz,
     // que não ganha chips mas pode ganhar a oferta de tela (31/10).
-    return { reply: r.reply, fontes: r.fontes, local: r.local, ...(r.semCensura ? { semCensura: true } : {}), rapidas, conversa: !r.musicas && deveSugerir(r.actions, "texto"), ...(r.musicas ? { musicas: r.musicas } : {}), ...(r.desfazer ? { desfazer: r.desfazer } : {}), ...(r.memoria ? { memoria: r.memoria } : {}), ...(r.abrir ? { abrir: r.abrir } : {}), medida: { caminho: r.caminho, modelo: r.modelo, motivoReserva: r.motivoReserva, msPrimeira: r.msPrimeira, msTotal: r.msTotal } };
+    return { reply: r.reply, fontes: r.fontes, local: r.local, ...(r.semCensura ? { semCensura: true } : {}), rapidas, conversa: !r.musicas && deveSugerir(r.actions, "texto"), ...(r.musicas ? { musicas: r.musicas } : {}), ...(r.plano ? { plano: r.plano } : {}), ...(r.desfazer ? { desfazer: r.desfazer } : {}), ...(r.memoria ? { memoria: r.memoria } : {}), ...(r.abrir ? { abrir: r.abrir } : {}), medida: { caminho: r.caminho, modelo: r.modelo, motivoReserva: r.motivoReserva, msPrimeira: r.msPrimeira, msTotal: r.msTotal } };
   };
 
   // A tela vai com o ajuste "Telas com internet" (fotos, mapa e rotas) do momento.
@@ -1038,12 +1038,12 @@ function handleUpgrade(
       return;
     }
     executar(texto, canal, (t) => pedaco(p, t), abre)
-      .then(({ reply, fontes, local, semCensura, rapidas, conversa, desfazer, memoria, abrir, musicas, medida }) => {
+      .then(({ reply, fontes, local, semCensura, rapidas, conversa, desfazer, memoria, abrir, musicas, plano, medida }) => {
         if (p.parado) { desfazerTurno(p.texto, reply); return; }
         const tela = comTelas ? depoisDaResposta(texto, reply, conversa === true && !(telaMostrada() !== null && !pediuTela(texto)), modoTelas, provedorDeTelas() !== null) : { reply, gerar: false };
         // Com a oferta no fim, as respostas rápidas viram as da pergunta nova (Sim/Não).
         const rap = tela.reply !== reply ? rapidasPara(tela.reply, getConfig()) ?? undefined : rapidas;
-        terminar(p, { type: "reply", reply: tela.reply, ...(fontes?.length ? { fontes } : {}), ...(local ? { local } : {}), ...(semCensura ? { semCensura } : {}), ...(rap ? { rapidas: rap } : {}), ...(desfazer ? { desfazer } : {}), ...(memoria ? { memoria } : {}), ...(abrir ? { abrir } : {}), ...(musicas ? { musicas } : {}), ...(medida ? { medida } : {}) });
+        terminar(p, { type: "reply", reply: tela.reply, ...(fontes?.length ? { fontes } : {}), ...(local ? { local } : {}), ...(semCensura ? { semCensura } : {}), ...(rap ? { rapidas: rap } : {}), ...(desfazer ? { desfazer } : {}), ...(memoria ? { memoria } : {}), ...(abrir ? { abrir } : {}), ...(musicas ? { musicas } : {}), ...(plano ? { plano } : {}), ...(medida ? { medida } : {}) });
         if (tela.gerar) void gerarParaCelular(texto, reply, geradorDeTelas(), paraUi(p), {}, p.id);
       })
       .catch(err => {

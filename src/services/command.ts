@@ -21,6 +21,7 @@ import { trackUsage } from "./history";
 import { getApiKey, getConfig } from "../main/config";
 import { respostaSemSaber, viaRapida } from "./cerebroHibrido";
 import type { Canal } from "./estiloResposta";
+import { planoDaResposta, type PlanoDaResposta } from "./contextoComando";
 import { abrirNoCelularAtual, aberturaDoPedido, caminhoDoPedido, comContexto, Fonte, fontesDoPedido, marcarCaminho, marcarReserva, modeloDoPedido, motivoDaReserva, musicasDaResposta, MusicasDaResposta, registrarFontes, registrarModelo, registrarMusicas, usouReserva } from "./contextoComando";
 import { estadoHermes } from "./hermes/cerebro";
 import { agirViaHermes, registrarForaDoHermes, responderEsclarecimentoHermes } from "./hermes/cerebro";
@@ -33,6 +34,8 @@ import { desfazerUltima, ehPedidoDeDesfazer, ultimoDesfazer } from "./desfazer";
 import { fatosUsados } from "./memoryStore";
 import { pedidoDeModoCensura, responderSemCensura, semCensuraLigado, trocarModoCensura } from "./semCensura";
 import { paginaPedida } from "./manualDoApp";
+import { marcarPedido } from "./atualizacao";
+import { fazerPedidoDireto } from "./planoDireto";
 
 export type ResultadoComando = {
   actions: BrainAction[];
@@ -54,6 +57,8 @@ export type ResultadoComando = {
   abrir?: AlvoNoCelular;
   /** 23/11: músicas sugeridas, com botões de tocar embaixo da resposta. */
   musicas?: MusicasDaResposta;
+  /** 15/12: o plano que o pedido criou ou mudou (o cartão com "Abrir" no chat do celular). */
+  plano?: PlanoDaResposta;
   /** 10/12: por onde passou, quem escreveu e quanto demorou (log `[comando]` e bancada). */
   caminho?: string;
   modelo?: string;
@@ -92,6 +97,8 @@ export type GanchosComando = {
 
 export function executarComando(text: string, ganchos: GanchosComando = {}): Promise<ResultadoComando> {
   // Bloco 131: o pedido inteiro roda dentro de um contexto com o canal e as fontes.
+  // 15/12: pedido agora adia a instalação automática da versão nova (fecharia o app no meio).
+  marcarPedido();
   return comContexto(ganchos.canal ?? "voz", async () => {
     // 19/10: o "chefe" na medida — sorteado por resposta, só na primeira frase (vocativo.ts).
     const permitido = decidirVocativo();
@@ -107,10 +114,10 @@ export function executarComando(text: string, ganchos: GanchosComando = {}): Pro
     const reply = dosarTratamento(r.reply, getConfig().tratamento ?? "", permitido);
     const novo = ultimoDesfazer();
     const memoria = fatosUsados(text, reply);
-    const abrir = aberturaDoPedido(), musicas = musicasDaResposta();
+    const abrir = aberturaDoPedido(), musicas = musicasDaResposta(), plano = planoDaResposta();
     // Em segundo plano: o gosto que ele disse nesta fala (a lista de parecidas já aprende sozinha).
     if (!musicas) void aprenderDaFala(text).catch(() => {});
-    return { ...r, reply, fontes: fontesDoPedido(), ...(abrir ? { abrir } : {}), ...(musicas ? { musicas } : {}), ...(usouReserva() ? { local: true } : {}), ...(novo && novo.id !== antes ? { desfazer: novo.rotulo } : {}), ...(memoria.length ? { memoria } : {}), caminho, ...(modelo ? { modelo } : {}), ...(motivoReserva ? { motivoReserva } : {}), msPrimeira, msTotal };
+    return { ...r, reply, fontes: fontesDoPedido(), ...(abrir ? { abrir } : {}), ...(musicas ? { musicas } : {}), ...(plano ? { plano } : {}), ...(usouReserva() ? { local: true } : {}), ...(novo && novo.id !== antes ? { desfazer: novo.rotulo } : {}), ...(memoria.length ? { memoria } : {}), caminho, ...(modelo ? { modelo } : {}), ...(motivoReserva ? { motivoReserva } : {}), msPrimeira, msTotal };
   }, text, ganchos.doCelular ? "celular" : "pc", ganchos.doCelular?.abre === true);
 }
 
@@ -158,6 +165,17 @@ async function executarNoContexto(
     recordAssistantReply(reply);
     ganchos.onToken?.(reply);
     return { actions: [], reply, atalho: true };
+  }
+
+  // 15/12: frases curtas de plano ("comprei o pendrive", "o cabo foi 35", "muda o Xbox pra seções")
+  // resolvem por regra, na hora e sem cota. No teste do Xbox, "troca para seções" caiu num modelo
+  // sem cota e virou um .txt na Área de Trabalho.
+  const direto = fazerPedidoDireto(text);
+  if (direto) {
+    registrarTurnoUsuario(text);
+    recordAssistantReply(direto);
+    ganchos.onToken?.(direto);
+    return { actions: [], reply: direto, atalho: true };
   }
 
   // Fase 20: no meio da revisão ("Ely, revisão"), o pedido é a resposta do cartão — a não ser

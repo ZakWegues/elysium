@@ -873,7 +873,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "criar_lembrete",
-    description: "Cria um lembrete (vira também item da lista de tarefas). Use SEMPRE que o usuário mencionar algo futuro com data para não esquecer — 'tenho prova sexta', 'consulta dia 12', 'entregar o relatório amanhã' — mesmo sem ele dizer 'me lembra'. Para 'daqui a N minutos' use em_minutos; com dia, use quando. Sem hora dita, mande só a data (AAAA-MM-DD): o PC põe 16h e, para prova/consulta/viagem, avisa também na véspera.",
+    description: "Cria um lembrete. Use também para compromisso futuro com data ('prova sexta', 'consulta dia 12'), mesmo sem 'me lembra'. 'Daqui a N minutos' = em_minutos; com dia = quando (sem hora, só AAAA-MM-DD).",
     parameters: obj({
       texto: s("O que lembrar, curto (ex.: 'prova de cálculo')"),
       em_minutos: { type: "integer", description: "Daqui a quantos minutos (2 h = 120). Prefira isto a calcular a hora." },
@@ -978,18 +978,16 @@ export const FERRAMENTAS: Ferramenta[] = [
   // 01/12: planos — rotina, lista e lembrete num lugar só, com fichas (ver services/planos.ts).
   {
     name: "criar_plano",
-    description: "Cria um PLANO na aba Hoje: algo que ele quer fazer, ver, comprar, estudar ou entregar, com itens para marcar. Use para 'coloca no Hoje', 'como meta', 'lista de tarefas com…', 'coloca na minha rotina/lista que quero ver os filmes do X', 'comprar os materiais', 'prova sexta'. Escolha o MODELO: fichas (filmes, séries, livros, jogos: cada item com ano, nota, onde assistir); secoes (coisas de naturezas diferentes num card só — ex.: Xbox: Baixar [a loja, o tema], Comprar [pendrive 64GB R$30, cabo HDMI], Fazer [limpeza R$100]); checklist (lista simples); etapas (passo a passo com data: estudo, projeto, viagem). Passe TODOS os itens que ele citou (em secoes, com a seção e o preço dito). Se ele está CORRIGINDO ('não é isso, é no Hoje', 'como meta'), use os itens das falas anteriores dele. Nunca crie arquivo de texto para isso.",
+    description: "Cria um plano na aba Hoje ('bota no Hoje', 'como meta', 'lista de tarefas', filmes para ver, compras, estudo). Modelo: secoes = naturezas diferentes num card (Xbox: Baixar/Comprar/Fazer, com preço); fichas = filmes/séries/livros; checklist = lista simples; etapas = passos com data. Ponha TODOS os itens ditos. Em correção ('não é isso, é no Hoje'), use os itens das falas anteriores.",
     parameters: obj({
-      pedido: s("O que ele quer, com todos os detalhes que disse (ordem, quantidade, gosto, para quando)"),
+      pedido: s("O pedido, com os detalhes"),
       tipo: s("O tipo", { enum: ["filmes", "series", "livros", "compras", "estudo", "trabalho", "evento", "geral"] }),
       modelo: s("Como o plano se desenha", { enum: ["fichas", "secoes", "checklist", "etapas"] }),
-      secoes: { type: "array", description: "Só no modelo secoes: [{nome: \"Comprar\", itens: [{titulo: \"Pendrive 64 GB\", preco: 30}]}]", items: { type: "object", properties: { nome: { type: "string" }, itens: { type: "array", items: { type: "object", properties: { titulo: { type: "string" }, preco: { type: "number" } }, required: ["titulo"] } } }, required: ["nome", "itens"] } },
+      secoes: { type: "array", description: "Modelo secoes: [{nome: \"Comprar\", itens: [{titulo: \"Pendrive 64 GB\", preco: 30}]}]", items: { type: "object", properties: { nome: { type: "string" }, itens: { type: "array", items: { type: "object", properties: { titulo: { type: "string" }, preco: { type: "number" } }, required: ["titulo"] } } }, required: ["nome", "itens"] } },
       titulo: s("Nome curto do plano (ex.: 'Filmes do Tim Burton')"),
       itens: { type: "array", items: { type: "string" }, description: "Os itens que ELE citou, se citou (senão a Ely monta)" },
-      ja_fez: { type: "array", items: { type: "string" }, description: "O que ele já viu/fez/comprou (entra marcado)" },
-      hora_do_lembrete: s("Hora do lembrete, se ele pediu (ex.: '19:00')"),
-      dias: { type: "array", items: { type: "integer" }, description: "Dias do lembrete, 0=domingo … 6=sábado; vazio = todo dia" },
-      prazo: s("Data alvo do plano inteiro, se houver: AAAA-MM-DD ou AAAA-MM-DDTHH:MM"),
+      ja_fez: { type: "array", items: { type: "string" }, description: "Já feito (entra marcado)" },
+      prazo: s("Data alvo, se houver: AAAA-MM-DD"),
     }, ["pedido", "tipo"]),
     executar: async (a) => {
       // 14/12: seções, checklist e etapas pelo montarPlano; fichas (filmes, livros…) pelo caminho de sempre.
@@ -1312,6 +1310,18 @@ function nivelVolume(a: Record<string, unknown>): number | "up" | "down" | "mute
   if (/^\d+$/.test(t)) return Math.max(0, Math.min(100, Number(t)));
   if (t === "up" || t === "down" || t === "mute" || t === "unmute") return t;
   return "up";
+}
+
+// 15/12: as ferramentas que mexem em plano guardam o retrato de antes (o "Desfazer" da bolha volta a
+// ele) e põem o cartão do plano na resposta do celular. Num ponto só, para nenhuma ficar de fora.
+const MEXEM_EM_PLANO = new Set(["criar_plano", "marcar_no_plano", "adicionar_ao_plano", "remover_do_plano", "ajustar_item_do_plano", "mudar_modelo_do_plano", "lembrete_do_plano"]);
+for (const f of FERRAMENTAS) {
+  if (!MEXEM_EM_PLANO.has(f.name)) continue;
+  const original = f.executar;
+  f.executar = async (a) => {
+    const { comRetratoDosPlanos } = await import("./planoDireto");
+    return comRetratoDosPlanos(`${f.name.replace(/_/g, " ")}`, () => original(a));
+  };
 }
 
 const porNome = new Map(FERRAMENTAS.map(f => [f.name, f]));

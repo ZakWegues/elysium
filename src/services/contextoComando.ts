@@ -16,7 +16,10 @@ export interface Fonte { titulo: string; url: string }
 /** 23/11: as músicas sugeridas nesta resposta, com os botões de tocar embaixo dela. */
 export interface MusicasDaResposta { itens: { id: number; titulo: string; artista: string; capa: string | null; motivo: string }[]; aprendi: string[] }
 
-interface Contexto { canal: Canal; fontes: Fonte[]; pedido?: string; reserva?: boolean; origem: Aparelho; abreNoCelular: boolean; abrir?: AlvoNoCelular; musicas?: MusicasDaResposta; caminho?: Caminho; motivoReserva?: string; modelo?: string }
+/** 15/12: o plano que este pedido criou ou mudou — o chat do celular desenha um cartão com "Abrir". */
+export interface PlanoDaResposta { id: string; titulo: string; emoji: string; modelo: string; feitos: number; total: number; linhaDoTotal?: string; secoes: { nome: string; n: number }[] }
+
+interface Contexto { canal: Canal; fontes: Fonte[]; pedido?: string; reserva?: boolean; origem: Aparelho; abreNoCelular: boolean; abrir?: AlvoNoCelular; musicas?: MusicasDaResposta; caminho?: Caminho; motivoReserva?: string; modelo?: string; plano?: PlanoDaResposta }
 
 const als = new AsyncLocalStorage<Contexto>();
 
@@ -39,6 +42,14 @@ export function abrirNoCelularAtual(alvo: AlvoNoCelular): boolean {
 }
 export function aberturaDoPedido(): AlvoNoCelular | undefined {
   return als.getStore()?.abrir;
+}
+
+export function registrarPlano(p: PlanoDaResposta): void {
+  const c = als.getStore();
+  if (c) c.plano = p;
+}
+export function planoDaResposta(): PlanoDaResposta | undefined {
+  return als.getStore()?.plano;
 }
 
 export function registrarMusicas(m: MusicasDaResposta): void {

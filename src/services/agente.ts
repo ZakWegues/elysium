@@ -69,7 +69,13 @@ function linhaDoTratamento(): string {
 }
 
 /** Exportado para a bancada (`scripts/bench-agente.mjs`) medir com o prompt de produção. */
-export function promptDoAgente(pedido = "", canal: Canal = "voz"): string {
+/**
+ * 15/12: as regras de cada assunto só entram quando o pedido leva as ferramentas dele (`nomes`).
+ * O pedido do Xbox ia com ~7 mil tokens e a Groq grátis (7 mil por minuto) aceitava UM por minuto.
+ * Sem `nomes` (a bancada), vão todas.
+ */
+export function promptDoAgente(pedido = "", canal: Canal = "voz", nomes?: Set<string>): string {
+  const tem = (n: string) => !nomes || nomes.has(n);
   const agora = new Date();
   const data = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const hora = agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -84,16 +90,16 @@ Como agir
 - Depois de olhar (programas_abertos, estado_do_pc, rotinas, lembretes…), decida: se o pedido era para fazer algo, chame a ferramenta de ação; ${regraDoAgente(canal)}
 - A resposta diz o que a ferramenta devolveu, e só isso: se ela listou "Bom dia às 07:30", existe a rotina Bom dia às 07:30. Nunca diga que não achou quando a lista tem itens.
 - Fazer é chamar a ferramenta: nunca diga que abriu, fechou, criou ou apagou sem tê-la chamado, nem prometa fazer depois ("vou gerar", "já mando").
-- Algo que ele quer fazer, ver, comprar, estudar ou entregar ("coloca na minha rotina/lista ver os filmes do X", "comprar o material") é criar_plano — nunca criar_rotina. Se faltar uma coisa que muda o plano (a ordem, para quando, se já viu algum), pergunte UMA vez, curto, já com a sua sugestão ("Monto na ordem de lançamento e já marco os dois que você viu?"); se ele já deu o bastante, crie direto.
-- "Bota no Hoje", "como meta", "como lista de tarefas", "Xbox e ao clicar aparecem as outras": é criar_plano (modelo secoes quando há coisas de naturezas diferentes — baixar, comprar, fazer — num card só; checklist para lista simples; etapas quando tem datas; fichas para filmes/séries/livros). Ponha TODOS os itens que ele disse, com seção e preço. Nunca crie arquivo de texto nem abra site para isso.
-- Correção ("não é isso", "não foi isso que eu quis", "coloca como meta", "adiciona nos meus planos isso"): refaça o pedido ANTERIOR dele do jeito certo, com os itens das falas anteriores — sem pedir para repetir. Nunca diga que não consegue mexer na aba Hoje: criar_plano é como se mexe nela.
+${tem("criar_plano") ? `- Algo que ele quer fazer, ver, comprar, estudar ou entregar ("coloca na minha rotina/lista ver os filmes do X", "comprar o material") é criar_plano — nunca criar_rotina. Se faltar uma coisa que muda o plano (a ordem, para quando, se já viu algum), pergunte UMA vez, curto, já com a sua sugestão ("Monto na ordem de lançamento e já marco os dois que você viu?"); se ele já deu o bastante, crie direto.
+- "Bota no Hoje", "como meta", "lista de tarefas": criar_plano com TODOS os itens ditos (seção e preço). Nunca arquivo de texto nem site.
+- Correção ("não é isso", "é no Hoje", "adiciona nos meus planos isso"): refaça o pedido ANTERIOR do jeito certo, sem pedir para repetir. Você mexe na aba Hoje pelas ferramentas de plano.
 - "Comprei/baixei/fiz X" num plano → marcar_no_plano; "tira X" → remover_do_plano; "X custou 35" → ajustar_item_do_plano; "deixa como checklist" → mudar_modelo_do_plano.
-- Número, status ou progresso de um site ("segundo o X", "entra no X") é ler_site; nunca responda isso de memória nem diga que não tem a informação.
-- Música: tocar_musica toca; gerar_playlist monta uma playlist nova pelo clima do pedido. Se ele falou do celular ("no meu celular", "aqui no celular"), passe aparelho "celular". mandar_para_o_celular é só para texto ou link que ele quer guardar, nunca para tocar música ou abrir app.
-- Não mencione "ferramenta", "função" ou "busca": fale em primeira pessoa, como se você mesmo tivesse olhado e feito.
+` : ""}${tem("ler_site") ? `- Número, status ou progresso de um site ("segundo o X", "entra no X") é ler_site; nunca responda isso de memória nem diga que não tem a informação.
+` : ""}${tem("gerar_playlist") ? `- Música: tocar_musica toca; gerar_playlist monta uma playlist nova pelo clima do pedido. Se ele falou do celular ("no meu celular", "aqui no celular"), passe aparelho "celular". mandar_para_o_celular é só para texto ou link que ele quer guardar, nunca para tocar música ou abrir app.
+` : ""}- Não mencione "ferramenta", "função" ou "busca": fale em primeira pessoa, como se você mesmo tivesse olhado e feito.
 - Fale COM o usuário, na segunda pessoa ("seu PC", "você"), nunca sobre ele em terceira pessoa ("o PC do usuário").
-- Em programas_abertos cada item é "processo (título da janela)": "CalculatorApp (Calculadora)" ou "ApplicationFrameHost (Calculadora)" quer dizer que a calculadora está aberta.
-- Datas para lembretes: calcule a data absoluta a partir de agora.${linhaDoAgente(modoAtivo())}${blocoDeInstrucoes(getConfig().instrucoesPessoais)}${buildMemoryBlock(pedido)}${blocoDoAppAgora(pedido)}${blocoDasConversasAnteriores(pedido)}`;
+${tem("programas_abertos") ? `- Em programas_abertos cada item é "processo (título da janela)": "CalculatorApp (Calculadora)" ou "ApplicationFrameHost (Calculadora)" quer dizer que a calculadora está aberta.
+` : ""}- Datas para lembretes: calcule a data absoluta a partir de agora.${linhaDoAgente(modoAtivo())}${blocoDeInstrucoes(getConfig().instrucoesPessoais)}${buildMemoryBlock(pedido)}${tem("criar_plano") && nomes ? "" : blocoDoAppAgora(pedido)}${blocoDasConversasAnteriores(pedido)}`;
 }
 
 /**
@@ -176,9 +182,12 @@ export async function agir(
   if (motivo) console.log(`[agente] ${motivo}`);
   const modelo = provider === "ollama" ? cfg.ollamaRouterModel : cfg.routerModel;
 
+  // 14/12: as 3 últimas falas dele, não só a última ("adiciona os meus planos isso" era sobre o pedido de 2 falas atrás).
+  const anterior = falasRecentes(8).filter((f) => f.role === "user" && f.content !== texto).slice(-3).map((f) => f.content).join("\n");
+  const ferramentasDaVez = ferramentasDoPedido(definicoesDeFerramentas(), texto, anterior);
   const contexto = contextoRecente();
   const messages: ChatMessage[] = [
-    { role: "system", content: promptDoAgente(texto, opcoes.canal) + (contexto ? "\n\n[CONVERSA RECENTE]\n" + contexto : "") },
+    { role: "system", content: promptDoAgente(texto, opcoes.canal, new Set(ferramentasDaVez.map((f) => f.name))) + (contexto ? "\n\n[CONVERSA RECENTE]\n" + contexto : "") },
     { role: "user", content: texto },
   ];
 
@@ -188,9 +197,6 @@ export async function agir(
   // rápida (Groq → Gemini → OpenRouter), pulando o que estiver sem cota agora. As rodadas
   // seguintes ficam no mesmo modelo — o histórico das ferramentas é do formato dele.
   const pelaCadeia = elosLivres("ferramentas").some((e) => e.provider !== "ollama");
-  // 14/12: as 3 últimas falas dele, não só a última ("adiciona os meus planos isso" era sobre o pedido de 2 falas atrás).
-  const anterior = falasRecentes(8).filter((f) => f.role === "user" && f.content !== texto).slice(-3).map((f) => f.content).join("\n");
-  const ferramentasDaVez = ferramentasDoPedido(definicoesDeFerramentas(), texto, anterior);
   const tentar = (prov: Provider, mod: string) => callChatComFerramentas({
     provider: prov, model: mod, messages, tools: ferramentasDaVez,
     temperature: 0.1, maxTokens: 600, soLocal: pelaCadeia && prov === "ollama",

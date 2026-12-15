@@ -70,3 +70,28 @@ describe("a Ely acha o criar_plano (14/12)", () => {
     expect(nomesDoPedido("deixa o xbox como checklist").has("mudar_modelo_do_plano")).toBe(true);
   });
 });
+
+describe("seções tortas do modelo local (15/12)", async () => {
+  const { repararSecao, itensDasSecoes } = await import("../src/services/montarPlano");
+  it("frase no nome e itens vazios viram verbo + itens", () => {
+    expect(repararSecao({ nome: "Baixar God's Tricks e o tema Series 360", itens: [] })).toEqual({ nome: "Baixar", itens: ["God's Tricks", "tema Series 360"] });
+  });
+  it("frase no nome com itens: só o nome encurta", () => {
+    const r = repararSecao({ nome: "Comprar pendrive de 64GB por 30 reais e cabo HDMI", itens: [{ titulo: "Pendrive de 64GB", preco: 30 }] });
+    expect(r.nome).toBe("Comprar");
+    expect(r.itens).toHaveLength(1);
+  });
+  it("nome curto fica", () => {
+    expect(repararSecao({ nome: "Comprar", itens: ["cabo"] })).toEqual({ nome: "Comprar", itens: ["cabo"] });
+  });
+  it("o que o 9B mandou no teste vira 3 seções, preço 0 = sem preço", () => {
+    const itens = itensDasSecoes([
+      { itens: [], nome: "Baixar God's Tricks e o tema Series 360" },
+      { itens: [{ preco: 30, titulo: "Pendrive de 64GB" }, { preco: 0, titulo: "Cabo HDMI" }], nome: "Comprar pendrive de 64GB por 30 reais e cabo HDMI" },
+      { itens: [{ preco: 100, titulo: "Limpeza" }], nome: "Fazer a limpeza" },
+    ]);
+    expect(itens.map((i) => `${i.secao}:${i.titulo}:${i.preco ?? "-"}`)).toEqual([
+      "Baixar:God's Tricks:-", "Baixar:tema Series 360:-", "Comprar:Pendrive de 64GB:30", "Comprar:Cabo HDMI:-", "Fazer:Limpeza:100",
+    ]);
+  });
+});

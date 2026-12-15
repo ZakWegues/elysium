@@ -1,7 +1,7 @@
 import Store from "electron-store";
 import { getConfig } from "../main/config";
 import { chaveDoProvedor, Provider, ProviderError } from "./llm";
-import { modeloBloqueado } from "./cotaProvedores";
+import { modeloBloqueado, usosDoDia } from "./cotaProvedores";
 
 /**
  * A cadeia de provedores (10/12). O dono: "a cota estoura" e "priorizo muito a velocidade".
@@ -23,9 +23,12 @@ export type Tarefa = "conversa" | "ferramentas" | "fundo";
 export interface Elo { provider: Provider; model: string }
 
 /** Os grátis do OpenRouter que aceitam ferramentas, do mais rápido ao mais lento (palpite até medir). */
+// 15/12: medidos com ferramenta (volume 40): muse-ember 2,5 s e scaledown/toolcall 2,2 s acertaram;
+// o nemotron-lightning, que vinha primeiro, dava tempo esgotado no fundo.
 export const OPENROUTER_PREFERIDOS = [
-  "nvidia/nemotron-3.5-lightning:free",
   "meta/muse-ember-1.1:free",
+  "scaledown/toolcall:free",
+  "nvidia/nemotron-3.5-lightning:free",
   "google/gemma-4-26b-a4b-it:free",
   "recursive/flint-v1.1:free",
   "google/gemma-4-31b-it:free",
@@ -105,9 +108,13 @@ export function cadeiaDe(tarefa: Tarefa): Elo[] {
 
 /** Os elos livres agora (sem os que estão fora por cota ou erro). */
 export function elosLivres(tarefa: Tarefa, agora = Date.now()): Elo[] {
+  // 15/12: o fundo (frase do Hoje, resumos, sugestões) gastava os 50 pedidos grátis do dia do
+  // OpenRouter antes das 10 h, e o pedido de verdade ficava sem ele. Fundo usa no máximo 15.
+  const orFundoEsgotado = tarefa === "fundo" && usosDoDia("openrouter", agora) >= OPENROUTER_FUNDO_POR_DIA;
   // O Gemini troca de modelo sozinho (o Flash-Lite com cota da vez, `cotaGemini`): não se bloqueia aqui.
-  return cadeiaDe(tarefa).filter((e) => e.provider === "gemini" || !modeloBloqueado(e.provider, e.model, agora));
+  return cadeiaDe(tarefa).filter((e) => (e.provider === "gemini" || !modeloBloqueado(e.provider, e.model, agora)) && !(orFundoEsgotado && e.provider === "openrouter"));
 }
+const OPENROUTER_FUNDO_POR_DIA = 15;
 
 /** Erro que vale tentar no próximo elo (cota, rede, servidor, chave, modelo fora). Pura. */
 /**

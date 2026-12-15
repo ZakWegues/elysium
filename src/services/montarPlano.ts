@@ -3,7 +3,7 @@ import { gerarGemini } from "./gemini";
 import { callChat } from "./llm";
 import {
   acharItens, criarPlano, definirPrecosPendentes, editarItem, fraseDoLembrete, horaValida, itensLimpos, marcarItem, modeloDoPedido,
-  modeloValido, obterPlano, precoDe, progresso, reais, ROTULO_MODELO, secoesDoPlano, tipoValido, tituloDoPedido,
+  modeloValido, obterPlano, pistaDeSecao, precoDe, progresso, reais, ROTULO_MODELO, secoesDoPlano, tipoValido, tituloDoPedido,
   totalDoPlano, type ItemPlano, type ModeloPlano, type Plano, type TipoPlano,
 } from "./planos";
 
@@ -17,10 +17,29 @@ import {
 export type SecaoPedida = { nome: string; itens: (string | { titulo: string; preco?: unknown; prazo?: string })[] };
 
 /** As seções que o modelo mandou → itens com `secao` e `preco` (o preço pode vir no texto: "pendrive 64GB — R$30"). Pura. */
+const VERBO_DE_SECAO = /^(baixar|comprar|fazer|instalar|assistir|ver|ler|estudar|pagar|levar|resolver|limpar|arrumar|consertar|marcar|ligar|separar|jogar)\b\s*/i;
+
+/**
+ * 15/12: o modelo local (e às vezes o da nuvem) põe a frase inteira no nome da seção — "Baixar
+ * God's Tricks e o tema Series 360", com os itens vazios. O nome vira o verbo ("Baixar") e, sem
+ * itens, o resto da frase vira os itens ("God's Tricks", "tema Series 360"). Pura.
+ */
+export function repararSecao(sec: { nome?: unknown; itens?: unknown }): SecaoPedida {
+  const bruto = String(sec?.nome ?? "").trim();
+  const itens = Array.isArray(sec?.itens) ? (sec.itens as SecaoPedida["itens"]) : [];
+  const verbo = VERBO_DE_SECAO.exec(bruto);
+  if (!verbo || bruto.split(/\s+/).length <= 2) return { nome: bruto, itens };
+  const nome = verbo[1][0].toUpperCase() + verbo[1].slice(1).toLowerCase();
+  if (itens.some((i) => (typeof i === "string" ? i : i?.titulo)?.toString().trim())) return { nome, itens };
+  const resto = bruto.slice(verbo[0].length).replace(/^(o|a|os|as|um|uma)\s+/i, "");
+  const partes = resto.split(/\s*(?:,|;|\be também\b|\be\b)\s*/i).map((x) => x.replace(/^(o|a|os|as|um|uma)\s+/i, "").trim()).filter((x) => x.length > 1);
+  return { nome, itens: partes };
+}
+
 export function itensDasSecoes(secoes: unknown): Omit<ItemPlano, "id" | "feito">[] {
   if (!Array.isArray(secoes)) return [];
   const brutos: Record<string, unknown>[] = [];
-  for (const sec of secoes as SecaoPedida[]) {
+  for (const sec of (secoes as SecaoPedida[]).map(repararSecao)) {
     const nome = String(sec?.nome ?? "").trim();
     for (const it of Array.isArray(sec?.itens) ? sec.itens : []) {
       const o = typeof it === "string" ? { titulo: it } : (it as Record<string, unknown>);
@@ -29,7 +48,9 @@ export function itensDasSecoes(secoes: unknown): Omit<ItemPlano, "id" | "feito">
       // "Pendrive 64 GB (R$ 30)" → título limpo + preço.
       const precoNoTexto = precoDe(titulo);
       const limpo = precoNoTexto !== null ? titulo.replace(/\s*[—–(-]?\s*(?:por\s+)?(?:uns\s+)?r\$\s*[\d.,]+\)?\s*$/i, "").trim() : titulo;
-      brutos.push({ titulo: limpo || titulo, secao: nome || undefined, preco: o?.preco ?? precoNoTexto ?? undefined, prazo: o?.prazo });
+      // Preço 0 é "não sei" (o 9B manda 0 para o cabo que ele pediu para pesquisar).
+      const dito = typeof o?.preco === "number" ? (o.preco > 0 ? o.preco : undefined) : o?.preco;
+      brutos.push({ titulo: limpo || titulo, secao: nome || undefined, preco: dito ?? precoNoTexto ?? undefined, prazo: o?.prazo });
     }
   }
   return itensLimpos(brutos, 60);
@@ -110,7 +131,7 @@ export function lerPrecos(texto: string): PrecoAchado[] {
 
 /** Os itens de comprar ainda sem preço. Pura. */
 export function semPrecoParaPesquisar(p: Plano): ItemPlano[] {
-  return p.itens.filter((i) => !i.feito && i.preco === undefined && (/compr/i.test(i.secao ?? "") || (p.tipo === "compras" && !i.secao)));
+  return p.itens.filter((i) => !i.feito && i.preco === undefined && (/compr/i.test(i.secao ?? "") || (p.tipo === "compras" && !i.secao && (pistaDeSecao(i) ?? "Comprar") === "Comprar")));
 }
 
 /**
@@ -157,7 +178,11 @@ export type ArgsCriarPlano = {
 export async function criarPlanoComModelo(a: ArgsCriarPlano, fichas: () => Promise<string>): Promise<string> {
   const tipo: TipoPlano = tipoValido(a.tipo);
   const deSecoes = itensDasSecoes(a.secoes);
-  const modelo = modeloValido(a.modelo) ?? modeloDoPedido(a.pedido, tipo, new Set(deSecoes.map((i) => i.secao)).size);
+  const nSecoes = new Set(deSecoes.map((i) => i.secao).filter(Boolean)).size;
+  // 15/12: o 9B local mandou "etapas" (e o 4B "fichassecoeschecklistetapas") junto de 3 seções sem data.
+  // Com duas seções ou mais, o desenho é o de seções, a não ser que sejam fichas de verdade.
+  const pedido = modeloValido(a.modelo);
+  const modelo = nSecoes >= 2 && pedido !== "fichas" && !deSecoes.some((i) => i.prazo) ? "secoes" : pedido ?? modeloDoPedido(a.pedido, tipo, nSecoes);
   if (modelo === "fichas") return fichas();
   const citados = Array.isArray(a.itens) ? itensLimpos((a.itens as unknown[]).map((x) => (typeof x === "string" ? { titulo: x.replace(/\s*[—–-]?\s*r\$\s*[\d.,]+\s*$/i, ""), preco: precoDe(x) ?? undefined } : x)), 60) : [];
   let itens = [...deSecoes, ...citados];

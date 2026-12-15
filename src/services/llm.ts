@@ -4,6 +4,8 @@ import { modelosGemini } from "./gemini";
 import { registrarUsoGemini } from "./cotaGemini";
 import { registrarModelo } from "./contextoComando";
 import { modeloBloqueado, registrarFalha, registrarSucesso } from "./cotaProvedores";
+import { modeloLocalDisponivel } from "./modeloLocal";
+import { garantirOllama } from "./ollamaVivo";
 
 /**
  * Uma porta só para os dois provedores de chat: a Groq (nuvem) e o Ollama (local).
@@ -203,6 +205,14 @@ export function baseDoOllama(): string {
 }
 
 /**
+ * 15/12: quase todos os `:free` com ferramentas do OpenRouter são modelos que pensam. Sem limite,
+ * pensavam além do prazo do fundo (8 s) e voltavam vazios ("frase descartada, 0 caracteres"),
+ * cada tentativa gastando a cota grátis do dia. Esforço baixo e o pensamento fora da resposta
+ * (`enabled: false` é recusado pelos que só funcionam pensando: medido no glm-5.3 e no muse-ember).
+ */
+const RACIOCINIO_CURTO = { reasoning: { effort: "low", exclude: true } };
+
+/**
  * Uma chamada a um provedor de nuvem no dialeto OpenAI (Groq, Gemini, OpenRouter). Era só
  * Groq/Gemini (`chamarGroq`); 10/12 os quatro passam por aqui, com a cota anotada em
  * `cotaProvedores` para a cadeia pular o que acabou de recusar.
@@ -227,6 +237,7 @@ async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
         ...(p.json ? { response_format: { type: "json_object" } } : {}),
         ...(p.onToken ? { stream: true } : {}),
         ...(p.esforco && prov === "groq" && /gpt-oss/i.test(p.model) ? { reasoning_effort: p.esforco } : {}),
+        ...(prov === "openrouter" ? RACIOCINIO_CURTO : {}),
       }),
       signal: conexao.signal,
     });
@@ -270,16 +281,28 @@ async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
   return dados.choices?.[0]?.message?.content ?? "";
 }
 
-async function chamarOllama(p: ChatPedido): Promise<string> {
+/**
+ * 15/12: o Ollama parado sobe escondido (o `ollama serve`, sem janela; nunca com jogo na frente)
+ * e o pedido tenta de novo uma vez. Antes, o modelo local de reserva nunca respondia: o servidor
+ * estava parado ou o modelo guardado não existia mais.
+ */
+async function postOllama(corpo: Record<string, unknown>, signal: AbortSignal): Promise<Response> {
+  const ir = () => fetch(`${baseOllama()}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo), signal });
+  try { return await ir(); }
+  catch (e) {
+    if (signal.aborted || !(await garantirOllama(baseOllama()))) throw e;
+    return ir();
+  }
+}
+
+async function chamarOllama(pedido: ChatPedido): Promise<string> {
   const cfg = getConfig();
+  const p = { ...pedido, model: await modeloLocalDisponivel(baseOllama(), pedido.model) };
 
   let res: Response;
   const conexao = sinalDeConexao(p);
   try {
-    res = await fetch(`${baseOllama()}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    res = await postOllama({
         model: p.model,
         messages: p.messages,
         stream: Boolean(p.onToken),
@@ -293,11 +316,9 @@ async function chamarOllama(p: ChatPedido): Promise<string> {
           num_predict: p.maxTokens,
           num_ctx: cfg.ollamaNumCtx || 8192,
         },
-      }),
       // Mais folgado que o da nuvem de propósito: a primeira chamada depois de o modelo
       // sair da VRAM paga o recarregamento, que nesta máquina leva alguns segundos.
-      signal: conexao.signal,
-    });
+      }, conexao.signal);
   } catch (e) {
     registrarFalha("ollama", p.model, { rede: true });
     throw new ProviderError("ollama", `não consegui falar com o Ollama: ${String(e)}`);
@@ -445,7 +466,7 @@ export async function callChatComFerramentas(p: PedidoComFerramentas): Promise<R
       res = await fetch(URLS[prov], {
         method: "POST",
         headers: cabecalhos(prov, apiKey),
-        body: JSON.stringify({ model: modeloUsado = prov === "gemini" && (gemini || !p.model) ? await modeloLeveGemini() : p.model, messages, tools, tool_choice: "auto", temperature: p.temperature, max_tokens: p.maxTokens }),
+        body: JSON.stringify({ model: modeloUsado = prov === "gemini" && (gemini || !p.model) ? await modeloLeveGemini() : p.model, messages, tools, tool_choice: "auto", temperature: p.temperature, max_tokens: p.maxTokens, ...(prov === "openrouter" ? RACIOCINIO_CURTO : {}) }),
         signal: AbortSignal.timeout(p.timeoutMs ?? 30_000),
       });
     } catch (e) { registrarFalha(prov, modeloUsado, { rede: true }); throw networkError(String(e)); }
@@ -467,24 +488,25 @@ export async function callChatComFerramentas(p: PedidoComFerramentas): Promise<R
 
   const cfg = getConfig();
   let res: Response;
+  const modelo = await modeloLocalDisponivel(baseOllama(), p.model);
+  const corpoDoPedido = {
+    model: modelo, messages, tools, stream: false, think: false,
+    keep_alive: cfg.ollamaKeepAlive || "60s",
+    options: { temperature: p.temperature, num_predict: p.maxTokens, num_ctx: cfg.ollamaNumCtx || 8192 },
+  };
+  const prazo = AbortSignal.timeout(p.timeoutMs ?? 60_000);
   try {
-    res = await fetch(`${baseOllama()}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: p.model, messages, tools, stream: false, think: false,
-        keep_alive: cfg.ollamaKeepAlive || "60s",
-        options: { temperature: p.temperature, num_predict: p.maxTokens, num_ctx: cfg.ollamaNumCtx || 8192 },
-      }),
-      signal: AbortSignal.timeout(p.timeoutMs ?? 60_000),
-    });
-  } catch (e) { registrarFalha("ollama", p.model, { rede: true }); throw new ProviderError("ollama", `não consegui falar com o Ollama: ${String(e)}`); }
+    res = await postOllama(corpoDoPedido, prazo);
+    // 15/12: o qwen3.5:9b às vezes escreve a chamada num formato que o Ollama não lê ("expected
+    // element type <function>", 500) — 3 em 47 na bancada. Uma segunda tentativa costuma passar.
+    if (res.status === 500 && /expected element type/i.test(await res.clone().text())) res = await postOllama(corpoDoPedido, prazo);
+  } catch (e) { registrarFalha("ollama", modelo, { rede: true }); throw new ProviderError("ollama", `não consegui falar com o Ollama: ${String(e)}`); }
   if (!res.ok) {
     const corpo = await corpoCurto(res);
-    if ((res.status === 404 && /not found/i.test(corpo)) || (res.status === 400 && /invalid model/i.test(corpo))) marcarModeloMorto("ollama", p.model);
+    if ((res.status === 404 && /not found/i.test(corpo)) || (res.status === 400 && /invalid model/i.test(corpo))) marcarModeloMorto("ollama", modelo);
     throw new ProviderError("ollama", `HTTP ${res.status} ${corpo}`);
   }
-  registrarModelo(`ollama/${p.model}`);
+  registrarModelo(`ollama/${modelo}`);
   const dados = await res.json() as { message?: { content?: string; tool_calls?: unknown } };
   return { content: dados.message?.content ?? "", toolCalls: lerChamadas(dados.message?.tool_calls) };
 }

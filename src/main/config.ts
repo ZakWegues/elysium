@@ -91,6 +91,8 @@ export interface AppConfig {
   ollamaBaseUrl: string;
   ollamaRouterModel: string;
   ollamaChatModel: string;
+  /** 15/12: o modelo do modo sem censura (o heretic); o resto usa o `ollamaChatModel`. */
+  ollamaSemCensuraModel: string;
   /** Tempo que o modelo fica na VRAM sem uso antes de o Ollama descarregá-lo sozinho. */
   ollamaKeepAlive: string;
   /** Janela de contexto pedida ao Ollama. Ver o comentário no DEFAULTS. */
@@ -185,6 +187,7 @@ export interface AppConfig {
   modeloLocalQwen35Aplicado?: boolean;
   /** 05/11: a troca única para o qwen3.5-heretic:4b (sem censura) já rodou. */
   modeloHereticAplicado?: boolean;
+  modelo9bAplicado?: boolean;
   /** 26/10: quem dá a voz — "gemini" (padrão com a chave), "edge" (as vozes da Microsoft) ou, desde 12/11, "voicestudio" (local, ver `voiceStudio.ts`). */
   vozProvedor?: "gemini" | "edge" | "voicestudio";
   /** 26/10: a voz pronta do Gemini (Kore, Aoede, Sulafat…). */
@@ -305,8 +308,11 @@ export const DEFAULTS: AppConfig = {
   // ficou em 60% e AGE em conversa ("quanto é 15% de 200" → volume): descartado.
   // 29/10: qwen3.5-heretic:4b — medido nesta máquina (RTX 5050 8 GB): 81 tok/s contra 62 do qwen2.5:7b,
   // mesmas respostas em conversa, JSON e ferramenta, metade da VRAM. Pensamento desligado (llm.ts).
-  ollamaRouterModel: "qwen3.5-heretic:4b",
-  ollamaChatModel: "qwen3.5-heretic:4b",
+  // 15/12: qwen3.5:9b (oficial, no D:) — o heretic 4B errava as ferramentas (mandou
+  // "fichassecoeschecklistetapas" como modelo do plano). O heretic fica só no modo sem censura.
+  ollamaRouterModel: "qwen3.5:9b",
+  ollamaChatModel: "qwen3.5:9b",
+  ollamaSemCensuraModel: "qwen3.5-heretic:4b",
   // 🔴 Era "60s", pensado para o llama3.2 (3B, ~2 GB), que recarregava em 2-4 s. O
   // llama3.1:8b ocupa ~4,9 GB e **medimos 18,3 s de carregamento a frio**. Com 60 s,
   // qualquer pausa de um minuto na conversa fazia o comando seguinte esperar 18 s sem
@@ -470,7 +476,7 @@ const CANDIDATOS_GROQ: Record<string, string[]> = {
 /** Mesma ideia do lado local. Vale para roteamento e conversa. */
 // 31/10: só o qwen3.5-heretic:4b — os outros foram tirados do Ollama do PC; curar para um modelo que não
 // está baixado trocaria um erro claro por outro.
-const CANDIDATOS_OLLAMA = ["qwen3.5-heretic:4b"];
+const CANDIDATOS_OLLAMA = ["qwen3.5:9b", "qwen3.5-heretic:4b"];
 
 function primeiroVivo(candidatos: string[], mortos: Set<string>): string | null {
   return candidatos.find(m => !mortos.has(m)) ?? null;
@@ -597,8 +603,9 @@ export function migrarCerebroHibrido(o: Partial<AppConfig>): Partial<AppConfig> 
  * qwen3.5:4b saiu do Ollama do PC.
  */
 export function migrarModeloLocal(o: Partial<AppConfig>): Partial<AppConfig> | null {
-  if (o.modeloHereticAplicado) return null;
-  return { modeloHereticAplicado: true, ollamaRouterModel: "qwen3.5-heretic:4b", ollamaChatModel: "qwen3.5-heretic:4b" };
+  // 15/12: troca única para o qwen3.5:9b (o dono: "bota o 9B e desinstala o que não funciona").
+  if (o.modelo9bAplicado) return null;
+  return { modeloHereticAplicado: true, modelo9bAplicado: true, ollamaRouterModel: "qwen3.5:9b", ollamaChatModel: "qwen3.5:9b" };
 }
 
 /**

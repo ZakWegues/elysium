@@ -23,16 +23,13 @@ describe("atualização automática (bloco 95)", () => {
   });
 });
 
-describe("instalar sozinho de madrugada", async () => {
+describe("instalar sozinho com o PC parado", async () => {
   const { horaDeInstalarSozinho } = await import("../src/services/atualizacao");
-  const as = (h: number) => new Date(2026, 8, 30, h, 20);
-  it("só entre 3 e 5 h, com o PC parado e o app ocioso", () => {
-    expect(horaDeInstalarSozinho(as(3), 20 * 60, false)).toBe(true);
-    expect(horaDeInstalarSozinho(as(4), 20 * 60, false)).toBe(true);
-    expect(horaDeInstalarSozinho(as(5), 20 * 60, false)).toBe(false);
-    expect(horaDeInstalarSozinho(as(2), 20 * 60, false)).toBe(false);
-    expect(horaDeInstalarSozinho(as(3), 5 * 60, false)).toBe(false);   // alguém mexeu no PC
-    expect(horaDeInstalarSozinho(as(3), 20 * 60, true)).toBe(false);   // ELYSIUM falando
+  it("qualquer hora, com o PC parado, o app ocioso e o celular quieto", () => {
+    expect(horaDeInstalarSozinho(20 * 60, false, 10 * 60_000)).toBe(true);   // 10 h, ninguém usando
+    expect(horaDeInstalarSozinho(5 * 60, false, 10 * 60_000)).toBe(false);   // alguém mexeu no PC
+    expect(horaDeInstalarSozinho(20 * 60, true, 10 * 60_000)).toBe(false);   // ELYSIUM falando
+    expect(horaDeInstalarSozinho(20 * 60, false, 2 * 60_000)).toBe(false);   // pedido do celular agora há pouco
   });
 });
 

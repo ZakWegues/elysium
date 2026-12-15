@@ -36,8 +36,9 @@ const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const Module = require("node:module");
 const carregarOriginal = Module._load;
 Module._load = function (pedido, ...resto) {
-  if (pedido === "electron") return new Proxy({}, { get: () => new Proxy(function () {}, { get: () => () => ({}), apply: () => ({}) }) });
-  if (pedido === "electron-store") return class { constructor(o) { this.d = { ...(o?.defaults || {}) }; } get(k, d) { return this.d[k] ?? d ?? {}; } set(k, v) { this.d[k] = v; } };
+  // 15/12: o prompt de produção com o pedido lê a memória (app.getPath): aponta para uma pasta vazia.
+  if (pedido === "electron") return new Proxy({}, { get: (_, k) => k === "app" ? new Proxy({}, { get: (_, m) => m === "getPath" ? () => require("node:os").tmpdir() : m === "getVersion" ? () => "0.0.0" : () => ({}) }) : new Proxy(function () {}, { get: () => () => ({}), apply: () => ({}) }) });
+  if (pedido === "electron-store") return class { constructor(o) { this.d = { ...(o?.defaults || {}) }; } get(k, d) { return this.d[k] ?? d ?? {}; } set(k, v) { this.d[k] = v; } delete(k) { delete this.d[k]; } has(k) { return k in this.d; } };
   return carregarOriginal.call(this, pedido, ...resto);
 };
 const { definicoesDeFerramentas } = require(path.join(raiz, "dist/services/ferramentas.js"));
@@ -45,6 +46,8 @@ const { promptDoAgente, chamadasEmTexto } = require(path.join(raiz, "dist/servic
 // Fase 18: o que o atalho resolve sem modelo (condicionais, treino, listas…) conta à parte —
 // na produção esses pedidos nem chegam ao modelo.
 const { fastRoute } = require(path.join(raiz, "dist/services/fastRoute.js"));
+// 15/12: como a produção — só as ferramentas do assunto e as regras delas; `anterior` = falas de antes.
+const { ferramentasDoPedido } = require(path.join(raiz, "dist/services/ferramentasDoPedido.js"));
 
 const OLLAMA = "http://127.0.0.1:11434/api/chat";
 const LEITURA = new Set(["programas_abertos", "estado_do_pc", "processos_pesados", "clima", "lembretes", "memoria", "rotinas", "presets", "tocando_agora", "area_de_transferencia", "espaco_em_disco", "versao_do_elysium", "resumo_do_dia", "agenda", "ver_lista", "ver_timers", "calcular", "resumir_link", "hora_em", "ver_habitos", "painel_do_dia", "ver_tarefas", "treino_de_hoje", "ver_meta_calorias", "revisao_da_semana", "lembrar_conversa", "janela_em_foco"]);
@@ -91,10 +94,11 @@ const modelos = arg("modelos", "qwen2.5:7b").split(",");
 const repeticoes = Number(arg("repeticoes", 1));
 const { casos } = JSON.parse(fs.readFileSync(path.join(raiz, "scripts/bench-agente-casos.json"), "utf8"));
 
-const tools = definicoesDeFerramentas().map(d => ({ type: "function", function: { name: d.name, description: d.description, parameters: d.parameters } }));
+const comoTool = (d) => ({ type: "function", function: { name: d.name, description: d.description, parameters: d.parameters } });
+const tools = definicoesDeFerramentas().map(comoTool);
 
-async function chat(modelo, messages) {
-  const r = await fetch(OLLAMA, { method: "POST", body: JSON.stringify({ model: modelo, messages, tools, stream: false, options: { temperature: 0.1, num_predict: 600, num_ctx: 8192 }, keep_alive: "10m" }) });
+async function chat(modelo, messages, daVez = tools) {
+  const r = await fetch(OLLAMA, { method: "POST", body: JSON.stringify({ model: modelo, messages, tools: daVez, stream: false, think: false, options: { temperature: 0.1, num_predict: 600, num_ctx: 8192 }, keep_alive: "10m" }) });
   if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
   const j = await r.json();
   const m = j.message ?? {};
@@ -103,12 +107,15 @@ async function chat(modelo, messages) {
 
 /** Reproduz o laço do agente com o PC de mentira; devolve as chamadas e o texto final. */
 async function rodarCaso(modelo, caso) {
-  const messages = [{ role: "system", content: promptDoAgente() }, { role: "user", content: caso.texto }];
+  const defs = ferramentasDoPedido(definicoesDeFerramentas(), caso.texto, caso.anterior ?? "");
+  const daVez = defs.map(comoTool);
+  const contexto = caso.anterior ? `\n\n[CONVERSA RECENTE]\nUsuário: ${caso.anterior}\nEly: ${caso.respostaAnterior ?? "Não consegui agora."}` : "";
+  const messages = [{ role: "system", content: promptDoAgente(caso.texto, "texto", new Set(defs.map((d) => d.name))) + contexto }, { role: "user", content: caso.texto }];
   const chamadas = [];
   const composto = /\s(e|depois|também|tambem)\s|,/.test(caso.texto.toLowerCase());
   let continuou = false, texto = "";
   for (let rodada = 0; rodada < 4; rodada++) {
-    const r = await chat(modelo, messages);
+    const r = await chat(modelo, messages, daVez);
     // Igual à produção (fase 14): chamada escrita em texto vira chamada de verdade.
     if (!r.toolCalls.length) { const e = chamadasEmTexto(r.content, new Map(tools.map(t => [t.function.name, t.function.parameters]))); if (e.length) { r.toolCalls = e.map(c => ({ name: c.name, args: c.args })); r.content = ""; } }
     if (!r.toolCalls.length) { texto = r.content.trim(); break; }
@@ -158,7 +165,7 @@ const p = (xs, q) => { const s = [...xs].sort((a, b) => a - b); return s[Math.mi
 for (const modelo of modelos) {
   console.log(`\n══ ${modelo} ══`);
   // Aquece: a primeira chamada carrega o modelo (até 18 s) e não pode entrar na latência.
-  try { await chat(modelo, [{ role: "user", content: "oi" }]); } catch (e) { console.log(`  indisponível: ${e.message.slice(0, 120)}`); continue; }
+  try { await chat(modelo, [{ role: "user", content: "oi" }], []); } catch (e) { console.log(`  indisponível: ${e.message.slice(0, 120)}`); continue; }
   let ok = 0, total = 0, atalho = 0; const tempos = []; const falhas = []; const porCaso = [];
   for (const caso of casos) for (let i = 0; i < repeticoes; i++) {
     let rota = null;
