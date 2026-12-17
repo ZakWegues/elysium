@@ -30,6 +30,20 @@ export function perguntaDoAssunto(assunto: string): string {
     ?? `Quais as novidades mais importantes sobre ${assunto} nos últimos dias? Só fatos recentes, com nomes e datas.`;
 }
 
+/**
+ * 17/12: no 429 o `searchWeb` devolve o aviso "atingiu o limite de consultas" como resposta (é o que
+ * o chat mostra). Aqui ele não é tópico: vira erro, o tema fica de fora e a busca tenta de novo depois.
+ */
+const AVISO_DE_LIMITE = /atingiu o limite de consultas/i;
+export class LimiteDaPesquisa extends Error {}
+
+/** A resposta da pesquisa, ou erro se ela só disse que bateu o limite. */
+async function pesquisar(pergunta: string): Promise<string> {
+  const r = await searchWeb(pergunta);
+  if (AVISO_DE_LIMITE.test(r ?? "")) throw new LimiteDaPesquisa("pesquisa no limite");
+  return r;
+}
+
 /** Os tópicos de um assunto, da fonte certa. */
 async function topicosDo(assunto: string): Promise<string[]> {
   switch (tipoDoAssunto(assunto)) {
@@ -37,12 +51,12 @@ async function topicosDo(assunto: string): Promise<string[]> {
     case "ports": { const s = await situacaoDosPorts(); return s ? emPortugues(topicosDosPorts(s)) : []; }
     case "jogos": {
       const [r, loja] = await Promise.all([
-        searchWeb(`Quais jogos lançam nesta semana ou tiveram data anunciada nos últimos dias (PC e consoles), e a notícia de games mais comentada?\n${FORMATO}`).catch(() => ""),
+        pesquisar(`Quais jogos lançam nesta semana ou tiveram data anunciada nos últimos dias (PC e consoles), e a notícia de games mais comentada?\n${FORMATO}`).catch(() => ""),
         promocoesDaSteam(),
       ]);
       return [...topicosDaResposta(r), ...(loja ? [loja] : [])];
     }
-    default: return topicosDaResposta(await searchWeb(`${perguntaDoAssunto(assunto)}\n${FORMATO}`));
+    default: return topicosDaResposta(await pesquisar(`${perguntaDoAssunto(assunto)}\n${FORMATO}`));
   }
 }
 
@@ -88,6 +102,9 @@ export function frasesDasNovidades(n: Novidade[]): string {
 
 const store = new Store<{ dia: string; itens: Novidade[] }>({ name: "novidades" });
 let emCurso: Promise<Novidade[]> | null = null;
+/** 17/12: depois de bater o limite da pesquisa, uma nova rodada daqui a 3 min completa o resumo. */
+const DE_NOVO_MS = 3 * 60_000;
+let deNovo: ReturnType<typeof setTimeout> | null = null;
 
 /** O que já se sabe hoje (pode ser vazio). Dispara a busca do dia se ainda não houve. */
 export function novidadesEmCache(agora = new Date()): Novidade[] | null {
@@ -120,6 +137,7 @@ export function buscarNovidades(agora = new Date()): Promise<Novidade[]> {
   if (emCurso) return emCurso;
   emCurso = (async () => {
     const itens: Novidade[] = [...jaTem];
+    let bateuLimite = false;
     // Uma por vez: o Hermes atende uma sessão de pesquisa e a Groq tem teto por minuto.
     for (const assunto of quero) {
       tentativas.set(assunto, (tentativas.get(assunto) ?? 0) + 1);
@@ -127,9 +145,11 @@ export function buscarNovidades(agora = new Date()): Promise<Novidade[]> {
         const topicos = await topicosDo(assunto);
         if (topicos.length) itens.push({ tema: assunto, topicos });
       } catch (e) {
+        if (e instanceof LimiteDaPesquisa) bateuLimite = true;
         console.warn(`[novidades] ${assunto}:`, e instanceof Error ? e.message : e);
       }
     }
+    if (bateuLimite && !deNovo) deNovo = setTimeout(() => { deNovo = null; void buscarNovidades(); }, DE_NOVO_MS);
     // Só grava o dia se algo veio — sem rede, tenta de novo na próxima vez.
     if (itens.length) store.set({ dia, itens });
     console.log(`[novidades] ${itens.length} assunto(s) para ${dia}`);

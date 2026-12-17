@@ -1,135 +1,64 @@
 # ELYSIUM
 
-Assistente de voz desktop para Windows. Roda em segundo plano na bandeja do sistema, ativado por atalho de teclado global. Entende comandos em português do Brasil e executa ações reais no computador.
+Assistente pessoal para Windows, com a Ely: voz, chat, painel do dia e controle do PC. Vive na bandeja do sistema e conversa com o app do celular (ELYSIUM-M) pela rede de casa ou pela ponte do Cloudflare.
 
-> Este README cobre instalar, configurar e resolver problemas de uso. Para relatar uma falha
-> de segurança, veja o [`SECURITY.md`](SECURITY.md).
+> Este README cobre rodar, gerar, publicar e resolver problemas. O estado completo do projeto,
+> fase por fase, está no `ULTRA_HANDOFF.md`. Para relatar uma falha de segurança, veja o
+> [`SECURITY.md`](SECURITY.md).
+
+## O que tem
+
+- **Ely por voz e por texto** — fala em português, abre programas, controla mídia e volume, pesquisa, lembra, monta planos e mexe nos apps da tela. Responde com voz neural.
+- **Painel** — Início (cards personalizáveis), Chat, Hoje (tarefas, hábitos, planos, lembretes), Ajustes, Central de controle (o estado do PC) e Rotinas.
+- **Celular** — o app ELYSIUM-M pareia por QR, com token por aparelho, https com certificado fixado e confirmação por biometria para o que é destrutivo. O Hoje do celular funciona sem internet e sincroniza quando o PC volta.
+- **Atualização** — a versão nova baixa sozinha e instala assim que termina de baixar (espera o jogo acabar e a Ely ficar livre). Para desligar: Ajustes → Sistema.
 
 ## Pré-requisitos
 
 - Windows 10/11 64-bit
 - [Node.js 20+](https://nodejs.org)
-- Conta gratuita na [Groq](https://console.groq.com) para obter a API key
+- Uma chave de IA (Groq, Gemini ou OpenRouter), colada em Ajustes → Cérebro. Fica só no PC, nunca no código.
 
-## Rodar em desenvolvimento
+## Comandos
 
 ```bash
 npm install
-npm run dev
+npm run dev      # build + electron
+npm run check    # tsc + vitest (antes de todo commit)
+npm run dist     # instalador em release/ELYSIUM-Setup-<versão>.exe
+npm run release -- --notas-arquivo notas.md   # publica no GitHub (notas com "## Novidades" e "## Para testar")
 ```
 
-Na primeira execução, uma janela pedirá sua API key da Groq (`gsk_...`). Cole e salve — fica armazenada localmente, nunca no código.
+O `release` só publica com o CI verde no commit atual. O contrato RPC com o celular sai de
+`ATUALIZAR_CONTRATO=1 npx vitest run tests/contrato.test.ts` e é copiado para
+`elysium-m/contracts/rpc-methods.json`.
 
-## Gerar o instalador
+## Atalhos
 
-```bash
-npm run dist
-```
-
-O instalador `Jarvis-PC-Setup-1.0.0.exe` é gerado em `release/`. Instale e o Jarvis aparecerá na bandeja automaticamente.
-
-## Configurar a API key na primeira execução
-
-1. Abra o app (instale ou rode `npm run dev`)
-2. Uma janela surge pedindo a chave da Groq
-3. Acesse [console.groq.com/keys](https://console.groq.com/keys), crie uma chave gratuita
-4. Cole no campo e clique **Salvar e fechar**
-5. Pronto — a chave fica salva no seu PC, não precisa repetir
-
-Para trocar a chave: clique com botão direito no ícone da bandeja → **Configurar API key…**
-
-## Atalho de teclado
-
-**`Ctrl + Shift + J`** — ativa a escuta (funciona mesmo com outro programa em foco)
-
-O ícone da bandeja muda para indicar o estado:
-- Ocioso → aguardando ativação
-- Ouvindo → gravando sua voz
-- Processando → enviando para a IA
-- Falando → reproduzindo resposta
-
-## Comandos de voz suportados
-
-| Exemplo de fala | O que faz |
+| Atalho | O que faz |
 |---|---|
-| "toca Bruno Mars" | Abre Spotify na busca (fallback: YouTube Music) |
-| "coloca uma música lo-fi" | Busca no Spotify |
-| "abre o YouTube" | Abre youtube.com no navegador padrão |
-| "pesquisa receita de bolo" | Busca no YouTube |
-| "abre o Chrome" | Abre o Google Chrome |
-| "abre o bloco de notas" | Abre o Notepad |
-| "abre o VS Code" | Abre o Visual Studio Code |
-| "quanto é 15 vezes 8" | Responde por voz |
-| "o que é machine learning" | Responde por voz |
+| `Ctrl + Shift + J` | Fala com a Ely de qualquer lugar |
+| `Ctrl + Espaço` | Ely flutuante na tela (segurar fala, tocar escreve) |
+| `Ctrl + Shift + E` | A Ely sobre o texto selecionado |
+| `Ctrl + K` | Paleta: abrir, rodar, lembrar ou perguntar |
 
-### Programas reconhecidos por nome
+Os atalhos mudam em Ajustes → Atalho e conta.
 
-`spotify`, `chrome`, `vs code`, `vscode`, `calculadora`, `bloco de notas`, `explorador de arquivos`, `firefox`, `edge`, `discord`, `paint`, `word`, `excel`, `powerpoint`, `gerenciador de tarefas`
-
-### Adicionar novos programas
-
-Edite `src/config/apps.json` (ou `dist/config/apps.json` após build):
-
-```json
-{
-  "meu programa": "meuprograma.exe",
-  "outro app": "C:\\Caminho\\completo\\app.exe",
-  "site favorito": "https://meusite.com"
-}
-```
-
-A chave é o nome falado (minúsculas), o valor é o comando ou URL.
-
-## Início automático com o Windows
-
-Ativo por padrão. Para desativar: clique direito no ícone da bandeja → desmarque **Iniciar com o Windows**.
-
-## Trocar o atalho de teclado
-
-Edite `config.json` na raiz do projeto (antes do build) ou em `dist/config.json`:
-
-```json
-{
-  "shortcut": "Control+Alt+J"
-}
-```
-
-Reinicie o app para aplicar.
-
-## Troubleshooting
+## Problemas comuns
 
 ### Microfone não detectado
-- Verifique em **Configurações do Windows → Privacidade → Microfone** se o app tem permissão
-- Confirme que o microfone está conectado e definido como dispositivo padrão
-- Reinicie o Jarvis após conectar o microfone
+- **Configurações do Windows → Privacidade → Microfone**: o app precisa de permissão.
+- Confira se o microfone é o dispositivo padrão e reabra o ELYSIUM pela bandeja.
 
 ### Atalho não funciona com outro app em foco
-- Alguns apps de jogos ou com anti-cheat bloqueiam atalhos globais
-- Tente trocar para `Control+Alt+J` ou `Control+Alt+Shift+J` em `config.json`
-- Execute o Jarvis como administrador se necessário
+- Jogos com anti-cheat podem bloquear atalhos globais; troque o atalho em Ajustes.
 
-### Spotify não abre / abre o navegador em vez do app
-- Verifique se o Spotify desktop está instalado
-- Se não estiver instalado, o fallback (YouTube Music no navegador) é automático
-- Com Spotify instalado mas sem abrir: acesse `spotify:` uma vez manualmente no navegador para re-registrar o protocolo
+### Sem voz na resposta
+- A Ely só fala com a voz neural (precisa de internet). Se ela falhar, a resposta vem só em texto.
 
-### Sem áudio na resposta (TTS)
-- Confirme que o volume do Windows não está mudo
-- Verifique se `msedge-tts` tem acesso à internet (usa API da Microsoft)
-- A voz padrão é `pt-BR-FranciscaNeural` — pode ser trocada em `config.json` (`"voice"`)
+### O celular não acha o PC
+- PC e celular na mesma rede, ou a ponte configurada em Ajustes → Celular.
+- Pareie de novo pelo QR em Ajustes → Celular.
 
-### App não aparece na bandeja após instalar
-- Procure na área de overflow de ícones da bandeja (seta `^` no canto da barra de tarefas)
-- Reinicie o Windows — o auto-start ativa na próxima inicialização
-
-### Erro "API key inválida"
-- A chave deve começar com `gsk_`
-- Gere uma nova em [console.groq.com/keys](https://console.groq.com/keys)
-- Acesse pelo menu da bandeja → **Configurar API key…** para atualizar
-
-## Evolução futura (fora do escopo desta versão)
-
-- Wake-word por voz (ativação sem precisar de atalho)
-- Controle de play/pause/skip via Spotify Web API
-- Suporte a outros idiomas além de PT-BR
-- Interface visual além da bandeja e notificações
+### Não aparece na bandeja
+- Procure na área de ícones ocultos (seta `^` da barra de tarefas).
