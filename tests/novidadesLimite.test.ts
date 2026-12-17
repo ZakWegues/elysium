@@ -3,7 +3,7 @@ vi.mock("electron-store", () => ({ default: class { private m = new Map(); get(k
 const { searchWeb } = vi.hoisted(() => ({ searchWeb: vi.fn() }));
 vi.mock("../src/services/webSearch", () => ({ searchWeb }));
 vi.mock("../src/main/config", () => ({ getConfig: () => ({ assuntosBriefing: ["IA", "Cinema"] }), setOverride: () => {} }));
-import { buscarNovidades } from "../src/services/novidades";
+import { buscarNovidades, semAvisoDeLimite } from "../src/services/novidades";
 
 const AVISO = "Minha ferramenta de pesquisa atingiu o limite de consultas por minuto. Aguarde um pouquinho e pergunte de novo!";
 
@@ -23,5 +23,11 @@ describe("17/12: pesquisa no limite não vira tópico do resumo", () => {
     expect(searchWeb).toHaveBeenCalledTimes(1);
     expect(searchWeb.mock.calls[0][0]).toContain("cinemas");
     vi.useRealTimers();
+  });
+  it("o que ficou guardado com o aviso sai do resumo (o tema volta a faltar)", () => {
+    expect(semAvisoDeLimite([
+      { tema: "Cinema", topicos: [AVISO] },
+      { tema: "Jogos", topicos: [AVISO, "GTA 6 ganhou data nova de lançamento"] },
+    ])).toEqual([{ tema: "Jogos", topicos: ["GTA 6 ganhou data nova de lançamento"] }]);
   });
 });

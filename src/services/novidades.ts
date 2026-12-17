@@ -106,11 +106,16 @@ let emCurso: Promise<Novidade[]> | null = null;
 const DE_NOVO_MS = 3 * 60_000;
 let deNovo: ReturnType<typeof setTimeout> | null = null;
 
+/** 17/12: o que foi guardado antes da correção pode ter o aviso de limite como tópico — sai, e o tema volta a faltar. Puro. */
+export function semAvisoDeLimite(itens: Novidade[]): Novidade[] {
+  return itens.map((i) => ({ ...i, topicos: i.topicos.filter((t) => !AVISO_DE_LIMITE.test(t)) })).filter((i) => i.topicos.length);
+}
+
 /** O que já se sabe hoje (pode ser vazio). Dispara a busca do dia se ainda não houve. */
 export function novidadesEmCache(agora = new Date()): Novidade[] | null {
   const dia = diaDasNovidades(agora);
   if (store.get("dia") === dia) {
-    const itens = store.get("itens") ?? [];
+    const itens = semAvisoDeLimite(store.get("itens") ?? []);
     // Um assunto novo (ou que falhou) busca só o dele, por trás.
     if (faltam(itens).length) void buscarNovidades(agora);
     const querem = assuntosDoBriefing();
@@ -131,7 +136,7 @@ export function buscarNovidades(agora = new Date()): Promise<Novidade[]> {
   const dia = diaDasNovidades(agora);
   const mesmoDia = store.get("dia") === dia;
   if (!mesmoDia) tentativas.clear();
-  const jaTem: Novidade[] = mesmoDia ? store.get("itens") ?? [] : [];
+  const jaTem: Novidade[] = mesmoDia ? semAvisoDeLimite(store.get("itens") ?? []) : [];
   const quero = faltam(jaTem);
   if (!quero.length) return Promise.resolve(jaTem);
   if (emCurso) return emCurso;
