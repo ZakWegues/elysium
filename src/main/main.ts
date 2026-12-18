@@ -23,11 +23,11 @@ import { pathToFileURL } from "node:url";
 // Rede de segurança (08/10): um erro solto em qualquer canto do processo principal — um
 // callback de socket, uma promessa sem catch — derrubava o app inteiro em silêncio (o bug
 // do token do servidor fazia exatamente isso). Agora vai para o log e o ELYSIUM segue de pé.
-process.on("uncaughtException", (e) => { console.error("[main] erro não tratado:", e); });
+process.on("uncaughtException", (e) => { console.error("[main] erro não tratado:", e); gravarLogAgora(); });
 process.on("unhandledRejection", (motivo) => { console.error("[main] promessa rejeitada sem tratamento:", motivo); });
 import * as os from "node:os";
 import { sincronizarInicioAutomatico, removerEntradaLegada } from "./autoLaunch";
-import { iniciarLogEmArquivo, pastaDeLogs } from "./logArquivo";
+import { abrirSessao, fecharSessao, gravarLogAgora, iniciarLogEmArquivo, pastaDeLogs } from "./logArquivo";
 import { aplicarBackup, lerBackup, montarBackup } from "../services/backup";
 import { montarDiagnostico } from "../services/diagnostico";
 import { esquecerAparelhos, listarAparelhos } from "../services/aparelhos";
@@ -1916,6 +1916,7 @@ const souPrincipal = app.requestSingleInstanceLock();
 if (!souPrincipal) {
   app.quit();
 } else {
+  abrirSessao();
   app.on("second-instance", () => {
     openDashboard();
   });
@@ -1950,6 +1951,7 @@ app.on("ready", async () => {
   const quit = (motivo: MotivoEncerramento = "fechado") => {
     if (appQuitting) return;
     appQuitting = true;
+    fecharSessao(motivo);
     const aviso = avisarEncerramento(motivo);
     globalShortcut.unregisterAll();
     // O host de entrada é um PowerShell persistente; sem isso ele sobrevive ao app
@@ -2302,6 +2304,9 @@ app.on("ready", async () => {
   // O PowerShell da escuta é filho do app; sem isto ele ficaria órfão escutando depois
   // de "Sair" na bandeja.
   app.on("before-quit", () => desligarPalavraDeAtivacao());
+  // 18/12: processo filho (GPU, rede, janela) que cai leva o motivo para o log.
+  app.on("child-process-gone", (_e, d) => console.error(`[processo] ${d.type}${d.name ? ` (${d.name})` : ""} caiu: ${d.reason}, código ${d.exitCode}`));
+  app.on("render-process-gone", (_e, _wc, d) => console.error(`[janela] processo da tela caiu: ${d.reason}, código ${d.exitCode}`));
   // 29/11: o despertador ("Abrir ELYSIUM no PC" pelo celular). 08/12: só abre por pedido.
   void garantirDespertador().catch((e) => console.warn("[despertador]", e instanceof Error ? e.message : e));
 

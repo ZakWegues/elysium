@@ -97,11 +97,54 @@ export function iniciarLogEmArquivo(): void {
     const original = console[nome].bind(console);
     console[nome] = (...args: unknown[]) => { original(...args); registrar(nivel, args); };
   }
-  process.on("exit", () => {
-    if (!fila.length || !pasta) return;
-    try { fs.appendFileSync(path.join(pasta, `elysium-${dia()}.log`), fila.join("")); } catch { /* fim */ }
-  });
+  process.on("exit", () => gravarLogAgora());
   console.log(`[log] ELYSIUM ${app.getVersion()} — log em ${pasta}`);
+}
+
+/** Escreve já o que está na fila (o `app.exit` não espera o lote de 250 ms). */
+export function gravarLogAgora(): void {
+  if (!fila.length || !pasta) return;
+  const bloco = fila.join("");
+  fila = [];
+  try { fs.appendFileSync(path.join(pasta, `elysium-${dia()}.log`), bloco); } catch { /* fim */ }
+}
+
+// ── Sessão (18/12) ───────────────────────────────────────────────────────────
+//
+// O app morreu duas vezes uns 3 min depois de abrir sem deixar nada no log nem no Windows.
+// `sessao.json` marca a sessão aberta e, a cada minuto, até quando ela estava viva; o
+// encerramento normal apaga o arquivo. Se ao abrir ele ainda está lá, a anterior foi morta
+// (travou, foi fechada à força, o PC desligou) — e o log diz quando.
+
+export interface MarcaDeSessao { versao: string; inicio: number; vivoEm: number }
+
+const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
+
+/** A frase do aviso de sessão que não fechou. Pura. */
+export function fraseDaSessaoPerdida(s: MarcaDeSessao): string {
+  return `[sessao] a anterior (${s.versao}, aberta às ${hhmm(s.inicio)}) terminou sem fechar; viva pela última vez às ${hhmm(s.vivoEm)}`;
+}
+
+function arquivoDaSessao(): string { return path.join(pasta, "sessao.json"); }
+
+/** Só na instância principal (uma segunda cópia que fecha na trava não pode mexer na marca). */
+export function abrirSessao(): void {
+  if (!pasta) return;
+  try {
+    const antes = JSON.parse(fs.readFileSync(arquivoDaSessao(), "utf8")) as MarcaDeSessao;
+    if (typeof antes.inicio === "number" && typeof antes.vivoEm === "number") console.warn(fraseDaSessaoPerdida(antes));
+  } catch { /* não havia: a anterior fechou direito */ }
+  const marca: MarcaDeSessao = { versao: app.getVersion(), inicio: Date.now(), vivoEm: Date.now() };
+  const gravar = () => { marca.vivoEm = Date.now(); try { fs.writeFileSync(arquivoDaSessao(), JSON.stringify(marca)); } catch { /* sem disco */ } };
+  gravar();
+  setInterval(gravar, 60_000).unref();
+}
+
+/** Encerramento normal: a sessão fechou direito. */
+export function fecharSessao(motivo: string): void {
+  console.log(`[sessao] fechando (${motivo})`);
+  gravarLogAgora();
+  try { fs.unlinkSync(arquivoDaSessao()); } catch { /* já não existia */ }
 }
 
 /** As últimas N linhas do log de hoje (e de ontem, se hoje ainda tem pouco). */

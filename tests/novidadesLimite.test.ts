@@ -12,6 +12,7 @@ describe("17/12: pesquisa no limite não vira tópico do resumo", () => {
     vi.useFakeTimers();
     searchWeb.mockImplementation(async (q: string) => (q.includes("inteligência artificial") ? "- Gemini 4 foi lançado pelo Google hoje cedo" : AVISO));
     const agora = new Date(2026, 11, 17, 10);
+    vi.setSystemTime(agora); // a rodada de novo usa o relógio de agora
     const r = await buscarNovidades(agora);
     expect(r).toEqual([{ tema: "IA", topicos: ["Gemini 4 foi lançado pelo Google hoje cedo"] }]);
     expect(JSON.stringify(r)).not.toMatch(/limite/);

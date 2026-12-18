@@ -16,3 +16,12 @@ describe("log em arquivo — mascarar segredos (bloco 97)", () => {
     expect(mascarar("RAM 65% (10.3 de 15.9 GB) · pid 4821")).toBe("RAM 65% (10.3 de 15.9 GB) · pid 4821");
   });
 });
+
+describe("18/12: sessão que terminou sem fechar", async () => {
+  const { fraseDaSessaoPerdida } = await import("../src/main/logArquivo");
+  it("diz a versão, quando abriu e a última vez que estava viva", () => {
+    const inicio = new Date(2026, 11, 18, 18, 34).getTime();
+    const f = fraseDaSessaoPerdida({ versao: "2.82.1", inicio, vivoEm: inicio + 3 * 60_000 });
+    expect(f).toBe("[sessao] a anterior (2.82.1, aberta às 18:34) terminou sem fechar; viva pela última vez às 18:37");
+  });
+});
