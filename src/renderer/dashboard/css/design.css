@@ -104,6 +104,7 @@ body.barra-nuvio #layout { height: calc(100vh - 42px); }
 /* As telas que rolam: a folga é por dentro, então o conteúdo passa por baixo da barra. */
 body.barra-nuvio #view-inicio { padding: calc(18px + var(--fb-t)) calc(20px + var(--fb-r)) calc(28px + var(--fb-b)) calc(20px + var(--fb-l)); }
 body.barra-nuvio #view-hoje,
+body.barra-nuvio #view-estudo,
 body.barra-nuvio #view-pc,
 body.barra-nuvio #view-rotinas { padding: calc(18px + var(--fb-t)) calc(24px + var(--fb-r)) calc(28px + var(--fb-b)) calc(24px + var(--fb-l)); }
 body.barra-nuvio #layout[data-view="ajustes"] > #drawer-right { padding: var(--fb-t) var(--fb-r) var(--fb-b) var(--fb-l); }

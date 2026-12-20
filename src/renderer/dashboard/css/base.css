@@ -226,6 +226,7 @@ body.vivo .ely-shaft { animation-duration: 12s, 4s; }
 #layout > #view-inicio,
 #layout > #center,
 #layout > #view-pc,
+#layout > #view-estudo,
 #layout > #view-rotinas,
 #layout > #drawer-right {
   transition: opacity var(--mov-base) var(--mov-suave),

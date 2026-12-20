@@ -20,7 +20,7 @@ import { falaDaNota, notaNecessaria } from "./notas";
 import { montarPlano, type PedidoPlano } from "./planoEstudo";
 import { aplicarDespejo, dataValida } from "./despejo";
 import { comecarPomodoro, estadoPomodoro, falaDaFase, falaDoEstado, pararPomodoro, pularFase } from "./pomodoro";
-import { criarCartao } from "./cartoes";
+import { cartoesVencidos, criarCartao } from "./cartoes";
 
 /** Os argumentos do modelo para o plano, conferidos (data e hora só no formato certo). */
 function argsDoPlano(a: Record<string, unknown>): PedidoPlano {
@@ -49,6 +49,8 @@ import { comecarFoco, focoFalado, pararFoco } from "./foco";
 import { resumoDoDia } from "./resumoDoDia";
 import { agendaFalada } from "./agenda";
 import { atualizarClassroom, materialDoClassroom } from "./classroom";
+import { MATERIAS, TEMAS } from "./edital";
+import { fraseDoEstudo, questoesEmTexto } from "./estudo";
 import { entrarNoNsa, fraseDoNsa, lerNsa } from "./nsa";
 import { escolherEpisodios, linhaDoEpisodio, listarEpisodios } from "./episodios";
 import { adiarTarefaPor, avancarMetaPorNome, concluirTarefaCompleta, falaDaConclusao, falaDaMeta, falaDoHabito, marcarHabitoPorNome } from "./operacoes";
@@ -751,6 +753,29 @@ export const FERRAMENTAS: Ferramenta[] = [
     description: "Abre no PC uma janela na página do NSA para ele entrar com RM e senha (quando a sessão venceu). Só quando ele pedir.",
     parameters: obj({}),
     executar: async () => entrarNoNsa().mensagem,
+  },
+  // Aba Estudo (20/12): vestibular (Fuvest, Enem, Provão Paulista).
+  {
+    name: "estudo_desempenho",
+    description: "O estudo para o vestibular na aba Estudo: plano de hoje, acerto por matéria, temas mais fracos, último simulado, caderno de erros e dias até a prova. Use para 'o que estudo hoje?', 'quanto acertei em história?', 'como tô indo nos simulados?', 'qual meu ponto fraco?'.",
+    parameters: obj({}),
+    executar: async () => fraseDoEstudo(cartoesVencidos().length),
+  },
+  {
+    name: "estudo_questoes",
+    description: "Gera questões de vestibular no estilo da Fuvest, do Enem ou do Provão Paulista (não oficiais) para fazer com ele no chat, uma por vez. Use para 'me dá 5 questões de química da Fuvest', 'quero treinar geografia', 'faz umas questões do Enem'. Sem matéria nem tema: os temas em que ele mais erra.",
+    parameters: obj({
+      materia: s("Matéria", { enum: MATERIAS.map((m) => m.id) }),
+      tema: s("Assunto específico, ex.: 'Era Vargas', 'estequiometria' (opcional)"),
+      n: { type: "integer", description: "Quantas (1 a 10, padrão 5)" },
+      prova: s("Estilo da prova", { enum: ["fuvest", "enem", "provao"] }),
+    }),
+    executar: async (a) => {
+      const termo = str(a, "tema");
+      const achado = termo ? TEMAS.find((t) => semAcento(t.nome).includes(semAcento(termo)) || semAcento(termo).includes(semAcento(t.nome))) : undefined;
+      const prova = str(a, "prova");
+      return questoesEmTexto({ tema: achado?.id, materia: str(a, "materia") || achado?.materia, n: num(a, "n"), prova: (["fuvest", "enem", "provao"].includes(prova) ? prova : "fuvest") as "fuvest" });
+    },
   },
   // Estudo (fase 20): o fastRoute pega as frases fechadas; estas cobrem o resto.
   {

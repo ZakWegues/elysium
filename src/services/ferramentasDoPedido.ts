@@ -27,6 +27,7 @@ const GRUPOS: { re: RegExp; nomes: string[] }[] = [
   { re: /music|toca|tocando|spotify|playlist|pausa|continua|proxima|anterior|volume|som\b|mudo|album|artista|faixa|banda|cancao/, nomes: ["gerar_playlist", "volume", "tocando_agora"] },
   { re: /deslig|reinici|bloque|suspend|hibern|dormir o pc/, nomes: ["energia"] },
   { re: /etec|escola|classroom|atividades?|licao|entregar|\bnsa\b|boletim|mencao|mencoes|\bnotas?\b|faltas?|faltar|frequencia|material d|mural/, nomes: ["escola_atividades", "escola_notas", "escola_material", "entrar_no_nsa", "plano_de_estudo"] },
+  { re: /fuvest|enem|provao|vestibular|simulado|questo(es|ao)|estud|acertei|acerto|ponto fraco|redacao|usp|largo/, nomes: ["estudo_desempenho", "estudo_questoes", "plano_de_estudo"] },
   { re: /foco|pomodoro|estud|prova|revis|cartao|flashcard|nota|media escolar|materia|vestibular|enem/, nomes: ["modo_foco", "pomodoro", "plano_de_estudo", "guardar_cartao", "nota_necessaria"] },
   { re: /lista|compr|tarefa|anota|anote|feito|fiz|marca|adia|pendente|to-?do|afazer|concluí|conclui|termin/, nomes: ["adicionar_na_lista", "ver_lista", "ver_tarefas", "concluir_tarefa", "adiar_tarefa", "editar_tarefa", "anotar_varias", "marcar_item", "limpar_feitos"] },
   { re: /habito|meta|sequencia|streak/, nomes: ["ver_habitos", "marcar_habito", "avancar_meta"] },

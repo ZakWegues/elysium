@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="dashboard/css/paleta.css">
 <link rel="stylesheet" href="dashboard/css/inicio.css">
 <link rel="stylesheet" href="dashboard/css/hoje.css">
+<link rel="stylesheet" href="dashboard/css/estudo.css">
 <link rel="stylesheet" href="dashboard/css/stark.css">
 <link rel="stylesheet" href="dashboard/css/design.css">
 <link rel="stylesheet" href="dashboard/css/musica.css">
@@ -99,6 +100,7 @@
   <symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c3 3.2 3 15.8 0 19M12 2.5c-3 3.2-3 15.8 0 19"/></symbol>
   <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="m11.5 11.5 9-9M17 6l2.5 2.5M14.5 8.5 17 11"/></symbol>
+  <symbol id="i-graduation" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9.5 12 5 2 9.5 12 14l10-4.5z"/><path d="M6 11.5v4.5c3.3 2.7 8.7 2.7 12 0v-4.5"/><path d="M22 9.5v5"/></symbol>
   <symbol id="i-bookmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4-6 4z"/></symbol>
   <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5M3 17.5l9 5 9-5"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.5-2.5h7L17 8.5h3a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18v-8A1.5 1.5 0 0 1 4 8.5"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
@@ -197,6 +199,7 @@
   <button class="vtab active" data-view="inicio"  role="tab" aria-selected="true"><span class="vtab-ico"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg></span><span class="vtab-label">Início</span><span class="vtab-dot"></span></button>
   <button class="vtab"        data-view="chat"    role="tab" aria-selected="false"><span class="vtab-ico"><svg class="ico" aria-hidden="true"><use href="#i-message-circle"/></svg></span><span class="vtab-label">Chat</span><span class="vtab-dot"></span></button>
   <button class="vtab"        data-view="hoje"    role="tab" aria-selected="false"><span class="vtab-ico"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></span><span class="vtab-label">Hoje</span><span class="vtab-dot"></span></button>
+  <button class="vtab"        data-view="estudo"  role="tab" aria-selected="false"><span class="vtab-ico"><svg class="ico" aria-hidden="true"><use href="#i-graduation"/></svg></span><span class="vtab-label">Estudo</span><span class="vtab-dot"></span></button>
   <button class="vtab vtab-fim" data-view="ajustes" role="tab" aria-selected="false"><span class="vtab-ico"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg></span><span class="vtab-label">Ajustes</span><span class="vtab-dot"></span></button>
   <span id="vtab-thumb" data-lq-perfil="gota"></span>
 </nav>
@@ -335,6 +338,15 @@
       <button data-hoje-rotinas="1"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-repeat"/></svg><span>Automações</span></button>
       <button id="hoje-revisao" hidden><svg class="ico ico-sm" aria-hidden="true"><use href="#i-calendar"/></svg><span>Sua semana</span></button>
     </div>
+  </div>
+
+  <!-- ABA ESTUDO (20/12): Fuvest, Enem e Provão Paulista. Ver js/vestibular.js. -->
+  <div id="view-estudo">
+    <header class="hoje-novo-topo">
+      <small id="est-proxima"></small>
+      <h2>Estudo</h2>
+    </header>
+    <div id="est-corpo"></div>
   </div>
 
   <!-- ABA ROTINAS (bloco 68) — o que acontece sozinho, na hora certa: rotinas (texto que o
@@ -719,6 +731,7 @@
 <script src="dashboard/js/inicio.js"></script>
 <script src="dashboard/js/modos.js"></script>
 <script src="dashboard/js/estudo.js"></script>
+<script src="dashboard/js/vestibular.js"></script>
 <script src="dashboard/js/paleta.js"></script>
 <script src="dashboard/js/liquido.js"></script>
 <script src="dashboard/js/mola.js"></script>

@@ -59,6 +59,7 @@ import { mascarar } from "../main/logArquivo";
 import { aceitarSugestao, listarSugestoesDeFato, recusarSugestao } from "./memoryStore";
 import { agendaFalada, estadoAgenda, eventosDoDia } from "./agenda";
 import { atualizarClassroom, classroomGuardado, estadoClassroom, quando } from "./classroom";
+import { apostila, atualizarDatas, atualizarLeituras, buscaNoYoutube, corrigirRedacao, editalComDesempenho, estadoDoEstudo, marcarBloco, marcarLeitura, montarSessao, responderSessao, videosDoTema, type TipoSessao } from "./estudo";
 import { definirEnderecoNsa, entrarNoNsa, estadoNsa, faltasQueCabem, lerNsa, nsaGuardado, sairDoNsa } from "./nsa";
 import { resumoDoDia } from "./resumoDoDia";
 import { buscarNasConversas } from "./buscaConversas";
@@ -1896,6 +1897,67 @@ const METHODS: Record<string, MethodDef> = {
     },
   },
   "cartoes.delete": { destructive: true, handler: async (params) => ({ ok: apagarCartao(requireString(params, "id")) }) },
+  // Aba Estudo (20/12): Fuvest, Enem e Provão Paulista no motor do Rumo ao Estágio.
+  "estudo.status": { handler: async () => estadoDoEstudo(cartoesVencidos().length) },
+  "estudo.edital": { handler: async () => ({ materias: editalComDesempenho() }) },
+  "estudo.questoes": {
+    handler: async (params) => {
+      const tipo = requireString(params, "tipo") as TipoSessao;
+      if (!["tema", "materia", "mini", "simulado", "erros"].includes(tipo)) throw new RpcError(400, "tipo: tema, materia, mini, simulado ou erros");
+      const prova = optionalString(params, "prova");
+      if (prova && !["fuvest", "enem", "provao"].includes(prova)) throw new RpcError(400, "prova: fuvest, enem ou provao");
+      try {
+        return await montarSessao({ tipo, tema: optionalString(params, "tema"), materia: optionalString(params, "materia"), prova: prova as "fuvest" | "enem" | "provao" | undefined });
+      } catch (e) { throw new RpcError(400, e instanceof Error ? e.message : String(e)); }
+    },
+  },
+  "estudo.responder": {
+    handler: async (params) => {
+      const lista = Array.isArray(params["respostas"]) ? params["respostas"] as { id?: unknown; resposta?: unknown }[] : [];
+      const respostas = lista.filter((r) => typeof r?.id === "string").map((r) => ({ id: r.id as string, resposta: typeof r.resposta === "number" ? r.resposta : null }));
+      try { return responderSessao(requireString(params, "sessao"), respostas); } catch (e) { throw new RpcError(400, e instanceof Error ? e.message : String(e)); }
+    },
+  },
+  "estudo.apostila": {
+    handler: async (params) => {
+      try { return { texto: await apostila(requireString(params, "tema"), params["refazer"] === true) }; } catch (e) { throw new RpcError(400, e instanceof Error ? e.message : String(e)); }
+    },
+  },
+  "estudo.videos": {
+    handler: async (params) => {
+      const tema = requireString(params, "tema");
+      const videos = await videosDoTema(tema, params["refazer"] === true).catch(() => []);
+      return { videos, busca: buscaNoYoutube(tema) };
+    },
+  },
+  "estudo.marcar": {
+    handler: async (params) => { marcarBloco(requireString(params, "bloco"), params["feito"] !== false); return estadoDoEstudo(cartoesVencidos().length); },
+  },
+  "estudo.redacao": {
+    handler: async (params) => {
+      const prova = requireString(params, "prova");
+      if (prova !== "fuvest" && prova !== "enem") throw new RpcError(400, "prova: fuvest ou enem");
+      const img = params["imagem"] as { mime?: unknown; base64?: unknown } | undefined;
+      const imagem = img && typeof img.base64 === "string" && typeof img.mime === "string" && /^image\//.test(img.mime) ? { mime: img.mime, base64: img.base64 } : undefined;
+      if (imagem && imagem.base64.length > 14_000_000) throw new RpcError(400, "foto grande demais");
+      try { return await corrigirRedacao({ prova, texto: optionalString(params, "texto"), tema: optionalString(params, "tema"), imagem }); } catch (e) { throw new RpcError(400, e instanceof Error ? e.message : String(e)); }
+    },
+  },
+  "estudo.leituras": {
+    handler: async () => {
+      try { await atualizarLeituras(); } catch (e) { throw new RpcError(502, e instanceof Error ? e.message : String(e)); }
+      return estadoDoEstudo(cartoesVencidos().length);
+    },
+  },
+  "estudo.marcarLeitura": {
+    handler: async (params) => { marcarLeitura(requireString(params, "id"), params["lida"] !== false); return estadoDoEstudo(cartoesVencidos().length); },
+  },
+  "estudo.datas": {
+    handler: async () => {
+      try { await atualizarDatas(); } catch (e) { throw new RpcError(502, e instanceof Error ? e.message : String(e)); }
+      return estadoDoEstudo(cartoesVencidos().length);
+    },
+  },
   // Modos da Ely (fase 20). `modos.set` com id null sai do modo.
   "modos.list": {
     handler: async () => ({ modos: listarModos().map(m => ({ id: m.id, nome: m.nome, icone: m.icone, resumo: m.resumo, meu: !!m.meu, ...(m.meu ? { instrucao: m.instrucao } : {}) })), ativo: modoParaCliente(modoAtivo()) }),
