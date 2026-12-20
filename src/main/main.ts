@@ -108,6 +108,7 @@ import { vigiarDisco } from "../actions/armazenamento";
 import { comecarFoco, estadoFoco, iniciarFoco, pararFoco } from "../services/foco";
 import { janelaDoResumo, resumoDoDia } from "../services/resumoDoDia";
 import { conectarAgenda, desconectarAgenda, estadoAgenda, vigiarAgenda } from "../services/agenda";
+import { conectarClassroom, desconectarClassroom, estadoClassroom } from "../services/classroom";
 import Store from "electron-store";
 import { closeApp } from "../actions/closeApp";
 import {
@@ -1737,6 +1738,8 @@ ipcMain.handle("agenda:estado", () => estadoAgenda());
 ipcMain.handle("agenda:cliente", (_e, id: unknown, segredo: unknown) => { setGoogleCliente(String(id ?? ""), String(segredo ?? "")); return estadoAgenda(); });
 ipcMain.handle("agenda:conectar", () => conectarAgenda());
 ipcMain.handle("agenda:desconectar", () => { desconectarAgenda(); return estadoAgenda(); });
+ipcMain.handle("classroom:conectar", () => conectarClassroom());
+ipcMain.handle("classroom:desconectar", () => { desconectarClassroom(); return estadoClassroom(); });
 ipcMain.handle("novidades:vistas", () => marcarNovidadesVistas());
 ipcMain.handle("atualizacao:token", async (_e, token: unknown) => {
   setGithubToken(typeof token === "string" ? token : "");

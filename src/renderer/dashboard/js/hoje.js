@@ -399,6 +399,26 @@ function desenharExtrasHoje() {
   el.querySelector("#hoje-fez").innerHTML = fez.map(a => `<div class="hoje-linha"><span class="hoje-hora">${hojeHoraCurta(a.em)}</span><span>${escHtml(a.texto)}</span></div>`).join("");
 }
 
+// 20/12: Escola — menções e faltas do NSA e o próximo prazo do Classroom (as atividades em si
+// estão no plano ETEC logo acima). Só aparece com Classroom ou NSA ligado; lê só no Atualizar.
+let escolaHoje = null;
+function desenharEscolaHoje() {
+  const sec = hojeEl()?.querySelector("#hoje-escola-sec");
+  if (!sec) return;
+  const e = escolaHoje;
+  sec.hidden = !(e?.classroom?.conectado || e?.nsa?.entrou);
+  if (sec.hidden) return;
+  const prox = e.classroom.pendentes?.[0];
+  const ms = e.nsa.materias ?? [];
+  const alerta = ms.filter(m => m.mencoes.at(-1) === "I" || (m.cabem ?? 99) <= 2);
+  sec.querySelector("#hoje-escola").innerHTML = [
+    prox ? `<div class="hoje-linha">${ico("clock", "ico-sm")}<span>Próxima entrega: <b>${escHtml(prox.titulo)}</b> · ${escHtml(prox.materia)} · ${escHtml(prox.quando)}${e.classroom.pendentes.length > 1 ? ` <small>(+${e.classroom.pendentes.length - 1})</small>` : ""}</span></div>` : e.classroom.conectado && e.classroom.lidoEm ? `<div class="hoje-linha">${ico("check", "ico-sm")}<span>Nada pendente no Classroom.</span></div>` : "",
+    ms.length ? `<div class="hoje-habitos-chips">${ms.map(m => `<span class="hoje-chip${alerta.includes(m) ? " hoje-chip-alerta" : ""}" title="${escHtml(`${m.faltas ?? "?"} falta(s)${m.cabem !== null && m.cabem !== undefined ? ` · cabem mais ${m.cabem}` : ""}`)}">${escHtml(m.nome)} <b>${escHtml(m.mencoes.at(-1) ?? "—")}</b></span>`).join("")}</div>` : "",
+    alerta.length ? `<div class="hoje-linha">${ico("alert", "ico-sm")}<span>Atenção em ${escHtml(alerta.map(m => m.nome).join(", "))}.</span></div>` : "",
+    !prox && !ms.length && !e.classroom.lidoEm && !e.nsa.lidoEm ? `<div class="hoje-vazio">Toque em Atualizar para ler o Classroom e o NSA.</div>` : "",
+  ].join("");
+}
+
 function desenharHoje() {
   const el = hojeEl();
   if (!el || !painelHoje) return;
@@ -412,6 +432,7 @@ function desenharHoje() {
   el.querySelector("#hoje-revisao").hidden = ![0, 6].includes(new Date().getDay());
   desenharNotados();
   desenharPlanos();
+  desenharEscolaHoje();
   desenharExtrasHoje();
 }
 
@@ -424,6 +445,7 @@ async function carregarHoje() {
   if (no.result) notadosHoje = no.result.notados;
   desenharHoje();
   // O resto chega por trás, cada um por si.
+  window.nx.rpc("escola.status").then(r => { escolaHoje = r.result ?? null; desenharEscolaHoje(); }).catch(() => {});
   window.nx.rpc("weather.now").then(r => { climaHoje = r.result && typeof r.result.temperatura === "number" ? r.result : null; desenharExtrasHoje(); }).catch(() => {});
   window.nx.rpc("presets.list").then(r => { presetsHoje = r.result?.presets ?? []; desenharExtrasHoje(); }).catch(() => {});
   window.nx.rpc("spotify.nowPlaying").then(r => { musicaHoje = r.result?.nowPlaying?.track ? r.result.nowPlaying : null; desenharExtrasHoje(); }).catch(() => {});
@@ -449,6 +471,17 @@ hojeEl()?.addEventListener("click", async (e) => {
       const hs = (painelHoje?.habitos ?? []).filter(h => h.valeHoje !== false);
       if (hs.length > 1 && hs.every(h => h.feitoHoje || h.id === marcar.dataset.hojeMarcar)) setTimeout(fogos, 250);
     }
+    carregarHoje();
+    return;
+  }
+  const esc = alvo("[data-hoje-escola]");
+  if (esc) {
+    esc.disabled = true;
+    showToast("Lendo o Classroom e o NSA…");
+    const r = (await window.nx.rpc("escola.atualizar")).result ?? {};
+    const erros = [r.erroClassroom && escolaHoje?.classroom?.conectado ? `Classroom: ${r.erroClassroom}` : "", r.erroNsa && escolaHoje?.nsa?.entrou ? `NSA: ${r.erroNsa}` : ""].filter(Boolean);
+    showToast(erros.length ? erros.join(" · ") : r.classroom?.novas ? `${r.classroom.novas} atividade(s) nova(s) no plano ETEC.` : "Atualizado.", erros.length > 0);
+    esc.disabled = false;
     carregarHoje();
     return;
   }

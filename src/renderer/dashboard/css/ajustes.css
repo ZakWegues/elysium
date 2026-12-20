@@ -122,6 +122,8 @@
   margin-bottom: 4px; padding-bottom: 7px; border-bottom: 1px solid var(--border);
 }
 .cfg-nota { font-size: 11px; color: var(--muted); line-height: 1.6; margin: 8px 0 4px; }
+.cfg-sub { font-size: 12px; font-weight: 600; margin: 14px 0 2px; color: var(--text); }
+.cfg-sub:first-child { margin-top: 0; }
 
 .cfg-row {
   display: grid; grid-template-columns: 200px minmax(0, 1fr);

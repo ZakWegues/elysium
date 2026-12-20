@@ -58,6 +58,8 @@ import { consertarSaude, verificarSaude } from "./saude";
 import { mascarar } from "../main/logArquivo";
 import { aceitarSugestao, listarSugestoesDeFato, recusarSugestao } from "./memoryStore";
 import { agendaFalada, estadoAgenda, eventosDoDia } from "./agenda";
+import { atualizarClassroom, classroomGuardado, estadoClassroom, quando } from "./classroom";
+import { definirEnderecoNsa, entrarNoNsa, estadoNsa, faltasQueCabem, lerNsa, nsaGuardado, sairDoNsa } from "./nsa";
 import { resumoDoDia } from "./resumoDoDia";
 import { buscarNasConversas } from "./buscaConversas";
 import { estiloValido, MAX_INSTRUCOES } from "./estiloResposta";
@@ -1245,6 +1247,38 @@ const METHODS: Record<string, MethodDef> = {
       const quando = requireEnum<"hoje" | "amanha">(params, "quando", ["hoje", "amanha"]);
       try { return { eventos: await eventosDoDia(quando === "hoje" ? 0 : 1), frase: await agendaFalada(quando) }; }
       catch (e) { throw new RpcError(502, e instanceof Error ? e.message : String(e)); }
+    },
+  },
+  // ETEC (20/12): Classroom + NSA. Nada roda sozinho; "atualizar" é o botão/pedido dele.
+  "escola.status": {
+    handler: async () => {
+      const agora = Date.now();
+      const { atividades, lidoEm } = classroomGuardado();
+      const pendentes = atividades.filter((a) => a.tipo === "atividade" && !a.entregue).sort((a, b) => (a.prazo ?? Infinity) - (b.prazo ?? Infinity))
+        .slice(0, 8).map((a) => ({ materia: a.materia, titulo: a.titulo, prazo: a.prazo ?? null, quando: a.prazo ? quando(a.prazo, agora) : "sem prazo", link: a.link, atrasada: Boolean(a.atrasada) }));
+      const nsa = nsaGuardado();
+      return {
+        classroom: { ...estadoClassroom(), lidoEm, pendentes },
+        nsa: { ...estadoNsa(), materias: (nsa?.materias ?? []).map((m) => ({ ...m, cabem: faltasQueCabem(m) })), avisos: nsa?.avisos ?? [] },
+      };
+    },
+  },
+  "escola.atualizar": {
+    handler: async () => {
+      const [c, n] = await Promise.allSettled([
+        estadoClassroom().conectado ? atualizarClassroom() : Promise.reject(new Error("Classroom não conectado")),
+        estadoNsa().entrou ? lerNsa() : Promise.reject(new Error("falta entrar no NSA")),
+      ]);
+      const erro = (r: PromiseSettledResult<unknown>) => (r.status === "rejected" ? (r.reason instanceof Error ? r.reason.message : String(r.reason)) : null);
+      return { classroom: c.status === "fulfilled" ? { novas: c.value.novas, planoId: c.value.planoId } : null, nsa: n.status === "fulfilled" ? { lidoEm: n.value.lidoEm } : null, erroClassroom: erro(c), erroNsa: erro(n) };
+    },
+  },
+  "escola.entrarNsa": { handler: async () => entrarNoNsa() },
+  "escola.sairNsa": { handler: async () => { await sairDoNsa(); return { ok: true }; } },
+  "escola.enderecoNsa": {
+    handler: async (params) => {
+      try { return { endereco: definirEnderecoNsa(requireString(params, "endereco")) }; }
+      catch (e) { throw new RpcError(400, e instanceof Error ? e.message : String(e)); }
     },
   },
   // Listas compartilhadas (bloco 135).

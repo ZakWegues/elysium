@@ -48,6 +48,8 @@ import { estadoAtualizacao } from "./atualizacao";
 import { comecarFoco, focoFalado, pararFoco } from "./foco";
 import { resumoDoDia } from "./resumoDoDia";
 import { agendaFalada } from "./agenda";
+import { atualizarClassroom, materialDoClassroom } from "./classroom";
+import { entrarNoNsa, fraseDoNsa, lerNsa } from "./nsa";
 import { escolherEpisodios, linhaDoEpisodio, listarEpisodios } from "./episodios";
 import { adiarTarefaPor, avancarMetaPorNome, concluirTarefaCompleta, falaDaConclusao, falaDaMeta, falaDoHabito, marcarHabitoPorNome } from "./operacoes";
 import { controlarJanela, listarJanelas } from "../actions/janelas";
@@ -724,6 +726,31 @@ export const FERRAMENTAS: Ferramenta[] = [
       const v = calcular(e);
       return v === null ? "Essa expressão não é uma conta que eu consiga fazer." : `${e} = ${formatarNumero(v)}`;
     },
+  },
+  // ETEC (20/12): Classroom pela API, NSA pela sessão dele. Só lê quando ele pede.
+  {
+    name: "escola_atividades",
+    description: "Lê o Google Classroom agora: atividades pendentes com prazo, as novas, avisos do mural e provas; acerta o plano ETEC do Hoje. Use para 'tem atividade nova?', 'o que tenho pra entregar?', 'tem lição da ETEC?', 'o que tem no Classroom?'.",
+    parameters: obj({}),
+    executar: async () => (await atualizarClassroom()).frase,
+  },
+  {
+    name: "escola_notas",
+    description: "Lê o NSA (sistema da ETEC) agora: menções por matéria, faltas, frequência, quantas faltas ainda cabem e avisos. Use para 'como tão minhas notas?', 'minhas menções', 'posso faltar em química?', 'tem aviso no NSA?'.",
+    parameters: obj({}),
+    executar: async () => fraseDoNsa(await lerNsa()),
+  },
+  {
+    name: "escola_material",
+    description: "O texto do material postado no Classroom (Docs, Slides, PDF) para explicar, resumir ou fazer quiz. Use para 'me explica o material de sociologia', 'resume o PDF de história da semana'.",
+    parameters: obj({ trecho: s("Matéria e/ou título do material, ex.: 'sociologia', 'revolução industrial'") }, ["trecho"]),
+    executar: async (a) => materialDoClassroom(str(a, "trecho")),
+  },
+  {
+    name: "entrar_no_nsa",
+    description: "Abre no PC uma janela na página do NSA para ele entrar com RM e senha (quando a sessão venceu). Só quando ele pedir.",
+    parameters: obj({}),
+    executar: async () => entrarNoNsa().mensagem,
   },
   // Estudo (fase 20): o fastRoute pega as frases fechadas; estas cobrem o resto.
   {

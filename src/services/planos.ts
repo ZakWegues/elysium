@@ -334,6 +334,33 @@ export function adicionarItens(planoId: string, itens: Omit<ItemPlano, "id" | "f
   });
 }
 
+/**
+ * 20/12: itens que vêm de fora (o Classroom) e voltam a cada leitura: o link é a identidade.
+ * O que já existe tem título, seção, prazo, resumo e campos atualizados; "feito" só passa a
+ * true (entregou lá) — se ele marcou à mão aqui, a leitura não desmarca. Novos entram no fim.
+ */
+export function sincronizarItens(planoId: string, itens: (Omit<ItemPlano, "id" | "feito"> & { link: string; feito: boolean })[]): { plano: Plano | null; novos: number } {
+  let novos = 0;
+  const plano = mudar(planoId, (p) => {
+    const porLink = new Map(p.itens.filter((x) => x.link).map((x) => [x.link, x]));
+    for (const i of itens) {
+      const ja = porLink.get(i.link);
+      const agora = Date.now();
+      if (!ja) { p.itens.push({ ...i, id: novoId(), ...(i.feito ? { feitoEm: agora } : {}), mudouEm: agora }); novos++; continue; }
+      const antes = JSON.stringify([ja.titulo, ja.secao, ja.prazo, ja.resumo, ja.campos, ja.feito]);
+      ja.titulo = i.titulo;
+      if (i.secao) ja.secao = i.secao;
+      if (i.prazo) ja.prazo = i.prazo; else delete ja.prazo;
+      if (i.resumo) ja.resumo = i.resumo;
+      if (i.campos) ja.campos = i.campos;
+      if (i.feito && !ja.feito) { ja.feito = true; ja.feitoEm = agora; }
+      if (JSON.stringify([ja.titulo, ja.secao, ja.prazo, ja.resumo, ja.campos, ja.feito]) !== antes) ja.mudouEm = agora;
+    }
+    return p;
+  });
+  return { plano, novos };
+}
+
 /** 14/12: muda título, seção, preço ou prazo de um item ("põe o cabo em Comprar, uns 40"). */
 export function editarItem(planoId: string, itemId: string, m: { titulo?: string; secao?: string | null; preco?: number | null; precoEstimado?: string | null; link?: string | null; prazo?: number | null }): Plano | null {
   return mudar(planoId, (p) => {

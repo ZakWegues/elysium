@@ -22,6 +22,8 @@ export const FONTES_EXTERNAS = new Set([
   // (qualquer um manda um convite), título de aba do navegador, nome de música, e as conversas
   // lembradas (que trazem o que uma página disse dias atrás).
   "agenda", "programas_abertos", "tocando_agora", "lembrar_conversa",
+  // 20/12: o que professor posta no Classroom e o texto do NSA também é de terceiros.
+  "escola_atividades", "escola_notas", "escola_material",
   // Fase 23.2 (auditoria): os resumos também carregam texto de terceiros — o título de um
   // convite entra no "bom dia" — e a memória/rotinas/lembretes podem ter sido envenenados por
   // uma página lida antes. Tratados como conteúdo de fora.

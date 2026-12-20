@@ -27,6 +27,17 @@ describe("planos (01/12)", () => {
     expect(lerJsonDoPlano("sem json")).toBeNull();
   });
 
+  it("sincronizar pelo link (Classroom, 20/12): atualiza, entra o novo e não desmarca o que ele marcou", () => {
+    const p = P.criarPlano({ titulo: "ETEC", tipo: "estudo", modelo: "secoes" });
+    const base = { secao: "Química", feito: false };
+    expect(P.sincronizarItens(p.id, [{ ...base, titulo: "Lista 1", link: "https://c/1" }]).novos).toBe(1);
+    const um = P.obterPlano(p.id)!.itens[0];
+    P.marcarItem(p.id, um.id, true);
+    const r = P.sincronizarItens(p.id, [{ ...base, titulo: "Lista 1 (corrigida)", link: "https://c/1", prazo: 5 }, { ...base, titulo: "Lista 2", link: "https://c/2", feito: true }]);
+    expect(r.novos).toBe(1);
+    expect(r.plano!.itens.map((i) => [i.titulo, i.feito, i.prazo])).toEqual([["Lista 1 (corrigida)", true, 5], ["Lista 2", true, undefined]]);
+  });
+
   it("criar, marcar e o lembrete com o próximo item, uma vez por dia", () => {
     const p = P.criarPlano({ titulo: "Filmes do Tim Burton", tipo: "filmes", itens: [
       { titulo: "Os Fantasmas se Divertem", campos: { Ano: "1988", "Onde assistir": "Max" } },

@@ -141,6 +141,8 @@ contextBridge.exposeInMainWorld("nx", {
   agendaCliente:        (id: string, segredo: string) => ipcRenderer.invoke("agenda:cliente", id, segredo),
   agendaConectar:       () => ipcRenderer.invoke("agenda:conectar"),
   agendaDesconectar:    () => ipcRenderer.invoke("agenda:desconectar"),
+  classroomConectar:    () => ipcRenderer.invoke("classroom:conectar"),
+  classroomDesconectar: () => ipcRenderer.invoke("classroom:desconectar"),
   novidadesVistas:      () => ipcRenderer.invoke("novidades:vistas"),
 
   // Conversas da Caixa (lado PC do switch) — o par do bloco chatSessions* acima.

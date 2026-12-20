@@ -1,8 +1,4 @@
-import { shell } from "electron";
-import Store from "electron-store";
-import * as crypto from "node:crypto";
-import * as http from "node:http";
-import { cifrarTexto, decifrarTexto, getGoogleCliente } from "../main/config";
+import { contaGoogle } from "./googleOAuth";
 
 /**
  * Google Agenda, só leitura (fase 13, bloco 120).
@@ -19,99 +15,16 @@ import { cifrarTexto, decifrarTexto, getGoogleCliente } from "../main/config";
  */
 
 const ESCOPO = "https://www.googleapis.com/auth/calendar.readonly";
-const store = new Store<{ refreshToken: string; conta: string }>({ name: "agenda", defaults: { refreshToken: "", conta: "" } });
-let acesso: { token: string; ate: number } | null = null;
+// 20/12: o login (loopback + PKCE, refresh cifrado) foi para googleOAuth.ts, que o Classroom também usa.
+const conta = contaGoogle("agenda", [ESCOPO], { secao: "Ajustes → Google Agenda", ligado: "A agenda do Google está ligada ao ELYSIUM (só leitura)." });
 
 export interface Evento { id: string; titulo: string; inicio: number; fim: number; diaInteiro: boolean; local?: string }
 
-export function estadoAgenda(): { configurado: boolean; conectado: boolean; conta: string } {
-  const c = getGoogleCliente();
-  return { configurado: Boolean(c.id && c.segredo), conectado: Boolean(store.get("refreshToken")), conta: store.get("conta") };
-}
-
-export function desconectarAgenda(): void {
-  store.set("refreshToken", "");
-  store.set("conta", "");
-  acesso = null;
-}
-
-function base64url(b: Buffer): string {
-  return b.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
+export function estadoAgenda(): { configurado: boolean; conectado: boolean; conta: string } { return conta.estado(); }
+export function desconectarAgenda(): void { conta.desconectar(); }
 /** Abre o navegador para o dono autorizar; resolve quando o Google devolver o código (ou em 5 min). */
-export async function conectarAgenda(): Promise<{ ok: boolean; mensagem: string }> {
-  const { id, segredo } = getGoogleCliente();
-  if (!id || !segredo) return { ok: false, mensagem: "Falta o cliente OAuth do Google (Ajustes → Google Agenda)." };
-  const verificador = base64url(crypto.randomBytes(32));
-  const desafio = base64url(crypto.createHash("sha256").update(verificador).digest());
-  const estado = base64url(crypto.randomBytes(16));
-
-  return new Promise((resolve) => {
-    let redirect = "";
-    const servidor = http.createServer(async (req, res) => {
-      const url = new URL(req.url ?? "/", redirect);
-      if (url.pathname !== "/") { res.writeHead(404).end(); return; }
-      const fim = (ok: boolean, mensagem: string) => {
-        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-        res.end(`<!doctype html><meta charset="utf-8"><title>ELYSIUM</title><body style="font-family:system-ui;padding:40px"><h2>${ok ? "Pronto" : "Não deu certo"}</h2><p>${mensagem}</p><p>Pode fechar esta aba.</p>`);
-        clearTimeout(prazo);
-        servidor.close();
-        resolve({ ok, mensagem });
-      };
-      if (url.searchParams.get("state") !== estado) { fim(false, "Resposta inesperada do Google (state não confere)."); return; }
-      const codigo = url.searchParams.get("code");
-      if (!codigo) { fim(false, `O Google recusou: ${url.searchParams.get("error") ?? "sem código"}.`); return; }
-      try {
-        const r = await fetch("https://oauth2.googleapis.com/token", {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ code: codigo, client_id: id, client_secret: segredo, redirect_uri: redirect, grant_type: "authorization_code", code_verifier: verificador }),
-          signal: AbortSignal.timeout(15000),
-        });
-        const j = await r.json() as { refresh_token?: string; access_token?: string; expires_in?: number; id_token?: string; error?: string };
-        if (!r.ok || !j.refresh_token || !j.access_token) { fim(false, `Troca do código falhou (${j.error ?? r.status}).`); return; }
-        store.set("refreshToken", cifrarTexto(j.refresh_token));
-        acesso = { token: j.access_token, ate: Date.now() + (j.expires_in ?? 3000) * 1000 - 60_000 };
-        // O e-mail da conta só para a tela dizer "conectado como…"; vem no id_token (JWT).
-        try { store.set("conta", String(JSON.parse(Buffer.from((j.id_token ?? "").split(".")[1] ?? "", "base64").toString()).email ?? "")); } catch { /* sem e-mail */ }
-        fim(true, "A agenda do Google está ligada ao ELYSIUM (só leitura).");
-      } catch (e) { fim(false, `Erro ao falar com o Google: ${e instanceof Error ? e.message : String(e)}`); }
-    });
-    const prazo = setTimeout(() => { servidor.close(); resolve({ ok: false, mensagem: "Passaram 5 minutos sem autorizar." }); }, 5 * 60_000);
-    servidor.listen(0, "127.0.0.1", () => {
-      const porta = (servidor.address() as { port: number }).port;
-      redirect = `http://127.0.0.1:${porta}`;
-      const auth = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-      auth.search = new URLSearchParams({
-        client_id: id, redirect_uri: redirect, response_type: "code", scope: `${ESCOPO} openid email`,
-        code_challenge: desafio, code_challenge_method: "S256", state: estado, access_type: "offline", prompt: "consent",
-      }).toString();
-      void shell.openExternal(auth.toString());
-    });
-  });
-}
-
-async function tokenDeAcesso(): Promise<string | null> {
-  if (acesso && acesso.ate > Date.now()) return acesso.token;
-  const { id, segredo } = getGoogleCliente();
-  const refreshGravado = store.get("refreshToken");
-  const refresh = decifrarTexto(refreshGravado);
-  // Fase 23.2: token antigo em texto puro vira cifrado na primeira leitura.
-  if (refresh && !refreshGravado.startsWith("enc:")) store.set("refreshToken", cifrarTexto(refresh));
-  if (!id || !segredo || !refresh) return null;
-  const r = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: id, client_secret: segredo, refresh_token: refresh, grant_type: "refresh_token" }),
-    signal: AbortSignal.timeout(15000),
-  });
-  const j = await r.json() as { access_token?: string; expires_in?: number; error?: string };
-  if (j.error === "invalid_grant") { desconectarAgenda(); throw new Error("a autorização do Google venceu — conecte de novo em Ajustes"); }
-  if (!r.ok || !j.access_token) throw new Error(`Google respondeu ${r.status}`);
-  acesso = { token: j.access_token, ate: Date.now() + (j.expires_in ?? 3000) * 1000 - 60_000 };
-  return acesso.token;
-}
+export function conectarAgenda(): Promise<{ ok: boolean; mensagem: string }> { return conta.conectar(); }
+const tokenDeAcesso = () => conta.token();
 
 /** Converte o formato da API em Evento. Pura, para teste. */
 export function interpretarEventos(itens: unknown[]): Evento[] {

@@ -289,6 +289,8 @@ button.hoje-habito-nome:hover, button.hoje-meta-nome:hover { text-decoration: un
 .hoje-chip:active { transform: scale(0.96); }
 .hoje-chip.feito { border-color: var(--purple-bright); background: rgba(var(--purple-rgb), 0.16); color: var(--purple-bright); }
 .hoje-chip.fantasma { color: var(--muted); padding: 6px 9px; }
+.hoje-chip-alerta { border-color: rgba(255, 170, 60, 0.6); color: #ffb44d; cursor: default; }
+#hoje-escola .hoje-chip { cursor: default; }
 .hoje-notado {
   display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-bottom: 8px;
   border: 1px solid var(--border); border-radius: 14px; background: rgba(var(--purple-rgb), 0.05);

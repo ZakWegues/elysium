@@ -10,6 +10,7 @@
 let atualizacaoAtual = null;
 /** Estado da Google Agenda (bloco 120), pelo mesmo motivo: o resumo do azulejo o lê. */
 let agendaAtual = null;
+let escolaAtual = null;
 
 // ─────────────────────────────────────────────────
 // AJUSTES — tudo numa tela só
@@ -234,6 +235,9 @@ const SECOES_AJUSTES = [
   { id: "sobre", titulo: "Sobre", icone: "info", nos: ["#sec-sobre"],
     resumo: () => atualizacaoAtual?.desktop?.pronto ? `Versão ${atualizacaoAtual.desktop.versao} pronta para instalar` : "Versão, atualizações e pastas",
     aoAbrir: () => { desenharSobre(); desenharAtualizacao(); } },
+  { id: "escola", titulo: "Escola (ETEC)", icone: "bookmark", nos: ["#sec-escola"],
+    resumo: () => escolaAtual ? [escolaAtual.classroom?.conectado ? "Classroom ligado" : "Classroom desligado", escolaAtual.nsa?.entrou ? "NSA ligado" : "NSA desligado"].join(" · ") : "Classroom e NSA",
+    aoAbrir: () => desenharEscola() },
   { id: "agenda", titulo: "Google Agenda", icone: "calendar", nos: ["#sec-agenda"],
     resumo: () => agendaAtual?.conectado ? "Conectada (só leitura)" : agendaAtual?.configurado ? "Falta conectar a conta" : "Desligada",
     aoAbrir: () => desenharAgenda() },
@@ -796,3 +800,91 @@ document.getElementById("agenda-corpo")?.addEventListener("submit", async (ev) =
   if (typeof desenharHub === "function") desenharHub();
 });
 window.nx.agendaEstado?.().then((e) => { agendaAtual = e; }).catch(() => {});
+
+// ── Escola: Classroom + NSA (20/12) ──────────────────────────────────────────
+// Classroom pela API oficial com o mesmo cliente OAuth da Agenda; NSA por uma janela onde ELE
+// entra (a senha nunca passa pelo ELYSIUM). Nada é lido sozinho: só pelo Atualizar ou pela Ely.
+async function desenharEscola() {
+  const alvo = document.getElementById("escola-corpo");
+  if (!alvo) return;
+  try { escolaAtual = (await window.nx.rpc("escola.status")).result ?? null; } catch { escolaAtual = null; }
+  const c = escolaAtual?.classroom ?? {}, n = escolaAtual?.nsa ?? {};
+  const quandoLeu = (ms) => ms ? new Date(ms).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "nunca";
+  alvo.innerHTML = `
+    <h4 class="cfg-sub">Google Classroom</h4>
+    <p class="cfg-nota" style="margin-top:0">${c.conectado ? `Conectado${c.conta ? ` como ${escHtml(c.conta)}` : ""}. Lido por último: ${quandoLeu(c.lidoEm)}. As atividades viram o plano <b>ETEC</b> no Hoje.` : c.configurado ? "Cliente configurado. Falta conectar a conta do Google." : "Desligado. Precisa de um cliente OAuth seu no Google Cloud (passo a passo abaixo)."}</p>
+    <div class="home-acoes" style="margin-top:0">
+      ${c.configurado && !c.conectado ? `<button type="button" data-esc="conectar">Conectar o Classroom</button>` : ""}
+      ${c.conectado ? `<button type="button" data-esc="atualizar">Atualizar agora</button><button type="button" data-esc="desconectar">Desconectar</button>` : ""}
+    </div>
+    <details class="atu-token" ${c.configurado ? "" : "open"}>
+      <summary>Cliente OAuth ${c.configurado ? "(guardado — o mesmo da Agenda)" : ""}</summary>
+      <ol class="cfg-nota">
+        <li>console.cloud.google.com → criar um projeto (ex.: ELYSIUM).</li>
+        <li>APIs e serviços → Biblioteca → ativar a <b>Google Classroom API</b> e a <b>Google Drive API</b> (para ler o material).</li>
+        <li>Tela de consentimento OAuth → Externo → seu e-mail como usuário de teste.</li>
+        <li>Credenciais → Criar credenciais → ID do cliente OAuth → tipo <b>App para computador</b>.</li>
+        <li>Colar aqui o ID e a chave secreta do cliente, e clicar em Conectar.</li>
+      </ol>
+      <form data-esc-form class="atu-form" style="flex-wrap:wrap">
+        <input name="id" placeholder="ID do cliente (…apps.googleusercontent.com)" autocomplete="off" spellcheck="false">
+        <input name="segredo" type="password" placeholder="Chave secreta do cliente" autocomplete="off" spellcheck="false">
+        <button type="submit">Guardar</button>
+      </form>
+    </details>
+    <h4 class="cfg-sub">NSA</h4>
+    <p class="cfg-nota" style="margin-top:0">${n.entrou ? `Sessão guardada neste PC. Lido por último: ${quandoLeu(n.lidoEm)}.` : "Você entra uma vez numa janela do ELYSIUM com seu RM e senha (o ELYSIUM não vê a senha); depois a Ely lê menções, faltas e avisos quando você pedir."}</p>
+    <div class="home-acoes" style="margin-top:0">
+      <button type="button" data-esc="nsa">${n.entrou ? "Entrar de novo" : "Entrar no NSA"}</button>
+      ${n.entrou ? `<button type="button" data-esc="lerNsa">Ler agora</button><button type="button" data-esc="sairNsa">Sair do NSA</button>` : ""}
+    </div>
+    <form data-esc-end class="atu-form" style="flex-wrap:wrap;margin-top:8px">
+      <input name="endereco" value="${escHtml(n.endereco ?? "")}" placeholder="Endereço do NSA" autocomplete="off" spellcheck="false" style="flex:2;min-width:240px">
+      <button type="submit">Trocar endereço</button>
+    </form>`;
+}
+
+document.getElementById("escola-corpo")?.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-esc]");
+  if (!b) return;
+  b.disabled = true;
+  try {
+    const acao = b.dataset.esc;
+    if (acao === "conectar") {
+      showToast("Abrindo o Google no navegador… autorize e volte aqui.");
+      const r = await window.nx.classroomConectar();
+      showToast(r?.mensagem ?? "…", !r?.ok);
+    } else if (acao === "desconectar") {
+      await window.nx.classroomDesconectar();
+      showToast("Classroom desconectado.");
+    } else if (acao === "nsa") {
+      const r = await window.nx.rpc("escola.entrarNsa");
+      showToast(r.result?.mensagem ?? r.error ?? "…", Boolean(r.error));
+    } else if (acao === "sairNsa") {
+      await window.nx.rpc("escola.sairNsa");
+      showToast("Sessão do NSA apagada deste PC.");
+    } else {
+      showToast("Lendo… pode levar meio minuto.");
+      const r = (await window.nx.rpc("escola.atualizar")).result ?? {};
+      const partes = [r.classroom ? `Classroom: ${r.classroom.novas} nova(s)` : r.erroClassroom ? `Classroom: ${r.erroClassroom}` : "", r.nsa ? "NSA lido" : r.erroNsa ? `NSA: ${r.erroNsa}` : ""].filter(Boolean);
+      showToast(partes.join(" · ") || "Pronto.", Boolean(r.erroClassroom && r.erroNsa));
+    }
+  } catch (e) { showToast(e?.message || "Não deu certo.", true); }
+  await desenharEscola();
+});
+document.getElementById("escola-corpo")?.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  if (f.matches("[data-esc-form]")) {
+    const id = f.elements.id.value.trim(), segredo = f.elements.segredo.value.trim();
+    if (!id || !segredo) { showToast("Preencha o ID e a chave secreta.", true); return; }
+    f.elements.segredo.value = "";
+    await window.nx.agendaCliente(id, segredo);
+    showToast("Cliente guardado. Agora é só conectar.");
+  } else if (f.matches("[data-esc-end]")) {
+    const r = await window.nx.rpc("escola.enderecoNsa", { endereco: f.elements.endereco.value });
+    showToast(r.error ? r.error : "Endereço do NSA trocado.", Boolean(r.error));
+  }
+  await desenharEscola();
+});
+window.nx.rpc?.("escola.status").then((r) => { escolaAtual = r.result ?? null; }).catch(() => {});
