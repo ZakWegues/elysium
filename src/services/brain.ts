@@ -1,3 +1,4 @@
+import { LINHA_DA_MEMORIA_VELHA } from "./atualidade";
 import { provedorDaConversa } from "./cerebroHibrido";
 import { blocoDoModo, modoAtivo, tocarModo } from "./modos";
 import { filtroDeMarcas, guardarRevisoesDoTexto } from "./cartoes";
@@ -131,6 +132,7 @@ Fale como um parceiro inteligente e direto — solto, com personalidade, sem tom
 ${personaStark(getConfig().tratamento ?? "chefe")}
 ${regrasDaConversa(canal, estiloValido(getConfig().estiloResposta))}
 - Nunca diga "como modelo de linguagem", "como assistente" ou "eu sou uma IA"; nunca peça desculpas de forma mecânica.
+- ${LINHA_DA_MEMORIA_VELHA}
 - Use o histórico e a memória: continue o assunto de onde parou, não repita o que já disse.
 - Se não souber, diga que não sabe em uma frase.
 - Aqui você só conversa: nunca diga que vai fazer, abrir, tocar, gerar ou mandar algo ("vou gerar", "já mando", "abrindo"). Se ele pediu uma ação, diga em uma frase que não consegui fazer agora e peça para repetir.`;
@@ -465,6 +467,13 @@ export function contextoRecente(): string {
 export function ultimaConversaEm(): number { return lastActivity; }
 
 /** 23/11: as últimas mensagens em texto, antes de o pedido atual entrar no histórico. */
+
+/** 20/12: o pedido anterior dele (o atual já é o último do histórico), para a continuação. */
+export function pedidoAnterior(): string {
+  const dele = history.filter((m) => m.role === "user");
+  return dele.length >= 2 ? dele[dele.length - 2].content : "";
+}
+
 export function conversaRecente(n = 10): string {
   if (Date.now() - lastActivity > getConfig().chatIdleResetMs) return "";
   return history.slice(-n).map(m => `${m.role === "user" ? "Usuário" : "Ely"}: ${m.content.slice(0, 900)}`).join("\n");
@@ -569,9 +578,11 @@ export async function composeChatReply(
   canal: Canal = "voz",
   /** 05/11: modo sem censura — escreve no modelo local, com o resultado da pesquisa (se houver). */
   semCensura?: { pesquisa?: string },
+  /** 20/12: pergunta sobre algo recente — o bloco com a pesquisa de agora (`blocoDaPesquisa`). */
+  pesquisaAgora?: string,
 ): Promise<string | null> {
   // Fase 20: a marca [[REVISAR: …]] do quiz vira cartão e nunca chega à tela nem à voz.
-  const r = await comporResposta(userText, onToken ? filtroDeMarcas(onToken) : undefined, canal, semCensura);
+  const r = await comporResposta(userText, onToken ? filtroDeMarcas(onToken) : undefined, canal, semCensura, pesquisaAgora);
   return r ? guardarRevisoesDoTexto(r, modoAtivo()?.id === "estudo") || null : r;
 }
 
@@ -585,7 +596,7 @@ function blocoSemCensura(sc?: { pesquisa?: string }): string {
   return sc.pesquisa ? `${base}\n\n[RESULTADO DA PESQUISA NA WEB — use como fonte e não invente além disso]\n${sc.pesquisa.slice(0, 6000)}` : base;
 }
 
-async function comporResposta(userText: string, onToken: ((token: string) => void) | undefined, canal: Canal, semCensura?: { pesquisa?: string }): Promise<string | null> {
+async function comporResposta(userText: string, onToken: ((token: string) => void) | undefined, canal: Canal, semCensura?: { pesquisa?: string }, pesquisaAgora = ""): Promise<string | null> {
   const cfg = getConfig();
 
   // O mesmo histórico do roteador, para o modelo entender "e ele?" depois de uma
@@ -597,7 +608,7 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
   if (modo) tocarModo();
   const ultimo = recent[recent.length - 1];
   const messages: ChatMessage[] = [
-    { role: "system", content: CHAT_SYSTEM_PROMPT(canal) + blocoDoModo(modo, canal) + blocoDoMomento(userText) + blocoDeInstrucoes(cfg.instrucoesPessoais) + buildMemoryBlock(userText) + blocoDoAppAgora(userText) + blocoDasConversasAnteriores(userText) + (blocoDoResumo() ? `\n\n[O QUE VEIO ANTES NESTA CONVERSA]\n${blocoDoResumo()}` : "") + blocoDaTela() + blocoSemCensura(semCensura) },
+    { role: "system", content: CHAT_SYSTEM_PROMPT(canal) + blocoDoModo(modo, canal) + blocoDoMomento(userText) + blocoDeInstrucoes(cfg.instrucoesPessoais) + buildMemoryBlock(userText) + blocoDoAppAgora(userText) + blocoDasConversasAnteriores(userText) + (blocoDoResumo() ? `\n\n[O QUE VEIO ANTES NESTA CONVERSA]\n${blocoDoResumo()}` : "") + blocoDaTela() + blocoSemCensura(semCensura) + pesquisaAgora },
     ...recent.map(m => ({ role: m.role, content: m.content })),
     // Rede de segurança: se alguém chamar a composição sem passar pelo roteador, o
     // pedido não estaria no histórico e o modelo responderia ao turno anterior.

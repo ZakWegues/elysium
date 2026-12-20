@@ -11,7 +11,9 @@ import { buscarNovidades } from "./novidades";
 import { aprenderDaFala, musicasParecidas, pedeParecidas } from "./musicaConversa";
 import { conversaDe, pedeNotificacoes, pedeResponder, responderConversa, resumirNotificacoes, temNotificacoes } from "./notificacoesDoCelular";
 import { semAcento } from "./texto";
-import { actionSummary, composeChatReply, decideBrain, noteFastRouted, recordAssistantReply, registrarTurnoUsuario, BrainAction } from "./brain";
+import { actionSummary, composeChatReply, decideBrain, noteFastRouted, pedidoAnterior, recordAssistantReply, registrarTurnoUsuario, BrainAction } from "./brain";
+import { blocoDaPesquisa, pedeAtualidade, perguntaParaPesquisa } from "./atualidade";
+import { searchWeb } from "./webSearch";
 import { contaComoAtividade, registrarAtividade } from "./atividade";
 import { fastRoute } from "./fastRoute";
 import { agir } from "./agente";
@@ -384,13 +386,20 @@ async function executarNoContexto(
   if (caminhoDoPedido() === "roteador") actions = semEfeitoNaoPedido(actions, text);
   ganchos.onActions?.(actions);
 
+  // 20/12: pergunta sobre algo recente que ia virar conversa de memória — pesquisa antes (as fontes
+  // saem nos chips, pelo `registrarFontes` do `searchWeb`).
+  let pesquisaAgora: string | undefined;
+  if (replyPronta === null && actions.length === 1 && actions[0].action === "chat" && pedeAtualidade(text, pedidoAnterior())) {
+    pesquisaAgora = blocoDaPesquisa(await pesquisarAgora(perguntaParaPesquisa(text, pedidoAnterior())));
+  }
+
   const replies: string[] = [];
   if (replyPronta !== null) {
     replies.push(replyPronta);
     for (const action of actions) trackUsage(text, action);
   } else {
     for (const action of actions) {
-      replies.push(await resolveAction(action, text, ganchos.onToken, ganchos.canal));
+      replies.push(await resolveAction(action, text, ganchos.onToken, ganchos.canal, pesquisaAgora));
       trackUsage(text, action);
       // 31/10: a linha do tempo do Hoje (o agente e o Hermes registram em ferramentas.ts).
       // Com uma ação só, o pedido vai junto: é ele que uma rotina aprendida repete (padroes.ts).
@@ -407,6 +416,17 @@ async function executarNoContexto(
   if (reply && !shortcut && getConfig().cerebro === "hermes" && usouReserva()) registrarForaDoHermes(text, reply);
 
   return { actions, reply, atalho: shortcut !== null };
+}
+
+/** 20/12: a pesquisa para a conversa sobre algo recente; null se ela falhou ou só disse que bateu o limite. */
+async function pesquisarAgora(pergunta: string): Promise<string | null> {
+  try {
+    const r = await searchWeb(pergunta);
+    return r && !/atingiu o limite de consultas/i.test(r) ? r : null;
+  } catch (e) {
+    console.warn("[atualidade] a pesquisa falhou:", e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 /**
@@ -452,6 +472,8 @@ export async function resolveAction(
   userText: string,
   onToken?: (token: string) => void,
   canal: Canal = "voz",
+  /** 20/12: o bloco da pesquisa de agora, para conversa sobre algo recente. */
+  pesquisaAgora?: string,
 ): Promise<string> {
   // Segurança (23.2): o roteador clássico também não desliga nem reinicia o PC sem um "sim" —
   // o prompt dele inclui o histórico, que pode trazer o resumo de uma página.
@@ -461,7 +483,7 @@ export async function resolveAction(
   }
   if (action.action !== "chat") return routeAction(action);
 
-  const composed = await composeChatReply(userText, onToken, canal);
+  const composed = await composeChatReply(userText, onToken, canal, undefined, pesquisaAgora);
   if (composed) return composed;
 
   // A composição falhou (rede, cota). Se o roteador tiver mandado algum texto, ele

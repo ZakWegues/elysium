@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { semAcento } from "./texto";
+import { pedeAtualidade } from "./atualidade";
 import { lerDados, numerosDaConta, numerosDeFinanciamento, pedidoDosDados, programaConta, programaConversor, programaFinanciamento, pedidoRico, programaPronto, semModelo, sistemaDosDados, tipoDeTelaPronta, unidadesDoConversor, type TipoComDados, type TipoPronto } from "./telasProntas";
 
 /**
@@ -188,9 +189,23 @@ async function telaPronta(
  * resultado de cada tentativa (para a bancada e o log).
  */
 export async function gerarTela(...args: Parameters<typeof gerarTelaCrua>): Promise<Tela | null> {
+  // 20/12: tela sobre algo recente ("compara os modelos mais novos…") sai com os dados de uma
+  // pesquisa de agora, não da memória do modelo (que montou a tabela com modelos antigos).
+  if (pedeAtualidade(args[0]) && (args[1] ?? "").trim().length < 300) {
+    const achado = await pesquisaParaTela(args[0]);
+    if (achado) args[1] = `${(args[1] ?? "").trim()}\n\n[Pesquisa de agora na web — use estes dados, não a memória]\n${achado}`.trim();
+  }
   const tela = await gerarTelaCrua(...args);
   if (tela) aoMostrar?.(tela.programa);
   return tela;
+}
+
+async function pesquisaParaTela(pergunta: string): Promise<string | null> {
+  try {
+    const { searchWeb } = await import("./webSearch");
+    const r = await searchWeb(pergunta);
+    return r && !/atingiu o limite de consultas/i.test(r) ? r.slice(0, 6000) : null;
+  } catch { return null; }
 }
 
 /** Quem quer saber de cada tela pronta (31/10: o main põe o texto dela no contexto da Ely). */

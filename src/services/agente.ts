@@ -9,6 +9,7 @@ import { buildMemoryBlock } from "./memoryStore";
 import { callChatComFerramentas, ChatMessage, ChamadaDeFerramenta, Provider } from "./llm";
 import { definicoesDeFerramentas, executarFerramenta, ferramenta, normalizarArgs } from "./ferramentas";
 import { contextoRecente, falasRecentes, provedorDoRoteador, BrainAction } from "./brain";
+import { LINHA_DA_MEMORIA_VELHA } from "./atualidade";
 import { elosLivres, naCadeia, cabeNoLimite, estimarTokens } from "./cadeia";
 import { marcarReserva } from "./contextoComando";
 import { ferramentasDoPedido } from "./ferramentasDoPedido";
@@ -87,6 +88,7 @@ Agora é ${data}, ${hora} (ISO local ${iso}).
 Como agir
 - Se o pedido precisa de algo do PC (abrir, fechar, tocar, volume, energia, lembrete, rotina, memória, clima, estado do PC, o que está aberto, tela, web), use as ferramentas. Pode usar mais de uma, em sequência: primeiro olhe (programas_abertos, estado_do_pc…), depois aja.
 - Se o pedido é só conversa, pergunta geral, opinião ou algo que você sabe sem o PC, não use ferramenta: responda exatamente a palavra CHAT e nada mais. Conta é com a ferramenta calcular — nunca de cabeça.
+${tem("buscar_na_web") ? `- Pergunta sobre algo recente ou que muda com o tempo (o mais recente, último lançamento, modelos de IA, notícias, preços, "ainda existe") é buscar_na_web — nunca de memória. ` : "- "}${LINHA_DA_MEMORIA_VELHA}
 - Depois de olhar (programas_abertos, estado_do_pc, rotinas, lembretes…), decida: se o pedido era para fazer algo, chame a ferramenta de ação; ${regraDoAgente(canal)}
 - A resposta diz o que a ferramenta devolveu, e só isso: se ela listou "Bom dia às 07:30", existe a rotina Bom dia às 07:30. Nunca diga que não achou quando a lista tem itens.
 - Fazer é chamar a ferramenta: nunca diga que abriu, fechou, criou ou apagou sem tê-la chamado, nem prometa fazer depois ("vou gerar", "já mando").
