@@ -35,7 +35,7 @@ function acadFigura(g) {
 
 function acadHtmlGuia(g) {
   return `<div class="acad-guia">
-    <div class="acad-guia-fig">${acadImagens[g.id] ? `<span class="acad-guia-img" data-acad-img="${escHtml(g.id)}">${acadFigura(g)}</span>` : ""}<span class="acad-guia-mapa">${g.mapa}</span></div>
+    <div class="acad-guia-fig">${acadImagens[g.id] ? `<span class="acad-guia-img" data-acad-img="${escHtml(g.id)}">${acadFigura(g)}</span>` : ""}${acadImagens[g.id] ? "" : `<span class="acad-guia-mapa">${g.mapa}</span>`}</div>
     <small class="acad-guia-musc"><b>${escHtml(g.primarios.join(", "))}</b>${g.secundarios.length ? ` · também ${escHtml(g.secundarios.join(", "))}` : ""}</small>
     <ol>${g.passos.map(p => `<li>${escHtml(p)}</li>`).join("")}</ol>
   </div>`;

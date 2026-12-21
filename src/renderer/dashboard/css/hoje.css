@@ -403,10 +403,12 @@ button.hoje-habito-nome:hover, button.hoje-meta-nome:hover { text-decoration: un
 .acad-thumb { all: unset; cursor: pointer; grid-row: 1 / span 4; align-self: start; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: rgba(var(--purple-rgb), 0.08); color: var(--purple-bright); border: 1px solid transparent; }
 .acad-thumb:hover, .acad-thumb.aberto { border-color: rgba(var(--purple-rgb), 0.5); }
 .acad-thumb svg { width: 48px; height: 46px; }
-.acad-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.acad-thumb:has(img) { background: #fff; }
+.acad-thumb img { width: 100%; height: 100%; object-fit: contain; }
 .acad-guia { margin-top: 8px; padding: 12px; border-radius: 12px; background: rgba(var(--purple-rgb), 0.07); display: flex; flex-direction: column; gap: 8px; }
 .acad-guia-fig { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; color: var(--purple-bright); }
-.acad-guia-img img { display: block; max-width: 220px; max-height: 200px; border-radius: 10px; background: #fff; }
+.acad-guia-img { flex: 1 1 100%; }
+.acad-guia-img img { display: block; width: 100%; max-height: 300px; object-fit: contain; border-radius: 10px; background: #fff; }
 .acad-guia-mapa svg { width: 170px; height: 164px; }
 .acad-guia-musc { color: var(--muted); font-size: 12px; }
 .acad-guia-musc b { color: var(--purple-bright); font-weight: 500; }
