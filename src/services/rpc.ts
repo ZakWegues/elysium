@@ -73,7 +73,7 @@ import { adicionarNaLista, alternarItem, apagarLista, limparFeitos, listarListas
 import { mudouDepois } from "./maisRecente";
 import { apagarHabito, apagarMeta, avancarMeta, listarHabitos, listarMetas, marcarHabito, pausarHabito, resumirHabito, salvarHabito, salvarMeta } from "./habitos";
 import { fatosDoDia, montarPainelHoje } from "./hoje";
-import { ajustarDescanso, apagarRegistro, apagarCorrida, apagarTreino, cancelarSessao, editarFichaSalvando, estadoAcademia, importarHistorico, importarTreinos, iniciarSessao, lerPerfil, marcarTreino, montarPainelCorpo, pedidoDeCarga, pedidoDeExercicioFeito, pedidoDeSeries, registrarCorrida, registrarPeso, registrarSeries, salvarPerfil, salvarTreino, terminarSessao, voltarFichaAnterior, type EdicaoDaFicha, type PerfilCorpo } from "./corpo";
+import { ajustarDescanso, apagarRegistro, apagarCorrida, apagarTreino, apagarTreinoFeito, cancelarSessao, copiaAcademia, limparTreinoDoCelular, salvarTreinoFeito, editarFichaSalvando, estadoAcademia, importarHistorico, importarTreinos, iniciarSessao, lerPerfil, marcarTreino, montarPainelCorpo, pedidoDeCarga, pedidoDeExercicioFeito, pedidoDeSeries, registrarCorrida, registrarPeso, registrarSeries, salvarPerfil, salvarTreino, terminarSessao, voltarFichaAnterior, type EdicaoDaFicha, type TreinoDoCelular, type PerfilCorpo } from "./corpo";
 import { fraseDoRegistro, fraseDoResumo, lerFicha, salvarFicha, sincronizarDescanso, type TreinoDaFicha } from "./academia";
 import { guardarImagem, lerImagem } from "./imagensExercicios";
 import { dicaDoCorpo, ideiaDoDia, marcarTeste } from "./ideiasDoDia";
@@ -633,6 +633,21 @@ const METHODS: Record<string, MethodDef> = {
     },
   },
   "musica.fila": { handler: async (params) => ({ total: await spotify.porNaFila(listaDeMusicas(params)) }) },
+  // 21/12: as playlists dele (Academia do celular) e tocar uma no aparelho pedido.
+  "musica.playlists": {
+    handler: async () => {
+      if (!spotify.isConnected()) return { conectado: false, playlists: [] };
+      try { return { conectado: true, playlists: await spotify.minhasPlaylists() }; } catch (e) { throw new RpcError(502, (e as Error).message); }
+    },
+  },
+  "musica.tocarPlaylist": {
+    handler: async (params) => {
+      const uri = requireString(params, "uri");
+      if (!/^spotify:playlist:[A-Za-z0-9]{10,40}$/.test(uri)) throw new RpcError(400, "playlist inválida");
+      const no = requireEnum(params, "no", ["pc", "celular"] as const);
+      return { ok: await spotify.tocarNo(no, { contexto: uri }) };
+    },
+  },
   "musica.playlist": { handler: async (params) => spotify.criarPlaylist((optionalString(params, "nome") ?? "Sugestões da Ely").slice(0, 80), listaDeMusicas(params)) },
 
   // — visão e busca —
@@ -1781,6 +1796,20 @@ const METHODS: Record<string, MethodDef> = {
       if (typeof params["descanso"] === "number") op.descanso = params["descanso"];
       try { return { frase: editarFichaSalvando(op), estado: estadoAcademia() }; } catch (e) { throw new RpcError(400, (e as Error).message); }
     },
+  },
+  // 21/12: a Academia do celular (tela cheia, offline): a cópia para usar sem o PC e o treino feito.
+  "academia.copia": { handler: async () => copiaAcademia() },
+  "academia.salvarTreino": {
+    handler: async (params) => {
+      let t: TreinoDoCelular;
+      try { t = limparTreinoDoCelular(params["treino"]); } catch (e) { throw new RpcError(400, (e as Error).message); }
+      const resumo = salvarTreinoFeito(t);
+      return { resumo, frase: fraseDoResumo(resumo), copia: copiaAcademia() };
+    },
+  },
+  "academia.apagarTreino": {
+    destructive: true,
+    handler: async (params) => ({ ok: apagarTreinoFeito(requireString(params, "id")), copia: copiaAcademia() }),
   },
   "academia.voltarFicha": {
     handler: async () => {

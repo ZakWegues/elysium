@@ -41,6 +41,8 @@ const SCOPES = [
   "user-read-currently-playing",
   // 23/11: guardar as sugestões numa playlist. Quem conectou antes precisa reconectar para isso.
   "playlist-modify-private",
+  // 21/12: as playlists dele na Academia do celular (sem isto vêm só as públicas; reconectar libera as privadas).
+  "playlist-read-private",
 ].join(" ");
 
 interface SpotifyAuth {
@@ -347,6 +349,14 @@ export async function acharColecao(busca: string): Promise<{ uri: string; nome: 
     if (m) return { uri: m.uri, nome: m.nome, tipo };
   }
   return null;
+}
+
+/** 21/12: as playlists dele (as 30 primeiras), para tocar na Academia. */
+export async function minhasPlaylists(): Promise<{ nome: string; uri: string; total: number; capa: string | null }[]> {
+  type Item = { name?: string; uri?: string; tracks?: { total?: number }; images?: { url?: string }[] | null } | null;
+  const r = await api("/me/playlists", { query: { limit: "30" } }) as { items?: Item[] } | null;
+  return (r?.items ?? []).filter((i): i is NonNullable<Item> => !!i?.uri)
+    .map(i => ({ nome: i.name ?? "Playlist", uri: i.uri!, total: i.tracks?.total ?? 0, capa: i.images?.[0]?.url ?? null }));
 }
 
 const TIPOS = { pc: /^computer$/i, celular: /^smartphone$/i };
