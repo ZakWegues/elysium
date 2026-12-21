@@ -2,12 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron-store", () => ({ default: class { private d: Record<string, unknown>; constructor(o: { defaults?: Record<string, unknown> }) { this.d = JSON.parse(JSON.stringify(o?.defaults ?? {})); } get(k: string) { return this.d[k]; } set(k: string, v: unknown) { this.d[k] = v; } set store(v: Record<string, unknown>) { this.d = v; } } }));
 vi.mock("../src/main/config", () => ({ getApiKey: () => "", getConfig: () => ({}) }));
-vi.mock("../src/services/llm", () => ({ callChat: vi.fn() }));
+const callChat = vi.fn();
+vi.mock("../src/services/llm", () => ({ callChat }));
+const gerarGemini = vi.fn(async () => null);
+vi.mock("../src/services/gemini", () => ({ gerarGemini }));
 const criarCartao = vi.fn();
 vi.mock("../src/services/cartoes", () => ({ criarCartao }));
 
 const E = await import("../src/services/estudo");
 const { TEMAS, MATERIAS, temaPorId } = await import("../src/services/edital");
+const { PACOTE } = await import("../src/services/pacoteEstudo");
 
 const DIA = 86_400_000;
 const hoje = new Date(2027, 2, 10, 9, 0);
@@ -150,5 +154,89 @@ describe("vídeos", () => {
     expect(await E.conferirVideo("https://youtu.be/AAAAAAAAAAA", busca as unknown as typeof fetch)).toEqual({ titulo: "Aula", canal: "Canal", url: "https://www.youtube.com/watch?v=AAAAAAAAAAA" });
     expect(await E.conferirVideo("https://www.youtube.com/watch?v=BBBBBBBBBBB", busca as unknown as typeof fetch)).toBeNull();
     expect(await E.conferirVideo("https://vimeo.com/1", busca as unknown as typeof fetch)).toBeNull();
+  });
+});
+
+describe("conteúdo pronto (21/12)", () => {
+  it("todo tema tem resumo e questões válidas (matemática conta com o gerador do celular)", () => {
+    const ids = new Set<string>();
+    const confere = (onde: string, q: { id: string; e: string; a: string[]; c: number; x: string }) => {
+      expect(new Set(q.a).size, `${onde}: ${q.e}`).toBe(5);
+      expect(q.c).toBeGreaterThanOrEqual(0);
+      expect(q.c).toBeLessThan(5);
+      expect(q.x.length, `${onde}: ${q.e}`).toBeGreaterThan(20);
+      expect(ids.has(q.id), `${onde}: id repetido`).toBe(false);
+      ids.add(q.id);
+    };
+    for (const t of TEMAS) {
+      const p = PACOTE.temas[t.id];
+      expect(p?.t.length, t.id).toBeGreaterThan(400);
+      expect(p.q.length, t.id).toBeGreaterThanOrEqual(t.materia === "mat" ? 3 : 5);
+      p.q.forEach((q) => confere(t.id, q));
+      for (const v of p.v) expect(v.url, t.id).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/);
+    }
+    expect(PACOTE.obras).toHaveLength(9);
+    for (const o of PACOTE.obras) { expect(o.q).toHaveLength(5); o.q.forEach((q) => confere(o.id, q)); }
+    // A certa não pode morar sempre na mesma letra.
+    const letras = [0, 0, 0, 0, 0];
+    for (const t of Object.values(PACOTE.temas)) for (const q of t.q) letras[q.c]++;
+    for (const n of letras) expect(n).toBeGreaterThan(40);
+  });
+
+  it("data sem calendário oficial aparece como previsão", () => {
+    E._zerarEstudo();
+    expect(E.estadoDoEstudo(0, hoje).proxima).toMatchObject({ previsao: true });
+    expect(E.fraseDoEstudo(0, hoje)).toContain("previsão");
+  });
+
+  it("sessão, resumo e vídeos saem do pacote, sem chamar a IA", async () => {
+    E._zerarEstudo();
+    for (const tipo of ["mini", "simulado"] as const) expect((await E.montarSessao({ tipo })).questoes).toHaveLength(tipo === "mini" ? 15 : 45);
+    expect((await E.montarSessao({ tipo: "tema", tema: tema("hist") })).questoes.length).toBeGreaterThanOrEqual(5);
+    expect((await E.montarSessao({ tipo: "materia", materia: "mat" })).questoes).toHaveLength(10);
+    expect(await E.apostila(tema("geo"))).toContain("##");
+    expect(await E.questoesEmTexto({ materia: "bio", n: 5 })).toContain("5. [");
+    expect(callChat).not.toHaveBeenCalled();
+    expect(gerarGemini).not.toHaveBeenCalled();
+  });
+
+  it("a leitura marcada com o id da pesquisa antiga vale para a obra do pacote", () => {
+    E._zerarEstudo({ lidas: ["a-paixao-segundo-g-h-"] });
+    expect(E.copiaDoEstudo([], 0).lidas).toEqual(["a-paixao-segundo-gh"]);
+    E.marcarLeitura("a-paixao-segundo-gh", false);
+    expect(E.copiaDoEstudo([], 0).lidas).toEqual([]);
+  });
+});
+
+describe("sessão feita no celular (21/12)", () => {
+  const t = tema("fis");
+  const questao = { e: "Um carro percorre 100 km em 2 h. Qual a velocidade média?", a: ["50", "40", "30", "20", "10"], c: 0, x: "100 / 2" };
+  const s = { id: "c1", tipo: "tema", prova: "fuvest", respostas: [{ id: "p1", tema: t, acertou: true }, { id: "p2", tema: t, acertou: false, questao }, { id: "p3", tema: "sumiu", acertou: true }] };
+
+  it("soma, guarda o erro, vira cartão, marca o plano e não soma duas vezes", () => {
+    E._zerarEstudo(); criarCartao.mockClear();
+    expect(E.registrarSessao({ ...s, em: Date.now() })).toEqual({ ok: 1, n: 2, repetida: false });
+    expect(E.registrarSessao({ ...s, em: Date.now() })).toMatchObject({ repetida: true });
+    const c = E.copiaDoEstudo([], 0);
+    expect(c.temas[t]).toMatchObject({ ok: 1, n: 2 });
+    expect(c.erros).toEqual([{ id: "p2", tema: t, ...questao }]);
+    expect(c.historico).toHaveLength(1);
+    expect(c.vistas).toEqual({ p1: 1, p2: 1 });
+    expect(criarCartao).toHaveBeenCalledTimes(1);
+  });
+
+  it("sessão de ontem soma, mas não marca o plano de hoje", () => {
+    E._zerarEstudo({ temas: { [t]: { ok: 0, n: 5, em: 1 } } });
+    E.registrarSessao({ ...s, id: "c2", em: Date.now() - 2 * DIA });
+    expect(E.copiaDoEstudo([], 0).plano.some((b) => b.feito)).toBe(false);
+    E.registrarSessao({ ...s, id: "c3", em: Date.now() });
+    expect(E.copiaDoEstudo([], 0).plano.find((b) => b.tema === t)?.feito).toBe(true);
+  });
+
+  it("dado inválido é recusado; questão quebrada não entra no caderno", () => {
+    E._zerarEstudo();
+    for (const ruim of [{}, { ...s, tipo: "x" }, { ...s, respostas: [] }, { ...s, id: "" }]) expect(() => E.registrarSessao(ruim)).toThrow();
+    E.registrarSessao({ ...s, respostas: [{ id: "q", tema: t, acertou: false, questao: { e: "a", a: ["1"], c: 9 } }] });
+    expect(E.copiaDoEstudo([], 0).erros).toEqual([]);
   });
 });

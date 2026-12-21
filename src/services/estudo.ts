@@ -1,10 +1,11 @@
 import Store from "electron-store";
 import crypto from "node:crypto";
 import { getApiKey, getConfig } from "../main/config";
-import { criarCartao } from "./cartoes";
+import { criarCartao, type Cartao } from "./cartoes";
 import { MATERIAS, TEMAS, materiaPorId, nomeDaProva, temaPorId, type ProvaId } from "./edital";
 import { diaLocal } from "./hora";
 import { callChat, type Provider } from "./llm";
+import { PACOTE } from "./pacoteEstudo";
 
 /**
  * Estudo para o vestibular (fase 2 do plano de 20/12): Fuvest, Enem e Provão Paulista, no motor
@@ -15,6 +16,10 @@ import { callChat, type Provider } from "./llm";
  * Nada aqui avisa sozinho: o plano do dia só aparece quando ele abre a aba (ou no cartão do
  * Hoje). As questões são geradas pela IA "no estilo" de cada prova e assim marcadas — nunca
  * passam por questão oficial. Datas e leituras vêm de pesquisa, com a fonte guardada.
+ *
+ * 21/12: o conteúdo já vem pronto (`pacoteEstudo.ts`). Tocar em qualquer coisa abre na hora; a IA só
+ * entra quando ele pede mais ("mais questões", "explica de outro jeito"). O celular monta e corrige
+ * a sessão sozinho e manda o resultado por `registrarSessao`.
  */
 
 export interface Questao {
@@ -32,9 +37,9 @@ export interface Desempenho { ok: number; n: number; em: number }
 export interface Registro { tipo: TipoSessao; prova: ProvaId; ok: number; n: number; em: number }
 export interface Redacao { em: number; prova: ProvaId; nota: number; max: number; resumo: string }
 export interface Leituras { ano: string; lista: { id: string; titulo: string; autor: string }[]; fontes: string[]; em: number }
-export interface Datas { lista: { prova: string; fase: string; data: string }[]; fontes: string[]; em: number }
+export interface Datas { lista: { prova: string; fase: string; data: string; previsao?: boolean }[]; fontes: string[]; em: number }
 
-export type TipoSessao = "tema" | "materia" | "mini" | "simulado" | "erros";
+export type TipoSessao = "tema" | "materia" | "mini" | "simulado" | "erros" | "matematica" | "leitura";
 
 interface Dados {
   temas: Record<string, Desempenho>;
@@ -50,15 +55,17 @@ interface Dados {
   lidas: string[];
   datas: Datas | null;
   sessao: { id: string; tipo: TipoSessao; prova: ProvaId; questoes: Questao[]; em: number } | null;
+  /** Sessões do celular já somadas (a fila dele pode mandar de novo). */
+  registradas: string[];
 }
 
-const VAZIO: Dados = { temas: {}, erros: [], banco: {}, vistas: {}, historico: [], apostilas: {}, videos: {}, feitos: { dia: "", blocos: [] }, redacoes: [], leituras: null, lidas: [], datas: null, sessao: null };
+const VAZIO: Dados = { temas: {}, erros: [], banco: {}, vistas: {}, historico: [], apostilas: {}, videos: {}, feitos: { dia: "", blocos: [] }, redacoes: [], leituras: null, lidas: [], datas: null, sessao: null, registradas: [] };
 const store = new Store<Dados>({ name: "estudo", defaults: VAZIO });
 const ler = <K extends keyof Dados>(k: K): Dados[K] => store.get(k) ?? VAZIO[k];
 
 const MAX_ERROS = 80;
 const MAX_BANCO = 30;
-const MAX_HIST = 60;
+const MAX_HIST = 200;
 
 // ---------- parte pura ----------
 
@@ -218,14 +225,14 @@ export function distribuicao(n: number): { materia: string; n: number }[] {
 }
 
 /** Dias inteiros até a próxima prova guardada (a partir de hoje); `null` sem datas. */
-export function diasAte(datas: Datas | null, hoje = new Date()): { dias: number; prova: string; fase: string } | null {
+export function diasAte(datas: Datas | null, hoje = new Date()): { dias: number; prova: string; fase: string; previsao?: boolean } | null {
   const dia0 = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime();
   const futuras = (datas?.lista ?? [])
     .map((d) => { const [a, m, dd] = d.data.split("-").map(Number); return { ...d, t: new Date(a, (m || 1) - 1, dd || 1).getTime() }; })
     .filter((d) => Number.isFinite(d.t) && d.t >= dia0)
     .sort((a, b) => a.t - b.t);
   const p = futuras[0];
-  return p ? { dias: Math.round((p.t - dia0) / DIA_MS), prova: p.prova, fase: p.fase } : null;
+  return p ? { dias: Math.round((p.t - dia0) / DIA_MS), prova: p.prova, fase: p.fase, ...(p.previsao ? { previsao: true } : {}) } : null;
 }
 
 /** Tira o JSON da resposta do modelo (com ou sem cerca de código, com texto em volta). */
@@ -272,27 +279,32 @@ function guardarNoBanco(qs: Questao[]): void {
   store.set("banco", banco);
 }
 
-/** Do banco do tema, as menos vistas (empate: sorteio). */
-function doBanco(tema: string, n: number, excluir: Set<string>): Questao[] {
+/** As questões prontas do tema, no formato da sessão. */
+export function questoesProntas(tema: string, prova: ProvaId): Questao[] {
+  const materia = temaPorId(tema)?.materia ?? "";
+  return (PACOTE.temas[tema]?.q ?? []).map((q) => ({ id: q.id, tema, materia, prova, enunciado: q.e, alternativas: q.a, certa: q.c, explicacao: q.x }));
+}
+
+/** Do tema (prontas + as geradas que ele já tem), as menos vistas primeiro (empate: sorteio). */
+function doBanco(tema: string, n: number, excluir: Set<string>, prova: ProvaId): Questao[] {
   const vistas = ler("vistas");
-  return [...(ler("banco")[tema] ?? [])]
+  return [...questoesProntas(tema, prova), ...(ler("banco")[tema] ?? []).filter((q) => q.prova === prova)]
     .filter((q) => !excluir.has(q.id))
     .sort(() => Math.random() - 0.5)
     .sort((a, b) => (vistas[a.id] ?? 0) - (vistas[b.id] ?? 0))
     .slice(0, n);
 }
 
-/** Pega `n` de cada tema: metade do banco (as menos vistas, se ele já viu menos de 2 vezes), o resto gerado. */
-async function questoesDosTemas(pedidos: { tema: string; n: number }[], prova: ProvaId): Promise<Questao[]> {
-  const vistas = ler("vistas");
+/** Pega `n` de cada tema do que já existe. Só gera com `gerar` (ele pediu mais) ou num tema sem nada. */
+async function questoesDosTemas(pedidos: { tema: string; n: number }[], prova: ProvaId, gerar = false): Promise<Questao[]> {
   const usados = new Set<string>();
   const doBancoTodas: Questao[] = [];
   const faltam: { tema: string; n: number }[] = [];
   for (const p of pedidos) {
-    const velhas = doBanco(p.tema, Math.floor(p.n / 2), usados).filter((q) => (vistas[q.id] ?? 0) < 2 && q.prova === prova);
+    const velhas = gerar ? [] : doBanco(p.tema, p.n, usados, prova);
     velhas.forEach((q) => usados.add(q.id));
     doBancoTodas.push(...velhas);
-    if (p.n - velhas.length > 0) faltam.push({ tema: p.tema, n: p.n - velhas.length });
+    if (!velhas.length) faltam.push(p);
   }
   // Em lotes de até 8 questões, em paralelo: uma resposta só com 45 ficaria grande e lenta demais.
   const lotes: { temas: string[]; n: number }[] = [];
@@ -319,7 +331,7 @@ function embaralhar<T>(a: T[]): T[] {
 }
 
 /** Monta uma sessão de questões. `tema`: 8 do tema; `materia`: 10 espalhadas; `mini`: 15; `simulado`: 45; `erros`: até 10 do caderno. */
-export async function montarSessao(p: { tipo: TipoSessao; tema?: string; materia?: string; prova?: ProvaId }): Promise<{ sessao: string; tipo: TipoSessao; prova: ProvaId; questoes: Questao[] }> {
+export async function montarSessao(p: { tipo: TipoSessao; tema?: string; materia?: string; prova?: ProvaId; gerar?: boolean }): Promise<{ sessao: string; tipo: TipoSessao; prova: ProvaId; questoes: Questao[] }> {
   const prova: ProvaId = p.prova ?? "fuvest";
   let questoes: Questao[];
   if (p.tipo === "erros") {
@@ -327,13 +339,13 @@ export async function montarSessao(p: { tipo: TipoSessao; tema?: string; materia
     if (!questoes.length) throw new Error("o caderno de erros está vazio");
   } else if (p.tipo === "tema") {
     if (!p.tema || !temaPorId(p.tema)) throw new Error("tema desconhecido");
-    questoes = await questoesDosTemas([{ tema: p.tema, n: 8 }], prova);
+    questoes = await questoesDosTemas([{ tema: p.tema, n: 8 }], prova, p.gerar);
   } else if (p.tipo === "materia") {
     const temas = TEMAS.filter((t) => t.materia === p.materia);
     if (!temas.length) throw new Error("matéria desconhecida");
     const fracos = new Set(temasFracos(ler("temas")).map((f) => f.tema));
     const escolha = embaralhar(temas).sort((a, b) => Number(fracos.has(b.id)) - Number(fracos.has(a.id))).slice(0, 5);
-    questoes = await questoesDosTemas(escolha.map((t) => ({ tema: t.id, n: 2 })), prova);
+    questoes = await questoesDosTemas(escolha.map((t) => ({ tema: t.id, n: 2 })), prova, p.gerar);
   } else {
     const total = p.tipo === "simulado" ? 45 : 15;
     const pedidos = distribuicao(total).flatMap(({ materia, n }) => embaralhar(TEMAS.filter((t) => t.materia === materia)).slice(0, n).map((t) => ({ tema: t.id, n: 1 })));
@@ -353,53 +365,100 @@ export function responderSessao(sessaoId: string, respostas: { id: string; respo
   const s = ler("sessao");
   if (!s || s.id !== sessaoId) throw new Error("essa sessão já acabou; comece outra");
   const mapa = new Map(respostas.map((r) => [r.id, r.resposta]));
+  // Questão que nem chegou a ver não conta.
+  const itens = s.questoes.filter((q) => mapa.has(q.id)).map((q) => ({ id: q.id, tema: q.tema, acertou: mapa.get(q.id) === q.certa, questao: q }));
+  store.set("sessao", null);
+  return somarSessao({ tipo: s.tipo, prova: s.prova, itens }, agora);
+}
+
+interface ItemCorrigido { id: string; tema: string; acertou: boolean; questao?: Questao }
+
+/** Soma por tema, erro vai para o caderno e vira cartão, acerto tira do caderno, e o bloco do plano se marca. */
+function somarSessao(s: { tipo: TipoSessao; prova: ProvaId; itens: ItemCorrigido[] }, em: number): { ok: number; n: number; porMateria: { materia: string; ok: number; n: number }[]; errados: string[] } {
   const vistas = { ...ler("vistas") };
   let erros = [...ler("erros")];
-  const resultado: { tema: string; acertou: boolean }[] = [];
   const porMat = new Map<string, { ok: number; n: number }>();
   const errados: string[] = [];
-  for (const q of s.questoes) {
-    if (!mapa.has(q.id)) continue; // nem chegou a ver: não conta
-    const r = mapa.get(q.id);
-    const acertou = r === q.certa;
-    resultado.push({ tema: q.tema, acertou });
-    vistas[q.id] = (vistas[q.id] ?? 0) + 1;
-    const m = porMat.get(q.materia) ?? { ok: 0, n: 0 };
-    porMat.set(q.materia, { ok: m.ok + (acertou ? 1 : 0), n: m.n + 1 });
-    if (acertou) erros = erros.filter((e) => e.id !== q.id);
-    else {
-      errados.push(q.id);
-      if (!erros.some((e) => e.id === q.id)) erros.push(q);
-      // O fim do enunciado é onde está a pergunta; o começo costuma ser o texto de apoio.
-      const resumo = q.enunciado.replace(/\s+/g, " ");
-      criarCartao(resumo.length > 290 ? `…${resumo.slice(-288)}` : resumo, `${q.alternativas[q.certa]}${q.explicacao ? ` — ${q.explicacao}` : ""}`, "quiz");
-    }
+  for (const { id, tema, acertou, questao: q } of s.itens) {
+    vistas[id] = (vistas[id] ?? 0) + 1;
+    const materia = temaPorId(tema)!.materia;
+    const m = porMat.get(materia) ?? { ok: 0, n: 0 };
+    porMat.set(materia, { ok: m.ok + (acertou ? 1 : 0), n: m.n + 1 });
+    if (acertou) { erros = erros.filter((e) => e.id !== id); continue; }
+    errados.push(id);
+    if (!q) continue;
+    if (!erros.some((e) => e.id === id)) erros.push(q);
+    // O fim do enunciado é onde está a pergunta; o começo costuma ser o texto de apoio.
+    const resumo = q.enunciado.replace(/\s+/g, " ");
+    criarCartao(resumo.length > 290 ? `…${resumo.slice(-288)}` : resumo, `${q.alternativas[q.certa]}${q.explicacao ? ` — ${q.explicacao}` : ""}`, "quiz");
   }
-  store.set("temas", somarRespostas(ler("temas"), resultado, agora));
+  const n = s.itens.length;
+  const ok = n - errados.length;
+  store.set("temas", somarRespostas(ler("temas"), s.itens, em));
   store.set("vistas", vistas);
   store.set("erros", erros.slice(-MAX_ERROS));
-  const ok = resultado.filter((r) => r.acertou).length;
-  if (resultado.length) store.set("historico", [...ler("historico"), { tipo: s.tipo, prova: s.prova, ok, n: resultado.length, em: agora }].slice(-MAX_HIST));
-  store.set("sessao", null);
-  // Terminou o que o plano pedia: o bloco se marca sozinho.
-  if (resultado.length) {
-    if (s.tipo === "tema" && s.questoes[0]) { marcarBloco(`fraco:${s.questoes[0].tema}`, true); marcarBloco(`novo:${s.questoes[0].tema}`, true); }
+  if (n) store.set("historico", [...ler("historico"), { tipo: s.tipo, prova: s.prova, ok, n, em }].sort((a, b) => a.em - b.em).slice(-MAX_HIST));
+  // Terminou o que o plano pedia: o bloco se marca sozinho (o de outro dia não vale mais).
+  if (n && diaLocal(new Date(em)) === diaLocal()) {
+    if (s.tipo === "tema") for (const b of ["fraco", "novo"]) marcarBloco(`${b}:${s.itens[0].tema}`, true);
     if (s.tipo === "mini" || s.tipo === "simulado") marcarBloco("simulado", true);
     if (s.tipo === "erros") marcarBloco("erros", true);
   }
-  return { ok, n: resultado.length, porMateria: [...porMat].map(([materia, v]) => ({ materia, ...v })), errados };
+  return { ok, n, porMateria: [...porMat].map(([materia, v]) => ({ materia, ...v })), errados };
+}
+
+const TIPOS_SESSAO: TipoSessao[] = ["tema", "materia", "mini", "simulado", "erros", "matematica", "leitura"];
+const texto = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/**
+ * Sessão feita e corrigida no celular (com ou sem internet). O id evita somar duas vezes quando a
+ * fila manda de novo. Lança se o dado não presta; tema que não existe mais é só ignorado.
+ */
+export function registrarSessao(p: Record<string, unknown>, agora = Date.now()): { ok: number; n: number; repetida: boolean } {
+  const id = texto(p["id"], 60);
+  const tipo = p["tipo"] as TipoSessao;
+  const lista = p["respostas"];
+  if (!id) throw new Error("falta o id da sessão");
+  if (!TIPOS_SESSAO.includes(tipo)) throw new Error("tipo de sessão desconhecido");
+  if (!Array.isArray(lista) || !lista.length || lista.length > 120) throw new Error("respostas: de 1 a 120");
+  const prova = (["fuvest", "enem", "provao"] as const).find((x) => x === p["prova"]) ?? "fuvest";
+  const itens: ItemCorrigido[] = [];
+  for (const r of lista as Record<string, unknown>[]) {
+    const tema = temaPorId(texto(r?.["tema"], 60));
+    const qid = texto(r?.["id"], 60);
+    if (!tema || !qid || typeof r["acertou"] !== "boolean") continue;
+    const q = r["questao"] as Record<string, unknown> | undefined;
+    const alternativas = Array.isArray(q?.["a"]) ? (q["a"] as unknown[]).map((a) => texto(a, 500)) : [];
+    const certa = Number(q?.["c"]);
+    const inteira = alternativas.length === 5 && alternativas.every(Boolean) && certa >= 0 && certa <= 4 && Number.isInteger(certa) && !!texto(q!["e"], 10);
+    itens.push({ id: qid, tema: tema.id, acertou: r["acertou"], ...(inteira ? { questao: { id: qid, tema: tema.id, materia: tema.materia, prova, enunciado: texto(q!["e"], 2500), alternativas, certa, explicacao: texto(q!["x"], 800) } } : {}) });
+  }
+  const conta = { ok: itens.filter((i) => i.acertou).length, n: itens.length };
+  if (ler("registradas").includes(id)) return { ...conta, repetida: true };
+  const em = Math.min(Number(p["em"]) || agora, agora);
+  if (itens.length) somarSessao({ tipo, prova, itens }, em);
+  store.set("registradas", [...ler("registradas"), id].slice(-300));
+  return { ...conta, repetida: false };
 }
 
 // ---------- apostila e vídeos ----------
 
+/** O resumo pronto do tema e, embaixo, a outra explicação que ele já pediu. `refazer` pede uma nova à IA. */
 export async function apostila(temaId: string, refazer = false): Promise<string> {
+  const pronta = PACOTE.temas[temaId]?.t;
+  const outra = ler("apostilas")[temaId]?.texto;
+  if (!refazer && (pronta || outra)) return pronta && outra ? `${pronta}\n\n## Outra explicação\n${outra}` : (pronta ?? outra)!;
+  const nova = await outraExplicacao(temaId);
+  return pronta ? `${pronta}\n\n## Outra explicação\n${nova}` : nova;
+}
+
+/** "Explica de outro jeito": pede à IA e guarda. */
+export async function outraExplicacao(temaId: string): Promise<string> {
   const t = temaPorId(temaId);
   if (!t) throw new Error("tema desconhecido");
-  const guardada = ler("apostilas")[temaId];
-  if (guardada && !refazer) return guardada.texto;
   const { texto } = await pedirModelo(
     "Você escreve resumos de estudo para vestibular (Fuvest, Enem, Provão Paulista), em português do Brasil, para um aluno que quer Direito na USP. Markdown simples: títulos curtos (##), tópicos, negrito só no essencial. Sem enrolação, sem emoji.",
-    `Tema: ${t.nome} (${materiaPorId(t.materia)!.nome}).\nEstrutura: o essencial em tópicos; conceitos e nomes que caem; como costuma cair na Fuvest e no Enem; 3 pegadinhas comuns; um exemplo resolvido ou comentado. Até 700 palavras.`,
+    `Tema: ${t.nome} (${materiaPorId(t.materia)!.nome}).\nEle já leu o resumo em tópicos e quer entender de outro jeito: explique como numa conversa, partindo de uma situação concreta, com um exemplo resolvido ou comentado passo a passo e uma comparação com algo do dia a dia. Até 500 palavras.`,
     { maxTokens: 3000 },
   );
   const limpo = texto.trim();
@@ -428,6 +487,8 @@ export async function videosDoTema(temaId: string, refazer = false): Promise<Vid
   const t = temaPorId(temaId);
   if (!t) throw new Error("tema desconhecido");
   const g = ler("videos")[temaId];
+  const prontos = PACOTE.temas[temaId]?.v ?? [];
+  if (!refazer && prontos.length) return prontos.map(({ titulo, canal, url }) => ({ titulo, canal, url }));
   if (g && !refazer && Date.now() - g.em < 30 * DIA_MS && g.videos.length) return g.videos;
   const { texto } = await pedirModelo(
     "Você acha videoaulas no YouTube para vestibular. Pesquise e devolva só links reais de vídeos (youtube.com/watch?v=...) que você encontrou na busca, de canais de cursinho ou professores conhecidos.",
@@ -514,9 +575,8 @@ export async function atualizarLeituras(hoje = new Date()): Promise<Leituras> {
 }
 
 export function marcarLeitura(id: string, lida: boolean): string[] {
-  const set = new Set(ler("lidas"));
-  if (lida) set.add(id); else set.delete(id);
-  const lidas = [...set];
+  const outras = ler("lidas").filter((x) => chaveDaObra(x) !== chaveDaObra(id));
+  const lidas = lida ? [...outras, id] : outras;
   store.set("lidas", lidas);
   return lidas;
 }
@@ -547,42 +607,68 @@ export function marcarBloco(id: string, feito: boolean, hoje = new Date()): void
   store.set("feitos", { dia, blocos: [...set] });
 }
 
+/** A lista guardada por pesquisa ou, sem ela, a do pacote. */
+const leiturasAgora = (): Leituras => ler("leituras") ?? { ano: "2028", lista: PACOTE.obras.map(({ id, titulo, autor }) => ({ id, titulo, autor })), fontes: ["https://www.fuvest.br/?p=43527"], em: 0 };
+/** Datas pesquisadas ou, sem elas, a previsão do pacote. */
+const datasAgora = (): Datas => ler("datas") ?? { lista: PACOTE.provas.flatMap((p) => p.fases.map((f) => ({ prova: p.nome, fase: f.nome, data: f.data, previsao: f.previsao }))), fontes: PACOTE.provas.flatMap((p) => p.fontes.map((f) => f.url)).slice(0, 4), em: 0 };
+/** "a-paixao-segundo-g-h-" (da pesquisa) e "a-paixao-segundo-gh" (do pacote) são a mesma obra. */
+const chaveDaObra = (id: string): string => id.replace(/-/g, "");
+const lidasAgora = (): Set<string> => new Set(ler("lidas").map(chaveDaObra));
+
 export function leituraPendente(): string | undefined {
-  const l = ler("leituras");
-  const lidas = new Set(ler("lidas"));
-  return l?.lista.find((o) => !lidas.has(o.id))?.titulo;
+  const lidas = lidasAgora();
+  return leiturasAgora().lista.find((o) => !lidas.has(chaveDaObra(o.id)))?.titulo;
 }
 
 export function planoDeHoje(cartoesVencidos: number, hoje = new Date()): Bloco[] {
   return planoDoDia({
     temas: ler("temas"), erros: ler("erros").length, historico: ler("historico"), redacoes: ler("redacoes"),
-    leituraPendente: leituraPendente(), feitos: ler("feitos"), cartoesVencidos, diasParaProva: diasAte(ler("datas"), hoje)?.dias ?? null,
+    leituraPendente: leituraPendente(), feitos: ler("feitos"), cartoesVencidos, diasParaProva: diasAte(datasAgora(), hoje)?.dias ?? null,
   }, hoje);
 }
 
 export function estadoDoEstudo(cartoesVencidos: number, hoje = new Date()) {
   const temas = ler("temas");
-  const leituras = ler("leituras");
-  const lidas = new Set(ler("lidas"));
+  const leituras = leiturasAgora();
+  const lidas = lidasAgora();
   const hist = ler("historico");
   return {
     plano: planoDeHoje(cartoesVencidos, hoje),
-    proxima: diasAte(ler("datas"), hoje),
-    datas: ler("datas"),
+    proxima: diasAte(datasAgora(), hoje),
+    datas: datasAgora(),
     materias: porMateria(temas),
     fracos: temasFracos(temas).slice(0, 8).map((f) => ({ ...f, nome: temaPorId(f.tema)!.nome, materia: materiaPorId(temaPorId(f.tema)!.materia)!.nome })),
     erros: ler("erros").length,
     ultimo: [...hist].reverse().find((h) => h.tipo === "mini" || h.tipo === "simulado") ?? null,
     historico: hist.slice(-10),
     redacoes: ler("redacoes").slice(-5),
-    leituras: leituras ? { ano: leituras.ano, fontes: leituras.fontes, lista: leituras.lista.map((o) => ({ ...o, lida: lidas.has(o.id) })) } : null,
+    leituras: { ano: leituras.ano, fontes: leituras.fontes, lista: leituras.lista.map((o) => ({ ...o, lida: lidas.has(chaveDaObra(o.id)) })) },
     cartoesVencidos,
+  };
+}
+
+/** O que o celular guarda para estudar sem o PC (o conteúdo ele já tem). */
+export function copiaDoEstudo(cartoes: Cartao[], vencidos: number, hoje = new Date()) {
+  const temas = ler("temas");
+  const lidas = lidasAgora();
+  return {
+    dia: diaLocal(hoje),
+    plano: planoDeHoje(vencidos, hoje),
+    temas,
+    vistas: ler("vistas"),
+    erros: ler("erros").map((q) => ({ id: q.id, tema: q.tema, e: q.enunciado, a: q.alternativas, c: q.certa, x: q.explicacao })),
+    cartoes: cartoes.map(({ id, frente, verso, caixa, proxima }) => ({ id, frente, verso, caixa, proxima })),
+    historico: ler("historico"),
+    redacoes: ler("redacoes"),
+    lidas: PACOTE.obras.filter((o) => lidas.has(chaveDaObra(o.id))).map((o) => o.id),
+    datas: ler("datas")?.lista ?? [],
+    outras: Object.fromEntries(Object.entries(ler("apostilas")).map(([id, a]) => [id, a.texto])),
   };
 }
 
 export function editalComDesempenho() {
   const temas = ler("temas");
-  const apostilas = ler("apostilas");
+  const apostilas = { ...PACOTE.temas, ...ler("apostilas") };
   return MATERIAS.map((m) => ({
     id: m.id, nome: m.nome,
     temas: TEMAS.filter((t) => t.materia === m.id).map((t) => ({ id: t.id, nome: t.nome, ok: temas[t.id]?.ok ?? 0, n: temas[t.id]?.n ?? 0, apostila: !!apostilas[t.id] })),
@@ -601,21 +687,21 @@ export function fraseDoEstudo(cartoesVencidos: number, hoje = new Date()): strin
   if (e.fracos.length) linhas.push(`Temas mais fracos: ${e.fracos.slice(0, 4).map((f) => `${f.nome} ${Math.round(f.acc * 100)}%`).join(", ")}.`);
   if (e.ultimo) linhas.push(`Último simulado: ${e.ultimo.ok}/${e.ultimo.n} em ${new Date(e.ultimo.em).toLocaleDateString("pt-BR")}.`);
   if (e.erros) linhas.push(`${e.erros} questões no caderno de erros.`);
-  if (e.proxima) linhas.push(`Próxima prova: ${e.proxima.prova} ${e.proxima.fase}, em ${e.proxima.dias} dias.`);
+  if (e.proxima) linhas.push(`Próxima prova: ${e.proxima.prova} ${e.proxima.fase}, em ${e.proxima.dias} dias${e.proxima.previsao ? " (previsão; a data oficial ainda não saiu)" : ""}.`);
   return linhas.join("\n");
 }
 
-/** Para a Ely: N questões em texto (quiz no chat), guardadas no banco. */
+/** Para a Ely: N questões em texto (quiz no chat). */
 export async function questoesEmTexto(p: { tema?: string; materia?: string; n?: number; prova?: ProvaId }): Promise<string> {
   const n = Math.max(1, Math.min(10, p.n ?? 5));
   let temas = p.tema ? [p.tema] : TEMAS.filter((t) => t.materia === p.materia).map((t) => t.id);
   if (!temas.length) temas = temasFracos(ler("temas")).map((f) => f.tema).slice(0, 3);
   if (!temas.length) temas = temasNovos(ler("temas")).slice(0, 3);
-  const qs = await gerarQuestoes(embaralhar(temas).slice(0, 4), n, p.prova ?? "fuvest");
-  if (!qs.length) throw new Error("não consegui gerar as questões agora");
-  guardarNoBanco(qs);
+  const escolhidos = embaralhar(temas).slice(0, 4);
+  const cada = Math.ceil(n / escolhidos.length);
+  const qs = embaralhar(await questoesDosTemas(escolhidos.map((tema) => ({ tema, n: cada })), p.prova ?? "fuvest")).slice(0, n);
   const L = "ABCDE";
-  return `Questões no estilo ${nomeDaProva(p.prova ?? "fuvest")} (geradas, não oficiais). Faça uma por vez com ele e só revele a certa depois que ele responder:\n\n${qs.map((q, i) => `${i + 1}. [${temaPorId(q.tema)!.nome}] ${q.enunciado}\n${q.alternativas.map((a, j) => `${L[j]}) ${a}`).join("\n")}\nCerta: ${L[q.certa]}. ${q.explicacao}`).join("\n\n")}`;
+  return `Questões no estilo ${nomeDaProva(p.prova ?? "fuvest")} (não oficiais). Faça uma por vez com ele e só revele a certa depois que ele responder:\n\n${qs.map((q, i) => `${i + 1}. [${temaPorId(q.tema)!.nome}] ${q.enunciado}\n${q.alternativas.map((a, j) => `${L[j]}) ${a}`).join("\n")}\nCerta: ${L[q.certa]}. ${q.explicacao}`).join("\n\n")}`;
 }
 
 /** Para testes: zera (e semeia) o estudo guardado. */

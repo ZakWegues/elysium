@@ -1,0 +1,129 @@
+{
+  "conferidoEm": "2026-12-21",
+  "provas": [
+    {
+      "id": "fuvest",
+      "nome": "Fuvest 2028",
+      "resumo": "Vestibular da USP, aplicado no fim de 2027.",
+      "fases": [
+        { "nome": "1ª fase", "data": "2027-11-07", "previsao": true, "quando": "início de novembro de 2027", "oque": "80 questões objetivas em 5 horas, com todas as matérias." },
+        { "nome": "2ª fase, 1º dia", "data": "2027-12-05", "previsao": true, "quando": "início de dezembro de 2027", "oque": "8 questões discursivas de Linguagens (Português, Literatura, Inglês, Arte e Educação Física) e a redação. Igual para todos os cursos." },
+        { "nome": "2ª fase, 2º dia", "data": "2027-12-06", "previsao": true, "quando": "no dia seguinte", "oque": "10 questões discursivas das matérias do seu curso. O tipo 3, por exemplo, cobra História, Geografia, Filosofia e Sociologia." }
+      ],
+      "pesos": [
+        { "nome": "1ª fase (80 objetivas)", "valor": "todas as matérias" },
+        { "nome": "Linguagens", "valor": "8 discursivas" },
+        { "nome": "Redação", "valor": "no 1º dia" },
+        { "nome": "Matérias do curso", "valor": "10 discursivas" }
+      ],
+      "nota": "O calendário oficial da Fuvest 2028 ainda não saiu. As datas são previsão pelo calendário anterior: 1ª fase em 1/11/2026 e 2ª fase em 6 e 7/12/2026.",
+      "dicas": [
+        "Até junho: base de todas as matérias e uma leitura obrigatória por mês.",
+        "De julho a setembro: provas antigas completas, com relógio, e uma redação por semana.",
+        "Outubro: revisão dos temas fracos e simulados de 80 questões.",
+        "Depois da 1ª fase: só discursivas das matérias do seu curso, Linguagens, leituras e redação."
+      ],
+      "fontes": [
+        { "nome": "Fuvest: estrutura da 2ª fase", "url": "https://www.fuvest.br/wp-content/uploads/fuvest2028-fase2-estrutura-da-prova.pdf" },
+        { "nome": "Fuvest: tipos de prova por curso", "url": "https://www.fuvest.br/wp-content/uploads/fuvest2028-fase2-tipos-prova.pdf" }
+      ]
+    },
+    {
+      "id": "enem",
+      "nome": "Enem 2027",
+      "resumo": "Vale para o Sisu, o Prouni e o Enem USP.",
+      "fases": [
+        { "nome": "1º dia", "data": "2027-11-07", "previsao": true, "quando": "novembro de 2027", "oque": "45 questões de Linguagens, 45 de Ciências Humanas e a redação, em 5h30." },
+        { "nome": "2º dia", "data": "2027-11-14", "previsao": true, "quando": "no domingo seguinte", "oque": "45 questões de Ciências da Natureza e 45 de Matemática, em 5 horas." }
+      ],
+      "pesos": [
+        { "nome": "Linguagens", "valor": "45 questões" },
+        { "nome": "Ciências Humanas", "valor": "45 questões" },
+        { "nome": "Ciências da Natureza", "valor": "45 questões" },
+        { "nome": "Matemática", "valor": "45 questões" },
+        { "nome": "Redação", "valor": "até 1.000 pontos" }
+      ],
+      "nota": "O Inep ainda não divulgou as datas de 2027. As datas são previsão: o Enem costuma cair em dois domingos seguidos de novembro.",
+      "dicas": [
+        "A nota usa a TRI: acertar as fáceis e as médias vale mais do que chutar as difíceis.",
+        "Matemática vale um quarto da prova objetiva e costuma ter as notas mais altas.",
+        "Na redação, a proposta de intervenção precisa de ação, agente, meio, finalidade e detalhe."
+      ],
+      "fontes": [{ "nome": "Inep: Enem", "url": "https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/enem" }]
+    },
+    {
+      "id": "provao",
+      "nome": "Provão Paulista 2027",
+      "resumo": "Para alunos da rede pública. As notas das três séries somam para USP, Unesp, Unicamp, Univesp e Fatec.",
+      "fases": [
+        { "nome": "Provas da 3ª série", "data": "2027-11-03", "previsao": true, "quando": "início de novembro de 2027", "oque": "90 questões em dois dias: Linguagens e Natureza no 1º (48), Matemática e Humanas no 2º (42). Redação só na 3ª série." }
+      ],
+      "pesos": [
+        { "nome": "Português", "valor": "18 questões" },
+        { "nome": "Matemática", "valor": "18 questões" },
+        { "nome": "Física, Química e Biologia", "valor": "8 de cada" },
+        { "nome": "História e Geografia", "valor": "7 de cada" },
+        { "nome": "Inglês", "valor": "6 questões" },
+        { "nome": "Filosofia e Sociologia", "valor": "5 de cada" },
+        { "nome": "Nota final", "valor": "25% (1ª série), 25% (2ª), 30% (3ª) e 20% redação" }
+      ],
+      "nota": "As datas de 2027 ainda não saíram. Em 2026, a 3ª série fez a prova em 4 e 5 de novembro.",
+      "dicas": [
+        "Português e Matemática somam 36 das 90 questões: revise os dois toda semana.",
+        "A redação segue o modelo do Enem, então o mesmo treino serve para as duas provas."
+      ],
+      "fontes": [{ "nome": "Guia do Vestibulando (Etapa)", "url": "https://guia-vestibulando.etapa.com.br/vestibulares/informacoes/provao-paulista" }]
+    }
+  ],
+  "redacao": {
+    "temas": [
+      { "prova": "fuvest", "ano": 2027, "tema": "O ser humano é mortal, mas suas criações, nem sempre" },
+      { "prova": "fuvest", "ano": 2026, "tema": "O perdão é um ato que pode ser condicionado ou limitado" },
+      { "prova": "fuvest", "ano": 2025, "tema": "As relações sociais por meio da solidariedade" },
+      { "prova": "fuvest", "ano": 2024, "tema": "Educação básica e formação profissional: entre a multitarefa e a reflexão" },
+      { "prova": "fuvest", "ano": 2023, "tema": "Refugiados ambientais e vulnerabilidade social" },
+      { "prova": "fuvest", "ano": 2022, "tema": "As diferentes faces do riso" },
+      { "prova": "fuvest", "ano": 2021, "tema": "O mundo contemporâneo está fora da ordem?" },
+      { "prova": "fuvest", "ano": 2020, "tema": "O papel da ciência no mundo contemporâneo" },
+      { "prova": "enem", "ano": 2026, "tema": "A valorização do SUS como direito universal" },
+      { "prova": "enem", "ano": 2025, "tema": "Perspectivas acerca do envelhecimento na sociedade brasileira" },
+      { "prova": "enem", "ano": 2024, "tema": "Desafios para a valorização da herança africana no Brasil" },
+      { "prova": "enem", "ano": 2023, "tema": "Desafios para o enfrentamento da invisibilidade do trabalho de cuidado realizado pela mulher no Brasil" },
+      { "prova": "enem", "ano": 2022, "tema": "Desafios para a valorização de comunidades e povos tradicionais no Brasil" },
+      { "prova": "enem", "ano": 2021, "tema": "Invisibilidade e registro civil: garantia de acesso à cidadania no Brasil" },
+      { "prova": "enem", "ano": 2020, "tema": "O estigma associado às doenças mentais na sociedade brasileira" },
+      { "prova": "enem", "ano": 2019, "tema": "Democratização do acesso ao cinema no Brasil" },
+      { "prova": "enem", "ano": 2018, "tema": "Manipulação do comportamento do usuário pelo controle de dados na internet" }
+    ],
+    "criterios": {
+      "fuvest": "## Como a Fuvest corrige\nA nota vai de **0 a 50**, somando três critérios:\n\n- **Tema e tipo de texto (até 20):** ler bem a proposta e a coletânea e escrever no gênero pedido.\n- **Coerência e argumentação (até 15):** ponto de vista claro, ideias que avançam, exemplos que provam.\n- **Coesão e norma culta (até 15):** ligação entre as partes, vocabulário e gramática.\n\n## O que muda em relação ao Enem\n- O tema costuma ser **mais abstrato** (perdão, riso, criação).\n- **Não** se pede proposta de intervenção: feche com uma conclusão que decorra do argumento.\n- Desde 2026 há **duas propostas** para escolher, e uma delas pode ser outro gênero (carta, narrativa).\n- Use a coletânea para pensar; copiar trechos tira pontos.\n\n## Roteiro de dissertação\n1. **Introdução:** o que você entende pela ideia do tema + tese.\n2. **Dois desenvolvimentos:** um argumento por parágrafo, com um exemplo concreto e a explicação de por que ele prova a tese.\n3. **Conclusão:** retome a tese e mostre a consequência dela.\n4. Dê um **título**.",
+      "enem": "## Como o Enem corrige\nCinco competências de **0 a 200**, somando 1.000:\n\n1. **Norma culta:** gramática, acentuação e estrutura das frases.\n2. **Compreensão da proposta:** tema completo, tipo dissertativo e repertório que faz sentido no texto.\n3. **Argumentação:** seleção e organização das ideias num projeto de texto.\n4. **Coesão:** conectivos entre parágrafos e dentro deles.\n5. **Proposta de intervenção:** respeita os direitos humanos e traz **ação, agente, meio, finalidade e um detalhe**.\n\n## O que zera\nFugir do tema, não fazer dissertação, escrever até 7 linhas, copiar os textos de apoio.\n\n## Roteiro\n1. **Introdução:** contexto + tese com os dois problemas que você vai desenvolver.\n2. **Desenvolvimento 1 e 2:** problema → causa → exemplo ou repertório → consequência.\n3. **Conclusão:** intervenção completa, ligada aos problemas citados.\n\n**Modelo da intervenção:** \"Cabe ao [agente] [ação], por meio de [meio], a fim de [finalidade]\"."
+    },
+    "propostas": [
+      {
+        "id": "silencio",
+        "prova": "fuvest",
+        "titulo": "O silêncio tem lugar no mundo contemporâneo?",
+        "comando": "Com base nos textos e em seu conhecimento de mundo, escreva uma dissertação em prosa, na norma-padrão, sobre o tema: O silêncio tem lugar no mundo contemporâneo? Dê um título.",
+        "apoio": "**Texto 1.** Em muitos espaços, o silêncio virou artigo raro. Há música no elevador, tela no ônibus e aviso no bolso. Quem para de responder por algumas horas precisa se explicar.\n\n**Texto 2.** O silêncio também pode ser imposto. Quem teme perder o emprego, sofrer violência ou não ser levado a sério aprende a calar. Nesse caso, falar é um gesto de coragem.\n\n**Texto 3.** Em várias tradições, calar é uma forma de escutar: o outro, a natureza ou a si mesmo. A pausa, na música, não é falta de som; é parte da composição.",
+        "caminhos": ["O silêncio que se escolhe e o silêncio imposto são coisas diferentes: distinguir os dois já dá uma tese.", "Quem ganha dinheiro com a nossa atenção constante?", "Repertório: a ditadura e a censura; G.H., de Clarice Lispector, sozinha no quarto; as mulheres caladas em Memórias de Martha."]
+      },
+      {
+        "id": "carta-cidade",
+        "prova": "fuvest",
+        "titulo": "Carta a quem vai morar na sua cidade em 2077",
+        "comando": "Escreva uma carta a alguém que viverá na sua cidade daqui a cinquenta anos. Descreva um problema de hoje, conte o que a sua geração fez ou deixou de fazer e explique o que você espera que essa pessoa tenha herdado. Não assine com o seu nome.",
+        "apoio": "**Texto 1.** Uma cidade guarda as decisões de quem já se foi: o rio que virou avenida, a praça que sobreviveu, o bairro que ficou longe de tudo.\n\n**Texto 2.** Prometer é fácil quando quem vai cobrar ainda não nasceu. As gerações futuras não votam, não protestam e não escrevem aos jornais.\n\n**Texto 3.** Plantar uma árvore de sombra é trabalhar para alguém que não se conhece.",
+        "caminhos": ["Carta tem local, data, vocativo, corpo e despedida; mantenha o \"você\" do começo ao fim.", "Escolha um problema só (enchente, transporte, desigualdade) e conte uma cena concreta.", "O tom pode ser íntimo, mas precisa argumentar: por que isso importa para quem lê?"]
+      },
+      {
+        "id": "leitura",
+        "prova": "enem",
+        "titulo": "Desafios para a formação de leitores no Brasil",
+        "comando": "A partir dos textos motivadores e do seu repertório, redija um texto dissertativo-argumentativo na modalidade escrita formal da língua portuguesa sobre o tema \"Desafios para a formação de leitores no Brasil\", com proposta de intervenção que respeite os direitos humanos.",
+        "apoio": "**Texto 1.** A Constituição de 1988 estabelece, no artigo 215, que o Estado garantirá a todos o pleno exercício dos direitos culturais e o acesso às fontes da cultura nacional.\n\n**Texto 2.** Aprender a decifrar palavras não basta. Forma-se leitor quem convive com livros, tem tempo, encontra quem leia junto e pode escolher o que quer ler.\n\n**Texto 3.** Uma biblioteca fechada às seis da tarde não atende quem estuda de dia e trabalha à noite. O horário também é uma forma de dizer para quem o espaço foi feito.",
+        "caminhos": ["Problema 1: acesso (bibliotecas, preço, horário). Problema 2: hábito (escola que cobra resumo em vez de conversa).", "Repertório: Antonio Candido, para quem a literatura é um direito; Carolina Maria de Jesus, que lia o que achava no lixo.", "Intervenção: quem faz, o quê, como, para quê e um detalhe. Por exemplo, bibliotecas escolares abertas à noite e nos fins de semana."]
+      }
+    ]
+  }
+}

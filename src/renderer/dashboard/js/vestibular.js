@@ -46,7 +46,7 @@ function desenharEstudoAba() {
   if (!el) return;
   const sub = document.getElementById("est-proxima");
   const px = estEstado?.proxima;
-  if (sub) sub.textContent = px ? `${px.prova} ${px.fase}: faltam ${px.dias} dias` : "Fuvest · Enem · Provão Paulista";
+  if (sub) sub.textContent = px ? `${px.prova} ${px.fase}: faltam ${px.previsao ? "cerca de " : ""}${px.dias} dias` : "Fuvest · Enem · Provão Paulista";
   const t = estTela.nome;
   el.innerHTML = t === "tema" ? estTemaHTML() : t === "quiz" ? estQuizHTML() : t === "resultado" ? estResultadoHTML() : t === "redacao" ? estRedacaoHTML() : t === "cartoes" ? estCartoesHTML() : t === "carregando" ? `<div class="est-carregando">${ico("sparkles", "ico-sm")} ${escHtml(estTela.texto || "Carregando…")}</div>` : estPainelHTML();
   if (t === "quiz" && estTela.cronometro) estIniciaTimer();
@@ -109,7 +109,7 @@ function estPainelHTML() {
     </section>
     <section class="hoje-bloco">
       <div class="hoje-bloco-topo"><h3>Provas</h3><button class="hoje-acao" data-est-datas="1">${ico("calendar", "ico-sm")}<span>${e.datas ? "Atualizar" : "Buscar as datas"}</span></button></div>
-      ${e.datas ? e.datas.lista.map((d) => `<div class="hoje-linha">${ico("calendar", "ico-sm")}<span><b>${escHtml(d.prova)}</b> ${escHtml(d.fase)} · ${new Date(`${d.data}T12:00`).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" })}</span></div>`).join("") + estFontes(e.datas.fontes) : `<div class="hoje-vazio">As datas oficiais vêm por pesquisa; com elas, o plano muda na reta final.</div>`}
+      ${e.datas ? e.datas.lista.map((d) => `<div class="hoje-linha">${ico("calendar", "ico-sm")}<span><b>${escHtml(d.prova)}</b> ${escHtml(d.fase)} · ${new Date(`${d.data}T12:00`).toLocaleDateString("pt-BR", d.previsao ? { month: "long", year: "numeric" } : { day: "numeric", month: "long", year: "numeric" })}${d.previsao ? " (previsão)" : ""}</span></div>`).join("") + estFontes(e.datas.fontes) : `<div class="hoje-vazio">As datas oficiais vêm por pesquisa; com elas, o plano muda na reta final.</div>`}
     </section>`;
 }
 
@@ -151,7 +151,7 @@ function abrirTemaEst(id) {
 // ---------- quiz ----------
 
 async function comecarSessaoEst(tipo, extra = {}) {
-  const rot = { tema: "Gerando as questões do tema…", materia: "Gerando 10 questões…", mini: "Montando o mini-simulado (15 questões)…", simulado: "Montando o simulado (45 questões, leva um minuto)…", erros: "Pegando seus erros…" };
+  const rot = { tema: "Montando as questões do tema…", materia: "Montando 10 questões…", mini: "Montando o mini-simulado (15 questões)…", simulado: "Montando o simulado (45 questões)…", erros: "Pegando seus erros…" };
   irEst({ nome: "carregando", texto: rot[tipo] });
   try {
     const s = await estRpc("estudo.questoes", { tipo, prova: estProva, ...extra });

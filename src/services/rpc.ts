@@ -59,7 +59,7 @@ import { mascarar } from "../main/logArquivo";
 import { aceitarSugestao, listarSugestoesDeFato, recusarSugestao } from "./memoryStore";
 import { agendaFalada, estadoAgenda, eventosDoDia } from "./agenda";
 import { atualizarClassroom, classroomGuardado, estadoClassroom, quando } from "./classroom";
-import { apostila, atualizarDatas, atualizarLeituras, buscaNoYoutube, corrigirRedacao, editalComDesempenho, estadoDoEstudo, marcarBloco, marcarLeitura, montarSessao, responderSessao, videosDoTema, type TipoSessao } from "./estudo";
+import { apostila, atualizarDatas, atualizarLeituras, buscaNoYoutube, corrigirRedacao, editalComDesempenho, copiaDoEstudo, estadoDoEstudo, outraExplicacao, registrarSessao, marcarBloco, marcarLeitura, montarSessao, responderSessao, videosDoTema, type TipoSessao } from "./estudo";
 import { diaLocal } from "./hora";
 import { definirEnderecoNsa, entrarNoNsa, estadoNsa, faltasQueCabem, lerNsa, nsaGuardado, sairDoNsa } from "./nsa";
 import { resumoDoDia } from "./resumoDoDia";
@@ -2042,11 +2042,12 @@ const METHODS: Record<string, MethodDef> = {
   "estudo.questoes": {
     handler: async (params) => {
       const tipo = requireString(params, "tipo") as TipoSessao;
+      // 21/12: "gerar" é o "mais questões" — sem ele, tudo sai do que já está pronto.
       if (!["tema", "materia", "mini", "simulado", "erros"].includes(tipo)) throw new RpcError(400, "tipo: tema, materia, mini, simulado ou erros");
       const prova = optionalString(params, "prova");
       if (prova && !["fuvest", "enem", "provao"].includes(prova)) throw new RpcError(400, "prova: fuvest, enem ou provao");
       try {
-        return await montarSessao({ tipo, tema: optionalString(params, "tema"), materia: optionalString(params, "materia"), prova: prova as "fuvest" | "enem" | "provao" | undefined });
+        return await montarSessao({ tipo, tema: optionalString(params, "tema"), materia: optionalString(params, "materia"), prova: prova as "fuvest" | "enem" | "provao" | undefined, gerar: params["gerar"] === true });
       } catch (e) { throw new RpcError(400, e instanceof Error ? e.message : String(e)); }
     },
   },
@@ -2055,6 +2056,23 @@ const METHODS: Record<string, MethodDef> = {
       const lista = Array.isArray(params["respostas"]) ? params["respostas"] as { id?: unknown; resposta?: unknown }[] : [];
       const respostas = lista.filter((r) => typeof r?.id === "string").map((r) => ({ id: r.id as string, resposta: typeof r.resposta === "number" ? r.resposta : null }));
       try { return responderSessao(requireString(params, "sessao"), respostas); } catch (e) { throw new RpcError(400, e instanceof Error ? e.message : String(e)); }
+    },
+  },
+  // 21/12: o celular estuda sem o PC. A cópia leva o desempenho; o registro soma a sessão corrigida lá.
+  "estudo.copia": {
+    handler: async () => {
+      const semana = diaLocal(new Date(Date.now() + 7 * 86_400_000));
+      return copiaDoEstudo(listarCartoes().filter((c) => c.proxima <= semana).slice(0, 300), cartoesVencidos().length);
+    },
+  },
+  "estudo.registrar": {
+    handler: async (params) => {
+      try { return registrarSessao(params); } catch (e) { throw new RpcError(400, e instanceof Error ? e.message : String(e)); }
+    },
+  },
+  "estudo.outraExplicacao": {
+    handler: async (params) => {
+      try { return { texto: await outraExplicacao(requireString(params, "tema")) }; } catch (e) { throw new RpcError(502, e instanceof Error ? e.message : String(e)); }
     },
   },
   "estudo.apostila": {
