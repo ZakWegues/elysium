@@ -2,6 +2,8 @@ import Store from "electron-store";
 import * as crypto from "node:crypto";
 import { acharHabito, diaDe } from "./habitos";
 import { semAcento } from "./texto";
+import { exercicioDoCatalogo } from "./catalogoExercicios";
+import { mapaDosMusculos, NOME_DO_MUSCULO } from "./desenhoExercicio";
 
 /**
  * Treino, nutrição e corrida (fase 18, 08/10).
@@ -902,12 +904,21 @@ export interface EstadoAcademia {
   /** O treino em andamento (o descanso correndo), ou null. */
   sessao: (Sessao & { nome: string }) | null;
   /** Os exercícios do treino da vez (ou da sessão), com a última vez, o recorde, a sugestão e o gráfico. */
-  exercicios: (Exercicio & { ultimo: Registro | null; recorde: number | null; hoje: Registro[]; descansoS: number; sugestao: number | null; historico: { data: string; kg: number; reps: number }[] })[];
+  exercicios: (Exercicio & { ultimo: Registro | null; recorde: number | null; hoje: Registro[]; descansoS: number; sugestao: number | null; historico: { data: string; kg: number; reps: number }[]; guia: GuiaDoExercicio | null })[];
   /** Tudo que anotou hoje (de qualquer treino). */
   hoje: Registro[];
   treinos: { id: string; nome: string; exercicios: number }[];
   treinosNoMes: number;
   temFichaAnterior: boolean;
+}
+
+/** O passo a passo, os músculos e o mapa do corpo do exercício (a imagem vem à parte, por id). */
+export interface GuiaDoExercicio { id: string; nome: string; passos: string[]; primarios: string[]; secundarios: string[]; mapa: string }
+
+export function guiaDoExercicio(nome: string): GuiaDoExercicio | null {
+  const c = exercicioDoCatalogo(nome);
+  if (!c) return null;
+  return { id: c.id, nome: c.nome, passos: c.passos, primarios: c.primarios.map(m => NOME_DO_MUSCULO[m]), secundarios: c.secundarios.map(m => NOME_DO_MUSCULO[m]), mapa: mapaDosMusculos(c.primarios, c.secundarios) };
 }
 
 export function estadoAcademia(agora = new Date()): EstadoAcademia {
@@ -933,6 +944,7 @@ export function estadoAcademia(agora = new Date()): EstadoAcademia {
       descansoS: descansoDe(e),
       sugestao: sugestaoDeCarga(e, ultimaVezDoExercicio(registros, e.nome, hoje)),
       historico: historicoDoExercicio(registros, e.nome),
+      guia: guiaDoExercicio(e.nome),
     })),
     hoje: deHoje,
     treinos: treinos.map(t => ({ id: t.id, nome: t.nome, exercicios: t.exercicios.length })),

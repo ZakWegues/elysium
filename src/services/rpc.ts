@@ -75,6 +75,7 @@ import { apagarHabito, apagarMeta, avancarMeta, listarHabitos, listarMetas, marc
 import { fatosDoDia, montarPainelHoje } from "./hoje";
 import { ajustarDescanso, apagarRegistro, apagarCorrida, apagarTreino, cancelarSessao, editarFichaSalvando, estadoAcademia, importarHistorico, importarTreinos, iniciarSessao, lerPerfil, marcarTreino, montarPainelCorpo, pedidoDeCarga, pedidoDeExercicioFeito, pedidoDeSeries, registrarCorrida, registrarPeso, registrarSeries, salvarPerfil, salvarTreino, terminarSessao, voltarFichaAnterior, type EdicaoDaFicha, type PerfilCorpo } from "./corpo";
 import { fraseDoRegistro, fraseDoResumo, lerFicha, salvarFicha, sincronizarDescanso, type TreinoDaFicha } from "./academia";
+import { guardarImagem, lerImagem } from "./imagensExercicios";
 import { dicaDoCorpo, ideiaDoDia, marcarTeste } from "./ideiasDoDia";
 import { revisaoDaSemana } from "./revisaoSemana";
 import { cancelarTimer, criarTimer, listarTimers } from "./timers";
@@ -1792,6 +1793,14 @@ const METHODS: Record<string, MethodDef> = {
       const csv = requireString(params, "csv");
       if (csv.length > 8_000_000) throw new RpcError(400, "arquivo grande demais");
       try { return { ...importarHistorico(csv), estado: estadoAcademia() }; } catch (e) { throw new RpcError(400, (e as Error).message); }
+    },
+  },
+  // 20/12: a imagem de cada exercício do catálogo (null = sem imagem; a tela mostra o mapa dos músculos).
+  "academia.imagem": { handler: async (params) => lerImagem(requireString(params, "id")) },
+  "academia.guardarImagem": {
+    handler: async (params) => {
+      try { guardarImagem(requireString(params, "id"), requireString(params, "mime"), requireString(params, "base64")); } catch (e) { throw new RpcError(400, (e as Error).message); }
+      return { ok: true };
     },
   },
   "academia.apagar": {

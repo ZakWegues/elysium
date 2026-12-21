@@ -9,6 +9,9 @@ let acadEstado = null;
 let acadFicha = null;
 /** O resumo do treino que acabou de fechar (fica no topo até fechar a gaveta). */
 let acadResumo = null;
+/** 20/12: as imagens dos exercícios (id do catálogo → data URL; null = não tem) e o guia aberto. */
+const acadImagens = {};
+let acadGuiaAberto = null;
 
 const acadKg = (n) => String(n).replace(".", ",");
 const acadRegistro = (r) => `${r.series}×${r.reps}${r.kg !== undefined ? ` com ${acadKg(r.kg)} kg` : ""}`;
@@ -22,6 +25,36 @@ function acadGrafico(h) {
   const kgs = h.map(p => p.kg), min = Math.min(...kgs), max = Math.max(...kgs), larg = 96, alt = 22;
   const pts = h.map((p, i) => `${(i / (h.length - 1) * larg).toFixed(1)},${(max === min ? alt / 2 : alt - (p.kg - min) / (max - min) * alt).toFixed(1)}`).join(" ");
   return `<svg class="acad-graf" viewBox="-2 -2 ${larg + 4} ${alt + 4}" width="${larg + 4}" height="${alt + 4}" aria-label="Carga de ${acadKg(h[0].kg)} a ${acadKg(h.at(-1).kg)} kg"><title>${h.map(p => `${acadData(p.data)}: ${acadKg(p.kg)} kg`).join("\n")}</title><polyline points="${pts}"/></svg>`;
+}
+
+/** A imagem do exercício (se o PC tiver) ou o mapa dos músculos no lugar. */
+function acadFigura(g) {
+  const img = acadImagens[g.id];
+  return img ? `<img src="${img}" alt="${escHtml(g.nome)}">` : g.mapa;
+}
+
+function acadHtmlGuia(g) {
+  return `<div class="acad-guia">
+    <div class="acad-guia-fig">${acadImagens[g.id] ? `<span class="acad-guia-img" data-acad-img="${escHtml(g.id)}">${acadFigura(g)}</span>` : ""}<span class="acad-guia-mapa">${g.mapa}</span></div>
+    <small class="acad-guia-musc"><b>${escHtml(g.primarios.join(", "))}</b>${g.secundarios.length ? ` · também ${escHtml(g.secundarios.join(", "))}` : ""}</small>
+    <ol>${g.passos.map(p => `<li>${escHtml(p)}</li>`).join("")}</ol>
+  </div>`;
+}
+
+/** Busca as imagens que ainda não vieram e troca as figuras na tela (sem redesenhar o que ele digita). */
+async function acadCarregarImagens(corpo) {
+  const ids = [...new Set((acadEstado?.exercicios ?? []).map(x => x.guia?.id).filter(id => id && !(id in acadImagens)))];
+  for (const id of ids) {
+    acadImagens[id] = null;
+    try {
+      const r = await acadRpc("academia.imagem", { id });
+      if (!r) continue;
+      acadImagens[id] = `data:${r.mime};base64,${r.base64}`;
+      const g = acadEstado.exercicios.find(x => x.guia?.id === id)?.guia;
+      corpo.querySelectorAll(`[data-acad-img="${id}"]`).forEach(el => { el.innerHTML = acadFigura(g); });
+      if (acadGuiaAberto === id) acadDesenhar(corpo);
+    } catch { /* fica o mapa */ }
+  }
 }
 
 function acadHtmlSessao() {
@@ -83,12 +116,14 @@ function acadHtmlTreino() {
       <button type="submit" class="hoje-acao principal">${ico("plus", "ico-sm")}<span>Anotar</span></button>
     </form>
     <div class="acad-lista">${e.exercicios.map(x => `
-      <div class="acad-ex">
+      <div class="acad-ex${x.guia ? " com-fig" : ""}">
+        ${x.guia ? `<button class="acad-thumb${acadGuiaAberto === x.guia.id ? " aberto" : ""}" data-acad-guia="${escHtml(x.guia.id)}" data-acad-img="${escHtml(x.guia.id)}" title="Como fazer" aria-label="Como fazer ${escHtml(x.nome)}" aria-expanded="${acadGuiaAberto === x.guia.id}">${acadFigura(x.guia)}</button>` : ""}
         <div class="acad-ex-nome"><b>${escHtml(x.nome)}</b><small>${escHtml(`${x.aquecimento ? `${x.aquecimento} aquec. + ` : ""}${x.series}×${x.reps}`)}${x.carga ? ` · ${escHtml(x.carga)}` : ""}</small></div>
         <small class="acad-ex-ult">${x.ultimo ? `última (${acadData(x.ultimo.data)}): ${escHtml(acadRegistro(x.ultimo))}` : "sem registro"}${x.recorde !== null ? ` · recorde ${acadKg(x.recorde)} kg` : ""}${x.sugestao ? ` · <b class="acad-sobe">tenta ${acadKg(x.sugestao)} kg</b>` : ""}</small>
         ${acadGrafico(x.historico)}
         ${naSessao ? marcar(x) : ""}
         ${x.hoje.length ? `<div class="acad-chips">${x.hoje.map(chip).join("")}</div>` : ""}
+        ${x.guia && acadGuiaAberto === x.guia.id ? acadHtmlGuia(x.guia) : ""}
       </div>`).join("")}
     </div>
     ${fora.length ? `<div class="hoje-sub">Também hoje</div><div class="acad-chips">${fora.map(r => `<span class="acad-chip">${escHtml(r.exercicio)} ${escHtml(acadRegistro(r))}<button data-acad-apagar="${escHtml(r.id)}" title="Apagar" aria-label="Apagar">${ico("x", "ico-sm")}</button></span>`).join("")}</div>` : ""}
@@ -113,6 +148,7 @@ function acadHtmlFicha() {
 
 function acadDesenhar(corpo) {
   corpo.innerHTML = acadFicha ? acadHtmlFicha() : acadHtmlTreino();
+  if (!acadFicha) void acadCarregarImagens(corpo);
 }
 
 async function abrirAcademia() {
@@ -198,6 +234,8 @@ async function abrirAcademia() {
           try { acadEstado = await acadRpc("academia.apagar", { id: ap.dataset.acadApagar }); acadDesenhar(corpo); } catch (err) { showToast(err.message, true); }
           return;
         }
+        const guia = alvo("[data-acad-guia]");
+        if (guia) { acadGuiaAberto = acadGuiaAberto === guia.dataset.acadGuia ? null : guia.dataset.acadGuia; acadDesenhar(corpo); return; }
         const ini = alvo("[data-acad-iniciar]");
         if (ini) {
           try { acadEstado = await acadRpc("academia.iniciar", ini.dataset.acadIniciar ? { treino: ini.dataset.acadIniciar } : {}); acadResumo = null; acadDesenhar(corpo); } catch (err) { showToast(err.message, true); }

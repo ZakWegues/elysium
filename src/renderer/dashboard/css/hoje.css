@@ -396,4 +396,19 @@ button.hoje-habito-nome:hover, button.hoje-meta-nome:hover { text-decoration: un
 .acad-resumo { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; background: rgba(var(--purple-rgb), 0.14); color: var(--text); font-size: 13px; }
 .acad-resumo span { flex: 1; }
 .acad-resumo button { all: unset; cursor: pointer; color: var(--muted); display: inline-flex; }
+/* 20/12: a figura do exercício (imagem ou mapa dos músculos) e o "como fazer". */
+.acad-ex.com-fig { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 12px; }
+.acad-ex.com-fig > :not(.acad-thumb) { grid-column: 2; }
+.acad-ex.com-fig > .acad-guia { grid-column: 1 / -1; }
+.acad-thumb { all: unset; cursor: pointer; grid-row: 1 / span 4; align-self: start; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: rgba(var(--purple-rgb), 0.08); color: var(--purple-bright); border: 1px solid transparent; }
+.acad-thumb:hover, .acad-thumb.aberto { border-color: rgba(var(--purple-rgb), 0.5); }
+.acad-thumb svg { width: 48px; height: 46px; }
+.acad-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.acad-guia { margin-top: 8px; padding: 12px; border-radius: 12px; background: rgba(var(--purple-rgb), 0.07); display: flex; flex-direction: column; gap: 8px; }
+.acad-guia-fig { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; color: var(--purple-bright); }
+.acad-guia-img img { display: block; max-width: 220px; max-height: 200px; border-radius: 10px; background: #fff; }
+.acad-guia-mapa svg { width: 170px; height: 164px; }
+.acad-guia-musc { color: var(--muted); font-size: 12px; }
+.acad-guia-musc b { color: var(--purple-bright); font-weight: 500; }
+.acad-guia ol { margin: 0; padding-left: 18px; color: var(--text); font-size: 12.5px; line-height: 1.55; }
 .acad-dica { display: block; margin-top: 10px; color: var(--muted); font-size: 11px; }
