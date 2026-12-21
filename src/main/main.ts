@@ -84,7 +84,7 @@ import { olharIniciativa } from "../services/iniciativa";
 import { conferirVigias } from "../services/vigias";
 import { garantirDespertador } from "../services/despertadorApp";
 import { emJogo } from "../services/modoJogo";
-import { problemasParaAvisar, verificarSaude } from "../services/saude";
+import { problemasParaAvisar, textoDoAviso, verificarSaude } from "../services/saude";
 import { ligarSegundoPlano } from "../services/segundoPlano";
 import { quemOcupaGpu } from "../services/gpuGuard";
 import { registrarAtividade } from "../services/atividade";
@@ -441,8 +441,8 @@ function startTelemetryLoop(): void {
         const ram = Math.round(t.ram_pct);
         void maioresEmRam().then((lista) => {
           const apps = porApp(lista, "ram");
-          void sendPush("anomaly", `Memória do PC em ${ram}%`, apps.length ? `O que mais usa: ${listaDeRam(apps, 3)}.` : "Abra a aba PC para ver o que está pesando.");
-        }).catch(() => { void sendPush("anomaly", `Memória do PC em ${ram}%`, "Abra a aba PC para ver o que está pesando."); });
+          void sendPush("anomaly", `Memória do PC em ${ram}%`, apps.length ? `O que mais usa: ${listaDeRam(apps, 3)}.` : "Toque para ver o que está pesando.", { ref: "ir:pc/monitor" });
+        }).catch(() => { void sendPush("anomaly", `Memória do PC em ${ram}%`, "Toque para ver o que está pesando.", { ref: "ir:pc/monitor" }); });
       }
 
       // Gatilhos de rotina (bloco 79): CPU e RAM acima de 85% por 2 minutos seguidos (40
@@ -614,7 +614,7 @@ function ligarLive(): void {
   liveLigado = true;
   console.log("[live] ligado");
   enviarAoDash("live:mudou", true);
-  notify("ELYSIUM — modo live", "Pode falar. Diga “tchau” (ou use o botão do live) para sair.");
+  notify("Modo live", "Pode falar. Diga “tchau” (ou use o botão do live) para sair.");
   const t = tratamentoSorteado(getConfig().tratamento ?? "");
   void speak(`Modo live ligado${t ? `, ${t}` : ""}. Pode falar.`).catch(() => {}).finally(() => ouvirNoLive(400));
 }
@@ -1056,7 +1056,7 @@ ipcMain.on("audio-data", async (_event, buffer: Buffer) => {
     abriuSozinho = false;
     if (!text || (semPedirAntes && ehAlucinacaoDoWhisper(text))) {
       // No live, áudio sem pedido só volta a ouvir — sem balão a cada vez.
-      if (!semPedirAntes) notify("ELYSIUM", "Não entendi o áudio. Tente novamente.");
+      if (!semPedirAntes) notify("Não entendi o áudio", "Fala de novo, um pouco mais perto do microfone.");
       state.set("idle");
       return;
     }
@@ -1149,7 +1149,7 @@ ipcMain.on("audio-data", async (_event, buffer: Buffer) => {
   } catch (err) {
     if (turnoAtual() !== meuToken) return;
     const msg = err instanceof ElysiumError ? err.spoken : "Tive um problema, mas já voltei ao normal.";
-    if (err instanceof ElysiumError) notify("ELYSIUM — Erro", err.message);
+    if (err instanceof ElysiumError) notify("A Ely não conseguiu", err.message);
     enviarAoDash("voice:error", msg);
     state.set("speaking");
     try { await speak(msg); } catch { /* ignore */ }
@@ -1174,7 +1174,7 @@ function ouvirResposta(): void {
 }
 
 ipcMain.on("recorder-error", (_event, msg: string) => {
-  notify("ELYSIUM — Microfone", msg);
+  notify("Problema no microfone", msg);
   enviarAoDash("voice:error", "Microfone indisponível. Verifique se está conectado.");
   state.set("speaking");
   speak("Não consegui acessar o microfone.")
@@ -1310,7 +1310,7 @@ async function enviarTexto(text: string, opcoes?: { refazer?: boolean }): Promis
   } catch (err) {
     if (turnoAtual() !== meuToken) return;
     const msg = err instanceof ElysiumError ? err.spoken : "Tive um problema, mas já voltei ao normal.";
-    if (err instanceof ElysiumError) notify("ELYSIUM — Erro", err.message);
+    if (err instanceof ElysiumError) notify("A Ely não conseguiu", err.message);
     enviarAoDash("chat:error", msg);
   } finally {
     if (turnoAtual() === meuToken) state.set("idle");
@@ -1558,14 +1558,14 @@ async function aplicarConfig(patchBruto: Partial<AppConfig>): Promise<void> {
     // Fase 23.2: só o atalho que mudou — o unregisterAll derrubava também o de seleção.
     try { globalShortcut.unregister(prev.shortcut); } catch { /* não estava registrado */ }
     const ok = globalShortcut.register(patch.shortcut, handleShortcut);
-    if (!ok) notify("ELYSIUM — Aviso", `Atalho "${patch.shortcut}" não pôde ser registrado.`);
+    if (!ok) notify("Atalho ocupado", `O ${patch.shortcut} já é usado por outro programa. Escolha outro em Ajustes.`);
   }
 
   // 12/11: o atalho da Ely flutuante (Ctrl+Espaço) e o tema dela.
   if (patch.atalhoFlutuante !== undefined && patch.atalhoFlutuante !== prev.atalhoFlutuante) {
     try { if (prev.atalhoFlutuante) globalShortcut.unregister(prev.atalhoFlutuante); } catch { /* não estava registrado */ }
     if (patch.atalhoFlutuante && !globalShortcut.register(patch.atalhoFlutuante, alternarFlutuante)) {
-      notify("ELYSIUM — Aviso", `Atalho "${patch.atalhoFlutuante}" não pôde ser registrado.`);
+      notify("Atalho ocupado", `O ${patch.atalhoFlutuante} já é usado por outro programa. Escolha outro em Ajustes.`);
     }
   }
   if (patch.theme !== undefined) enviarAoFlutuante("flutuante:tema", patch.theme);
@@ -1573,7 +1573,7 @@ async function aplicarConfig(patchBruto: Partial<AppConfig>): Promise<void> {
   if (patch.atalhoSelecao !== undefined && patch.atalhoSelecao !== prev.atalhoSelecao) {
     try { if (prev.atalhoSelecao) globalShortcut.unregister(prev.atalhoSelecao); } catch { /* não estava registrado */ }
     if (patch.atalhoSelecao && !globalShortcut.register(patch.atalhoSelecao, () => { void aoAtalhoDeSelecao(); })) {
-      notify("ELYSIUM — Aviso", `Atalho "${patch.atalhoSelecao}" não pôde ser registrado.`);
+      notify("Atalho ocupado", `O ${patch.atalhoSelecao} já é usado por outro programa. Escolha outro em Ajustes.`);
     }
   }
 
@@ -1753,7 +1753,7 @@ aoMudarAtualizacao((e) => {
   // Um balão por versão, quando o instalador termina de baixar — não a cada verificação.
   if (e.desktop?.pronto && e.desktop.versao !== versaoAvisada) {
     versaoAvisada = e.desktop.versao;
-    notify("ELYSIUM", `A versão ${e.desktop.versao} está pronta. Ajustes → Sobre → Instalar.`);
+    notify(`Versão ${e.desktop.versao} pronta`, "Instala sozinha quando o PC ficar parado, ou agora em Ajustes → Sobre.");
   }
 });
 
@@ -1981,7 +1981,7 @@ app.on("ready", async () => {
     if (!s) return;
     definirSom({ nome: s.nome, volume: s.volume, mudo: s.mudo, virtual: s.virtual });
     const p = problemaDeSom(s);
-    if (p && p !== avisoDeSom) { console.warn("[som] " + p); notify("ELYSIUM — som", p); }
+    if (p && p !== avisoDeSom) { console.warn("[som] " + p); notify("Problema no som", p); }
     avisoDeSom = p;
   };
   setTimeout(() => { void conferirSom(); }, 8_000);
@@ -2088,9 +2088,9 @@ app.on("ready", async () => {
       const r = problemasParaAvisar(itens, saudeSeguidas);
       saudeSeguidas = r.seguidas;
       for (const i of r.avisar) {
-        const titulo = `Algo quebrou: ${i.titulo}`;
-        notify(titulo, i.detalhe);
-        mandarAoCelular("aviso", titulo, i.detalhe, { push: "reminder" });
+        const { titulo, corpo } = textoDoAviso(i);
+        notify(titulo, corpo);
+        mandarAoCelular("aviso", titulo, corpo, { push: "anomaly" });
       }
     }).catch(() => {});
   });
@@ -2161,14 +2161,14 @@ app.on("ready", async () => {
   });
   // Fase 21: instalação e atualização pelo winget rodam em segundo plano e avisam no fim.
   aoTerminarInstalacao((titulo, texto) => {
-    notify(`ELYSIUM — ${titulo}`, texto);
+    notify(titulo, texto);
     if (!ehNoite()) speak(texto).catch(() => { /* best-effort */ });
     mandarAoCelular("aviso", titulo, texto);
   });
   // Disco quase cheio (fase 12): no máximo um aviso por dia, no PC e no celular.
   vigiarDisco((titulo, corpo) => {
     notify(titulo, corpo);
-    mandarAoCelular("aviso", titulo, corpo, { push: "anomaly" });
+    mandarAoCelular("aviso", titulo, corpo, { push: "anomaly", ref: "ir:pc/armazenamento", dados: { ref: "ir:pc/armazenamento" } });
   });
 
   const unseenFromMobile = checkAndMarkUnseenFromMobile();
@@ -2176,14 +2176,14 @@ app.on("ready", async () => {
     const preview = unseenFromMobile.length === 1
       ? (unseenFromMobile[0].text?.slice(0, 80) || unseenFromMobile[0].attachment?.name || "item")
       : `${unseenFromMobile.length} itens`;
-    notify("ELYSIUM — Mailbox", `Recebido do celular: ${preview}`);
+    notify("Chegou do celular", preview);
   }
 
   // Pomodoro (fase 20): a troca de fase fala (pedida por ele: não gasta o orçamento de avisos),
   // vira balão e vai ao celular; o foco liga em silêncio — o fim de cada bloco é anunciado aqui.
   iniciarPomodoro({
     avisar: (titulo, fala) => {
-      notify(`ELYSIUM — ${titulo}`, fala);
+      notify(titulo, fala);
       speak(fala).catch(() => { /* best-effort */ });
       mandarAoCelular("aviso", titulo, fala, { push: "reminder" });
     },
@@ -2215,7 +2215,7 @@ app.on("ready", async () => {
   // O agendador entra depois do servidor e do TTS porque dispara na hora o que venceu
   // com o PC desligado — precisa de tudo de pé para falar e notificar.
   startScheduler((reminder) => {
-    notify("ELYSIUM — Lembrete", reminder.text);
+    notify("Lembrete", reminder.text);
     speak(fraseDeLembrete(reminder.text)).catch(() => { /* best-effort */ });
     mandarAoCelular("lembrete", "Lembrete", reminder.text, { push: "reminder", ref: reminder.id, dados: { reminderId: reminder.id } });
     enviarAoDash("reminder:fired", reminder);
@@ -2224,7 +2224,7 @@ app.on("ready", async () => {
   // Timers com nome (bloco 136): avisam no PC (notificação + fala) e no celular.
   ouvirTimers((t) => {
     const frase = fraseDeTimer(t.nome);
-    notify("ELYSIUM — Timer", frase);
+    notify("Timer", frase);
     // 20/12: o descanso da academia toca no celular (ele está na academia); o PC só notifica, sem falar.
     if (t.nome !== NOME_DESCANSO) speak(frase).catch(() => { /* best-effort */ });
     mandarAoCelular("aviso", t.nome === NOME_DESCANSO ? "Academia" : "Timer", t.nome === NOME_DESCANSO ? "Acabou o descanso — próxima série." : frase, { push: "reminder" });
@@ -2239,7 +2239,7 @@ app.on("ready", async () => {
   aCada(30_000, "habitos", () => {
     for (const h of habitosParaLembrar()) {
       const frase = fraseDeHabito(h.nome);
-      notify("ELYSIUM — Hábito", frase);
+      notify("Hábito", frase);
       // Fase 18: falar e mandar para o celular gastam o orçamento de avisos do dia (e o modo
       // foco segura); fora dele fica só a notificação discreta acima. Ver avisos.ts.
       if (!podeAvisarAlto()) continue;
@@ -2258,7 +2258,7 @@ app.on("ready", async () => {
     },
     (rotina, resultado) => {
       if (rotina.entregar.includes("pc")) {
-        notify(`ELYSIUM — ${rotina.nome}`, resultado);
+        notify(rotina.nome, resultado);
         if (rotina.falar) speak(resultado).catch(() => { /* best-effort */ });
       }
       if (rotina.entregar.includes("celular")) {
@@ -2303,7 +2303,7 @@ app.on("ready", async () => {
   setTimeout(() => uiaHost.aquecer(), 5_000);
   if (cfg.atalhoFlutuante && !globalShortcut.register(cfg.atalhoFlutuante, alternarFlutuante)) {
     console.warn(`[flutuante] atalho ${cfg.atalhoFlutuante} ocupado por outro programa`);
-    notify("ELYSIUM — Aviso", `O atalho ${cfg.atalhoFlutuante} da Ely flutuante está ocupado. Troque em Configurações.`);
+    notify("Atalho ocupado", `O ${cfg.atalhoFlutuante} da Ely flutuante já é usado por outro programa. Escolha outro em Ajustes.`);
   }
   if (cfg.palavraDeAtivacao) ligarPalavraDeAtivacao(acordarPorVoz);
   // O PowerShell da escuta é filho do app; sem isto ele ficaria órfão escutando depois
@@ -2321,7 +2321,7 @@ app.on("ready", async () => {
   await sincronizarInicioAutomatico(cfg.autoLaunch).catch((e) => console.warn("[inicio] início automático:", e));
 
   if (!hasApiKey()) openConfigWindow();
-  if (!ok) notify("ELYSIUM — Aviso", `Atalho ${cfg.shortcut} não pôde ser registrado. Tente via bandeja.`);
+  if (!ok) notify("Atalho ocupado", `O ${cfg.shortcut} já é usado por outro programa. Escolha outro em Ajustes.`);
 
   // 08/12: aberto pelo celular (o despertador passa `--pelo-celular`), sobe quieto na bandeja: sem
   // aviso nem fala de abertura — o dono pode estar jogando ou longe do PC.

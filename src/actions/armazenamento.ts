@@ -144,6 +144,13 @@ const LIMITE_PCT = 95;
 const INTERVALO_MS = 60 * 60 * 1000;
 const UM_DIA = 24 * 60 * 60 * 1000;
 let ultimoAviso = 0;
+/** GB livres no último aviso: caiu mais 5 GB desde então, avisa de novo mesmo no mesmo dia. */
+let livresNoAviso = Infinity;
+
+/** Avisa agora? No máximo 1×/dia, ou de novo se o espaço caiu mais 5 GB desde o último aviso. Pura. */
+export function avisarDiscoAgora(livresGB: number, agora: number, ultimo: { em: number; livres: number }): boolean {
+  return agora - ultimo.em >= UM_DIA || livresGB <= ultimo.livres - 5;
+}
 let vigia: NodeJS.Timeout | null = null;
 
 /** Disco que merece aviso: ≥ 95% usado ou menos de 10 GB livres (o que vier primeiro). */
@@ -160,8 +167,9 @@ export function vigiarDisco(avisar: (titulo: string, corpo: string) => void): vo
   const conferir = async () => {
     try {
       const d = discoCritico((await getDashboardTelemetry()).disks ?? []);
-      if (!d || Date.now() - ultimoAviso < UM_DIA) return;
+      if (!d || !avisarDiscoAgora(d.freeGB, Date.now(), { em: ultimoAviso, livres: livresNoAviso })) return;
       ultimoAviso = Date.now();
+      livresNoAviso = d.freeGB;
       // Onde está o peso, não só quanto sobra: "Downloads ocupa 58 GB" é o que faz alguém
       // agir. A medição leva segundos e roda no máximo uma vez por dia (o aviso é diário).
       let onde = "";
@@ -171,7 +179,7 @@ export function vigiarDisco(avisar: (titulo: string, corpo: string) => void): vo
           .sort((x, y) => (y[1] as number) - (x[1] as number))[0];
         if ((maior[1] as number) >= 1e9) onde = ` ${maior[0]} ocupa ${formatarBytes(maior[1] as number)}.`;
       } catch { /* sem medição: vai só o número */ }
-      avisar(`Disco ${d.name} quase cheio`, `Sobram ${String(d.freeGB).replace(".", ",")} GB (${String(d.usedPct).replace(".", ",")}% usado).${onde} Aba PC → Armazenamento mostra o que dá para liberar.`);
+      avisar(`Pouco espaço no disco ${d.name}`, `Restam ${String(d.freeGB).replace(".", ",")} GB.${onde} Toque para ver o que dá para liberar.`);
     } catch { /* telemetria falhou: tenta na próxima hora */ }
   };
   setTimeout(() => { void conferir(); }, 5 * 60 * 1000);

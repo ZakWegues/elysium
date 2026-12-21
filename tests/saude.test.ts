@@ -159,10 +159,58 @@ describe("som no card Saúde (fase 19, bloco 195)", () => {
     expect(r.avisar.map(i => i.id)).toEqual(["hermes"]);
     r = problemasParaAvisar([erro], r.seguidas);
     expect(r.avisar).toEqual([]);
-    // Sarou e voltou: avisa de novo na segunda checagem.
-    r = problemasParaAvisar([], r.seguidas);
+    // 20/12: sarou de verdade (~1 h sem erro) e voltou: avisa de novo na segunda checagem.
+    for (let k = 0; k < 7; k++) r = problemasParaAvisar([], r.seguidas);
     r = problemasParaAvisar([erro], r.seguidas);
     r = problemasParaAvisar([erro], r.seguidas);
     expect(r.avisar.map(i => i.id)).toEqual(["hermes"]);
+  });
+});
+
+describe("20/12: avisos de saúde certos", () => {
+  it("disco não entra no laço de saúde (tem aviso próprio)", async () => {
+    const { problemasParaAvisar } = await import("../src/services/saude");
+    const disco = { id: "disco", titulo: "Disco C:", nivel: "erro" as const, detalhe: "8 GB livres" };
+    let r = problemasParaAvisar([disco], new Map());
+    r = problemasParaAvisar([disco], r.seguidas);
+    expect(r.avisar).toEqual([]);
+  });
+  it("problema avisado que oscila não avisa de novo antes de sarar ~1 h", async () => {
+    const { problemasParaAvisar } = await import("../src/services/saude");
+    const erro = { id: "hermes", titulo: "Hermes", nivel: "erro" as const, detalhe: "fora do ar" };
+    let r = problemasParaAvisar([erro], new Map());
+    r = problemasParaAvisar([erro], r.seguidas);
+    expect(r.avisar.length).toBe(1);
+    r = problemasParaAvisar([], r.seguidas);
+    r = problemasParaAvisar([erro], r.seguidas);
+    r = problemasParaAvisar([erro], r.seguidas);
+    expect(r.avisar).toEqual([]);
+    for (let k = 0; k < 7; k++) r = problemasParaAvisar([], r.seguidas);
+    r = problemasParaAvisar([erro], r.seguidas);
+    r = problemasParaAvisar([erro], r.seguidas);
+    expect(r.avisar.length).toBe(1);
+  });
+  it("título diz o que aconteceu, nunca 'Algo quebrou'", async () => {
+    const { textoDoAviso } = await import("../src/services/saude");
+    const t = textoDoAviso({ id: "servidor", titulo: "Conexão com o celular", detalhe: "o servidor não subiu" });
+    expect(t.titulo).toBe("O celular não alcança o PC");
+    expect(t.corpo).toBe("O servidor não subiu.");
+  });
+});
+
+describe("20/12: títulos dos avisos do PC", () => {
+  it("nenhum 'Algo quebrou' nem 'ELYSIUM — Erro/Aviso' no main", async () => {
+    const fs = await import("node:fs");
+    const main = fs.readFileSync("src/main/main.ts", "utf8");
+    expect(main).not.toMatch(/Algo quebrou/);
+    expect(main).not.toMatch(/notify\(["`]ELYSIUM — /);
+  });
+  it("disco: avisa 1×/dia, ou antes se caiu mais 5 GB", async () => {
+    const { avisarDiscoAgora } = await import("../src/actions/armazenamento");
+    const dia = 86_400_000;
+    expect(avisarDiscoAgora(8, 1000, { em: 0, livres: Infinity })).toBe(true);
+    expect(avisarDiscoAgora(8, dia + 1, { em: 1, livres: 9 })).toBe(true);
+    expect(avisarDiscoAgora(8, 1000, { em: 500, livres: 9 })).toBe(false);
+    expect(avisarDiscoAgora(3, 1000, { em: 500, livres: 9 })).toBe(true);
   });
 });

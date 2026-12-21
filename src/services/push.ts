@@ -102,6 +102,8 @@ export async function sendPush(
     body,
     sound: "default",
     priority: "high",
+    // 20/12: canal Android por assunto — "Saúde do PC" dá para silenciar sem calar os lembretes.
+    channelId: category === "anomaly" ? "saude-pc" : "elysium-entregas",
     data: { category, ...data },
   }));
 

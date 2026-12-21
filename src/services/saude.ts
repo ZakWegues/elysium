@@ -192,15 +192,42 @@ function lerBackupChaves(): number | null {
  * avisar e a contagem nova (quem sarou sai dela e pode avisar de novo se voltar). Pura.
  */
 export function problemasParaAvisar(itens: ItemSaude[], seguidas: Map<string, number>): { avisar: ItemSaude[]; seguidas: Map<string, number> } {
+  // 20/12: o disco tem aviso próprio (vigiarDisco, no máximo 1 por dia) — aqui avisava de novo como "quebra".
+  // Histerese: depois de avisado, o item só "sara" após SARAR checagens seguidas sem erro (~1 h);
+  // antes disso, se voltar, não avisa de novo (contagem negativa = sarando).
+  const erros = new Set(itens.filter((i) => i.nivel === "erro" && i.id !== "disco").map((i) => i.id));
   const nova = new Map<string, number>();
   const avisar: ItemSaude[] = [];
   for (const i of itens) {
-    if (i.nivel !== "erro") continue;
-    const n = (seguidas.get(i.id) ?? 0) + 1;
+    if (!erros.has(i.id) || nova.has(i.id)) continue;
+    const antes = seguidas.get(i.id) ?? 0;
+    const n = antes < 0 ? 3 : antes + 1;
     nova.set(i.id, n);
     if (n === 2) avisar.push(i);
   }
+  for (const [id, n] of seguidas) {
+    if (erros.has(id)) continue;
+    if (n >= 2) nova.set(id, -1);
+    else if (n < 0 && n > -SARAR) nova.set(id, n - 1);
+  }
   return { avisar, seguidas: nova };
+}
+
+/** Checagens seguidas sem erro (de 10 em 10 min) para um problema já avisado poder avisar de novo. */
+const SARAR = 6;
+
+/** 20/12: o aviso de cada problema diz o que aconteceu e o que fazer — nunca "Algo quebrou". Pura. */
+export function textoDoAviso(i: Pick<ItemSaude, "id" | "titulo" | "detalhe">): { titulo: string; corpo: string } {
+  const t: Record<string, string> = {
+    hermes: "A Ely está respondendo pela reserva",
+    cerebro: "O cérebro local não está pronto",
+    groq: "Falta a chave do Groq",
+    inicio: "O ELYSIUM não vai abrir com o Windows",
+    servidor: "O celular não alcança o PC",
+    versao: "A atualização do PC falhou",
+  };
+  const corpo = i.detalhe.charAt(0).toUpperCase() + i.detalhe.slice(1);
+  return { titulo: t[i.id] ?? `Atenção: ${i.titulo}`, corpo: /[.!?]$/.test(corpo) ? corpo : `${corpo}.` };
 }
 
 export async function verificarSaude(): Promise<ItemSaude[]> {
