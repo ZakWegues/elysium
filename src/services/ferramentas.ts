@@ -10,8 +10,8 @@ import { acharHabito, avancarMeta, listarHabitos, listarMetas, marcarHabito, res
 import { montarPainelHoje } from "./hoje";
 import { revisaoDaSemana } from "./revisaoSemana";
 import { marcarTreinoFalado, metaFalada, registrarCorridaFalada, registrarPesoFalado, treinoDeHojeFalado } from "./corpoFalado";
-import { historicoFalado, registrarFalado } from "./academia";
-import { pedidoDeSeries, type SerieFalada } from "./corpo";
+import { editarFichaFalado, historicoFalado, iniciarFalado, registrarFalado, voltarFichaFalado } from "./academia";
+import { pedidoDeCarga, pedidoDeExercicioFeito, pedidoDeSeries, type SerieFalada } from "./corpo";
 import { app, clipboard } from "electron";
 import * as path from "node:path";
 import { escolherArquivo, procurarArquivos } from "./acharArquivo";
@@ -657,14 +657,14 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "marcar_treino",
-    description: "Marca o treino da academia de hoje como feito (o da vez na rotação, ou o citado). Use para 'treinei', 'fiz o treino B', 'terminei a academia'.",
+    description: "Marca o treino da academia de hoje como feito (o da vez na rotação, ou o citado). Com o treino em andamento, 'terminei o treino' fecha a sessão e dá o resumo. Use para 'treinei', 'fiz o treino B', 'terminei o treino', 'terminei a academia'.",
     parameters: obj({ treino: s("Nome do treino, se citado (ex.: 'Treino B')") }),
     executar: async a => marcarTreinoFalado(str(a, "treino") || undefined),
     acao: a => ({ action: "workout_mark", name: str(a, "treino") || undefined }),
   },
   {
     name: "registrar_series",
-    description: "Anota o que ele fez na academia: exercício, séries, repetições e carga ('supino 4x10 com 40', 'fiz rosca 3 séries de 12 com 14 kg e tríceps 3x15'). Acha o exercício na ficha, avisa recorde e marca o treino do dia.",
+    description: "Anota o que ele fez na academia: exercício, séries, repetições e carga ('supino 4x10 com 40', 'peguei 45 no supino', 'fiz o leg press', 'fiz rosca 3 séries de 12 com 14 kg e tríceps 3x15'). O que ele não disser vem da ficha. Acha o exercício na ficha, avisa recorde e, com o treino em andamento, liga o descanso.",
     parameters: obj({
       texto: s("As séries como ele falou, ex.: 'supino 4x10 com 40 e rosca 3x12 com 12'"),
       exercicio: s("Se não der para mandar o texto: o nome do exercício"),
@@ -673,11 +673,52 @@ export const FERRAMENTAS: Ferramenta[] = [
       kg: { type: "number", description: "Carga em kg, se dita" },
     }),
     executar: async a => {
-      const doTexto = str(a, "texto") ? pedidoDeSeries(str(a, "texto")) : null;
+      const t = str(a, "texto");
+      const umDoTexto = t ? pedidoDeCarga(t) ?? pedidoDeExercicioFeito(t) : null;
+      const doTexto = t ? pedidoDeSeries(t) ?? (umDoTexto ? [umDoTexto] : null) : null;
       const series = num(a, "series"), reps = num(a, "reps"), kg = num(a, "kg");
-      const lista: SerieFalada[] | null = doTexto ?? (str(a, "exercicio") && series && reps ? [{ exercicio: str(a, "exercicio"), series, reps, ...(kg ? { kg } : {}) }] : null);
+      const lista: SerieFalada[] | null = doTexto ?? (str(a, "exercicio") ? [{ exercicio: str(a, "exercicio"), ...(series ? { series } : {}), ...(reps ? { reps } : {}), ...(kg ? { kg } : {}) }] : null);
       return lista ? registrarFalado(lista) : "Não entendi as séries. Fala assim: \"supino 4x10 com 40\".";
     },
+  },
+  {
+    name: "comecar_treino",
+    description: "Começa o treino da academia agora: liga o cronômetro do treino no ELYSIUM e o descanso automático entre as séries. Use para 'começa o treino', 'bora treinar', 'iniciar o treino B', 'tô na academia'.",
+    parameters: obj({ treino: s("Treino, se citado (ex.: 'Treino B' ou 'B')") }),
+    executar: async a => { try { return iniciarFalado(str(a, "treino") || undefined); } catch (e) { return `Não comecei: ${(e as Error).message}.`; } },
+    acao: a => ({ action: "workout_start", name: str(a, "treino") || undefined }),
+  },
+  {
+    name: "editar_ficha",
+    description: "Muda a ficha de treino: séries, repetições, carga, descanso ou observação de um exercício ('muda o supino pra 4x8', 'sobe o leg press pra 70', 'descanso do supino 2 min'), adiciona ('põe rosca martelo 3x12 no A'), tira ('tira a rosca scott do A') ou troca ('troca o crucifixo por voador').",
+    parameters: obj({
+      acao: { type: "string", enum: ["mudar", "adicionar", "remover", "trocar"], description: "O que fazer" },
+      exercicio: s("O exercício (o atual; em 'adicionar', o novo)"),
+      treino: s("Treino, se citado (ex.: 'A', 'Treino B')"),
+      novo_nome: s("Em 'trocar': o exercício novo"),
+      series: { type: "number", description: "Séries" },
+      reps: s("Repetições, ex.: '8', '10-12'"),
+      carga: s("Carga, ex.: '70' ou '70 kg'"),
+      descanso_s: { type: "number", description: "Descanso entre séries em segundos" },
+      obs: s("Observação do exercício"),
+    }, ["acao", "exercicio"]),
+    executar: async a => {
+      const acao = str(a, "acao");
+      if (!["mudar", "adicionar", "remover", "trocar"].includes(acao)) return "Preciso saber se é para mudar, adicionar, tirar ou trocar.";
+      const series = num(a, "series"), descanso = num(a, "descanso_s");
+      const carga = str(a, "carga") || (typeof a["carga"] === "number" ? String(a["carga"]) : "");
+      return editarFichaFalado({
+        acao: acao as "mudar", exercicio: str(a, "exercicio"), treino: str(a, "treino") || undefined, novoNome: str(a, "novo_nome") || undefined,
+        ...(series ? { series } : {}), ...(str(a, "reps") || typeof a["reps"] === "number" ? { reps: String(a["reps"]) } : {}),
+        ...(carga ? { carga } : {}), ...(descanso ? { descanso } : {}), ...(typeof a["obs"] === "string" ? { obs: str(a, "obs") } : {}),
+      });
+    },
+  },
+  {
+    name: "voltar_ficha_anterior",
+    description: "Desfaz a última troca ou edição da ficha de treino ('volta a ficha de antes', 'desfaz a mudança do treino').",
+    parameters: obj({}),
+    executar: async () => voltarFichaFalado(),
   },
   {
     name: "historico_academia",

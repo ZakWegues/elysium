@@ -120,11 +120,11 @@
 /* Lembretes e tarefas (fase 17). */
 .hoje-nova-tarefa { display: grid; grid-template-columns: minmax(0, 1fr) 150px 110px auto; gap: 8px; margin-bottom: 10px; }
 @media (max-width: 760px) { .hoje-nova-tarefa { grid-template-columns: 1fr 1fr; } }
-.hoje-nova-tarefa input {
+.hoje-nova-tarefa input, .acad-anotar input, .acad-serie input {
   padding: 8px 11px; border-radius: var(--radius-8); border: 1px solid var(--border);
   background: rgba(0,0,0,0.2); color: var(--text); font-family: inherit; font-size: 12.5px; outline: none; min-width: 0;
 }
-.hoje-nova-tarefa input:focus { border-color: rgba(var(--purple-rgb), 0.6); }
+.hoje-nova-tarefa input:focus, .acad-anotar input:focus, .acad-serie input:focus { border-color: rgba(var(--purple-rgb), 0.6); }
 .hoje-tarefa { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto 26px; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--border); }
 .hoje-tarefa:first-child { border-top: 0; }
 .hoje-tarefa-texto { font-size: 13.5px; color: var(--text); }
@@ -367,3 +367,33 @@ button.hoje-habito-nome:hover, button.hoje-meta-nome:hover { text-decoration: un
 .acad-chip button { all: unset; cursor: pointer; display: inline-flex; padding: 2px; border-radius: 50%; color: var(--muted); }
 .acad-chip button:hover { color: var(--red, #e05252); }
 .acad-vazio { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+/* 20/12: a sessão (relógio + descanso), a série marcada, o gráfico e o resumo. */
+.acad-sessao { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.acad-sessao small { color: var(--muted); font-size: 11.5px; }
+.acad-sessao.viva { padding: 10px 12px; border-radius: 12px; background: rgba(var(--purple-rgb), 0.10); justify-content: space-between; }
+.acad-sessao.viva > div { display: flex; flex-direction: column; gap: 1px; }
+.acad-sessao.viva b { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--text); font-weight: 600; }
+.acad-desc b { color: var(--purple-bright) !important; }
+.acad-desc span { display: flex; gap: 6px; margin-top: 4px; }
+.acad-desc span button, .acad-link { all: unset; cursor: pointer; font-size: 11.5px; padding: 2px 8px; border-radius: 10px; background: rgba(var(--purple-rgb), 0.14); color: var(--purple-bright); }
+.acad-link { margin-left: 4px; }
+.acad-serie { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.acad-serie small { min-width: 28px; font-variant-numeric: tabular-nums; }
+.acad-serie input { width: 64px; height: 30px; padding: 0 8px; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; color-scheme: dark; -moz-appearance: textfield; appearance: textfield; }
+.acad-serie input::-webkit-outer-spin-button, .acad-serie input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.acad-serie .hoje-acao { height: 30px; padding: 0 12px; }
+.acad-anotar input { height: 38px; padding: 0 14px; border-radius: 19px; font-size: 13px; }
+.acad-anotar input:hover, .acad-serie input:hover { border-color: rgba(var(--purple-rgb), 0.35); }
+.acad-anotar input::placeholder, .acad-serie input::placeholder, .acad .rot-form textarea::placeholder { color: var(--muted); opacity: 0.8; }
+.acad-sessao .hoje-acao.principal { height: 36px; padding: 0 16px; border-radius: 18px; }
+/* A foto da ficha: o botão do seletor de arquivo no jeito do app, em vez do cinza do Windows. */
+.acad .rot-form input[type="file"] { font-family: inherit; font-size: 12.5px; color: var(--muted); }
+.acad .rot-form input[type="file"]::file-selector-button { margin-right: 10px; padding: 7px 14px; border-radius: 16px; border: 1px solid rgba(var(--purple-rgb), 0.45); background: rgba(var(--purple-rgb), 0.16); color: var(--text); font-family: inherit; font-size: 12.5px; cursor: pointer; }
+.acad .rot-form input[type="file"]::file-selector-button:hover { background: rgba(var(--purple-rgb), 0.28); }
+.acad-sobe { color: var(--purple-bright); font-weight: 500; }
+.acad-graf { display: block; }
+.acad-graf polyline { fill: none; stroke: var(--purple-bright); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.acad-resumo { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; background: rgba(var(--purple-rgb), 0.14); color: var(--text); font-size: 13px; }
+.acad-resumo span { flex: 1; }
+.acad-resumo button { all: unset; cursor: pointer; color: var(--muted); display: inline-flex; }
+.acad-dica { display: block; margin-top: 10px; color: var(--muted); font-size: 11px; }

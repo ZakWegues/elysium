@@ -1,4 +1,5 @@
-import { descreverSeries, gastoDaCorrida, listarTreinos, marcarTreino, montarPainelCorpo, registrarCorrida, registrarPeso } from "./corpo";
+import { descreverSeries, gastoDaCorrida, listarTreinos, marcarTreino, montarPainelCorpo, registrarCorrida, registrarPeso, sessaoAtual } from "./corpo";
+import { terminarFalado } from "./academia";
 import { acharHabito, listarHabitos, marcarHabito } from "./habitos";
 
 /**
@@ -9,6 +10,13 @@ import { acharHabito, listarHabitos, marcarHabito } from "./habitos";
 
 /** Marca o treino da vez (ou o citado) e, se existir um hábito de academia, ele junto. */
 export function marcarTreinoFalado(nome?: string): string {
+  // 20/12: com o treino em andamento, "terminei o treino" fecha a sessão com o resumo.
+  if (!nome && sessaoAtual()) {
+    const fim = terminarFalado();
+    const habito = ["academia", "treino", "musculação", "musculacao", "malhar"].map(n => acharHabito(listarHabitos(), n)).find(Boolean);
+    if (habito) marcarHabito(habito.id, true);
+    if (fim) return fim;
+  }
   const treinos = listarTreinos();
   if (!treinos.length) return "Ainda não tenho seus treinos cadastrados — dá para pôr na página Hoje.";
   const citado = nome ? treinos.find(t => t.nome.toLowerCase() === nome.toLowerCase()) ?? acharHabito(treinos, nome) : undefined;

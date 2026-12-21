@@ -61,7 +61,8 @@ export type BrainAction =
   | { action: "run_log";           minutes: number; km?: number }
   | { action: "weight_log";        kg: number }
   // Academia (20/12, Fase 4): "supino 4x10 com 40" — o fastRoute e a ferramenta produzem.
-  | { action: "workout_sets";      sets: { exercicio: string; series: number; reps: number; kg?: number }[] }
+  | { action: "workout_sets";      sets: { exercicio: string; series?: number; reps?: number; kg?: number }[] }
+  | { action: "workout_start";     name?: string }
   // Condicionais sem modelo (fase 18): o fastRoute produz; a condição é conferida na hora.
   | { action: "close_if_open";     app_name: string }
   | { action: "pause_if_playing" }
@@ -284,6 +285,7 @@ export function actionSummary(action: BrainAction): string {
     case "run_log":           return `Corrida de ${action.minutes} min`;
     case "weight_log":        return `Peso ${action.kg} kg`;
     case "workout_sets":      return `Academia: ${action.sets.map(s => s.exercicio).join(", ")}`;
+    case "workout_start":     return `Começando o treino${action.name ? ` ${action.name}` : ""}`;
     case "close_if_open":     return `Fechar ${action.app_name} se aberto`;
     case "pause_if_playing":  return "Pausar se tocando";
     case "list_show":         return `Lista ${action.list ?? ""}`.trim();
@@ -328,7 +330,7 @@ export const ACOES_VALIDAS = new Set<string>([
   "send_to_mobile", "power_control", "remember", "forget", "list_memory",
   "create_reminder", "list_reminders", "cancel_reminder", "web_search",
   "look_at_screen", "chat", "unknown", "weather", "focus", "daily_summary",
-  "list_add", "type_text", "habit_mark", "goal_add", "workout_mark", "run_log", "weight_log", "workout_sets", "close_if_open", "pause_if_playing", "list_show", "timer_start", "timer_list", "timer_cancel", "calculate", "world_time",
+  "list_add", "type_text", "habit_mark", "goal_add", "workout_mark", "run_log", "weight_log", "workout_sets", "workout_start", "close_if_open", "pause_if_playing", "list_show", "timer_start", "timer_list", "timer_cancel", "calculate", "world_time",
 ]);
 
 /**

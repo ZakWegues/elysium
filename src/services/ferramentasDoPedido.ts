@@ -31,7 +31,7 @@ const GRUPOS: { re: RegExp; nomes: string[] }[] = [
   { re: /foco|pomodoro|estud|prova|revis|cartao|flashcard|nota|media escolar|materia|vestibular|enem/, nomes: ["modo_foco", "pomodoro", "plano_de_estudo", "guardar_cartao", "nota_necessaria"] },
   { re: /lista|compr|tarefa|anota|anote|feito|fiz|marca|adia|pendente|to-?do|afazer|concluí|conclui|termin/, nomes: ["adicionar_na_lista", "ver_lista", "ver_tarefas", "concluir_tarefa", "adiar_tarefa", "editar_tarefa", "anotar_varias", "marcar_item", "limpar_feitos"] },
   { re: /habito|meta|sequencia|streak/, nomes: ["ver_habitos", "marcar_habito", "avancar_meta"] },
-  { re: /treino|academia|corri|corrida|esteira|peso|\bkg\b|quilo|calori|proteina|dieta|macro|malh|supino|\d\s*x\s*\d|series? de|recorde|carga|rosca|agachamento|leg press/, nomes: ["treino_de_hoje", "ver_meta_calorias", "marcar_treino", "registrar_corrida", "registrar_peso", "registrar_series", "historico_academia"] },
+  { re: /treino|academia|corri|corrida|esteira|peso|\bkg\b|quilo|calori|proteina|dieta|macro|malh|supino|\d\s*x\s*\d|series? de|recorde|carga|rosca|agachamento|leg press|ficha|peguei|exercicio|descanso|bora treinar/, nomes: ["treino_de_hoje", "ver_meta_calorias", "marcar_treino", "registrar_corrida", "registrar_peso", "registrar_series", "historico_academia", "comecar_treino", "editar_ficha", "voltar_ficha_anterior"] },
   { re: /clima|(como (esta|ta|vai) |o )tempo\b|tempo (la fora|hoje|amanha|agora)|chov|chuv|calor|frio|temperatura|graus|previsao|guarda-?chuva|sol\b/, nomes: ["clima"] },
   { re: /que horas|hora (em|no|na|de)|horario|fuso/, nomes: ["hora_em"] },
   { re: /abert|rodando|janela|fech|programa|\bapp\b|aplicativo/, nomes: ["programas_abertos"] },

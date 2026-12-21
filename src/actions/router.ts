@@ -31,7 +31,7 @@ import { acharItem, adicionarNaLista, listaFalada, listarListas, obterLista, rem
 import { inputHost } from "../services/inputHost";
 import { acharHabito, avancarMeta, listarHabitos, listarMetas, marcarHabito, resumirHabito } from "../services/habitos";
 import { marcarTreinoFalado, registrarCorridaFalada, registrarPesoFalado } from "../services/corpoFalado";
-import { registrarFalado } from "../services/academia";
+import { iniciarFalado, registrarFalado } from "../services/academia";
 import { cancelarTimer, criarTimer, duracaoFalada, timersFalados } from "../services/timers";
 import { calcular, formatarNumero } from "../services/calculadora";
 import { horaEm } from "../services/horaMundo";
@@ -88,6 +88,7 @@ export async function routeAction(action: BrainAction): Promise<string> {
     case "run_log":           return registrarCorridaFalada(action.minutes, action.km);
     case "weight_log":        return registrarPesoFalado(action.kg);
     case "workout_sets":      return registrarFalado(action.sets);
+    case "workout_start":     try { return iniciarFalado(action.name); } catch (e) { return `Não comecei: ${(e as Error).message}.`; }
     case "type_text":
       // Ditado (02/10): digita na janela em foco, como o celular faz pelo `input.type`.
       await inputHost.type(action.text);

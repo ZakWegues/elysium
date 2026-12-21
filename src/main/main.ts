@@ -10,6 +10,7 @@ import { migrarLembretesParaTarefas } from "../actions/memoryActions";
 import { app, BrowserWindow, globalShortcut, ipcMain, clipboard, nativeImage, dialog, shell, powerMonitor, screen } from "electron";
 import { paraFala } from "../services/estiloResposta";
 import { ouvirTimers, retomarTimers } from "../services/timers";
+import { NOME_DESCANSO } from "../services/academia";
 import { deveSugerir, sugerirContinuacoes } from "../services/continuacoes";
 import { RAPIDAS_DE_MUSICA, rapidasPara } from "../services/respostasRapidas";
 import { aoPedirConfirmacao, ehSim, responderConfirmacao } from "../services/confirmacao";
@@ -2224,8 +2225,9 @@ app.on("ready", async () => {
   ouvirTimers((t) => {
     const frase = fraseDeTimer(t.nome);
     notify("ELYSIUM — Timer", frase);
-    speak(frase).catch(() => { /* best-effort */ });
-    mandarAoCelular("aviso", "Timer", frase, { push: "reminder" });
+    // 20/12: o descanso da academia toca no celular (ele está na academia); o PC só notifica, sem falar.
+    if (t.nome !== NOME_DESCANSO) speak(frase).catch(() => { /* best-effort */ });
+    mandarAoCelular("aviso", t.nome === NOME_DESCANSO ? "Academia" : "Timer", t.nome === NOME_DESCANSO ? "Acabou o descanso — próxima série." : frase, { push: "reminder" });
     enviarAoDash("timer:acabou", t);
   });
   retomarTimers();

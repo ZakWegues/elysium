@@ -4,7 +4,7 @@ import { acharHabito, listarHabitos, listarMetas, pedidoDeHabito, pedidoDeMeta }
 import { interpretarTimer } from "./timers";
 import { calcular } from "./calculadora";
 import { pedidoDeHora } from "./horaMundo";
-import { listarTreinos, pedidoDeCorrida, pedidoDePeso, pedidoDeSeries, pedidoDeTreino } from "./corpo";
+import { acharExercicio, listarTreinos, pedidoDeCarga, pedidoDeCorrida, pedidoDeExercicioFeito, pedidoDeInicioDeTreino, pedidoDePeso, pedidoDeSeries, pedidoDeTreino } from "./corpo";
 import { pedidoFecharSeAberto, pedidoLembreteDaquiA, pedidoPausarSeTocando } from "./condicionais";
 import { pedidoComIsso } from "./isso";
 import { isoLocal } from "./hora";
@@ -200,8 +200,14 @@ export function fastRoute(text: string): BrainAction[] | null {
   const treino = pedidoDeTreino(text);
   if (treino && listarTreinos().length) return [{ action: "workout_mark", name: treino.nome }];
   // Academia (20/12): "supino 4x10 com 40" — só com ficha cadastrada (sem ela pode ser outra coisa).
-  const series = listarTreinos().length ? pedidoDeSeries(text) : null;
+  const temFicha = listarTreinos().length > 0;
+  const series = temFicha ? pedidoDeSeries(text) : null;
   if (series) return [{ action: "workout_sets", sets: series }];
+  const inicio = temFicha ? pedidoDeInicioDeTreino(text) : null;
+  if (inicio) return [{ action: "workout_start", name: inicio.nome }];
+  // "peguei 45 no supino", "fiz o leg press": só se o exercício existe na ficha.
+  const carga = temFicha ? pedidoDeCarga(text) ?? pedidoDeExercicioFeito(text) : null;
+  if (carga && acharExercicio(listarTreinos(), carga.exercicio)) return [{ action: "workout_sets", sets: [carga] }];
   const corrida = pedidoDeCorrida(text);
   if (corrida) return [{ action: "run_log", minutes: corrida.minutos, km: corrida.km }];
   const peso = pedidoDePeso(text);

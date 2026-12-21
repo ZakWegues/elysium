@@ -73,8 +73,8 @@ import { adicionarNaLista, alternarItem, apagarLista, limparFeitos, listarListas
 import { mudouDepois } from "./maisRecente";
 import { apagarHabito, apagarMeta, avancarMeta, listarHabitos, listarMetas, marcarHabito, pausarHabito, resumirHabito, salvarHabito, salvarMeta } from "./habitos";
 import { fatosDoDia, montarPainelHoje } from "./hoje";
-import { apagarCorrida, apagarRegistro, apagarTreino, estadoAcademia, importarTreinos, lerPerfil, marcarTreino, montarPainelCorpo, pedidoDeSeries, registrarCorrida, registrarPeso, registrarSeries, salvarPerfil, salvarTreino, type PerfilCorpo } from "./corpo";
-import { fraseDoRegistro, lerFicha, salvarFicha, type TreinoDaFicha } from "./academia";
+import { ajustarDescanso, apagarRegistro, apagarCorrida, apagarTreino, cancelarSessao, editarFichaSalvando, estadoAcademia, importarHistorico, importarTreinos, iniciarSessao, lerPerfil, marcarTreino, montarPainelCorpo, pedidoDeCarga, pedidoDeExercicioFeito, pedidoDeSeries, registrarCorrida, registrarPeso, registrarSeries, salvarPerfil, salvarTreino, terminarSessao, voltarFichaAnterior, type EdicaoDaFicha, type PerfilCorpo } from "./corpo";
+import { fraseDoRegistro, fraseDoResumo, lerFicha, salvarFicha, sincronizarDescanso, type TreinoDaFicha } from "./academia";
 import { dicaDoCorpo, ideiaDoDia, marcarTeste } from "./ideiasDoDia";
 import { revisaoDaSemana } from "./revisaoSemana";
 import { cancelarTimer, criarTimer, listarTimers } from "./timers";
@@ -1726,10 +1726,72 @@ const METHODS: Record<string, MethodDef> = {
   "academia.registrar": {
     handler: async (params) => {
       const texto = requireString(params, "texto").slice(0, 600);
-      const series = pedidoDeSeries(texto);
-      if (!series) throw new RpcError(400, 'não entendi — escreva assim: "supino 4x10 com 40"');
+      const uma = pedidoDeCarga(texto) ?? pedidoDeExercicioFeito(texto);
+      const series = pedidoDeSeries(texto) ?? (uma ? [uma] : null);
+      if (!series) throw new RpcError(400, 'não entendi — escreva assim: "supino 4x10 com 40" ou "peguei 45 no supino"');
       const r = registrarSeries(series);
+      sincronizarDescanso();
       return { ...r, frase: fraseDoRegistro(r), estado: estadoAcademia() };
+    },
+  },
+  // 20/12: a sessão (cronômetro + descanso automático), a série marcada na tela, a edição da ficha e o histórico.
+  "academia.iniciar": {
+    handler: async (params) => {
+      try { iniciarSessao(optionalString(params, "treino")); } catch (e) { throw new RpcError(400, (e as Error).message); }
+      return estadoAcademia();
+    },
+  },
+  "academia.terminar": {
+    handler: async () => {
+      const r = terminarSessao();
+      sincronizarDescanso();
+      return { resumo: r, frase: r ? fraseDoResumo(r) : null, estado: estadoAcademia() };
+    },
+  },
+  "academia.cancelar": { handler: async () => { cancelarSessao(); sincronizarDescanso(); return estadoAcademia(); } },
+  "academia.descanso": {
+    handler: async (params) => {
+      const acao = requireString(params, "acao");
+      if (acao !== "pular" && acao !== "mais30") throw new RpcError(400, "acao: pular ou mais30");
+      ajustarDescanso(acao);
+      sincronizarDescanso();
+      return estadoAcademia();
+    },
+  },
+  "academia.serie": {
+    handler: async (params) => {
+      const exercicio = requireString(params, "exercicio").slice(0, 80);
+      const reps = Number(params["reps"]);
+      const kg = params["kg"] === undefined || params["kg"] === null || params["kg"] === "" ? undefined : Number(params["kg"]);
+      if (!Number.isInteger(reps) || reps < 1 || reps > 100) throw new RpcError(400, "repetições inválidas");
+      if (kg !== undefined && (!Number.isFinite(kg) || kg < 0 || kg > 500)) throw new RpcError(400, "carga inválida");
+      const r = registrarSeries([{ exercicio, series: 1, reps, ...(kg ? { kg } : {}) }]);
+      sincronizarDescanso();
+      return { ...r, frase: fraseDoRegistro(r), estado: estadoAcademia() };
+    },
+  },
+  "academia.editar": {
+    handler: async (params) => {
+      const acao = requireString(params, "acao");
+      if (!["mudar", "adicionar", "remover", "trocar"].includes(acao)) throw new RpcError(400, "acao: mudar, adicionar, remover ou trocar");
+      const op: EdicaoDaFicha = { acao: acao as EdicaoDaFicha["acao"], exercicio: requireString(params, "exercicio") };
+      for (const k of ["treino", "novoNome", "reps", "carga", "obs"] as const) if (typeof params[k] === "string") op[k] = params[k] as string;
+      if (typeof params["series"] === "number") op.series = params["series"];
+      if (typeof params["descanso"] === "number") op.descanso = params["descanso"];
+      try { return { frase: editarFichaSalvando(op), estado: estadoAcademia() }; } catch (e) { throw new RpcError(400, (e as Error).message); }
+    },
+  },
+  "academia.voltarFicha": {
+    handler: async () => {
+      if (!voltarFichaAnterior()) throw new RpcError(404, "não há ficha anterior guardada");
+      return estadoAcademia();
+    },
+  },
+  "academia.importar": {
+    handler: async (params) => {
+      const csv = requireString(params, "csv");
+      if (csv.length > 8_000_000) throw new RpcError(400, "arquivo grande demais");
+      try { return { ...importarHistorico(csv), estado: estadoAcademia() }; } catch (e) { throw new RpcError(400, (e as Error).message); }
     },
   },
   "academia.apagar": {

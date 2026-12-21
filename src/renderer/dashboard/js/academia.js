@@ -7,10 +7,45 @@
 
 let acadEstado = null;
 let acadFicha = null;
+/** O resumo do treino que acabou de fechar (fica no topo até fechar a gaveta). */
+let acadResumo = null;
 
 const acadKg = (n) => String(n).replace(".", ",");
 const acadRegistro = (r) => `${r.series}×${r.reps}${r.kg !== undefined ? ` com ${acadKg(r.kg)} kg` : ""}`;
 const acadData = (d) => d.split("-").reverse().slice(0, 2).join("/");
+
+const acadRelogio = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`; };
+
+/** A carga de cada dia num risco só (o gráfico de evolução). */
+function acadGrafico(h) {
+  if (!h || h.length < 2) return "";
+  const kgs = h.map(p => p.kg), min = Math.min(...kgs), max = Math.max(...kgs), larg = 96, alt = 22;
+  const pts = h.map((p, i) => `${(i / (h.length - 1) * larg).toFixed(1)},${(max === min ? alt / 2 : alt - (p.kg - min) / (max - min) * alt).toFixed(1)}`).join(" ");
+  return `<svg class="acad-graf" viewBox="-2 -2 ${larg + 4} ${alt + 4}" width="${larg + 4}" height="${alt + 4}" aria-label="Carga de ${acadKg(h[0].kg)} a ${acadKg(h.at(-1).kg)} kg"><title>${h.map(p => `${acadData(p.data)}: ${acadKg(p.kg)} kg`).join("\n")}</title><polyline points="${pts}"/></svg>`;
+}
+
+function acadHtmlSessao() {
+  const e = acadEstado, s = e.sessao;
+  if (!s) {
+    const outros = e.treinos.filter(t => t.id !== e.vez.treino.id);
+    return `<div class="acad-sessao">
+      <button class="hoje-acao principal" data-acad-iniciar="">${ico("clock", "ico-sm")}<span>Começar o treino</span></button>
+      ${outros.length ? `<small>ou ${outros.map(t => `<button class="acad-link" data-acad-iniciar="${escHtml(t.id)}">${escHtml(t.nome.split(/\s+[—-]\s+/)[0])}</button>`).join(" ")}</small>` : ""}
+    </div>`;
+  }
+  const desc = s.descansoAte && s.descansoAte > Date.now();
+  return `<div class="acad-sessao viva">
+    <div><small>Treinando há</small><b data-acad-relogio>${acadRelogio(Date.now() - s.inicio)}</b></div>
+    <div class="acad-desc"${desc ? "" : " hidden"}><small>Descanso${s.descansoDe ? ` · ${escHtml(s.descansoDe)}` : ""}</small><b data-acad-desc>${desc ? acadRelogio(s.descansoAte - Date.now()) : ""}</b>
+      <span><button data-acad-descanso="mais30">+30 s</button><button data-acad-descanso="pular">Pular</button></span></div>
+    <button class="hoje-acao principal" data-acad-terminar="1">${ico("check", "ico-sm")}<span>Terminar</span></button>
+  </div>`;
+}
+
+function acadHtmlResumo() {
+  if (!acadResumo) return "";
+  return `<div class="acad-resumo">${ico("sparkles", "ico-sm")}<span>${escHtml(acadResumo)}</span><button data-acad-fechar-resumo="1" aria-label="Fechar">${ico("x", "ico-sm")}</button></div>`;
+}
 
 async function acadRpc(metodo, params) {
   const r = await window.nx.rpc(metodo, params);
@@ -27,8 +62,21 @@ function acadHtmlTreino() {
   const nomes = new Set(e.exercicios.map(x => x.nome.toLowerCase()));
   const fora = e.hoje.filter(r => !nomes.has(r.exercicio.toLowerCase()));
   const chip = (r) => `<span class="acad-chip">${escHtml(acadRegistro(r))}<button data-acad-apagar="${escHtml(r.id)}" title="Apagar" aria-label="Apagar">${ico("x", "ico-sm")}</button></span>`;
-  return `
-    <div class="acad-topo"><b>${escHtml(e.vez.treino.nome)}</b><small>${e.vez.feitoHoje ? "feito hoje" : "o da vez"}${e.vez.proximo ? ` · depois: ${escHtml(e.vez.proximo)}` : ""} · ${e.treinosNoMes} este mês</small></div>
+  const naSessao = !!e.sessao;
+  const marcar = (x) => {
+    const feitas = x.hoje.reduce((n, r) => n + r.series, 0);
+    const kg = x.sugestao ?? x.ultimo?.kg ?? (Number(String(x.carga ?? "").replace(",", ".").match(/[\d.]+/)?.[0]) || "");
+    const reps = String(x.reps).match(/\d+/)?.[0] ?? "";
+    return `<form class="acad-serie" data-acad-serie="${escHtml(x.nome)}" autocomplete="off">
+      <small>${feitas}/${x.series}</small>
+      <input name="reps" type="number" min="1" max="100" value="${escHtml(reps)}" aria-label="Repetições"><span>×</span>
+      <input name="kg" type="number" min="0" max="500" step="0.5" value="${escHtml(String(kg))}" aria-label="Carga em kg"><span>kg</span>
+      <button type="submit" class="hoje-acao" title="Marcar a série (o descanso começa sozinho)" aria-label="Marcar a série">${ico("check", "ico-sm")}</button>
+    </form>`;
+  };
+  return `${acadHtmlResumo()}
+    <div class="acad-topo"><b>${escHtml(e.vez.treino.nome)}</b><small>${naSessao ? "em andamento" : e.vez.feitoHoje ? "feito hoje" : "o da vez"}${e.vez.proximo ? ` · depois: ${escHtml(e.vez.proximo)}` : ""} · ${e.treinosNoMes} este mês</small></div>
+    ${acadHtmlSessao()}
     <form class="acad-anotar" data-acad-form="1" autocomplete="off">
       <label class="sr-only" for="acad-texto">Anotar</label>
       <input id="acad-texto" name="texto" maxlength="300" placeholder='Anotar — "supino 4x10 com 40, rosca 3x12 com 12"' required>
@@ -37,12 +85,16 @@ function acadHtmlTreino() {
     <div class="acad-lista">${e.exercicios.map(x => `
       <div class="acad-ex">
         <div class="acad-ex-nome"><b>${escHtml(x.nome)}</b><small>${escHtml(`${x.aquecimento ? `${x.aquecimento} aquec. + ` : ""}${x.series}×${x.reps}`)}${x.carga ? ` · ${escHtml(x.carga)}` : ""}</small></div>
-        <small class="acad-ex-ult">${x.ultimo ? `última (${acadData(x.ultimo.data)}): ${escHtml(acadRegistro(x.ultimo))}` : "sem registro"}${x.recorde !== null ? ` · recorde ${acadKg(x.recorde)} kg` : ""}</small>
+        <small class="acad-ex-ult">${x.ultimo ? `última (${acadData(x.ultimo.data)}): ${escHtml(acadRegistro(x.ultimo))}` : "sem registro"}${x.recorde !== null ? ` · recorde ${acadKg(x.recorde)} kg` : ""}${x.sugestao ? ` · <b class="acad-sobe">tenta ${acadKg(x.sugestao)} kg</b>` : ""}</small>
+        ${acadGrafico(x.historico)}
+        ${naSessao ? marcar(x) : ""}
         ${x.hoje.length ? `<div class="acad-chips">${x.hoje.map(chip).join("")}</div>` : ""}
       </div>`).join("")}
     </div>
     ${fora.length ? `<div class="hoje-sub">Também hoje</div><div class="acad-chips">${fora.map(r => `<span class="acad-chip">${escHtml(r.exercicio)} ${escHtml(acadRegistro(r))}<button data-acad-apagar="${escHtml(r.id)}" title="Apagar" aria-label="Apagar">${ico("x", "ico-sm")}</button></span>`).join("")}</div>` : ""}
-    <div class="home-acoes"><button data-acad-ficha="1">${ico("camera", "ico-sm")}<span>Trocar a ficha</span></button></div>`;
+    <div class="home-acoes"><button data-acad-ficha="1">${ico("camera", "ico-sm")}<span>Trocar a ficha</span></button>${e.temFichaAnterior ? `<button data-acad-ficha-antes="1">${ico("refresh", "ico-sm")}<span>Voltar a ficha anterior</span></button>` : ""}<button data-acad-importar="1">${ico("plus", "ico-sm")}<span>Importar histórico</span></button></div>
+    <input type="file" accept=".csv,text/csv" data-acad-csv hidden>
+    <small class="acad-dica">Pela Ely também: "começa o treino", "peguei 45 no supino", "muda o supino pra 4x8", "terminei o treino".</small>`;
 }
 
 function acadHtmlFicha() {
@@ -73,8 +125,43 @@ async function abrirAcademia() {
     aoAbrir: (corpo, signal) => {
       acadDesenhar(corpo);
       corpo.querySelector("#acad-texto")?.focus();
+      // O relógio do treino e o descanso andam sem redesenhar a gaveta (o que ele digita não some).
+      const tique = setInterval(() => {
+        const s = acadEstado?.sessao;
+        if (!s) return;
+        const rel = corpo.querySelector("[data-acad-relogio]");
+        if (rel) rel.textContent = acadRelogio(Date.now() - s.inicio);
+        const d = corpo.querySelector("[data-acad-desc]");
+        if (!d) return;
+        const falta = (s.descansoAte ?? 0) - Date.now();
+        d.closest(".acad-desc").hidden = falta <= 0;
+        d.textContent = falta > 0 ? acadRelogio(falta) : "";
+      }, 1000);
+      signal.addEventListener("abort", () => { clearInterval(tique); acadResumo = null; });
+      corpo.addEventListener("change", async (ev) => {
+        const inp = ev.target.closest("[data-acad-csv]");
+        const arq = inp?.files?.[0];
+        if (!arq) return;
+        try {
+          const r = await acadRpc("academia.importar", { csv: await arq.text() });
+          acadEstado = r.estado;
+          showToast(r.registros ? `Importei ${r.registros} série${r.registros === 1 ? "" : "s"} de ${r.treinos} treino${r.treinos === 1 ? "" : "s"}.` : "Nada novo nesse arquivo — já estava tudo aqui.");
+          acadDesenhar(corpo);
+        } catch (err) { showToast(err.message, true); }
+        inp.value = "";
+      }, { signal });
       corpo.addEventListener("submit", async (ev) => {
         const form = ev.target;
+        if (form.matches("[data-acad-serie]")) {
+          ev.preventDefault();
+          try {
+            const r = await acadRpc("academia.serie", { exercicio: form.dataset.acadSerie, reps: Number(form.reps.value), kg: form.kg.value === "" ? null : Number(form.kg.value) });
+            acadEstado = r.estado;
+            if (r.recordes?.length) { showToast(r.frase); estourar(form.querySelector("button")); }
+            acadDesenhar(corpo);
+          } catch (err) { showToast(err.message, true); }
+          return;
+        }
         if (form.matches("[data-acad-form]")) {
           ev.preventDefault();
           try {
@@ -109,6 +196,26 @@ async function abrirAcademia() {
         const ap = alvo("[data-acad-apagar]");
         if (ap) {
           try { acadEstado = await acadRpc("academia.apagar", { id: ap.dataset.acadApagar }); acadDesenhar(corpo); } catch (err) { showToast(err.message, true); }
+          return;
+        }
+        const ini = alvo("[data-acad-iniciar]");
+        if (ini) {
+          try { acadEstado = await acadRpc("academia.iniciar", ini.dataset.acadIniciar ? { treino: ini.dataset.acadIniciar } : {}); acadResumo = null; acadDesenhar(corpo); } catch (err) { showToast(err.message, true); }
+          return;
+        }
+        const desc = alvo("[data-acad-descanso]");
+        if (desc) {
+          try { acadEstado = await acadRpc("academia.descanso", { acao: desc.dataset.acadDescanso }); acadDesenhar(corpo); } catch (err) { showToast(err.message, true); }
+          return;
+        }
+        if (alvo("[data-acad-terminar]")) {
+          try { const r = await acadRpc("academia.terminar"); acadEstado = r.estado; acadResumo = r.frase; if (r.resumo?.recordes?.length) estourar(corpo.querySelector(".acad-topo")); acadDesenhar(corpo); } catch (err) { showToast(err.message, true); }
+          return;
+        }
+        if (alvo("[data-acad-fechar-resumo]")) { acadResumo = null; acadDesenhar(corpo); return; }
+        if (alvo("[data-acad-importar]")) { corpo.querySelector("[data-acad-csv]")?.click(); return; }
+        if (alvo("[data-acad-ficha-antes]")) {
+          try { acadEstado = await acadRpc("academia.voltarFicha"); showToast("Voltei a ficha anterior."); acadDesenhar(corpo); } catch (err) { showToast(err.message, true); }
           return;
         }
         if (alvo("[data-acad-ficha]")) { acadFicha = {}; acadDesenhar(corpo); return; }

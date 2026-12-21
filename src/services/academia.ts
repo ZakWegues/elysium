@@ -1,4 +1,7 @@
-import { acharExercicio, descreverRegistro, descreverSeries, estadoAcademia, exercicioDe, importarTreinos, listarRegistros, listarTreinos, recordeDe, registrarSeries, ultimoDoExercicio, ultimoDoTreino, type Exercicio, type ResultadoDoRegistro, type SerieFalada } from "./corpo";
+import { cancelarTimer, criarTimer } from "./timers";
+/** O nome do timer do descanso (o aviso sai "Acabou o timer do descanso"). */
+export const NOME_DESCANSO = "descanso";
+import { acharExercicio, descreverRegistro, descreverSeries, editarFichaSalvando, estadoAcademia, exercicioDe, guardarFichaAnterior, importarTreinos, iniciarSessao, listarRegistros, listarTreinos, recordeDe, registrarSeries, sessaoAtual, terminarSessao, ultimoDoExercicio, ultimoDoTreino, voltarFichaAnterior, type EdicaoDaFicha, type Exercicio, type ResultadoDoRegistro, type ResumoDoTreino, type SerieFalada } from "./corpo";
 import { jsonDaResposta, pedirModelo } from "./estudo";
 import { acharHabito, diaDe } from "./habitos";
 
@@ -15,6 +18,7 @@ Regras:
 - Um treino por divisão da ficha (A, B, C… ou "Peito e tríceps", "Costas e bíceps"…), na ordem em que aparecem.
 - Para cada exercício: o nome como está na ficha (corrija só a grafia), séries, repetições (texto, ex. "10", "8–12", "até a falha"), carga se houver (ex. "40 kg") e observação curta se houver (ex. "drop-set", "cadência 3s").
 - Aquecimento: só se a ficha disser (número de séries de aquecimento).
+- Descanso entre séries, se a ficha disser, em segundos no campo "descanso" (ex. 2 min → 120).
 - Não invente exercício nem número que não está na ficha; sem séries escritas, deixe series de fora.
 Responda só JSON: {"treinos":[{"nome":"Treino A","exercicios":[{"nome":"...","series":3,"reps":"10","carga":"40 kg","obs":"...","aquecimento":0}]}]}`;
 
@@ -31,7 +35,8 @@ export function fichaValida(bruto: unknown): TreinoDaFicha[] {
     const exercicios = exs.slice(0, 30).flatMap((e) => {
       const o = e as Record<string, unknown>;
       const n = txt(o.nome, 80);
-      return n ? [exercicioDe(n, { series: int(o.series, 10), reps: txt(o.reps, 12)?.replace(/-/g, "–"), carga: txt(o.carga, 20), obs: txt(o.obs, 120), aquecimento: int(o.aquecimento, 5) })] : [];
+      const descanso = int(o.descanso, 600);
+      return n ? [exercicioDe(n, { series: int(o.series, 10), reps: txt(o.reps, 12)?.replace(/-/g, "–"), carga: txt(o.carga, 20), obs: txt(o.obs, 120), aquecimento: int(o.aquecimento, 5), descanso: descanso && descanso >= 15 ? descanso : undefined })] : [];
     });
     return exercicios.length ? [{ nome, exercicios }] : [];
   });
@@ -51,6 +56,7 @@ export function salvarFicha(treinos: TreinoDaFicha[]): void {
   const antigos = listarTreinos();
   const lista = fichaValida({ treinos });
   if (!lista.length) throw new Error("ficha vazia");
+  guardarFichaAnterior();
   importarTreinos(lista.map((t) => ({ id: antigos.find((a) => a.nome.toLowerCase() === t.nome.toLowerCase())?.id, nome: t.nome, exercicios: t.exercicios })));
 }
 
@@ -65,9 +71,62 @@ export function fraseDoRegistro(r: ResultadoDoRegistro): string {
   return partes.join(" ");
 }
 
+/**
+ * O descanso da sessão vira um timer de verdade (o mesmo dos timers: avisa no PC e no celular, aparece
+ * na ilha). Um só por vez: a série nova, o "pular" e o "+30 s" trocam o que estava correndo.
+ */
+export function sincronizarDescanso(): void {
+  for (let i = 0; i < 5 && cancelarTimer(NOME_DESCANSO); i++) { /* tira os que sobraram */ }
+  const s = sessaoAtual();
+  const falta = s?.descansoAte ? s.descansoAte - Date.now() : 0;
+  if (falta > 1000) criarTimer(falta, NOME_DESCANSO);
+}
+
 export function registrarFalado(series: SerieFalada[]): string {
-  if (!listarTreinos().length && !series.length) return "Não entendi as séries. Fala assim: \"supino 4x10 com 40\".";
-  return fraseDoRegistro(registrarSeries(series));
+  if (!series.length) return "Não entendi as séries. Fala assim: \"supino 4x10 com 40\".";
+  const r = registrarSeries(series);
+  sincronizarDescanso();
+  const s = sessaoAtual();
+  const descanso = s?.descansoAte ? Math.round((s.descansoAte - Date.now()) / 1000) : 0;
+  return `${fraseDoRegistro(r)}${descanso > 0 ? ` Descanso de ${descanso >= 60 ? `${Math.floor(descanso / 60)}:${String(descanso % 60).padStart(2, "0")}` : `${descanso} s`} correndo.` : ""}`;
+}
+
+/** "Bora: Treino A — Peito e bíceps, 5 exercícios. Começa pelo Supino Sentado (34 kg)." */
+export function iniciarFalado(nome?: string): string {
+  const jaAberta = sessaoAtual();
+  const s = iniciarSessao(nome);
+  const e = estadoAcademia();
+  const primeiro = e.exercicios[0];
+  if (jaAberta) return `O ${e.sessao?.nome ?? "treino"} já está rolando desde as ${new Date(s.inicio).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`;
+  return `Bora: ${e.sessao?.nome ?? "treino"}, ${e.exercicios.length} exercício${e.exercicios.length === 1 ? "" : "s"}. O cronômetro está correndo e o descanso liga sozinho a cada série.${primeiro ? ` Começa pelo ${primeiro.nome} (${primeiro.series}×${primeiro.reps}${primeiro.sugestao ? `, tenta ${String(primeiro.sugestao).replace(".", ",")} kg` : primeiro.carga ? `, ${primeiro.carga}` : ""}).` : ""}`;
+}
+
+/** O resumo do treino que acabou, em uma ou duas frases. Pura. */
+export function fraseDoResumo(r: ResumoDoTreino): string {
+  const partes = [`${r.treino} fechado: ${r.minutos} min, ${r.series} série${r.series === 1 ? "" : "s"} em ${r.exercicios} exercício${r.exercicios === 1 ? "" : "s"}`];
+  if (r.volume) partes[0] += `, ${r.volume.toLocaleString("pt-BR")} kg de volume`;
+  partes[0] += ".";
+  if (r.volumeAntes && r.volume) {
+    const d = Math.round(((r.volume - r.volumeAntes) / r.volumeAntes) * 100);
+    partes.push(d > 0 ? `${d}% a mais que da última vez.` : d < 0 ? `${-d}% a menos que da última vez.` : "Igual à última vez.");
+  }
+  if (r.recordes.length) partes.push(`Recorde${r.recordes.length > 1 ? "s" : ""}: ${r.recordes.map((x) => `${x.exercicio} ${String(x.kg).replace(".", ",")} kg`).join(", ")}.`);
+  return partes.join(" ");
+}
+
+export function terminarFalado(): string | null {
+  const r = terminarSessao();
+  sincronizarDescanso();
+  return r ? fraseDoResumo(r) : null;
+}
+
+export function editarFichaFalado(op: EdicaoDaFicha): string {
+  try { return `${editarFichaSalvando(op)} (Se não era isso: "volta a ficha de antes".)`; } catch (e) { return `Não mudei: ${(e as Error).message}.`; }
+}
+
+export function voltarFichaFalado(): string {
+  const f = voltarFichaAnterior();
+  return f ? `Voltei a ficha de antes: ${f.map((t) => t.nome).join(", ")}.` : "Não tenho uma ficha anterior guardada.";
 }
 
 /**

@@ -70,7 +70,7 @@ export interface PainelHoje {
     etec: { plano: string; itens: PrazoParaHoje[] } | null;
     estudo: { id: string; titulo: string; detalhe: string; feito: boolean }[];
     /** 20/12 (Fase 4): o treino da vez na rotação (só com ficha cadastrada). */
-    treino?: { id: string; nome: string; exercicios: number; feito: boolean } | null;
+    treino?: { id: string; nome: string; exercicios: number; feito: boolean; sessao?: { inicio: number; descansoAte?: number; descansoDe?: string } | null } | null;
   };
   geradoEm: number;
 }
@@ -98,8 +98,9 @@ function montarParaHoje(agora: Date): NonNullable<PainelHoje["paraHoje"]> {
   const estudo = planoDeHoje(cartoesVencidos(agora).length, agora)
     .filter((b) => b.essencial)
     .map((b) => ({ id: b.id, titulo: b.titulo, detalhe: b.detalhe, feito: b.feito }));
-  const vez = estadoAcademia(agora).vez;
-  const treino = vez ? { id: vez.treino.id, nome: vez.treino.nome, exercicios: vez.treino.exercicios.length, feito: vez.feitoHoje } : null;
+  const ac = estadoAcademia(agora);
+  const vez = ac.vez;
+  const treino = vez ? { id: vez.treino.id, nome: vez.treino.nome, exercicios: vez.treino.exercicios.length, feito: vez.feitoHoje, sessao: ac.sessao ? { inicio: ac.sessao.inicio, descansoAte: ac.sessao.descansoAte, descansoDe: ac.sessao.descansoDe } : null } : null;
   return { etec: plano && !plano.arquivado ? { plano: plano.id, itens: prazosParaHoje(plano.itens, agora) } : null, estudo, treino };
 }
 
