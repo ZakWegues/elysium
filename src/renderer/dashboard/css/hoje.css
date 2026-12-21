@@ -130,6 +130,8 @@
 .hoje-tarefa-texto { font-size: 13.5px; color: var(--text); }
 .hoje-tarefa.feita .hoje-tarefa-texto { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(var(--purple-rgb), 0.5); }
 .hoje-tarefa.feita .hoje-check { background: var(--purple-bright); color: var(--bg); border-color: var(--purple-bright); }
+.hoje-ir-estudo { all: unset; cursor: pointer; min-width: 0; }
+.hoje-ir-estudo:hover .hoje-tarefa-texto, .hoje-ir-estudo:focus-visible .hoje-tarefa-texto { color: var(--purple-bright); }
 .hoje-tarefa-quando { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hoje-tarefa.atrasada .hoje-tarefa-quando { color: var(--red, #e05252); }
 .hoje-ressalva { display: flex; gap: 5px; align-items: center; margin-top: 3px; font-size: 11.5px; color: var(--cyan); }

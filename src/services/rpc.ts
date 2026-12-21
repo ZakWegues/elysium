@@ -60,6 +60,7 @@ import { aceitarSugestao, listarSugestoesDeFato, recusarSugestao } from "./memor
 import { agendaFalada, estadoAgenda, eventosDoDia } from "./agenda";
 import { atualizarClassroom, classroomGuardado, estadoClassroom, quando } from "./classroom";
 import { apostila, atualizarDatas, atualizarLeituras, buscaNoYoutube, corrigirRedacao, editalComDesempenho, estadoDoEstudo, marcarBloco, marcarLeitura, montarSessao, responderSessao, videosDoTema, type TipoSessao } from "./estudo";
+import { diaLocal } from "./hora";
 import { definirEnderecoNsa, entrarNoNsa, estadoNsa, faltasQueCabem, lerNsa, nsaGuardado, sairDoNsa } from "./nsa";
 import { resumoDoDia } from "./resumoDoDia";
 import { buscarNasConversas } from "./buscaConversas";
@@ -1931,7 +1932,11 @@ const METHODS: Record<string, MethodDef> = {
     },
   },
   "estudo.marcar": {
-    handler: async (params) => { marcarBloco(requireString(params, "bloco"), params["feito"] !== false); return estadoDoEstudo(cartoesVencidos().length); },
+    handler: async (params) => {
+      // 20/12: o celular marca sem internet e manda o dia; marcação de outro dia não vale mais.
+      if (typeof params["dia"] !== "string" || params["dia"] === diaLocal()) marcarBloco(requireString(params, "bloco"), params["feito"] !== false);
+      return estadoDoEstudo(cartoesVencidos().length);
+    },
   },
   "estudo.redacao": {
     handler: async (params) => {

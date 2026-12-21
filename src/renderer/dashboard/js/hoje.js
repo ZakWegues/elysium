@@ -215,15 +215,38 @@ function desenharHabitosChips(habitos) {
     + `<button class="hoje-chip fantasma" data-hoje-gerenciar="1" title="Todos os hábitos e metas">${ico("plus", "ico-sm")}</button>`;
 }
 
-function desenharTarefasDeHoje(tarefas) {
+function desenharTarefasDeHoje(tarefas, temOutros) {
   const agora = Date.now();
   const hoje = (tarefas ?? []).filter(t => !t.feita && t.prazo && (ehHojeMs(t.prazo) || t.prazo < agora));
-  if (!hoje.length) return `<div class="hoje-vazio">Nada marcado para hoje.</div>`;
+  if (!hoje.length) return temOutros ? "" : `<div class="hoje-vazio">Nada marcado para hoje.</div>`;
   return hoje.map(t => `
     <div class="hoje-tarefa${t.prazo < agora ? " atrasada" : ""}">
       <button class="hoje-check" data-tarefa-check="${escHtml(t.id)}" title="Concluir" aria-pressed="false">${ico("check", "ico-sm")}</button>
       <div class="hoje-tarefa-meio"><div class="hoje-tarefa-texto">${escHtml(t.texto)}</div></div>
       <span class="hoje-tarefa-quando">${t.prazo < agora ? "atrasada · " : ""}${quandoTarefa(t.prazo)}</span>
+    </div>`).join("");
+}
+
+// 20/12 (Fase 3): os prazos da ETEC (atrasados, hoje, amanhã) e os blocos do estudo do dia,
+// marcáveis aqui. Tocar no nome do bloco leva à aba Estudo.
+function desenharEtecDoDia(etec) {
+  const itens = etec?.itens ?? [];
+  if (!itens.length) return "";
+  const agora = Date.now();
+  return `<div class="hoje-sub">ETEC</div>` + itens.map(i => `
+    <div class="hoje-tarefa${i.feito ? " feita" : i.prazo < agora ? " atrasada" : ""}">
+      <button class="hoje-check" data-etec-check="${escHtml(i.item)}" data-feito="${i.feito ? "1" : ""}" title="${i.feito ? "Desmarcar" : "Entreguei"}" aria-pressed="${i.feito}">${ico("check", "ico-sm")}</button>
+      <div class="hoje-tarefa-meio"><div class="hoje-tarefa-texto">${escHtml(i.titulo)}</div></div>
+      <span class="hoje-tarefa-quando">${i.materia ? `${escHtml(i.materia)} · ` : ""}${!i.feito && i.prazo < agora ? "atrasada · " : ""}${quandoTarefa(i.prazo)}</span>
+    </div>`).join("");
+}
+
+function desenharEstudoDoDia(blocos) {
+  if (!blocos?.length) return "";
+  return `<div class="hoje-sub">Estudo</div>` + blocos.map(b => `
+    <div class="hoje-tarefa${b.feito ? " feita" : ""}">
+      <button class="hoje-check" data-estudo-bloco="${escHtml(b.id)}" data-feito="${b.feito ? "1" : ""}" title="${b.feito ? "Desmarcar" : "Feito"}" aria-pressed="${b.feito}">${ico("check", "ico-sm")}</button>
+      <button class="hoje-tarefa-meio hoje-ir-estudo" data-hoje-ir-estudo="1" title="Abrir na aba Estudo"><div class="hoje-tarefa-texto">${escHtml(b.titulo)}</div></button>
     </div>`).join("");
 }
 
@@ -426,7 +449,10 @@ function desenharHoje() {
   el.querySelector("#hoje-saudacao").textContent = p.saudacao;
   el.querySelector("#hoje-data").textContent = p.data;
   el.querySelector("#hoje-clima-linha").textContent = p.clima ? climaCurto(p.clima) : "";
-  el.querySelector("#hoje-tarefas").innerHTML = desenharTarefasDeHoje(p.tarefas);
+  const etec = p.paraHoje?.etec, estudoDia = p.paraHoje?.estudo ?? [];
+  el.querySelector("#hoje-tarefas").innerHTML = desenharTarefasDeHoje(p.tarefas, !!etec?.itens.length || estudoDia.length > 0);
+  el.querySelector("#hoje-etec-dia").innerHTML = desenharEtecDoDia(etec);
+  el.querySelector("#hoje-estudo-dia").innerHTML = desenharEstudoDoDia(estudoDia);
   el.querySelector("#hoje-agenda").innerHTML = desenharAgendaHoje(p);
   el.querySelector("#hoje-habitos").innerHTML = desenharHabitosChips(p.habitos);
   el.querySelector("#hoje-revisao").hidden = ![0, 6].includes(new Date().getDay());
@@ -474,6 +500,25 @@ hojeEl()?.addEventListener("click", async (e) => {
     carregarHoje();
     return;
   }
+  const ec = alvo("[data-etec-check]");
+  if (ec) {
+    const plano = painelHoje?.paraHoje?.etec?.plano;
+    if (!plano) return;
+    ec.disabled = true;
+    const r = await window.nx.rpc("planos.marcar", { plano, item: ec.dataset.etecCheck, feito: !ec.dataset.feito });
+    if (r.error) showToast(r.error, true); else if (!ec.dataset.feito) estourar(ec);
+    carregarHoje();
+    return;
+  }
+  const eb = alvo("[data-estudo-bloco]");
+  if (eb) {
+    eb.disabled = true;
+    const r = await window.nx.rpc("estudo.marcar", { bloco: eb.dataset.estudoBloco, feito: !eb.dataset.feito });
+    if (r.error) showToast(r.error, true); else if (!eb.dataset.feito) estourar(eb);
+    carregarHoje();
+    return;
+  }
+  if (alvo("[data-hoje-ir-estudo]")) { switchView("estudo"); return; }
   const esc = alvo("[data-hoje-escola]");
   if (esc) {
     esc.disabled = true;

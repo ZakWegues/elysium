@@ -197,6 +197,11 @@ export async function atualizarClassroom(): Promise<{ atividades: Atividade[]; n
   return { atividades, novas: novos, planoId, frase: fraseDasAtividades(atividades, novos) };
 }
 
+/** O plano "ETEC" que as atividades alimentam ("" = ainda não leu o Classroom). */
+export function planoEtecId(): string {
+  return store.get("planoId");
+}
+
 /** O que foi lido por último (sem ir à rede). */
 export function classroomGuardado(): { atividades: Atividade[]; lidoEm: number } {
   return { atividades: store.get("atividades"), lidoEm: store.get("lidoEm") };

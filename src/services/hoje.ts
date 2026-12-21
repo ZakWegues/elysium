@@ -15,6 +15,10 @@ import { Novidade, novidadesEmCache } from "./novidades";
 import { estadoAtualizacao, notasDaVersaoAtual, secoesDasNotas } from "./atualizacao";
 import { app } from "electron";
 import { atividadeDeHoje, type ItemDeAtividade } from "./atividade";
+import { planoEtecId } from "./classroom";
+import { obterPlano, type ItemPlano } from "./planos";
+import { planoDeHoje } from "./estudo";
+import { cartoesVencidos } from "./cartoes";
 
 /**
  * Central "Hoje" (fase 16, 07/10): o briefing de manhã do Jarvis, numa tela. Junta o que
@@ -57,7 +61,38 @@ export interface PainelHoje {
   ocultos: string[];
   /** Fase 19 (bloco 191): "A Ely quer saber" — como foi o compromisso que passou. */
   acompanhamentos: Acompanhamento[];
+  /**
+   * 20/12 (Fase 3, "Hoje vira o painel do dia"): o que vale hoje, além das tarefas e hábitos —
+   * os prazos da ETEC (atrasados, hoje, amanhã) e os blocos essenciais do estudo do dia.
+   */
+  paraHoje?: { etec: { plano: string; itens: PrazoParaHoje[] } | null; estudo: { id: string; titulo: string; detalhe: string; feito: boolean }[] };
   geradoEm: number;
+}
+
+export interface PrazoParaHoje { item: string; titulo: string; materia?: string; prazo: number; feito: boolean; link?: string }
+
+const DIA_MS = 86_400_000;
+
+/**
+ * Os prazos do plano ETEC que valem hoje: atrasados (até uma semana), de hoje e de amanhã.
+ * O que foi marcado hoje continua, riscado; o entregue antes some. Pura.
+ */
+export function prazosParaHoje(itens: ItemPlano[], agora = new Date()): PrazoParaHoje[] {
+  const inicio = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).getTime();
+  return itens
+    .filter((i) => i.prazo !== undefined && i.prazo >= inicio - 7 * DIA_MS && i.prazo < inicio + 2 * DIA_MS && (!i.feito || (i.feitoEm ?? 0) >= inicio))
+    .sort((a, b) => a.prazo! - b.prazo!)
+    .slice(0, 6)
+    .map((i) => ({ item: i.id, titulo: i.titulo, prazo: i.prazo!, feito: i.feito, ...(i.secao ? { materia: i.secao } : {}), ...(i.link ? { link: i.link } : {}) }));
+}
+
+function montarParaHoje(agora: Date): NonNullable<PainelHoje["paraHoje"]> {
+  const id = planoEtecId();
+  const plano = id ? obterPlano(id) : undefined;
+  const estudo = planoDeHoje(cartoesVencidos(agora).length, agora)
+    .filter((b) => b.essencial)
+    .map((b) => ({ id: b.id, titulo: b.titulo, detalhe: b.detalhe, feito: b.feito }));
+  return { etec: plano && !plano.arquivado ? { plano: plano.id, itens: prazosParaHoje(plano.itens, agora) } : null, estudo };
 }
 
 /** "Bom dia, chefe." — a saudação no tom da Ely (FRIDAY). Pura. */
@@ -225,7 +260,7 @@ export async function montarPainelHoje(agora = new Date()): Promise<PainelHoje> 
     seguro(() => ideiaDoDia(fatos, false, agora), null),
     cardElysium(),
   ]);
-  return { ...base, frase, ideia, elysium, novidades: novidadesEmCache(agora), amanha: meuAmanha(tarefas, clima, agora), ocultos: cfg.hojeOcultos ?? [], acompanhamentos: pendentesDeAcompanhamento(agora.getTime()), atividade: await seguro(() => atividadeDeHoje(agora), [] as ItemDeAtividade[]), geradoEm: Date.now() };
+  return { ...base, frase, ideia, elysium, novidades: novidadesEmCache(agora), amanha: meuAmanha(tarefas, clima, agora), ocultos: cfg.hojeOcultos ?? [], acompanhamentos: pendentesDeAcompanhamento(agora.getTime()), paraHoje: await seguro(() => montarParaHoje(agora), undefined), atividade: await seguro(() => atividadeDeHoje(agora), [] as ItemDeAtividade[]), geradoEm: Date.now() };
 }
 
 /**
