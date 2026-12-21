@@ -175,15 +175,19 @@ export function pedidoDeSeries(texto: string): SerieFalada[] | null {
 
 const norm = (t: string) => semAcento(t).toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 
-/** O exercício da ficha com esse nome ("supino" acha "Supino reto com barra"). Pura. */
-export function acharExercicio(treinos: Treino[], nome: string): { treino: Treino; exercicio: Exercicio } | null {
+/**
+ * O exercício da ficha com esse nome ("supino" acha "Supino reto com barra"). O mesmo exercício em
+ * dois treinos (leg press no B e no D): vale o do treino preferido (o da vez). Pura.
+ */
+export function acharExercicio(treinos: Treino[], nome: string, preferido?: string): { treino: Treino; exercicio: Exercicio } | null {
   const alvo = norm(nome);
   if (!alvo) return null;
-  const todos = treinos.flatMap(treino => treino.exercicios.map(exercicio => ({ treino, exercicio, n: norm(exercicio.nome) })));
+  const ordem = preferido ? [...treinos].sort((a, b) => Number(b.id === preferido) - Number(a.id === preferido)) : treinos;
+  const todos = ordem.flatMap(treino => treino.exercicios.map(exercicio => ({ treino, exercicio, n: norm(exercicio.nome) })));
   const exato = todos.find(x => x.n === alvo);
   if (exato) return exato;
   const contem = todos.filter(x => x.n.startsWith(alvo) || x.n.includes(` ${alvo}`) || alvo.includes(x.n));
-  if (contem.length) return contem.sort((a, b) => a.n.length - b.n.length)[0];
+  if (contem.length) return contem.sort((a, b) => a.n.length - b.n.length || Number(b.treino.id === preferido) - Number(a.treino.id === preferido))[0];
   const palavras = alvo.split(" ").filter(p => p.length > 2);
   let melhor: (typeof todos)[number] | null = null, nota = 0;
   for (const x of todos) {
@@ -502,8 +506,9 @@ export function registrarSeries(series: SerieFalada[], agora = new Date()): Resu
   const novos: Registro[] = [];
   const recordes: ResultadoDoRegistro["recordes"] = [];
   const cargas = new Map<string, { treinoId: string; exercicio: string; kg: number }>();
+  const daVez = treinoDaVez(treinos, store.get("feitos", []), hoje)?.treino.id;
   for (const s of series) {
-    const achado = acharExercicio(treinos, s.exercicio);
+    const achado = acharExercicio(treinos, s.exercicio, daVez);
     const exercicio = achado?.exercicio.nome ?? s.exercicio.charAt(0).toUpperCase() + s.exercicio.slice(1);
     const antes = recordeDe([...todos, ...novos], exercicio);
     if (s.kg !== undefined && antes?.kg !== undefined && s.kg > antes.kg) recordes.push({ exercicio, kg: s.kg, antes: antes.kg });

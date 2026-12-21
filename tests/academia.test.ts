@@ -66,3 +66,15 @@ describe("Academia (Fase 4): ficha e fala", () => {
     expect(fraseDoRegistro(r)).toBe("Anotado: Supino reto 4×10 com 42,5 kg. Recorde no Supino reto: 42,5 kg (antes 40). Treino A marcado como feito.");
   });
 });
+
+describe("Academia: mesmo exercício em dois treinos", () => {
+  it("vale o do treino da vez", () => {
+    const ts: Treino[] = [
+      { id: "b", nome: "Treino B — Quadríceps", ordem: 0, exercicios: [exercicioDe("Leg Press 45° (Máquina)")] },
+      { id: "d", nome: "Treino D — Posteriores", ordem: 1, exercicios: [exercicioDe("Cadeira Flexora (Máquina)"), exercicioDe("Leg Press 45° (Máquina)")] },
+    ];
+    expect(acharExercicio(ts, "leg press")?.treino.id).toBe("b");
+    expect(acharExercicio(ts, "leg press", "d")?.treino.id).toBe("d");
+    expect(acharExercicio(ts, "leg press 45 maquina", "d")?.treino.id).toBe("d");
+  });
+});

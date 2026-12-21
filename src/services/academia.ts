@@ -1,6 +1,6 @@
 import { acharExercicio, descreverRegistro, descreverSeries, estadoAcademia, exercicioDe, importarTreinos, listarRegistros, listarTreinos, recordeDe, registrarSeries, ultimoDoExercicio, ultimoDoTreino, type Exercicio, type ResultadoDoRegistro, type SerieFalada } from "./corpo";
 import { jsonDaResposta, pedirModelo } from "./estudo";
-import { diaDe } from "./habitos";
+import { acharHabito, diaDe } from "./habitos";
 
 /**
  * Academia (20/12, Fase 4 do plano "app de todo dia"): o lado que fala e o que lê a ficha.
@@ -87,7 +87,9 @@ export function historicoFalado(o: { exercicio?: string; treino?: string } = {})
     if (!ult) return `Não achei registro de ${o.exercicio}.`;
     return `${nome}: da última vez (${quando(ult.data)}) ${descreverRegistro(ult)}.${rec?.kg !== undefined ? ` Recorde: ${String(rec.kg).replace(".", ",")} kg (${quando(rec.data)}).` : ""}`;
   }
-  const alvo = o.treino ? treinos.find((t) => t.nome.toLowerCase() === o.treino!.toLowerCase()) ?? treinos.find((t) => t.nome.toLowerCase().endsWith(` ${o.treino!.toLowerCase().replace(/^treino\s+/, "")}`)) : estadoAcademia().vez?.treino;
+  // "treino A" acha "Treino A — Peito e bíceps"; só a letra ("A") acha pelo começo do nome.
+  const letra = o.treino?.trim().replace(/^treino\s+/i, "").toLowerCase();
+  const alvo = o.treino ? acharHabito(treinos, o.treino) ?? treinos.find((t) => t.nome.toLowerCase().replace(/^treino\s+/, "").startsWith(`${letra} `) || t.nome.toLowerCase().replace(/^treino\s+/, "") === letra) : estadoAcademia().vez?.treino;
   if (!alvo) return o.treino ? `Não achei o ${o.treino}. Os seus: ${treinos.map((t) => t.nome).join(", ")}.` : "Ainda não tenho seus treinos cadastrados.";
   const ult = ultimoDoTreino(registros, alvo.id, hoje + "~");
   if (!ult) return `Ainda não há registro do ${alvo.nome}. Os exercícios: ${alvo.exercicios.map((e) => `${e.nome} (${descreverSeries(e)}${e.carga ? `, ${e.carga}` : ""})`).join("; ")}.`;
