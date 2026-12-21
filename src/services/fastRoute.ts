@@ -4,7 +4,7 @@ import { acharHabito, listarHabitos, listarMetas, pedidoDeHabito, pedidoDeMeta }
 import { interpretarTimer } from "./timers";
 import { calcular } from "./calculadora";
 import { pedidoDeHora } from "./horaMundo";
-import { listarTreinos, pedidoDeCorrida, pedidoDePeso, pedidoDeTreino } from "./corpo";
+import { listarTreinos, pedidoDeCorrida, pedidoDePeso, pedidoDeSeries, pedidoDeTreino } from "./corpo";
 import { pedidoFecharSeAberto, pedidoLembreteDaquiA, pedidoPausarSeTocando } from "./condicionais";
 import { pedidoComIsso } from "./isso";
 import { isoLocal } from "./hora";
@@ -199,6 +199,9 @@ export function fastRoute(text: string): BrainAction[] | null {
   // Treino, corrida e peso (fase 18). "Treinei" só vira atalho com treino cadastrado.
   const treino = pedidoDeTreino(text);
   if (treino && listarTreinos().length) return [{ action: "workout_mark", name: treino.nome }];
+  // Academia (20/12): "supino 4x10 com 40" — só com ficha cadastrada (sem ela pode ser outra coisa).
+  const series = listarTreinos().length ? pedidoDeSeries(text) : null;
+  if (series) return [{ action: "workout_sets", sets: series }];
   const corrida = pedidoDeCorrida(text);
   if (corrida) return [{ action: "run_log", minutes: corrida.minutos, km: corrida.km }];
   const peso = pedidoDePeso(text);

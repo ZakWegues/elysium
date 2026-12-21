@@ -250,6 +250,17 @@ function desenharEstudoDoDia(blocos) {
     </div>`).join("");
 }
 
+// 20/12 (Fase 4): o treino da vez — marcar feito aqui; o nome abre a gaveta Academia.
+function desenharTreinoDoDia(t) {
+  if (!t) return "";
+  return `<div class="hoje-sub">Academia</div>
+    <div class="hoje-tarefa${t.feito ? " feita" : ""}">
+      <button class="hoje-check" data-treino-check="${escHtml(t.id)}" data-feito="${t.feito ? "1" : ""}" title="${t.feito ? "Desmarcar" : "Treinei"}" aria-pressed="${t.feito}">${ico("check", "ico-sm")}</button>
+      <button class="hoje-tarefa-meio hoje-ir-estudo" data-hoje-academia="1" title="Abrir a academia"><div class="hoje-tarefa-texto">${escHtml(t.nome)}</div></button>
+      <span class="hoje-tarefa-quando">${t.exercicios} exercício${t.exercicios === 1 ? "" : "s"}</span>
+    </div>`;
+}
+
 const ICONE_NOTADO = { mensagem: "message-circle", plano: "calendar", pc: "monitor", retomar: "sparkles", memoria: "bookmark" };
 function desenharNotados() {
   const sec = document.getElementById("hoje-notou-sec");
@@ -450,7 +461,10 @@ function desenharHoje() {
   el.querySelector("#hoje-data").textContent = p.data;
   el.querySelector("#hoje-clima-linha").textContent = p.clima ? climaCurto(p.clima) : "";
   const etec = p.paraHoje?.etec, estudoDia = p.paraHoje?.estudo ?? [];
-  el.querySelector("#hoje-tarefas").innerHTML = desenharTarefasDeHoje(p.tarefas, !!etec?.itens.length || estudoDia.length > 0);
+  const treinoDia = p.paraHoje?.treino ?? null;
+  el.querySelector("#hoje-tarefas").innerHTML = desenharTarefasDeHoje(p.tarefas, !!etec?.itens.length || estudoDia.length > 0 || !!treinoDia);
+  el.querySelector("#hoje-treino-dia").innerHTML = desenharTreinoDoDia(treinoDia);
+  el.querySelector("#hoje-academia").hidden = !!treinoDia;
   el.querySelector("#hoje-etec-dia").innerHTML = desenharEtecDoDia(etec);
   el.querySelector("#hoje-estudo-dia").innerHTML = desenharEstudoDoDia(estudoDia);
   el.querySelector("#hoje-agenda").innerHTML = desenharAgendaHoje(p);
@@ -519,6 +533,15 @@ hojeEl()?.addEventListener("click", async (e) => {
     return;
   }
   if (alvo("[data-hoje-ir-estudo]")) { switchView("estudo"); return; }
+  const tr = alvo("[data-treino-check]");
+  if (tr) {
+    tr.disabled = true;
+    const r = await window.nx.rpc("treinos.marcar", { id: tr.dataset.treinoCheck, feito: !tr.dataset.feito });
+    if (r.error) showToast(r.error, true); else if (!tr.dataset.feito) estourar(tr);
+    carregarHoje();
+    return;
+  }
+  if (alvo("[data-hoje-academia]")) { abrirAcademia(); return; }
   const esc = alvo("[data-hoje-escola]");
   if (esc) {
     esc.disabled = true;

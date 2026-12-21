@@ -73,7 +73,8 @@ import { adicionarNaLista, alternarItem, apagarLista, limparFeitos, listarListas
 import { mudouDepois } from "./maisRecente";
 import { apagarHabito, apagarMeta, avancarMeta, listarHabitos, listarMetas, marcarHabito, pausarHabito, resumirHabito, salvarHabito, salvarMeta } from "./habitos";
 import { fatosDoDia, montarPainelHoje } from "./hoje";
-import { apagarCorrida, apagarTreino, importarTreinos, lerPerfil, marcarTreino, montarPainelCorpo, registrarCorrida, registrarPeso, salvarPerfil, salvarTreino, type PerfilCorpo } from "./corpo";
+import { apagarCorrida, apagarRegistro, apagarTreino, estadoAcademia, importarTreinos, lerPerfil, marcarTreino, montarPainelCorpo, pedidoDeSeries, registrarCorrida, registrarPeso, registrarSeries, salvarPerfil, salvarTreino, type PerfilCorpo } from "./corpo";
+import { fraseDoRegistro, lerFicha, salvarFicha, type TreinoDaFicha } from "./academia";
 import { dicaDoCorpo, ideiaDoDia, marcarTeste } from "./ideiasDoDia";
 import { revisaoDaSemana } from "./revisaoSemana";
 import { cancelarTimer, criarTimer, listarTimers } from "./timers";
@@ -1703,6 +1704,8 @@ const METHODS: Record<string, MethodDef> = {
   "treinos.delete": { destructive: true, handler: async (params) => ({ ok: apagarTreino(requireString(params, "id")) }) },
   "treinos.marcar": {
     handler: async (params) => {
+      // 20/12: o celular marca sem internet e manda o dia; marcação de outro dia não vale mais.
+      if (typeof params["dia"] === "string" && params["dia"] !== diaLocal()) return { treino: null, painel: montarPainelCorpo(), ignorado: true };
       const t = marcarTreino(params["feito"] !== false, optionalString(params, "id"));
       if (!t) throw new RpcError(404, "nenhum treino cadastrado");
       return { treino: t, painel: montarPainelCorpo() };
@@ -1717,6 +1720,41 @@ const METHODS: Record<string, MethodDef> = {
     },
   },
   "corrida.delete": { destructive: true, handler: async (params) => ({ ok: apagarCorrida(requireString(params, "id")), painel: montarPainelCorpo() }) },
+  // Academia (20/12, Fase 4): o treino da vez com a última vez e o recorde de cada exercício,
+  // o registro das séries ("supino 4x10 com 40") e a ficha por foto ou texto.
+  "academia.estado": { handler: async () => estadoAcademia() },
+  "academia.registrar": {
+    handler: async (params) => {
+      const texto = requireString(params, "texto").slice(0, 600);
+      const series = pedidoDeSeries(texto);
+      if (!series) throw new RpcError(400, 'não entendi — escreva assim: "supino 4x10 com 40"');
+      const r = registrarSeries(series);
+      return { ...r, frase: fraseDoRegistro(r), estado: estadoAcademia() };
+    },
+  },
+  "academia.apagar": {
+    handler: async (params) => {
+      if (!apagarRegistro(requireString(params, "id"))) throw new RpcError(404, "registro não encontrado");
+      return estadoAcademia();
+    },
+  },
+  "academia.ficha": {
+    handler: async (params) => {
+      const texto = optionalString(params, "texto");
+      const b64 = optionalString(params, "imagem");
+      const mime = optionalString(params, "mime") ?? "image/jpeg";
+      if (b64 && !/^image\/(jpeg|png|webp|heic|heif)$/.test(mime)) throw new RpcError(400, "a foto precisa ser JPG, PNG ou WebP");
+      if (b64 && b64.length > 14_000_000) throw new RpcError(400, "foto grande demais");
+      try { return { treinos: await lerFicha({ texto, imagem: b64 ? { mime, base64: b64 } : undefined }) }; } catch (e) { throw new RpcError(400, (e as Error).message); }
+    },
+  },
+  "academia.salvarFicha": {
+    handler: async (params) => {
+      if (!Array.isArray(params["treinos"])) throw new RpcError(400, 'param "treinos" deve ser uma lista');
+      try { salvarFicha(params["treinos"] as TreinoDaFicha[]); } catch (e) { throw new RpcError(400, (e as Error).message); }
+      return estadoAcademia();
+    },
+  },
   // Timers com nome (bloco 136).
   "timers.list": { handler: async () => ({ timers: listarTimers(), agora: Date.now() }) },
   "timers.start": {

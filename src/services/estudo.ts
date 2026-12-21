@@ -239,7 +239,7 @@ export function jsonDaResposta(texto: string): unknown {
 
 // ---------- modelo ----------
 
-async function pedirModelo(sistema: string, usuario: string, o: { imagem?: { mime: string; base64: string }; buscar?: boolean; maxTokens?: number; json?: boolean } = {}): Promise<{ texto: string; fontes: string[] }> {
+export async function pedirModelo(sistema: string, usuario: string, o: { imagem?: { mime: string; base64: string }; buscar?: boolean; maxTokens?: number; json?: boolean } = {}): Promise<{ texto: string; fontes: string[] }> {
   const { gerarGemini } = await import("./gemini");
   const r = await gerarGemini({ sistema, mensagens: [{ papel: "user", texto: usuario, ...(o.imagem ? { imagem: o.imagem } : {}) }], maxTokens: o.maxTokens ?? 6000, prazoMs: 90_000, temperatura: 0.6, ...(o.buscar ? { buscar: true, lerPaginas: true } : {}) }).catch(() => null);
   if (r?.texto) return { texto: r.texto, fontes: r.fontes.map((f) => f.url) };

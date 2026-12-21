@@ -19,6 +19,7 @@ import { planoEtecId } from "./classroom";
 import { obterPlano, type ItemPlano } from "./planos";
 import { planoDeHoje } from "./estudo";
 import { cartoesVencidos } from "./cartoes";
+import { estadoAcademia } from "./corpo";
 
 /**
  * Central "Hoje" (fase 16, 07/10): o briefing de manhã do Jarvis, numa tela. Junta o que
@@ -65,7 +66,12 @@ export interface PainelHoje {
    * 20/12 (Fase 3, "Hoje vira o painel do dia"): o que vale hoje, além das tarefas e hábitos —
    * os prazos da ETEC (atrasados, hoje, amanhã) e os blocos essenciais do estudo do dia.
    */
-  paraHoje?: { etec: { plano: string; itens: PrazoParaHoje[] } | null; estudo: { id: string; titulo: string; detalhe: string; feito: boolean }[] };
+  paraHoje?: {
+    etec: { plano: string; itens: PrazoParaHoje[] } | null;
+    estudo: { id: string; titulo: string; detalhe: string; feito: boolean }[];
+    /** 20/12 (Fase 4): o treino da vez na rotação (só com ficha cadastrada). */
+    treino?: { id: string; nome: string; exercicios: number; feito: boolean } | null;
+  };
   geradoEm: number;
 }
 
@@ -92,7 +98,9 @@ function montarParaHoje(agora: Date): NonNullable<PainelHoje["paraHoje"]> {
   const estudo = planoDeHoje(cartoesVencidos(agora).length, agora)
     .filter((b) => b.essencial)
     .map((b) => ({ id: b.id, titulo: b.titulo, detalhe: b.detalhe, feito: b.feito }));
-  return { etec: plano && !plano.arquivado ? { plano: plano.id, itens: prazosParaHoje(plano.itens, agora) } : null, estudo };
+  const vez = estadoAcademia(agora).vez;
+  const treino = vez ? { id: vez.treino.id, nome: vez.treino.nome, exercicios: vez.treino.exercicios.length, feito: vez.feitoHoje } : null;
+  return { etec: plano && !plano.arquivado ? { plano: plano.id, itens: prazosParaHoje(plano.itens, agora) } : null, estudo, treino };
 }
 
 /** "Bom dia, chefe." — a saudação no tom da Ely (FRIDAY). Pura. */
@@ -253,8 +261,8 @@ export async function montarPainelHoje(agora = new Date()): Promise<PainelHoje> 
     lembretes, tarefas, timers, listas, habitos, metas, proximaRotina, rotinasHoje, rotinasRodaram, alertas,
   };
   const fatos = fatosDoDia(base, agora);
-  // Treino e nutrição ficam fora do Hoje (o dono, 08/10): os dados estão no corpo.json e a Ely
-  // responde quando ele pergunta (ferramentas treino_de_hoje, ver_meta_calorias).
+  // Nutrição fica fora do Hoje (o dono, 08/10): a Ely responde quando ele pergunta. O treino da vez
+  // voltou em 20/12 (Fase 4, escolha dele), numa linha do "Para hoje".
   const [frase, ideia, elysium] = await Promise.all([
     fraseHumana(base, reserva, tratamento, agora),
     seguro(() => ideiaDoDia(fatos, false, agora), null),

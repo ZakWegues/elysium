@@ -70,6 +70,21 @@ export interface Corrida {
   doPlano: boolean;
 }
 
+/** 20/12 (Fase 4): uma linha do que ele fez na academia ("supino 4×10 com 40"). */
+export interface Registro {
+  id: string;
+  data: string;
+  /** O treino da ficha em que o exercício está (achado pelo nome). */
+  treinoId?: string;
+  exercicio: string;
+  series: number;
+  reps: number;
+  kg?: number;
+  em: number;
+}
+
+export interface SerieFalada { exercicio: string; series: number; reps: number; kg?: number }
+
 interface Dados {
   treinos: Treino[];
   /** Treinos feitos: a rotação olha o último. */
@@ -77,6 +92,7 @@ interface Dados {
   perfil: PerfilCorpo;
   pesos: { data: string; kg: number }[];
   corridas: Corrida[];
+  registros: Registro[];
 }
 
 // ── puras: exercícios ───────────────────────────────────────────────────────
@@ -124,6 +140,83 @@ export function treinoDaVez(treinos: Treino[], feitos: Dados["feitos"], hoje: st
   const i = ordenados.findIndex(t => t.id === ultimo.treinoId);
   if (ultimo.data === hoje) return { treino: ordenados[i], feitoHoje: true };
   return { treino: ordenados[(i + 1) % ordenados.length], feitoHoje: false };
+}
+
+// ── puras: registro da academia (Fase 4) ────────────────────────────────────
+
+const UM_EXERCICIO = /^(?:(?:ja |hoje )?(?:fiz|treinei|mandei)\s+)?(?:o |a |no |na )?([a-z][a-z ]*?)\s+(\d{1,2})\s*(?:x|por|series? de)\s*(\d{1,3})(?:\s*(?:reps?|repeticoes))?(?:\s*(?:com|de|a|,)?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:kg|quilos?|kilos?)?)?(?:\s+cada(?: lado)?)?$/;
+
+function umaSerie(trecho: string): SerieFalada | null {
+  const m = UM_EXERCICIO.exec(trecho.trim());
+  if (!m) return null;
+  const series = Number(m[2]), reps = Number(m[3]);
+  const kg = m[4] ? Number(m[4].replace(",", ".")) : undefined;
+  if (series < 1 || series > 10 || reps < 1 || reps > 100 || (kg !== undefined && (kg <= 0 || kg > 500))) return null;
+  const exercicio = m[1].trim();
+  if (exercicio.length < 3) return null;
+  return { exercicio, series, reps, ...(kg !== undefined ? { kg } : {}) };
+}
+
+/**
+ * "supino 4x10 com 40", "rosca 3 séries de 12 com 14 kg e tríceps corda 3x15 com 25" → as séries.
+ * Vários exercícios separados por vírgula ou "e"; um pedaço que não fecha invalida a divisão (aí
+ * tenta a frase inteira — "crucifixo e voador 3x12" é um exercício só). Pura.
+ */
+export function pedidoDeSeries(texto: string): SerieFalada[] | null {
+  const t = sem(texto).toLowerCase().replace(/\s+/g, " ");
+  const pedacos = t.split(/\s*[,;]\s*(?=[a-z])|\s+e\s+(?=(?:o |a )?[a-z])/).filter(Boolean);
+  if (pedacos.length > 1) {
+    const varias = pedacos.map(umaSerie);
+    if (varias.every(Boolean)) return varias as SerieFalada[];
+  }
+  const uma = umaSerie(t);
+  return uma ? [uma] : null;
+}
+
+const norm = (t: string) => semAcento(t).toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+
+/** O exercício da ficha com esse nome ("supino" acha "Supino reto com barra"). Pura. */
+export function acharExercicio(treinos: Treino[], nome: string): { treino: Treino; exercicio: Exercicio } | null {
+  const alvo = norm(nome);
+  if (!alvo) return null;
+  const todos = treinos.flatMap(treino => treino.exercicios.map(exercicio => ({ treino, exercicio, n: norm(exercicio.nome) })));
+  const exato = todos.find(x => x.n === alvo);
+  if (exato) return exato;
+  const contem = todos.filter(x => x.n.startsWith(alvo) || x.n.includes(` ${alvo}`) || alvo.includes(x.n));
+  if (contem.length) return contem.sort((a, b) => a.n.length - b.n.length)[0];
+  const palavras = alvo.split(" ").filter(p => p.length > 2);
+  let melhor: (typeof todos)[number] | null = null, nota = 0;
+  for (const x of todos) {
+    const comuns = palavras.filter(p => x.n.split(" ").some(q => q.startsWith(p) || p.startsWith(q))).length;
+    const n = comuns / Math.max(palavras.length, 1);
+    if (n > nota) { nota = n; melhor = x; }
+  }
+  return nota >= 0.5 ? melhor : null;
+}
+
+/** A maior carga já feita no exercício (empate: mais repetições). Pura. */
+export function recordeDe(registros: Registro[], exercicio: string): Registro | null {
+  const n = norm(exercicio);
+  return registros.filter(r => norm(r.exercicio) === n && r.kg !== undefined)
+    .reduce<Registro | null>((m, r) => (!m || r.kg! > m.kg! || (r.kg === m.kg && r.reps > m.reps) ? r : m), null);
+}
+
+/** A última vez que fez o exercício antes de hoje. Pura. */
+export function ultimoDoExercicio(registros: Registro[], exercicio: string, hoje: string): Registro | null {
+  const n = norm(exercicio);
+  return [...registros].reverse().find(r => norm(r.exercicio) === n && r.data < hoje) ?? null;
+}
+
+/** O que fez na última vez desse treino (antes de hoje): o dia e as linhas. Pura. */
+export function ultimoDoTreino(registros: Registro[], treinoId: string, hoje: string): { data: string; registros: Registro[] } | null {
+  const doTreino = registros.filter(r => r.treinoId === treinoId && r.data < hoje);
+  const data = doTreino.at(-1)?.data;
+  return data ? { data, registros: doTreino.filter(r => r.data === data) } : null;
+}
+
+/** "4×10 com 40 kg". */
+export function descreverRegistro(r: Pick<Registro, "series" | "reps" | "kg">): string {
+  return `${r.series}×${r.reps}${r.kg !== undefined ? ` com ${String(r.kg).replace(".", ",")} kg` : ""}`;
 }
 
 // ── puras: energia ──────────────────────────────────────────────────────────
@@ -276,7 +369,7 @@ export function momentoDoDia(hora: number, diaDeTreino: boolean): keyof typeof D
 const PERFIL_PADRAO: PerfilCorpo = { atividade: "ativo", objetivo: "ganhar", ajusteKcal: 0 };
 const store = new Store<Dados>({
   name: "corpo",
-  defaults: { treinos: [], feitos: [], perfil: PERFIL_PADRAO, pesos: [], corridas: [] },
+  defaults: { treinos: [], feitos: [], perfil: PERFIL_PADRAO, pesos: [], corridas: [], registros: [] },
 });
 
 const novoId = () => crypto.randomBytes(5).toString("hex");
@@ -301,7 +394,9 @@ export function salvarTreino(t: { id?: string; nome: string; exercicios: unknown
   const exercicios = t.exercicios.map(e => limparExercicio(e as Partial<Exercicio>));
   const todos = store.get("treinos", []);
   const existente = t.id ? todos.find(x => x.id === t.id) : undefined;
-  const salvo: Treino = { id: existente?.id ?? novoId(), nome, exercicios, ordem: t.ordem ?? existente?.ordem ?? todos.length };
+  // 20/12: a ficha nova mantém o id do treino de mesmo nome (o histórico continua ligado a ele).
+  const idPedido = t.id && /^[a-f0-9]{6,20}$/.test(t.id) ? t.id : undefined;
+  const salvo: Treino = { id: existente?.id ?? idPedido ?? novoId(), nome, exercicios, ordem: t.ordem ?? existente?.ordem ?? todos.length };
   store.set("treinos", existente ? todos.map(x => (x.id === salvo.id ? salvo : x)) : [...todos, salvo]);
   return salvo;
 }
@@ -314,14 +409,14 @@ export function apagarTreino(id: string): boolean {
 }
 
 /** Troca a lista inteira (importação dos treinos que já existiam em outro app). */
-export function importarTreinos(lista: { nome: string; exercicios: unknown[] }[]): Treino[] {
+export function importarTreinos(lista: { id?: string; nome: string; exercicios: unknown[] }[]): Treino[] {
   if (!Array.isArray(lista) || !lista.length || lista.length > 14) throw new Error("lista de treinos inválida");
   // Tudo ou nada: um treino inválido no meio da lista não pode deixar a lista velha apagada
   // e a nova pela metade.
   const antes = store.get("treinos", []);
   store.set("treinos", []);
   try {
-    return lista.map((t, i) => salvarTreino({ nome: t.nome, exercicios: t.exercicios, ordem: i }));
+    return lista.map((t, i) => salvarTreino({ id: t.id, nome: t.nome, exercicios: t.exercicios, ordem: i }));
   } catch (e) {
     store.set("treinos", antes);
     throw e;
@@ -386,6 +481,92 @@ export function apagarCorrida(id: string): boolean {
   return true;
 }
 
+// ── registro da academia (Fase 4) ──────────────────────────────────────────
+
+export interface ResultadoDoRegistro {
+  registros: Registro[];
+  recordes: { exercicio: string; kg: number; antes: number }[];
+  /** O treino da vez foi marcado como feito por causa do registro. */
+  marcou?: string;
+}
+
+/**
+ * Anota as séries: acha o exercício na ficha (o nome fica o da ficha), guarda, avisa recorde, atualiza
+ * a carga da ficha e, se é do treino da vez e ainda não foi marcado, marca o treino como feito.
+ */
+export function registrarSeries(series: SerieFalada[], agora = new Date()): ResultadoDoRegistro {
+  if (!series.length || series.length > 12) throw new Error("nenhuma série para anotar");
+  const hoje = diaDe(agora);
+  const treinos = listarTreinos();
+  const todos = store.get("registros", []);
+  const novos: Registro[] = [];
+  const recordes: ResultadoDoRegistro["recordes"] = [];
+  const cargas = new Map<string, { treinoId: string; exercicio: string; kg: number }>();
+  for (const s of series) {
+    const achado = acharExercicio(treinos, s.exercicio);
+    const exercicio = achado?.exercicio.nome ?? s.exercicio.charAt(0).toUpperCase() + s.exercicio.slice(1);
+    const antes = recordeDe([...todos, ...novos], exercicio);
+    if (s.kg !== undefined && antes?.kg !== undefined && s.kg > antes.kg) recordes.push({ exercicio, kg: s.kg, antes: antes.kg });
+    novos.push({ id: novoId(), data: hoje, exercicio: exercicio.slice(0, 80), series: s.series, reps: s.reps, ...(s.kg !== undefined ? { kg: s.kg } : {}), ...(achado ? { treinoId: achado.treino.id } : {}), em: agora.getTime() });
+    if (achado && s.kg !== undefined) cargas.set(`${achado.treino.id}|${achado.exercicio.nome}`, { treinoId: achado.treino.id, exercicio: achado.exercicio.nome, kg: s.kg });
+  }
+  store.set("registros", [...todos, ...novos].slice(-800));
+  if (cargas.size) {
+    store.set("treinos", store.get("treinos", []).map(t => ({
+      ...t,
+      exercicios: t.exercicios.map(e => { const c = cargas.get(`${t.id}|${e.nome}`); return c ? { ...e, carga: `${String(c.kg).replace(".", ",")} kg` } : e; }),
+    })));
+  }
+  const vez = treinoDaVez(treinos, store.get("feitos", []), hoje);
+  let marcou: string | undefined;
+  if (vez && !vez.feitoHoje && novos.some(r => r.treinoId === vez.treino.id)) marcou = marcarTreino(true, vez.treino.id, hoje)?.nome;
+  return { registros: novos, recordes, ...(marcou ? { marcou } : {}) };
+}
+
+export function apagarRegistro(id: string): boolean {
+  const todos = store.get("registros", []);
+  if (!todos.some(r => r.id === id)) return false;
+  store.set("registros", todos.filter(r => r.id !== id));
+  return true;
+}
+
+export function listarRegistros(): Registro[] {
+  return store.get("registros", []);
+}
+
+export interface EstadoAcademia {
+  vez: { treino: Treino; feitoHoje: boolean; proximo: string | null } | null;
+  /** Os exercícios do treino da vez, com a última vez e o recorde de cada um. */
+  exercicios: (Exercicio & { ultimo: Registro | null; recorde: number | null; hoje: Registro[] })[];
+  /** Tudo que anotou hoje (de qualquer treino). */
+  hoje: Registro[];
+  treinos: { id: string; nome: string; exercicios: number }[];
+  treinosNoMes: number;
+}
+
+export function estadoAcademia(agora = new Date()): EstadoAcademia {
+  const hoje = diaDe(agora);
+  const treinos = listarTreinos();
+  const feitos = store.get("feitos", []);
+  const registros = store.get("registros", []);
+  const vez = treinoDaVez(treinos, feitos, hoje);
+  let proximo: string | null = null;
+  if (vez && treinos.length > 1) proximo = treinos[(treinos.findIndex(t => t.id === vez.treino.id) + 1) % treinos.length].nome;
+  const deHoje = registros.filter(r => r.data === hoje);
+  return {
+    vez: vez ? { ...vez, proximo } : null,
+    exercicios: (vez?.treino.exercicios ?? []).map(e => ({
+      ...e,
+      ultimo: ultimoDoExercicio(registros, e.nome, hoje),
+      recorde: recordeDe(registros, e.nome)?.kg ?? null,
+      hoje: deHoje.filter(r => norm(r.exercicio) === norm(e.nome)),
+    })),
+    hoje: deHoje,
+    treinos: treinos.map(t => ({ id: t.id, nome: t.nome, exercicios: t.exercicios.length })),
+    treinosNoMes: feitos.filter(f => f.data.startsWith(hoje.slice(0, 7))).length,
+  };
+}
+
 // ── painel ───────────────────────────────────────────────────────────────────
 
 export interface PainelCorpo {
@@ -430,7 +611,7 @@ export function montarPainelCorpo(agora = new Date()): PainelCorpo {
 
 /** Os dados crus, para o backup. */
 export function exportarCorpo(): Dados {
-  return { treinos: store.get("treinos", []), feitos: store.get("feitos", []), perfil: lerPerfil(), pesos: store.get("pesos", []), corridas: store.get("corridas", []) };
+  return { treinos: store.get("treinos", []), feitos: store.get("feitos", []), perfil: lerPerfil(), pesos: store.get("pesos", []), corridas: store.get("corridas", []), registros: store.get("registros", []) };
 }
 export function importarCorpo(d: Partial<Dados>): void {
   if (Array.isArray(d.treinos)) store.set("treinos", d.treinos);
@@ -438,6 +619,7 @@ export function importarCorpo(d: Partial<Dados>): void {
   if (d.perfil && typeof d.perfil === "object") store.set("perfil", { ...PERFIL_PADRAO, ...d.perfil });
   if (Array.isArray(d.pesos)) store.set("pesos", d.pesos);
   if (Array.isArray(d.corridas)) store.set("corridas", d.corridas);
+  if (Array.isArray(d.registros)) store.set("registros", d.registros);
 }
 
 // ── puras: pedidos falados (atalho sem modelo) ──────────────────────────────

@@ -10,6 +10,8 @@ import { acharHabito, avancarMeta, listarHabitos, listarMetas, marcarHabito, res
 import { montarPainelHoje } from "./hoje";
 import { revisaoDaSemana } from "./revisaoSemana";
 import { marcarTreinoFalado, metaFalada, registrarCorridaFalada, registrarPesoFalado, treinoDeHojeFalado } from "./corpoFalado";
+import { historicoFalado, registrarFalado } from "./academia";
+import { pedidoDeSeries, type SerieFalada } from "./corpo";
 import { app, clipboard } from "electron";
 import * as path from "node:path";
 import { escolherArquivo, procurarArquivos } from "./acharArquivo";
@@ -659,6 +661,29 @@ export const FERRAMENTAS: Ferramenta[] = [
     parameters: obj({ treino: s("Nome do treino, se citado (ex.: 'Treino B')") }),
     executar: async a => marcarTreinoFalado(str(a, "treino") || undefined),
     acao: a => ({ action: "workout_mark", name: str(a, "treino") || undefined }),
+  },
+  {
+    name: "registrar_series",
+    description: "Anota o que ele fez na academia: exercício, séries, repetições e carga ('supino 4x10 com 40', 'fiz rosca 3 séries de 12 com 14 kg e tríceps 3x15'). Acha o exercício na ficha, avisa recorde e marca o treino do dia.",
+    parameters: obj({
+      texto: s("As séries como ele falou, ex.: 'supino 4x10 com 40 e rosca 3x12 com 12'"),
+      exercicio: s("Se não der para mandar o texto: o nome do exercício"),
+      series: { type: "number", description: "Número de séries" },
+      reps: { type: "number", description: "Repetições por série" },
+      kg: { type: "number", description: "Carga em kg, se dita" },
+    }),
+    executar: async a => {
+      const doTexto = str(a, "texto") ? pedidoDeSeries(str(a, "texto")) : null;
+      const series = num(a, "series"), reps = num(a, "reps"), kg = num(a, "kg");
+      const lista: SerieFalada[] | null = doTexto ?? (str(a, "exercicio") && series && reps ? [{ exercicio: str(a, "exercicio"), series, reps, ...(kg ? { kg } : {}) }] : null);
+      return lista ? registrarFalado(lista) : "Não entendi as séries. Fala assim: \"supino 4x10 com 40\".";
+    },
+  },
+  {
+    name: "historico_academia",
+    description: "O histórico da academia: recorde e última vez de um exercício ('qual meu recorde no supino', 'quanto peguei no leg da última vez') ou o que fez da última vez num treino ('o que eu fiz no último treino A'). Sem nada: o treino da vez com a última vez.",
+    parameters: obj({ exercicio: s("Exercício, se citado"), treino: s("Treino, se citado (ex.: 'Treino A')") }),
+    executar: async a => historicoFalado({ exercicio: str(a, "exercicio") || undefined, treino: str(a, "treino") || undefined }),
   },
   {
     name: "registrar_corrida",
