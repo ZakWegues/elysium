@@ -23,10 +23,13 @@
 <link rel="stylesheet" href="dashboard/css/paleta.css">
 <link rel="stylesheet" href="dashboard/css/inicio.css">
 <link rel="stylesheet" href="dashboard/css/hoje.css">
+<link rel="stylesheet" href="dashboard/css/gerado/areas.css">
+<link rel="stylesheet" href="dashboard/css/ui.css">
 <link rel="stylesheet" href="dashboard/css/estudo.css">
 <link rel="stylesheet" href="dashboard/css/stark.css">
 <link rel="stylesheet" href="dashboard/css/design.css">
 <link rel="stylesheet" href="dashboard/css/musica.css">
+<link rel="stylesheet" href="dashboard/css/academia.css">
 <link rel="stylesheet" href="dashboard/css/liquido.css">
 </head>
 <body>
@@ -344,14 +347,11 @@
     </div>
   </div>
 
+  <!-- ACADEMIA (21/12): tela cheia, aberta pelo Hoje. Ver js/academia.js. -->
+  <div id="view-academia"><div id="acad-corpo" class="u"></div></div>
+
   <!-- ABA ESTUDO (20/12): Fuvest, Enem e Provão Paulista. Ver js/vestibular.js. -->
-  <div id="view-estudo">
-    <header class="hoje-novo-topo">
-      <small id="est-proxima"></small>
-      <h2>Estudo</h2>
-    </header>
-    <div id="est-corpo"></div>
-  </div>
+  <div id="view-estudo"><div id="est-corpo" class="u"></div></div>
 
   <!-- ABA ROTINAS (bloco 68) — o que acontece sozinho, na hora certa: rotinas (texto que o
        ELYSIUM executa numa hora, em certos dias), os lembretes e o histórico do que foi
@@ -743,6 +743,8 @@
 <script src="dashboard/js/central.js"></script>
 <script src="dashboard/js/cantos.js"></script>
 <script src="dashboard/js/hoje.js"></script>
+<script src="dashboard/js/ui.js"></script>
+<script src="dashboard/js/gerado/treino.js"></script>
 <script src="dashboard/js/academia.js"></script>
 <script src="dashboard/js/tarefas.js"></script>
 <script src="dashboard/js/musica.js"></script>

@@ -75,8 +75,9 @@ export function fraseDoRegistro(r: ResultadoDoRegistro): string {
  * O descanso da sessão vira um timer de verdade (o mesmo dos timers: avisa no PC e no celular, aparece
  * na ilha). Um só por vez: a série nova, o "pular" e o "+30 s" trocam o que estava correndo.
  */
-export function sincronizarDescanso(): void {
+export function sincronizarDescanso(soCancelar = false): void {
   for (let i = 0; i < 5 && cancelarTimer(NOME_DESCANSO); i++) { /* tira os que sobraram */ }
+  if (soCancelar) return;
   const s = sessaoAtual();
   const falta = s?.descansoAte ? s.descansoAte - Date.now() : 0;
   if (falta > 1000) criarTimer(falta, NOME_DESCANSO);

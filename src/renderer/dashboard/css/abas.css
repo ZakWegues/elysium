@@ -74,6 +74,7 @@
 #layout[data-view] #view-pc,
 #layout[data-view] #view-hoje,
 #layout[data-view] #view-estudo,
+#layout[data-view] #view-academia,
 #layout[data-view] #view-rotinas { display: none; opacity: 0; transform: translateY(-6px); }
 
 /* Os painéis se SOBREPÕEM, não dividem espaço.
@@ -86,6 +87,7 @@
 #layout[data-view] > #view-pc,
 #layout[data-view] > #view-hoje,
 #layout[data-view] > #view-estudo,
+#layout[data-view] > #view-academia,
 #layout[data-view] > #view-rotinas,
 #layout[data-view] > #drawer-right {
   position: absolute; inset: 0; min-width: 0;
@@ -97,6 +99,7 @@
 #layout[data-view="chat"]    #center       { display: flex;  opacity: 1; transform: none; }
 #layout[data-view="hoje"] #view-hoje { display: block; opacity: 1; transform: none; }
 #layout[data-view="estudo"] #view-estudo { display: block; opacity: 1; transform: none; }
+#layout[data-view="academia"] #view-academia { display: block; opacity: 1; transform: none; }
 #layout[data-view="ajustes"] #drawer-right { display: flex;  opacity: 1; transform: none; }
 
 

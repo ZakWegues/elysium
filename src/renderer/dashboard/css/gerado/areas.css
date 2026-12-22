@@ -1,0 +1,3 @@
+/* GERADO por scripts/copiar-do-celular.mjs a partir de elysium-m/src/theme/areas.ts. Não editar aqui. */
+:root { --area-hoje: #E8C26A; --area-academia: #FF8A5B; --area-estudo: #7AA7FF; --area-musica: #4FD1A1; --area-pc: #9AA8BF; --area-ely: #C79BFF; --area-planos: #5CC8E8; --area-clima: #8EC5FF; }
+body.theme-claro { --area-hoje: #946A12; --area-academia: #B4471B; --area-estudo: #2F5FBF; --area-musica: #16805A; --area-pc: #4A5872; --area-ely: #7A3FC2; --area-planos: #1A7896; --area-clima: #2C6CB0; }

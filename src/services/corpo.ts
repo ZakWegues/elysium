@@ -4,6 +4,8 @@ import { acharHabito, diaDe } from "./habitos";
 import { semAcento } from "./texto";
 import { exercicioDoCatalogo } from "./catalogoExercicios";
 import { mapaDosMusculos, NOME_DO_MUSCULO } from "./desenhoExercicio";
+import { juntarAndamento, marcarFalado, type EstadoAndamento } from "./andamento";
+import { ajustarDescanso as ajustarDescansoDo, ESQUECIDO_MS, marcadas, montarAtivo, paraEnviar, type TreinoAtivo } from "../compartilhado/treinoAtivo";
 
 /**
  * Treino, nutrição e corrida (fase 18, 08/10).
@@ -100,7 +102,7 @@ export type TipoSerie = "aquecimento" | "normal" | "falha" | "drop";
 export interface SerieFalada { exercicio: string; series?: number; reps?: number; kg?: number }
 
 /** 20/12: o treino em andamento (começou → terminou), com o descanso correndo. */
-export interface Sessao { treinoId: string; inicio: number; descansoAte?: number; descansoDe?: string }
+export interface Sessao { treinoId: string; nome: string; inicio: number; descansoAte?: number; descansoDe?: string }
 export interface SessaoFeita { treinoId: string; nome: string; inicio: number; fim: number; series: number; volume: number; /** 21/12 */ id?: string; exercicios?: { nome: string; nota?: string }[] }
 
 interface Dados {
@@ -111,7 +113,9 @@ interface Dados {
   pesos: { data: string; kg: number }[];
   corridas: Corrida[];
   registros: Registro[];
-  sessao: Sessao | null;
+  /** 21/12: o treino em andamento (o mesmo no PC e no celular) e os ids dos que já acabaram. */
+  andamento: TreinoAtivo | null;
+  encerrados: string[];
   sessoes: SessaoFeita[];
   /** A ficha antes da última troca ou edição ("volta a ficha de antes"). */
   fichaAnterior: Treino[] | null;
@@ -676,7 +680,7 @@ export function momentoDoDia(hora: number, diaDeTreino: boolean): keyof typeof D
 const PERFIL_PADRAO: PerfilCorpo = { atividade: "ativo", objetivo: "ganhar", ajusteKcal: 0 };
 const store = new Store<Dados>({
   name: "corpo",
-  defaults: { treinos: [], feitos: [], perfil: PERFIL_PADRAO, pesos: [], corridas: [], registros: [], sessao: null, sessoes: [], fichaAnterior: null },
+  defaults: { treinos: [], feitos: [], perfil: PERFIL_PADRAO, pesos: [], corridas: [], registros: [], andamento: null, encerrados: [], sessoes: [], fichaAnterior: null },
 });
 
 const novoId = () => crypto.randomBytes(5).toString("hex");
@@ -798,44 +802,79 @@ export interface ResultadoDoRegistro {
   marcou?: string;
 }
 
-/** A sessão aberta (ou null). Uma de ontem que ficou aberta (esqueceu de terminar) fecha sozinha. */
+/** O treino em andamento. Esquecido há 5 h: guarda o que foi marcado (até a última série) e fecha. */
+export function treinoEmAndamento(agora = new Date()): TreinoAtivo | null {
+  const a = store.get("andamento", null);
+  if (a && agora.getTime() - (a.ultimaSerieEm ?? a.inicio) > ESQUECIDO_MS + 2 * 3600_000) {
+    if (marcadas(a) && a.ultimaSerieEm) salvarTreinoFeito(limparTreinoDoCelular(paraEnviar(a, a.inicio, a.ultimaSerieEm)));
+    else encerrarAndamento(a.id);
+    return null;
+  }
+  return a;
+}
+
+/** O outro lado (a tela do PC ou o celular) mandou o dele: junta e devolve o que vale. */
+export function sincronizarAndamento(veio: { treino?: TreinoAtivo | null; encerrou?: string }, agora = new Date()): EstadoAndamento {
+  treinoEmAndamento(agora);
+  const antes: EstadoAndamento = { andamento: store.get("andamento", null), encerrados: store.get("encerrados", []) };
+  const novo = juntarAndamento(antes, veio);
+  if (novo.andamento !== antes.andamento) store.set("andamento", novo.andamento);
+  if (novo.encerrados !== antes.encerrados) store.set("encerrados", novo.encerrados);
+  return novo;
+}
+
+const encerrarAndamento = (id: string) => {
+  const novo = juntarAndamento({ andamento: store.get("andamento", null), encerrados: store.get("encerrados", []) }, { encerrou: id });
+  store.set("andamento", novo.andamento);
+  store.set("encerrados", novo.encerrados);
+};
+/** Mudança feita aqui (voz ou RPC): sobe a versão. */
+const mudarAndamento = (a: TreinoAtivo) => store.set("andamento", { ...a, rev: (a.rev ?? 0) + 1 });
+
+/** O resumo do treino aberto (nome, começo e descanso), para o Hoje e a voz. */
 export function sessaoAtual(agora = new Date()): Sessao | null {
-  const s = store.get("sessao", null);
-  if (s && agora.getTime() - s.inicio > 5 * 3600_000) { terminarSessao(new Date(Math.min(agora.getTime(), s.inicio + 2 * 3600_000))); return null; }
-  return s;
+  const a = treinoEmAndamento(agora);
+  if (!a) return null;
+  const ultimo = a.descansoAte ? [...a.exercicios].reverse().find(e => e.series.some(s => s.feita))?.nome : undefined;
+  return { treinoId: a.treinoId ?? "", nome: a.nome, inicio: a.inicio, ...(a.descansoAte ? { descansoAte: a.descansoAte } : {}), ...(ultimo ? { descansoDe: ultimo } : {}) };
 }
 
 /**
  * Anota as séries: acha o exercício na ficha (o nome fica o da ficha; o mesmo exercício em dois
  * treinos vale o da sessão ou o da vez), completa séries/reps que ele não disse com as da ficha,
- * guarda, avisa recorde e atualiza a carga da ficha. Com sessão aberta, liga o descanso do exercício;
- * sem sessão, marca o treino da vez como feito.
+ * guarda, avisa recorde e atualiza a carga da ficha. Com treino em andamento, marca as séries nele (que
+ * viram registro ao terminar) e liga o descanso; sem treino, marca o da vez como feito.
  */
 export function registrarSeries(series: SerieFalada[], agora = new Date()): ResultadoDoRegistro {
   if (!series.length || series.length > 12) throw new Error("nenhuma série para anotar");
   const hoje = diaDe(agora);
   const treinos = listarTreinos();
   const todos = store.get("registros", []);
-  const sessao = sessaoAtual(agora);
+  let ativo = treinoEmAndamento(agora);
+  const copia = ativo ? copiaAcademia(agora) : null;
   const novos: Registro[] = [];
   const recordes: ResultadoDoRegistro["recordes"] = [];
   const cargas = new Map<string, { treinoId: string; exercicio: string; kg: number }>();
-  const preferido = sessao?.treinoId ?? treinoDaVez(treinos, store.get("feitos", []), hoje)?.treino.id;
-  let ultimoAchado: Exercicio | undefined;
+  const preferido = ativo?.treinoId ?? treinoDaVez(treinos, store.get("feitos", []), hoje)?.treino.id;
   for (const s of series) {
     const achado = acharExercicio(treinos, s.exercicio, preferido);
     const exercicio = achado?.exercicio.nome ?? s.exercicio.charAt(0).toUpperCase() + s.exercicio.slice(1);
-    const nSeries = s.series ?? achado?.exercicio.series ?? 3;
-    const reps = s.reps ?? (achado ? faixaDeReps(achado.exercicio.reps)?.[0] : undefined) ?? 10;
+    let nSeries = s.series ?? achado?.exercicio.series ?? 3;
+    const repsFicha = achado ? faixaDeReps(achado.exercicio.reps)?.[0] : undefined;
+    let reps = s.reps ?? repsFicha ?? 10;
     const kgFicha = achado?.exercicio.carga ? Number(/(\d+(?:[.,]\d+)?)\s*kg/i.exec(achado.exercicio.carga)?.[1]?.replace(",", ".")) : NaN;
-    const kg = s.kg ?? (s.series === undefined && s.reps === undefined && Number.isFinite(kgFicha) ? kgFicha : undefined);
+    let kg = s.kg ?? (s.series === undefined && s.reps === undefined && Number.isFinite(kgFicha) ? kgFicha : undefined);
+    if (ativo) {
+      const m = marcarFalado(ativo, { ...s, nome: exercicio, repsFicha, kgFicha: Number.isFinite(kgFicha) ? kgFicha : undefined }, copia, agora.getTime());
+      ativo = m.ativo; nSeries = m.series; reps = m.reps; kg = m.kg;
+    }
     const antes = recordeDe([...todos, ...novos], exercicio);
     if (kg !== undefined && antes?.kg !== undefined && kg > antes.kg) recordes.push({ exercicio, kg, antes: antes.kg });
     novos.push({ id: novoId(), data: hoje, exercicio: exercicio.slice(0, 80), series: nSeries, reps, ...(kg !== undefined ? { kg } : {}), ...(achado ? { treinoId: achado.treino.id } : {}), em: agora.getTime() });
     if (achado && s.kg !== undefined) cargas.set(`${achado.treino.id}|${achado.exercicio.nome}`, { treinoId: achado.treino.id, exercicio: achado.exercicio.nome, kg: s.kg });
-    if (achado) ultimoAchado = achado.exercicio;
   }
-  store.set("registros", [...todos, ...novos].slice(-3000));
+  if (ativo) mudarAndamento(ativo);
+  else store.set("registros", [...todos, ...novos].slice(-3000));
   if (cargas.size) {
     store.set("treinos", store.get("treinos", []).map(t => ({
       ...t,
@@ -843,10 +882,7 @@ export function registrarSeries(series: SerieFalada[], agora = new Date()): Resu
     })));
   }
   let marcou: string | undefined;
-  if (sessao) {
-    const descanso = ultimoAchado ? descansoDe(ultimoAchado) : 90;
-    store.set("sessao", { ...sessao, descansoAte: agora.getTime() + descanso * 1000, descansoDe: novos.at(-1)!.exercicio });
-  } else {
+  if (!ativo) {
     const vez = treinoDaVez(treinos, store.get("feitos", []), hoje);
     if (vez && !vez.feitoHoje && novos.some(r => r.treinoId === vez.treino.id)) marcou = marcarTreino(true, vez.treino.id, hoje)?.nome;
   }
@@ -873,18 +909,17 @@ export function iniciarSessao(nome?: string, agora = new Date()): Sessao {
   const treinos = listarTreinos();
   const treino = (nome ? acharTreino(treinos, nome) : undefined) ?? treinoDaVez(treinos, store.get("feitos", []), diaDe(agora))?.treino;
   if (!treino) throw new Error(nome ? `não achei o treino ${nome}` : "ainda não há ficha de treino");
-  const s: Sessao = { treinoId: treino.id, inicio: agora.getTime() };
-  store.set("sessao", s);
-  return s;
+  store.set("andamento", { ...montarAtivo(treino, copiaAcademia(agora), agora.getTime()), rev: 1 });
+  return sessaoAtual(agora)!;
 }
 
 /** Pular o descanso ou somar 30 s. */
 export function ajustarDescanso(acao: "pular" | "mais30", agora = new Date()): Sessao | null {
-  const s = sessaoAtual(agora);
-  if (!s) return null;
-  const novo: Sessao = acao === "pular" ? { treinoId: s.treinoId, inicio: s.inicio } : { ...s, descansoAte: Math.max(s.descansoAte ?? agora.getTime(), agora.getTime()) + 30_000 };
-  store.set("sessao", novo);
-  return novo;
+  const a = treinoEmAndamento(agora);
+  if (!a) return null;
+  const t = agora.getTime();
+  mudarAndamento(acao === "mais30" && !a.descansoAte ? { ...a, descansoAte: t + 30_000, descansoTotal: 30 } : ajustarDescansoDo(a, acao === "pular" ? "pular" : 30, t));
+  return sessaoAtual(agora);
 }
 
 export interface ResumoDoTreino {
@@ -915,23 +950,19 @@ export function resumoDoTreino(nome: string, inicio: number, fim: number, daSess
 
 /** Fecha o treino: resumo, marca o treino como feito e guarda a sessão. Sem sessão: null. */
 export function terminarSessao(agora = new Date()): ResumoDoTreino | null {
-  const s = store.get("sessao", null);
-  if (!s) return null;
-  store.set("sessao", null);
-  const treino = listarTreinos().find(t => t.id === s.treinoId);
-  const registros = store.get("registros", []);
-  const daSessao = registros.filter(r => r.em >= s.inicio && r.em <= agora.getTime());
-  const antes = registros.filter(r => r.em < s.inicio);
-  const anterior = [...store.get("sessoes", [])].reverse().find(x => x.treinoId === s.treinoId);
-  const resumo = resumoDoTreino(treino?.nome ?? "Treino", s.inicio, agora.getTime(), daSessao, antes, anterior?.volume ?? null);
-  if (treino) marcarTreino(true, treino.id, diaDe(new Date(s.inicio)));
-  if (daSessao.length) store.set("sessoes", [...store.get("sessoes", []), { treinoId: s.treinoId, nome: resumo.treino, inicio: s.inicio, fim: agora.getTime(), series: resumo.series, volume: resumo.volume }].slice(-300));
-  return resumo;
+  const a = treinoEmAndamento(agora);
+  if (!a) return null;
+  if (marcadas(a)) return salvarTreinoFeito(limparTreinoDoCelular(paraEnviar(a, a.inicio, agora.getTime())));
+  // Nada marcado ("terminei o treino" sem anotar): fica só a marca do dia.
+  encerrarAndamento(a.id);
+  if (a.treinoId && listarTreinos().some(t => t.id === a.treinoId)) marcarTreino(true, a.treinoId, diaDe(new Date(a.inicio)));
+  return resumoDoTreino(a.nome, a.inicio, agora.getTime(), [], [], null);
 }
 
 export function cancelarSessao(): boolean {
-  if (!store.get("sessao", null)) return false;
-  store.set("sessao", null);
+  const a = store.get("andamento", null);
+  if (!a) return false;
+  encerrarAndamento(a.id);
   return true;
 }
 
@@ -952,6 +983,7 @@ export function salvarTreinoFeito(t: TreinoDoCelular): ResumoDoTreino {
   store.set("registros", [...todos, ...novos].sort((a, b) => a.em - b.em).slice(-3000));
   store.set("sessoes", [...sessoes.filter((x) => x.id !== t.id), sessao].sort((a, b) => a.inicio - b.inicio).slice(-300));
   if (t.treinoId && listarTreinos().some((x) => x.id === t.treinoId)) marcarTreino(true, t.treinoId, diaDe(new Date(t.inicio)));
+  encerrarAndamento(t.id);
   return resumoDoTreino(t.nome, t.inicio, t.fim, novos.filter((r) => r.tipo !== "aquecimento"), antes, anterior?.volume ?? null);
 }
 
@@ -1101,7 +1133,7 @@ export function importarHistorico(csv: string): { registros: number; treinos: nu
 export interface EstadoAcademia {
   vez: { treino: Treino; feitoHoje: boolean; proximo: string | null } | null;
   /** O treino em andamento (o descanso correndo), ou null. */
-  sessao: (Sessao & { nome: string }) | null;
+  sessao: Sessao | null;
   /** Os exercícios do treino da vez (ou da sessão), com a última vez, o recorde, a sugestão e o gráfico. */
   exercicios: (Exercicio & { ultimo: Registro | null; recorde: number | null; hoje: Registro[]; descansoS: number; sugestao: number | null; historico: { data: string; kg: number; reps: number }[]; guia: GuiaDoExercicio | null })[];
   /** Tudo que anotou hoje (de qualquer treino). */
@@ -1134,7 +1166,7 @@ export function estadoAcademia(agora = new Date()): EstadoAcademia {
   const deHoje = registros.filter(r => r.data === hoje);
   return {
     vez: vez ? { ...vez, proximo } : null,
-    sessao: sessao && daSessao ? { ...sessao, nome: daSessao.nome } : null,
+    sessao,
     exercicios: (vez?.treino.exercicios ?? []).map(e => ({
       ...e,
       ultimo: ultimoDoExercicio(registros, e.nome, hoje),
@@ -1196,7 +1228,7 @@ export function montarPainelCorpo(agora = new Date()): PainelCorpo {
 
 /** Os dados crus, para o backup. */
 export function exportarCorpo(): Dados {
-  return { treinos: store.get("treinos", []), feitos: store.get("feitos", []), perfil: lerPerfil(), pesos: store.get("pesos", []), corridas: store.get("corridas", []), registros: store.get("registros", []), sessao: store.get("sessao", null), sessoes: store.get("sessoes", []), fichaAnterior: store.get("fichaAnterior", null) };
+  return { treinos: store.get("treinos", []), feitos: store.get("feitos", []), perfil: lerPerfil(), pesos: store.get("pesos", []), corridas: store.get("corridas", []), registros: store.get("registros", []), andamento: store.get("andamento", null), encerrados: store.get("encerrados", []), sessoes: store.get("sessoes", []), fichaAnterior: store.get("fichaAnterior", null) };
 }
 export function importarCorpo(d: Partial<Dados>): void {
   if (Array.isArray(d.treinos)) store.set("treinos", d.treinos);

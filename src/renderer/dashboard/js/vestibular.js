@@ -1,23 +1,28 @@
-// dashboard/js/vestibular.js — aba Estudo (20/12): Fuvest, Enem e Provão Paulista.
+// dashboard/js/vestibular.js — a aba Estudo (21/12), igual à do celular: conteúdo pronto (resumos,
+// vídeos, questões, leituras, provas), nada espera a internet. A IA só entra quando ele pede.
 //
-// Tudo mora no PC (services/estudo.ts); aqui é desenho e RPC. Telas dentro da aba: o painel
-// (plano do dia, treinar, temas, desempenho, redação, leituras, provas), o tema (apostila,
-// vídeos conferidos, treinar), o quiz (treino com correção na hora; simulado cronometrado,
-// sem correção até o fim), o resultado, a redação e a revisão dos cartões. Nada avisa sozinho.
+// O conteúdo e as contas são os do celular (js/gerado/estudo.js, NxEstudo, 350 KB: só carrega ao
+// abrir a aba). O desempenho mora no serviço (estudo.copia / estudo.registrar); a sessão pela metade,
+// os rascunhos e as questões extras ficam aqui no PC. Scripts clássicos: escopo global.
 
-let estEstado = null;          // estudo.status
-let estEdital = null;          // estudo.edital
-let estProva = "fuvest";
-let estTela = { nome: "painel" };
-let estTimer = null;
+const estLer = (k, padrao) => { try { return JSON.parse(localStorage.getItem(`elysium-est-${k}`)) ?? padrao; } catch { return padrao; } };
+const estGuardar = (k, v) => { try { if (v === null) localStorage.removeItem(`elysium-est-${k}`); else localStorage.setItem(`elysium-est-${k}`, JSON.stringify(v)); } catch { /* sem espaço: vale só nesta abertura */ } };
 
-const EST_PROVAS = [["fuvest", "Fuvest"], ["enem", "Enem"], ["provao", "Provão Paulista"]];
-const EST_TIPO = { tema: "Treino do tema", materia: "Treino da matéria", mini: "Mini-simulado", simulado: "Simulado", erros: "Refazer erros" };
-const EST_SEG = 180; // 3 min por questão no simulado (a Fuvest dá 5 h para 90)
+const est = {
+  copia: null, pilha: [{ nome: "inicio" }],
+  prova: estLer("prova", "fuvest"), sessao: estLer("sessao", null), extras: estLer("extras", []), rascunhos: estLer("rascunhos", {}),
+  mat: { tipos: [], nivel: "1", quantas: "10" }, relogio: null, foto: null,
+};
+let N = null; // NxEstudo, depois de carregar
+
+const EST_PROVAS = [["fuvest", "Fuvest"], ["enem", "Enem"], ["provao", "Provão"]];
+const EST_PROVAS_RED = [["fuvest", "Fuvest"], ["enem", "Enem"]];
+const EST_ICONE = { port: "file-text", lit: "bookmark", hist: "clock", geo: "globe", filo: "user", mat: "sliders", fis: "zap", qui: "droplet", bio: "activity", ing: "message-circle" };
 const LETRAS = "ABCDE";
-
 const estEl = () => document.getElementById("est-corpo");
-const pct = (ok, n) => (n ? `${Math.round((ok / n) * 100)}%` : "–");
+const estRota = () => est.pilha[est.pilha.length - 1];
+const estCom = (n, um, muitos) => `${n} ${n === 1 ? um : muitos}`;
+const estDia = (ms) => new Date(ms).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
 async function estRpc(metodo, params) {
   const r = await window.nx.rpc(metodo, params);
@@ -26,345 +31,428 @@ async function estRpc(metodo, params) {
 }
 
 async function carregarAbaEstudo() {
-  if (estEstado) desenharEstudoAba();
-  try {
-    const [st, ed] = await Promise.all([estRpc("estudo.status"), estRpc("estudo.edital")]);
-    estEstado = st; estEdital = ed.materias;
-  } catch (e) { showToast(`Estudo: ${e.message}`, true); }
-  if (estTela.nome === "painel") desenharEstudoAba();
+  if (!N) {
+    estEl().innerHTML = `<div class="u-vazio">Abrindo…</div>`;
+    try {
+      await new Promise((ok, falha) => { const s = document.createElement("script"); s.src = "dashboard/js/gerado/estudo.js"; s.onload = ok; s.onerror = () => falha(new Error("não abri o conteúdo")); document.head.appendChild(s); });
+      N = window.NxEstudo ?? NxEstudo;
+    } catch (e) { estEl().innerHTML = `<div class="u-vazio">${escHtml(e.message)}</div>`; return; }
+  }
+  est.copia ??= N.COPIA_VAZIA;
+  estDesenhar();
+  await estReler();
 }
 
-function irEst(tela) {
-  if (estTimer) { clearInterval(estTimer); estTimer = null; }
-  estTela = tela;
-  desenharEstudoAba();
-  document.getElementById("view-estudo")?.scrollTo({ top: 0 });
+async function estReler() {
+  try { est.copia = { ...N.COPIA_VAZIA, ...await estRpc("estudo.copia") }; } catch (e) { showToast(`Estudo: ${e.message}`, true); return; }
+  // Quem está escrevendo ou respondendo não perde o lugar por causa da releitura.
+  if (!["quiz", "escrever", "cartoes", "correcao"].includes(estRota().nome)) estDesenhar();
 }
 
-function desenharEstudoAba() {
-  const el = estEl();
-  if (!el) return;
-  const sub = document.getElementById("est-proxima");
-  const px = estEstado?.proxima;
-  if (sub) sub.textContent = px ? `${px.prova} ${px.fase}: faltam ${px.previsao ? "cerca de " : ""}${px.dias} dias` : "Fuvest · Enem · Provão Paulista";
-  const t = estTela.nome;
-  el.innerHTML = t === "tema" ? estTemaHTML() : t === "quiz" ? estQuizHTML() : t === "resultado" ? estResultadoHTML() : t === "redacao" ? estRedacaoHTML() : t === "cartoes" ? estCartoesHTML() : t === "carregando" ? `<div class="est-carregando">${ico("sparkles", "ico-sm")} ${escHtml(estTela.texto || "Carregando…")}</div>` : estPainelHTML();
-  if (t === "quiz" && estTela.cronometro) estIniciaTimer();
+function estIr(rota) { est.pilha.push(rota); estDesenhar(true); }
+function estTrocar(rota) { est.pilha[est.pilha.length - 1] = rota; estDesenhar(true); }
+function estVoltarUma() { if (est.pilha.length > 1) est.pilha.pop(); estDesenhar(true); }
+
+/** No meio das questões, voltar pergunta; fora delas, só volta. */
+async function estVoltar() {
+  if (estRota().nome === "quiz" && est.sessao && !await uConfirmar("Parar por aqui?", est.sessao.fimEm ? "As respostas ficam guardadas, mas o relógio do simulado continua correndo." : "As respostas ficam guardadas. Continue quando quiser pelo início do Estudo.", { sim: "Guardar e sair", nao: "Continuar respondendo" })) return;
+  estVoltarUma();
 }
 
-// ---------- painel ----------
+const estTopo = (titulo, { sobre = "", direita = "", raiz = false } = {}) => uTopo({ titulo, sobre, direita, voltar: raiz ? "" : `data-est="voltar"` });
+/** Texto de estudo: cada `## título` vira uma seção com respiro. */
+const estTexto = (t) => `<div class="est-texto">${t.trim().split(/^## +/m).filter((p) => p.trim()).map((p, i) => {
+  if (i === 0 && !t.trim().startsWith("## ")) return `<section>${renderMarkdown(p)}</section>`;
+  const [titulo, ...resto] = p.split("\n");
+  return `<section><h3>${escHtml(titulo)}</h3>${renderMarkdown(resto.join("\n").trim())}</section>`;
+}).join("")}</div>`;
+const estAcerto = (nome, ok, n) => `<div class="est-acerto"><div class="u-fila"><span class="u-cresce">${escHtml(nome)}</span><span class="u-mini u-num"><b>${N.pct(ok, n)}</b> · ${ok} de ${n}</span></div>${uTrilho(ok / Math.max(1, n), "estudo")}</div>`;
+const estColunas = (lista) => `<div class="est-colunas">${lista.map((x) => `<div title="${escHtml(x.dica)}"><span>${escHtml(x.topo)}</span><i style="height:${Math.max(4, Math.round(x.v * 90))}px"></i><small>${escHtml(x.pe)}</small></div>`).join("")}</div>`;
 
-function estBlocoHTML(b) {
-  const acao = b.tipo === "revisao" ? `data-est-ir="cartoes"` : b.tema ? `data-est-tema="${b.tema}"` : b.tipo === "simulado" ? `data-est-sessao="mini"` : b.tipo === "erros" ? `data-est-sessao="erros"` : b.tipo === "redacao" ? `data-est-ir="redacao"` : "";
-  return `<div class="est-bloco${b.feito ? " feito" : ""}">
-    <button class="hoje-check" data-est-marcar="${escHtml(b.id)}" data-feito="${b.feito ? 1 : 0}" title="${b.feito ? "Desmarcar" : "Marcar como feito"}">${b.feito ? ico("check", "ico-sm") : ""}</button>
-    <div class="est-bloco-txt"><b>${escHtml(b.titulo)}</b>${b.essencial ? "" : ` <span class="est-extra">extra</span>`}<small>${escHtml(b.detalhe)}</small></div>
-    ${acao && !b.feito ? `<button class="hoje-acao" ${acao}>${ico("play", "ico-sm")}<span>Fazer</span></button>` : ""}
-  </div>`;
+// ── sessões ─────────────────────────────────────────────────────────────────
+
+const EST_COMECOS = {
+  misturadas: [{ tipo: "materia" }, "Questões misturadas"],
+  conta: [{ tipo: "matematica", tipos: [], nivel: 1, quantidade: 5 }, "Matemática do dia"],
+  mini: [{ tipo: "mini" }, "Mini-simulado"],
+  simulado: [{ tipo: "simulado" }, "Simulado"],
+  erros: [{ tipo: "erros" }, "Refazer erros"],
+};
+
+function estComecar(pedido, titulo) {
+  const questoes = N.montar(pedido, est.copia, est.extras);
+  if (!questoes.length) { showToast(pedido.tipo === "erros" ? "O caderno de erros está vazio." : "Ainda não há questões aqui."); return; }
+  void estAbrirSessao(pedido.tipo, titulo, questoes);
 }
 
-function estPainelHTML() {
-  const e = estEstado;
-  if (!e) return `<div class="est-carregando">Carregando…</div>`;
-  const provas = EST_PROVAS.map(([id, nome]) => `<button class="hoje-chip${estProva === id ? " feito" : ""}" data-est-prova="${id}">${nome}</button>`).join("");
-  const mats = (estEdital ?? []).map((m) => `<button class="hoje-chip" data-est-materia="${m.id}">${escHtml(m.nome)}</button>`).join("");
-  const respondidas = e.materias.filter((m) => m.n);
-  const temas = (estEdital ?? []).map((m) => `<details class="est-mat"><summary>${escHtml(m.nome)} <small>${pct(m.temas.reduce((s, t) => s + t.ok, 0), m.temas.reduce((s, t) => s + t.n, 0))}</small></summary>
-      <div class="est-temas">${m.temas.map((t) => `<button class="est-tema" data-est-tema="${t.id}"><span>${escHtml(t.nome)}</span><small>${t.n ? `${pct(t.ok, t.n)} · ${t.n}` : "novo"}</small></button>`).join("")}</div></details>`).join("");
-  const leit = e.leituras;
-  return `
-    <section class="hoje-bloco">
-      <h3>Hoje</h3>
-      ${e.plano.length ? e.plano.map(estBlocoHTML).join("") : `<div class="hoje-vazio">Nada para hoje.</div>`}
-    </section>
-    <section class="hoje-bloco">
-      <div class="hoje-bloco-topo"><h3>Treinar</h3><div class="hoje-habitos-chips">${provas}</div></div>
-      <div class="est-botoes">
-        <button class="hoje-acao" data-est-sessao="mini">${ico("clock", "ico-sm")}<span>Mini-simulado · 15</span></button>
-        <button class="hoje-acao" data-est-sessao="simulado">${ico("clock", "ico-sm")}<span>Simulado · 45</span></button>
-        <button class="hoje-acao" data-est-sessao="erros" ${e.erros ? "" : "disabled"}>${ico("repeat", "ico-sm")}<span>Refazer erros (${e.erros})</span></button>
-        <button class="hoje-acao" data-est-ir="cartoes">${ico("layers", "ico-sm")}<span>Cartões${e.cartoesVencidos ? ` (${e.cartoesVencidos})` : ""}</span></button>
-      </div>
-      <p class="est-dica">Por matéria, 10 questões com correção na hora:</p>
-      <div class="hoje-habitos-chips">${mats}</div>
-      <p class="est-dica">Questões geradas no estilo da prova escolhida, não oficiais.</p>
-    </section>
-    <section class="hoje-bloco">
-      <h3>Desempenho</h3>
-      ${respondidas.length ? `<div class="est-barras">${respondidas.map((m) => `<div class="est-barra"><span>${escHtml(m.nome)}</span><div><i style="width:${Math.round((m.ok / m.n) * 100)}%"></i></div><small>${pct(m.ok, m.n)} · ${m.n}</small></div>`).join("")}</div>` : `<div class="hoje-vazio">Faça um treino e o acerto por matéria aparece aqui.</div>`}
-      ${e.fracos.length ? `<p class="est-dica">Onde você mais erra:</p><div class="hoje-habitos-chips">${e.fracos.map((f) => `<button class="hoje-chip hoje-chip-alerta est-clicavel" data-est-tema="${f.tema}">${escHtml(f.nome)} <b>${Math.round(f.acc * 100)}%</b></button>`).join("")}</div>` : ""}
-      ${e.ultimo ? `<p class="est-dica">Último simulado: <b>${e.ultimo.ok}/${e.ultimo.n}</b> em ${new Date(e.ultimo.em).toLocaleDateString("pt-BR")}.</p>` : ""}
-    </section>
-    <section class="hoje-bloco">
-      <h3>Temas</h3>
-      ${temas}
-    </section>
-    <section class="hoje-bloco">
-      <div class="hoje-bloco-topo"><h3>Redação</h3><button class="hoje-acao" data-est-ir="redacao">${ico("edit", "ico-sm")}<span>Corrigir uma</span></button></div>
-      ${e.redacoes.length ? e.redacoes.slice().reverse().map((r) => `<div class="hoje-linha">${ico("file-text", "ico-sm")}<span><b>${r.nota}/${r.max}</b> · ${r.prova === "enem" ? "Enem" : "Fuvest"} · ${new Date(r.em).toLocaleDateString("pt-BR")}${r.resumo ? ` — ${escHtml(r.resumo)}` : ""}</span></div>`).join("") : `<div class="hoje-vazio">Escreva ou fotografe a folha; a Ely dá a nota pelos critérios da Fuvest ou do Enem.</div>`}
-    </section>
-    <section class="hoje-bloco">
-      <div class="hoje-bloco-topo"><h3>Leituras da Fuvest${leit?.ano ? ` ${escHtml(leit.ano)}` : ""}</h3><button class="hoje-acao" data-est-leituras="1">${ico("search", "ico-sm")}<span>${leit ? "Atualizar" : "Buscar a lista"}</span></button></div>
-      ${leit ? leit.lista.map((o) => `<label class="est-leitura"><input type="checkbox" data-est-lida="${escHtml(o.id)}" ${o.lida ? "checked" : ""}><span><b>${escHtml(o.titulo)}</b>${o.autor ? ` · ${escHtml(o.autor)}` : ""}</span><button class="est-link" data-est-pedir="${escHtml(`Me faz um resumo de ${o.titulo}${o.autor ? `, de ${o.autor}` : ""}, para a Fuvest: enredo, personagens, contexto e o que costuma cair.`)}">Resumo</button></label>`).join("") + estFontes(leit.fontes) : `<div class="hoje-vazio">A lista oficial vem por pesquisa, com a fonte.</div>`}
-    </section>
-    <section class="hoje-bloco">
-      <div class="hoje-bloco-topo"><h3>Provas</h3><button class="hoje-acao" data-est-datas="1">${ico("calendar", "ico-sm")}<span>${e.datas ? "Atualizar" : "Buscar as datas"}</span></button></div>
-      ${e.datas ? e.datas.lista.map((d) => `<div class="hoje-linha">${ico("calendar", "ico-sm")}<span><b>${escHtml(d.prova)}</b> ${escHtml(d.fase)} · ${new Date(`${d.data}T12:00`).toLocaleDateString("pt-BR", d.previsao ? { month: "long", year: "numeric" } : { day: "numeric", month: "long", year: "numeric" })}${d.previsao ? " (previsão)" : ""}</span></div>`).join("") + estFontes(e.datas.fontes) : `<div class="hoje-vazio">As datas oficiais vêm por pesquisa; com elas, o plano muda na reta final.</div>`}
-    </section>`;
+async function estAbrirSessao(tipo, titulo, questoes) {
+  const s = est.sessao;
+  if (s && Object.keys(s.resp).length && !await uConfirmar("Descartar as questões de antes?", `"${s.titulo}" está pela metade. Começar outra apaga as respostas dela.`, { sim: "Descartar e começar", perigo: true })) return;
+  const agora = Date.now(), comTempo = tipo === "mini" || tipo === "simulado";
+  estDefinirSessao({ id: `p-${agora.toString(36)}${Math.random().toString(36).slice(2, 6)}`, tipo, titulo, prova: est.prova, questoes, i: 0, resp: {}, inicio: agora, fimEm: comTempo ? agora + questoes.length * 180_000 : null });
+  estIr({ nome: "quiz", sel: null });
+}
+function estDefinirSessao(s) { est.sessao = s; estGuardar("sessao", s); }
+
+async function estTerminar() {
+  const s = est.sessao;
+  if (!s) return;
+  // No simulado, o que ficou em branco conta como erro.
+  if (s.fimEm) s.resp = Object.fromEntries(s.questoes.map((q) => [q.id, s.resp[q.id] ?? null]));
+  estDefinirSessao(null);
+  const feita = N.corrigir(s, s.resp);
+  if (!feita.respostas.length) { estVoltarUma(); return; }
+  est.copia = N.copiaComSessao(est.copia, feita);
+  estTrocar({ nome: "resultado", s, feita });
+  try { await estRpc("estudo.registrar", feita); void estReler(); } catch (e) { showToast(`Não salvei o resultado: ${e.message}`, true); }
 }
 
-function estFontes(fontes) {
-  if (!fontes?.length) return "";
-  return `<p class="est-dica">Fonte: ${fontes.map((u) => { let h = u; try { h = new URL(u).hostname.replace(/^www\./, ""); } catch { /* fica a url */ } return `<a href="${escHtml(u)}" class="est-link" data-est-abrir="${escHtml(u)}">${escHtml(h)}</a>`; }).join(", ")}</p>`;
+async function estEntregar() {
+  const faltam = est.sessao.questoes.filter((q) => est.sessao.resp[q.id] == null).length;
+  if (await uConfirmar("Entregar o simulado?", faltam ? `${faltam === 1 ? "Falta 1 questão" : `Faltam ${faltam} questões`}. Em branco conta como erro.` : "Você respondeu todas.", { sim: "Entregar", nao: "Continuar respondendo" })) void estTerminar();
 }
 
-// ---------- tema ----------
-
-function estTemaHTML() {
-  const t = estTela;
-  const vid = t.videos;
-  return `<button class="est-voltar" data-est-ir="painel">${ico("arrow-left", "ico-sm")}<span>Estudo</span></button>
-    <header class="est-tema-topo"><small>${escHtml(t.materia)}</small><h2>${escHtml(t.titulo)}</h2>
-      <div class="est-botoes"><button class="hoje-acao principal" data-est-sessao="tema" data-tema="${t.id}">${ico("play", "ico-sm")}<span>Treinar 8 questões</span></button>
-      <button class="hoje-acao" data-est-pedir="${escHtml(`Me explica ${t.titulo} (${t.materia}) para o vestibular, com exemplos, e depois me faz perguntas.`)}">${ico("message-circle", "ico-sm")}<span>Conversar com a Ely</span></button></div>
-    </header>
-    <section class="hoje-bloco"><h3>Vídeos</h3>
-      ${vid === undefined ? `<div class="hoje-vazio">Procurando vídeos…</div>` : vid.videos.length ? vid.videos.map((v) => `<button class="est-video" data-est-abrir="${escHtml(v.url)}">${ico("play", "ico-sm")}<span><b>${escHtml(v.titulo)}</b><small>${escHtml(v.canal)}</small></span></button>`).join("") : `<div class="hoje-vazio">A pesquisa não achou agora.</div>`}
-      ${vid ? `<button class="est-link" data-est-abrir="${escHtml(vid.busca)}">Buscar no YouTube</button>` : ""}
-    </section>
-    <section class="hoje-bloco"><div class="hoje-bloco-topo"><h3>Resumo</h3>${t.apostila ? `<button class="hoje-acao" data-est-refazer="${t.id}">${ico("refresh", "ico-sm")}<span>Refazer</span></button>` : ""}</div>
-      <div class="est-apostila">${t.apostila ? renderMarkdown(t.apostila) : t.erroApostila ? `<div class="hoje-vazio">${escHtml(t.erroApostila)}</div>` : `<div class="hoje-vazio">${ico("sparkles", "ico-sm")} Escrevendo o resumo…</div>`}</div>
-    </section>`;
+/** O botão principal das questões (e o Enter). */
+function estSeguir() {
+  const s = est.sessao, q = s.questoes[s.i], r = estRota(), ultima = s.i + 1 >= s.questoes.length;
+  if (s.fimEm) { if (ultima) void estEntregar(); else estMover(s.i + 1); return; }
+  if (q.id in s.resp) { if (ultima) void estTerminar(); else estMover(s.i + 1); return; }
+  if (r.sel == null) return;
+  s.resp[q.id] = r.sel; estDefinirSessao(s);
+  estDesenhar();
+  document.querySelector("#est-corpo .u-teclas")?.scrollIntoView({ block: "end", behavior: "smooth" });
+}
+function estMover(i) {
+  const s = est.sessao;
+  if (i < 0 || i >= s.questoes.length) return;
+  s.i = i; estDefinirSessao(s);
+  estRota().sel = null;
+  estDesenhar(true);
+}
+function estEscolher(j) {
+  const s = est.sessao, q = s.questoes[s.i];
+  if (j >= q.a.length) return;
+  if (s.fimEm) { s.resp[q.id] = j; estDefinirSessao(s); } else if (q.id in s.resp) return; else estRota().sel = j;
+  estDesenhar();
 }
 
-function abrirTemaEst(id) {
-  let titulo = id, materia = "";
-  for (const m of estEdital ?? []) { const t = m.temas.find((x) => x.id === id); if (t) { titulo = t.nome; materia = m.nome; } }
-  irEst({ nome: "tema", id, titulo, materia, apostila: null, erroApostila: null, videos: undefined });
-  const aindaAqui = () => estTela.nome === "tema" && estTela.id === id;
-  estRpc("estudo.apostila", { tema: id }).then((r) => { if (aindaAqui()) { estTela.apostila = r.texto; desenharEstudoAba(); } })
-    .catch((e) => { if (aindaAqui()) { estTela.erroApostila = e.message; desenharEstudoAba(); } });
-  estRpc("estudo.videos", { tema: id }).then((r) => { if (aindaAqui()) { estTela.videos = r; desenharEstudoAba(); } })
-    .catch(() => { if (aindaAqui()) { estTela.videos = { videos: [], busca: "" }; desenharEstudoAba(); } });
+function estRelogio() {
+  const s = est.sessao, el = document.getElementById("est-relogio");
+  if (estRota().nome !== "quiz" || !s?.fimEm) { clearInterval(est.relogio); est.relogio = null; return; }
+  const r = Math.max(0, Math.ceil((s.fimEm - Date.now()) / 1000));
+  if (el) { el.textContent = `${r >= 3600 ? `${Math.floor(r / 3600)}:` : ""}${String(Math.floor((r % 3600) / 60)).padStart(2, "0")}:${String(r % 60).padStart(2, "0")}`; el.classList.toggle("pouco", r <= 300); }
+  if (r === 0) { clearInterval(est.relogio); est.relogio = null; showToast("O tempo acabou."); document.querySelector(".u-veu")?.remove(); void estTerminar(); }
 }
 
-// ---------- quiz ----------
+// ── telas ───────────────────────────────────────────────────────────────────
 
-async function comecarSessaoEst(tipo, extra = {}) {
-  const rot = { tema: "Montando as questões do tema…", materia: "Montando 10 questões…", mini: "Montando o mini-simulado (15 questões)…", simulado: "Montando o simulado (45 questões)…", erros: "Pegando seus erros…" };
-  irEst({ nome: "carregando", texto: rot[tipo] });
-  try {
-    const s = await estRpc("estudo.questoes", { tipo, prova: estProva, ...extra });
-    irEst({ nome: "quiz", sessao: s.sessao, tipo: s.tipo, prova: s.prova, questoes: s.questoes, i: 0, resp: {}, sel: null, mostrou: false, cronometro: tipo === "mini" || tipo === "simulado", fimEm: Date.now() + EST_SEG * 1000 });
-  } catch (e) { showToast(e.message, true); irEst({ nome: "painel" }); }
-}
-
-function estQuizHTML() {
-  const t = estTela;
-  const q = t.questoes[t.i];
-  const total = t.questoes.length;
-  const corrigindo = !t.cronometro && t.mostrou;
-  return `<div class="est-quiz-topo">
-      <button class="est-voltar" data-est-sair="1">${ico("x", "ico-sm")}<span>${t.confirmaSair ? "Sair mesmo? Clique de novo" : "Sair"}</span></button>
-      <span>${EST_TIPO[t.tipo]} · ${t.i + 1}/${total}</span>
-      ${t.cronometro ? `<b id="est-relogio" class="est-relogio">--:--</b>` : `<span></span>`}
+function estInicioHTML() {
+  const c = est.copia, s = est.sessao, falta = N.proximaFase(est.prova, c.datas), cartoes = N.cartoesDeHoje(c), tema = N.temaDoDia(c), sem = N.semana(c.historico);
+  const red = c.redacoes[c.redacoes.length - 1], vistos = N.TEMAS_ESTUDO.filter((t) => c.temas[t.id]?.n).length;
+  const feito = (tipo) => (N.feitoHoje(c, tipo) ? "Feito" : "");
+  const cartao = (area, icone, titulo, detalhe, atrs, selo) => uCartao({ area, icone, titulo, detalhe, atrs, selo, seloTom: "ok" });
+  return estTopo("Estudo", { raiz: true }) + `<div class="est-duas">
+    <div class="u-pilha g">
+      ${s ? uCartao({ area: "estudo", icone: "play", destaque: true, titulo: `Continuar: ${s.titulo}`, atrs: `data-est="continuar"`, detalhe: `${Object.keys(s.resp).length} de ${s.questoes.length} respondidas${s.fimEm ? ` · ${s.fimEm > Date.now() ? `faltam ${Math.ceil((s.fimEm - Date.now()) / 60_000)} min` : "tempo esgotado"}` : ""}` }) : ""}
+      <section class="u-pilha"><h3 class="u-sec">Hoje</h3><div class="est-grade">
+        ${cartoes.length ? cartao("ely", "layers", "Revisar cartões", `${estCom(cartoes.length, "cartão", "cartões")} · ${Math.max(1, Math.round(cartoes.length / 2))} min`, `data-est-ir="cartoes"`) : ""}
+        ${cartao("estudo", "bookmark", tema.nome, `Tema do dia · ${tema.nomeMateria} · 20 min`, `data-est-tema="${tema.id}"`, feito("tema"))}
+        ${cartao("planos", "edit", "Questões", "10 misturadas · 15 min", `data-est-comecar="misturadas"`, feito("materia"))}
+        ${cartao("musica", "sliders", "Matemática", "5 contas de tipos diferentes · 8 min", `data-est-comecar="conta"`, feito("matematica"))}
+      </div></section>
+      <section class="u-pilha"><h3 class="u-sec">Treinar</h3><div class="est-grade">
+        ${cartao("estudo", "list", "Por tema", "Escolha a matéria", `data-est-ir="materias"`)}
+        ${cartao("academia", "clock", "Simulado", "Com tempo", `data-est="simulado"`)}
+        ${cartao("musica", "sliders", "Contas de matemática", "Tipos e nível", `data-est-ir="matematica"`)}
+        ${cartao("ely", "repeat", "Refazer erros", c.erros.length ? `${c.erros.length} no caderno` : "Nenhum ainda", `data-est-comecar="erros"`)}
+      </div></section>
     </div>
-    <div class="est-progresso"><i style="width:${Math.round((t.i / total) * 100)}%"></i></div>
-    <div class="est-enunciado">${renderMarkdown(q.enunciado)}</div>
-    <div class="est-alts">${q.alternativas.map((a, j) => {
-      const cls = corrigindo ? (j === q.certa ? " certa" : j === t.sel ? " errada" : "") : j === t.sel ? " sel" : "";
-      return `<button class="est-alt${cls}" data-est-alt="${j}" ${corrigindo ? "disabled" : ""}><b>${LETRAS[j]}</b><span>${escHtml(a)}</span></button>`;
-    }).join("")}</div>
-    ${corrigindo ? `<div class="est-explica ${t.sel === q.certa ? "ok" : "erro"}"><b>${t.sel === q.certa ? "Certa." : `Era a ${LETRAS[q.certa]}.`}</b> ${escHtml(q.explicacao)}</div>` : ""}
-    <div class="est-botoes est-fim">
-      ${corrigindo ? `<button class="hoje-acao principal" data-est-prox="1">${t.i + 1 < total ? "Próxima" : "Ver resultado"}</button>`
-        : `<button class="hoje-acao principal" data-est-confirmar="1" ${t.sel === null ? "disabled" : ""}>${t.cronometro ? (t.i + 1 < total ? "Confirmar e seguir" : "Terminar") : "Responder"}</button>`}
-    </div>`;
+    <aside class="u-pilha g">
+      <div class="u-bloco u-pilha">${uSeg("prova", EST_PROVAS, est.prova)}
+        ${falta ? `<div class="u-fila" style="gap:16px"><b class="est-dias u-num">${falta.dias}</b><div class="u-cresce"><b>${falta.dias === 1 ? "dia" : "dias"} para a ${escHtml(falta.prova.nome)}</b><div class="u-leg">${escHtml(falta.fase.nome)}</div></div>${falta.fase.previsao ? `<span class="u-selo aviso">previsão</span>` : ""}</div>` : ""}</div>
+      <section class="u-pilha"><h3 class="u-sec">Estudar</h3><div class="u-grupo">
+        ${uLinha({ icone: "bookmark", area: "estudo", titulo: "Matérias", valor: `${vistos} de ${N.TEMAS_ESTUDO.length} temas`, atrs: `data-est-ir="materias"` })}
+        ${uLinha({ icone: "edit", area: "estudo", titulo: "Redação", valor: red ? `última ${red.nota}/${red.max}` : "propostas e nota", atrs: `data-est-ir="redacao"` })}
+        ${uLinha({ icone: "file-text", area: "estudo", titulo: "Leituras da Fuvest", valor: `${c.lidas.length} de ${N.PACOTE.obras.length} lidas`, atrs: `data-est-ir="leituras"` })}
+        ${uLinha({ icone: "activity", area: "estudo", titulo: "Desempenho", valor: sem.n ? `${N.pct(sem.ok, sem.n)} na semana` : "sem respostas", atrs: `data-est-ir="desempenho"` })}
+        ${uLinha({ icone: "calendar", area: "estudo", titulo: "Provas", valor: "datas e pesos", atrs: `data-est-ir="provas"` })}
+      </div><p class="u-mini">Questões no estilo das provas, não oficiais.</p></section>
+    </aside></div>`;
 }
 
-function estIniciaTimer() {
-  if (estTimer) clearInterval(estTimer);
-  const tique = () => {
-    const t = estTela;
-    if (t.nome !== "quiz" || !t.cronometro) { clearInterval(estTimer); estTimer = null; return; }
-    const r = Math.max(0, Math.ceil((t.fimEm - Date.now()) / 1000));
-    const el = document.getElementById("est-relogio");
-    if (el) { el.textContent = `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`; el.classList.toggle("pouco", r <= 20); }
-    if (r <= 0) { t.resp[t.questoes[t.i].id] = null; estAvancar(); }
+const estMateriasHTML = () => estTopo("Matérias") + `<div class="est-grade tres">${N.porMateria(est.copia.temas).map((m) => `<button class="u-cartao est-mat" style="--area:var(--area-estudo)" data-est-materia="${m.id}"><span class="u-area">${ico(EST_ICONE[m.id] ?? "bookmark")}</span><span class="u-cresce"><span class="u-fila"><b class="u-cresce">${escHtml(m.nome)}</b><span class="u-mini u-num">${m.n ? `${N.pct(m.ok, m.n)} · ` : ""}${m.vistos}/${m.total}</span></span>${uTrilho(m.vistos / m.total)}</span></button>`).join("")}</div><p class="u-mini est-pe">A barra mostra quantos temas você já treinou.</p>`;
+
+function estMateriaHTML(id) {
+  const m = N.MATERIAS.find((x) => x.id === id);
+  return estTopo(m.nome, { direita: `<button class="u-btn acao" data-est="dez" data-id="${id}">10 questões da matéria</button>` }) + `<div class="est-temas">${m.temas.map((t) => { const d = est.copia.temas[t.id]; return `<button class="u-linha" data-est-tema="${t.id}"><span class="u-cresce">${escHtml(t.nome)}</span>${d?.n ? `<span class="val">${N.pct(d.ok, d.n)}</span>` : `<span class="val">novo</span>`}<span class="seta">${ico("chevron-right", "ico-sm")}</span></button>`; }).join("")}</div>`;
+}
+
+function estTemaHTML(r) {
+  const t = N.temaDe(r.id), c = N.PACOTE.temas[r.id], d = est.copia.temas[r.id], outra = est.copia.outras[r.id];
+  const quantas = t.materia === "mat" ? 8 : Math.min(8, c.q.length + est.extras.filter((q) => q.tema === r.id).length);
+  const aba = r.aba ?? "resumo";
+  const corpo = aba === "resumo"
+    ? `<div class="u-bloco est-leitura">${estTexto(c.t)}</div>${outra ? `<div class="u-bloco est-leitura"><h3 class="u-sec">Outra explicação</h3>${estTexto(outra)}</div>` : ""}`
+    : c.v.length ? `<div class="u-grupo">${c.v.map((v) => uLinha({ icone: "play", area: "estudo", titulo: v.titulo, detalhe: [v.canal, v.dur].filter(Boolean).join(" · "), atrs: `data-est-abrir="${escHtml(v.url)}"` })).join("")}</div>` : `<div class="u-vazio">Ainda não escolhi vídeos para este tema.</div>`;
+  return estTopo(t.nome, { sobre: t.nomeMateria }) + `<div class="est-tema"><div class="u-pilha">
+      ${uSeg("aba", [["resumo", "Resumo"], ["videos", "Vídeos"]], aba)}${corpo}</div>
+    <aside class="est-lado u-pilha">
+      <div class="u-bloco u-pilha">${d?.n ? `<div class="u-dados">${uDado(N.pct(d.ok, d.n), "acerto")}${uDado(String(d.n), "respondidas")}</div>` : `<span class="u-leg">Você ainda não treinou este tema.</span>`}
+        <button class="u-btn acao g largo" data-est="treinar" data-id="${r.id}">Fazer ${quantas} questões</button></div>
+      <div class="u-grupo">
+        ${r.id === N.TEMA_DAS_LEITURAS ? uLinha({ icone: "bookmark", titulo: "Abrir as leituras", atrs: `data-est-ir="leituras"` }) : ""}
+        <button class="u-linha" data-est="explicar" data-id="${r.id}" ${r.pedindo ? "disabled" : ""}>${ico("refresh")}<span class="u-cresce"><b>${r.pedindo === "explicar" ? "A Ely está escrevendo…" : "Explicar de outro jeito"}</b></span></button>
+        <button class="u-linha" data-est="duvida" data-id="${r.id}">${ico("message-circle")}<span class="u-cresce"><b>Tirar dúvida com a Ely</b></span></button>
+        <button class="u-linha" data-est="novas" data-id="${r.id}" ${r.pedindo ? "disabled" : ""}>${ico("plus")}<span class="u-cresce"><b>${r.pedindo === "questoes" ? "Escrevendo questões novas…" : "Pedir questões novas"}</b><small>Escritas na hora, leva cerca de um minuto</small></span></button>
+        <button class="u-linha" data-est-abrir="${escHtml(`https://www.youtube.com/results?search_query=${encodeURIComponent(`${t.nome} ${t.nomeMateria} aula vestibular`)}`)}">${ico("search")}<span class="u-cresce"><b>Buscar no YouTube</b></span></button>
+      </div></aside></div>`;
+}
+
+function estMatematicaHTML() {
+  const e = est.mat, n = e.tipos.length;
+  return estTopo("Matemática") + `<div class="est-estreita u-pilha g">
+    <div class="u-fila" style="gap:28px;flex-wrap:wrap"><div class="u-pilha" style="gap:8px"><h3 class="u-sec">Nível</h3>${uSeg("nivel", [["1", "Fácil"], ["2", "Médio"], ["3", "Difícil"]], e.nivel)}</div>
+      <div class="u-pilha" style="gap:8px"><h3 class="u-sec">Quantas questões</h3>${uSeg("quantas", ["5", "10", "15", "20"].map((x) => [x, x]), e.quantas)}</div></div>
+    <section class="u-pilha"><h3 class="u-sec">${n ? `Tipos (${n})` : "Tipos: todos misturados"}${n ? `<button class="u-btn p fantasma" data-est="misturar">Misturar todos</button>` : ""}</h3>
+      <div class="est-chips">${N.TIPOS_MAT.map((t) => `<button class="u-chip" data-est-tipo="${t.id}" aria-pressed="${e.tipos.includes(t.id)}">${escHtml(t.nome)}</button>`).join("")}</div></section>
+    <button class="u-btn acao g largo" data-est="contas">Começar ${e.quantas} questões</button></div>`;
+}
+
+function estQuizHTML(r) {
+  const s = est.sessao, q = s.questoes[s.i], corrige = !s.fimEm, respondida = q.id in s.resp, mostrou = corrige && respondida, marcada = respondida ? s.resp[q.id] : r.sel, ultima = s.i + 1 >= s.questoes.length;
+  const alts = q.a.map((a, j) => {
+    const cls = mostrou ? (j === q.c ? " certa" : j === marcada ? " errada" : " fora") : j === marcada ? " sel" : "";
+    return `<button class="est-alt${cls}" role="radio" aria-checked="${j === marcada}" data-est-alt="${j}" ${mostrou ? "disabled" : ""}><b>${LETRAS[j]}</b><span>${renderMarkdown(a)}</span>${cls === " certa" ? ico("check", "ico-sm") : cls === " errada" ? ico("x", "ico-sm") : ""}</button>`;
+  }).join("");
+  const pe = corrige
+    ? `<button class="u-btn acao g largo" data-est="seguir" ${!mostrou && r.sel == null ? "disabled" : ""}>${mostrou ? (ultima ? "Ver o resultado" : "Próxima") : "Responder"}</button>`
+    : `<div class="u-fila"><button class="u-btn g" data-est="anterior" ${s.i ? "" : "disabled"} aria-label="Questão anterior">${ico("chevron-left", "ico-sm")}</button><button class="u-btn g u-cresce${ultima || respondida ? " acao" : ""}" data-est="seguir">${ultima ? "Entregar" : respondida ? "Próxima" : "Pular"}</button></div>`;
+  return uTopo({ titulo: s.titulo, voltar: `data-est="voltar"`, direita: s.fimEm ? `<b id="est-relogio" class="u-num"></b><button class="u-btn" data-est="entregar">Entregar</button>` : "" })
+    + `<div class="est-quiz${s.fimEm ? " prova" : ""}"><div class="u-pilha">
+      <div class="u-fila"><span class="u-leg u-cresce">${escHtml(N.temaDe(q.tema)?.nomeMateria ?? "")}</span><span class="u-leg u-num">${s.i + 1} de ${s.questoes.length}</span></div>${uTrilho((s.i + (mostrou ? 1 : 0)) / s.questoes.length, "estudo")}
+      <div class="est-enunciado">${renderMarkdown(q.e)}</div><div class="est-alts" role="radiogroup" aria-label="Alternativas">${alts}</div>
+      ${mostrou ? `<div class="u-bloco est-explica" aria-live="polite"><b class="${marcada === q.c ? "ok" : "erro"}">${marcada === q.c ? "Certa" : `Era a ${LETRAS[q.c]}`}</b>${renderMarkdown(q.x)}</div>` : ""}
+      ${pe}<p class="u-teclas"><span><kbd>A</kbd>–<kbd>E</kbd> escolhe</span><span><kbd>Enter</kbd> ${s.fimEm ? "segue" : "responde e segue"}</span>${s.fimEm ? `<span><kbd>←</kbd><kbd>→</kbd> anda</span>` : ""}</p></div>
+      ${s.fimEm ? `<nav class="est-mapa u-bloco" aria-label="Questões">${s.questoes.map((x, i) => `<button data-est-q="${i}" class="${s.resp[x.id] != null ? "feita" : ""}${i === s.i ? " atual" : ""}" aria-label="Questão ${i + 1}${s.resp[x.id] != null ? ", respondida" : ""}">${i + 1}</button>`).join("")}</nav>` : ""}</div>`;
+}
+
+function estResultadoHTML({ s, feita }) {
+  const n = feita.respostas.length, ok = feita.respostas.filter((r) => r.acertou).length, min = Math.max(1, Math.round((Math.min(feita.em, s.fimEm ?? feita.em) - s.inicio) / 60_000));
+  const erradas = s.questoes.filter((q) => q.id in s.resp && s.resp[q.id] !== q.c);
+  const mats = N.MATERIAS.map((m) => { const r = feita.respostas.filter((x) => N.temaDe(x.tema)?.materia === m.id); return { nome: m.nome, n: r.length, ok: r.filter((x) => x.acertou).length }; }).filter((m) => m.n);
+  return estTopo(`${ok} de ${n}`, { sobre: s.titulo }) + `<div class="est-estreita u-pilha g">
+    <div class="u-bloco u-dados quatro">${uDado(N.pct(ok, n), "acerto", true)}${uDado(min > 600 ? "–" : `${min} min`, "tempo", true)}${uDado(String(erradas.length), erradas.length === 1 ? "cartão novo" : "cartões", true)}</div>
+    ${mats.length > 1 ? `<section class="u-pilha"><h3 class="u-sec">Por matéria</h3><div class="u-grupo est-lista">${mats.map((m) => estAcerto(m.nome, m.ok, m.n)).join("")}</div></section>` : ""}
+    <div class="u-fila"><button class="u-btn acao g u-cresce" data-est="voltar">Concluir</button>${s.tipo === "matematica" ? `<button class="u-btn g" data-est-trocar="matematica">Outra série</button>` : ""}${s.tipo === "tema" && erradas.length ? `<button class="u-btn g" data-est="reler" data-id="${s.questoes[0].tema}">Reler o resumo</button>` : ""}</div>
+    ${erradas.length ? `<section class="u-pilha"><h3 class="u-sec">O que você errou</h3>${erradas.map((q) => `<div class="u-bloco est-errada"><div class="est-enunciado">${renderMarkdown(q.e)}</div>
+      <div class="erro">${s.resp[q.id] == null ? "Em branco" : `Você: ${LETRAS[s.resp[q.id]]}) ${escHtml(q.a[s.resp[q.id]].replace(/\*/g, ""))}`}</div><b class="ok">Certa: ${LETRAS[q.c]}) ${escHtml(q.a[q.c].replace(/\*/g, ""))}</b><div class="u-leg">${renderMarkdown(q.x)}</div></div>`).join("")}</section>` : ""}</div>`;
+}
+
+function estCartoesHTML(r) {
+  r.lista ??= N.cartoesDeHoje(est.copia);
+  const c = r.lista[r.i], total = r.lista.length;
+  if (!total) return estTopo("Cartões") + `<div class="u-vazio">Nada para revisar hoje. O que você erra nas questões volta aqui no dia certo.</div>`;
+  if (!c) return estTopo(`${r.certos} de ${total}`, { sobre: "Revisão feita" }) + `<div class="est-estreita u-pilha"><p>${r.certos === total ? "Todos de primeira. Eles voltam daqui a alguns dias." : "Os que você errou voltam amanhã."}</p><button class="u-btn acao g largo" data-est="voltar">Concluir</button></div>`;
+  return estTopo("Cartões", { direita: `<span class="u-leg u-num">${r.i + 1} de ${total}</span>` }) + `<div class="est-estreita u-pilha">${uTrilho(r.i / total, "ely")}
+    <div class="u-bloco est-carta"><p>${escHtml(c.frente)}</p>${r.virado ? `<p class="verso" aria-live="polite">${escHtml(c.verso)}</p>` : ""}</div>
+    ${r.virado ? `<div class="u-fila"><button class="u-btn g u-cresce" data-est="errei">${ico("x", "ico-sm")}Errei</button><button class="u-btn acao g u-cresce" data-est="acertei">${ico("check", "ico-sm")}Acertei</button></div>` : `<button class="u-btn acao g largo" data-est="virar">Mostrar a resposta</button>`}
+    <p class="u-teclas">${r.virado ? `<span><kbd>1</kbd> errei</span><span><kbd>2</kbd> acertei</span>` : `<span><kbd>Enter</kbd> mostra a resposta</span>`}</p></div>`;
+}
+
+function estDesempenhoHTML() {
+  const c = est.copia, s = N.semana(c.historico), fracos = N.temasFracos(c.temas).slice(0, 3), sims = c.historico.filter((h) => h.tipo === "mini" || h.tipo === "simulado").slice(-8);
+  const mats = N.porMateria(c.temas).filter((m) => m.n >= 10).sort((a, b) => a.ok / a.n - b.ok / b.n);
+  if (!c.historico.some((h) => h.n)) return estTopo("Desempenho") + `<div class="u-vazio">Responda algumas questões e o seu desempenho aparece aqui.<button class="u-btn acao" data-est-comecar="misturadas">Fazer 10 questões</button></div>`;
+  return estTopo("Desempenho") + `<div class="est-duas"><div class="u-pilha g">
+      <div class="u-bloco u-dados">${uDado(N.pct(s.ok, s.n), `acerto na semana${s.variacao ? ` · ${s.variacao > 0 ? "+" : "−"}${Math.abs(s.variacao)} pontos` : ""}`, true)}${uDado(String(s.n), "questões na semana", true)}</div>
+      <section class="u-pilha"><h3 class="u-sec">Onde treinar</h3>${fracos.length ? `<div class="u-grupo">${fracos.map((f) => `<div class="u-linha"><button class="est-nome u-cresce" data-est-tema="${f.id}"><b>${escHtml(f.nome)}</b><small>${escHtml(f.nomeMateria)} · ${N.pct(f.ok, f.n)} de acerto</small></button><button class="u-btn p" data-est="treinar" data-id="${f.id}">Treinar</button></div>`).join("")}</div>` : `<p class="u-leg">Nenhum tema abaixo de 70% com 3 respostas ou mais.</p>`}</section>
+      ${sims.length ? `<section class="u-pilha"><h3 class="u-sec">Simulados</h3><div class="u-bloco">${estColunas(sims.map((h) => ({ v: h.ok / Math.max(1, h.n), topo: N.pct(h.ok, h.n), pe: estDia(h.em), dica: `${h.ok} de ${h.n}` })))}</div></section>` : ""}
+    </div><aside>${mats.length ? `<section class="u-pilha"><h3 class="u-sec">Por matéria</h3><div class="u-grupo est-lista">${mats.map((m) => estAcerto(m.nome, m.ok, m.n)).join("")}</div><p class="u-mini">Aparecem as matérias com 10 respostas ou mais.</p></section>` : ""}</aside></div>`;
+}
+
+function estLeiturasHTML() {
+  const lidas = new Set(est.copia.lidas), obras = N.PACOTE.obras;
+  return estTopo("Leituras da Fuvest 2028", { direita: `<span class="u-leg u-num">${lidas.size} de ${obras.length} lidas</span>` }) + `<div class="u-pilha">${uTrilho(lidas.size / obras.length, "estudo")}<div class="est-grade tres">${obras.map((o) => uCartao({ area: "estudo", icone: lidas.has(o.id) ? "check" : "bookmark", titulo: o.titulo, selo: lidas.has(o.id) ? "Lida" : "", seloTom: "ok", detalhe: `${o.autor} · ${o.ano}`, atrs: `data-est-obra="${o.id}"` })).join("")}</div></div>`;
+}
+
+function estObraHTML(id) {
+  const o = N.PACOTE.obras.find((x) => x.id === id), lida = est.copia.lidas.includes(id);
+  return estTopo(o.titulo, { sobre: `${o.autor} · ${o.ano}` }) + `<div class="est-tema"><div class="u-bloco est-leitura">${estTexto(o.t)}</div><aside class="est-lado u-pilha">
+    <button class="u-btn acao g largo" data-est="obra-questoes" data-id="${id}">Fazer ${o.q.length} questões</button>
+    <button class="u-btn g largo" data-est="lida" data-id="${id}">${ico(lida ? "rotate" : "check", "ico-sm")}${lida ? "Marcar como não lida" : "Já li este livro"}</button>
+    <p class="u-mini">O guia ajuda a revisar, mas não substitui o livro: a 2ª fase pede trecho e interpretação.</p></aside></div>`;
+}
+
+function estProvasHTML(r) {
+  const p = N.PACOTE.provas.find((x) => x.id === est.prova), fases = N.fasesDe(p, est.copia.datas), previsao = fases.some((f) => f.previsao), misto = previsao && fases.some((f) => !f.previsao);
+  const quando = (f) => (f.previsao ? f.quando.charAt(0).toUpperCase() + f.quando.slice(1) : new Date(`${f.data}T12:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
+  return estTopo("Provas", { direita: uSeg("prova", EST_PROVAS, est.prova) }) + `<div class="est-duas"><div class="u-pilha g">
+      <div><h3 class="u-t2">${escHtml(p.nome)}</h3><p class="u-leg" style="margin:2px 0 0">${escHtml(p.resumo)}</p></div>
+      <ol class="est-fases">${fases.map((f) => { const d = N.diasPara(f.data); return `<li class="${f.previsao ? "prev" : ""}"><div class="u-fila"><b class="u-cresce">${escHtml(f.nome)}</b>${d >= 0 ? `<span class="u-leg u-num">${f.previsao ? "cerca de " : ""}${d} dias</span>` : ""}</div><div>${escHtml(quando(f))}${misto && f.previsao ? ` <span class="u-selo aviso">previsão</span>` : ""}</div><div class="u-leg">${escHtml(f.oque)}</div></li>`; }).join("")}</ol>
+      ${previsao ? `<div class="u-bloco u-pilha"><span>${escHtml(p.nota)}</span><button class="u-btn p" style="align-self:flex-start" data-est="datas" ${r.buscando ? "disabled" : ""}>${ico("search", "ico-sm")}${r.buscando ? "Procurando…" : "Procurar datas oficiais"}</button></div>` : ""}
+    </div><aside class="u-pilha g">
+      <section class="u-pilha"><h3 class="u-sec">Quanto vale</h3><div class="u-grupo">${p.pesos.map((x) => `<div class="u-linha est-peso"><span class="u-cresce">${escHtml(x.nome)}</span><span class="u-leg">${escHtml(x.valor)}</span></div>`).join("")}</div></section>
+      <section class="u-pilha"><h3 class="u-sec">Como se organizar</h3><ol class="u-bloco est-dicas">${p.dicas.map((d) => `<li>${escHtml(d)}</li>`).join("")}</ol></section>
+      <section class="u-pilha"><h3 class="u-sec">Fontes</h3><div class="u-grupo">${p.fontes.map((f) => uLinha({ icone: "external", titulo: f.nome, atrs: `data-est-abrir="${escHtml(f.url)}"` })).join("")}</div><p class="u-mini">Conferido em ${N.PACOTE.conferidoEm.split("-").reverse().join("/")}.</p></section>
+    </aside></div>`;
+}
+
+function estRedacaoHTML(r) {
+  const prova = r.prova ??= est.prova === "fuvest" ? "fuvest" : "enem", { propostas, temas } = N.PACOTE.redacao;
+  const notas = est.copia.redacoes.filter((x) => (x.prova === "enem") === (prova === "enem")).slice(-6), selo = (id) => (est.rascunhos[id] ? "Rascunho" : "");
+  const abrir = (id, tema, proposta = "") => `data-est="escrever" data-id="${escHtml(id)}" data-prova="${prova}" data-tema="${escHtml(tema)}" data-proposta="${escHtml(proposta)}"`;
+  return estTopo("Redação", { direita: uSeg("provared", EST_PROVAS_RED, prova) }) + `<div class="est-duas"><div class="u-pilha g">
+      <section class="u-pilha"><h3 class="u-sec">Praticar</h3>
+        ${propostas.filter((p) => p.prova === prova).map((p) => uCartao({ area: "estudo", icone: "edit", titulo: p.titulo, selo: selo(p.id), detalhe: "Proposta com textos de apoio", atrs: abrir(p.id, p.titulo, p.id) })).join("")}
+        ${uCartao({ area: "planos", icone: "camera", titulo: "Corrigir uma redação minha", selo: selo(`livre-${prova}`), detalhe: "Cole o texto ou mande a foto da folha", atrs: abrir(`livre-${prova}`, "") })}
+        <div class="u-grupo">${uLinha({ icone: "check", area: "estudo", titulo: `Como a ${prova === "enem" ? "banca do Enem" : "Fuvest"} corrige`, atrs: `data-est="criterios" data-prova="${prova}"` })}</div></section>
+      ${notas.length ? `<section class="u-pilha"><h3 class="u-sec">Suas notas</h3><div class="u-bloco u-pilha">${notas.length > 1 ? estColunas(notas.map((x) => ({ v: x.nota / x.max, topo: String(x.nota), pe: estDia(x.em), dica: `${x.nota} de ${x.max}` }))) : ""}${notas.slice().reverse().map((x) => `<div><b class="u-num">${x.nota} de ${x.max}</b> <span class="u-leg">· ${estDia(x.em)}</span>${x.resumo ? `<div class="u-leg">${escHtml(x.resumo)}</div>` : ""}</div>`).join("")}</div></section>` : ""}
+    </div><aside class="u-pilha"><h3 class="u-sec">Temas que já caíram</h3><div class="u-grupo">${temas.filter((t) => t.prova === prova).map((t) => { const id = `${t.prova}-${t.ano}`; return uLinha({ titulo: `${t.ano}${est.rascunhos[id] ? " · rascunho" : ""}`, detalhe: t.tema, atrs: abrir(id, t.tema) }); }).join("")}</div></aside></div>`;
+}
+
+const estPalavras = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+const estAjuda = (n) => (n && n < 50 ? `${n} palavras · a correção pede pelo menos 50` : n ? `${n} palavras · cerca de ${Math.max(1, Math.round(n / 10))} linhas de folha` : "A folha tem 30 linhas, perto de 300 palavras.");
+
+function estEscreverHTML(r) {
+  const p = N.PACOTE.redacao.propostas.find((x) => x.id === r.proposta), texto = est.rascunhos[r.id] ?? "", n = estPalavras(texto);
+  return estTopo(r.tema || "Corrigir uma redação", { sobre: `Redação · ${r.prova === "enem" ? "Enem" : "Fuvest"}` }) + `<div class="${p ? "est-escrever" : "est-estreita"}">
+    ${p ? `<div class="u-pilha"><p style="margin:0">${escHtml(p.comando)}</p><div class="u-bloco est-leitura">${estTexto(p.apoio)}</div><details class="u-bloco"><summary>Caminhos possíveis</summary>${renderMarkdown(p.caminhos.map((c) => `- ${c}`).join("\n"))}</details></div>` : ""}
+    <form class="u-pilha est-lado" data-est-form>
+      ${r.temaFixo ? "" : `<label class="u-campo">Tema (opcional)<input name="tema" maxlength="300" value="${escHtml(r.temaDigitado ?? "")}" placeholder="O tema que a prova pediu"></label>`}
+      <label class="u-campo">Sua redação<textarea name="texto" rows="${p ? 18 : 16}" placeholder="Escreva aqui. Fica salvo sozinho.">${escHtml(texto)}</textarea></label>
+      <span class="u-mini" data-est-ajuda>${estAjuda(n)}</span>
+      <label class="u-campo">Ou a foto da folha<input type="file" name="foto" accept="image/*"></label>
+      <button class="u-btn acao g largo" data-est-corrigir ${r.enviando || (n < 50 && !est.foto) ? "disabled" : ""}>${r.enviando ? "Corrigindo… leva até um minuto" : "Corrigir"}</button>
+      <span class="u-mini">A Ely corrige pelos critérios da prova. A nota é uma estimativa.</span></form></div>`;
+}
+
+const estCorrecaoHTML = ({ c, prova }) => estTopo(`${c.nota} de ${c.max}`, { sobre: `${prova === "enem" ? "Enem" : "Fuvest"} · estimativa` }) + `<div class="est-estreita u-pilha g">${c.resumo ? `<p style="margin:0">${escHtml(c.resumo)}</p>` : ""}
+  <div class="u-grupo est-lista">${c.criterios.map((k) => `<div class="est-acerto"><div class="u-fila"><b class="u-cresce">${escHtml(k.nome)}</b><span class="u-num">${k.nota}/${k.max}</span></div>${uTrilho(k.nota / k.max, "estudo")}<span class="u-leg">${escHtml(k.comentario)}</span></div>`).join("")}</div>
+  ${c.melhorar.length ? `<section class="u-pilha"><h3 class="u-sec">Para a próxima</h3><ol class="u-bloco est-dicas">${c.melhorar.map((m) => `<li>${escHtml(m)}</li>`).join("")}</ol></section>` : ""}
+  <button class="u-btn acao g largo" data-est="voltar">Concluir</button></div>`;
+
+function estDesenhar(subir = false) {
+  const el = estEl(), r = estRota();
+  if (!el || !N) return;
+  if (r.nome === "quiz" && !est.sessao) { estVoltarUma(); return; }
+  const telas = {
+    inicio: estInicioHTML, materias: estMateriasHTML, materia: () => estMateriaHTML(r.id), tema: () => estTemaHTML(r), matematica: estMatematicaHTML, quiz: () => estQuizHTML(r), resultado: () => estResultadoHTML(r),
+    cartoes: () => estCartoesHTML(r), desempenho: estDesempenhoHTML, leituras: estLeiturasHTML, obra: () => estObraHTML(r.id), provas: () => estProvasHTML(r), redacao: () => estRedacaoHTML(r), escrever: () => estEscreverHTML(r),
+    correcao: () => estCorrecaoHTML(r), criterios: () => estTopo(`Como a ${r.prova === "enem" ? "banca do Enem" : "Fuvest"} corrige`) + `<div class="est-estreita u-bloco est-leitura">${estTexto(N.PACOTE.redacao.criterios[r.prova])}</div>`,
   };
-  tique();
-  estTimer = setInterval(tique, 500);
+  el.innerHTML = telas[r.nome]();
+  if (subir) document.getElementById("view-estudo").scrollTop = 0;
+  if (r.nome === "quiz" && est.sessao.fimEm) { estRelogio(); est.relogio ??= setInterval(estRelogio, 1000); }
 }
 
-function estAvancar() {
-  const t = estTela;
-  if (t.i + 1 >= t.questoes.length) { terminarSessaoEst(); return; }
-  t.i++; t.sel = null; t.mostrou = false; t.confirmaSair = false; t.fimEm = Date.now() + EST_SEG * 1000;
-  desenharEstudoAba();
+// ── ações ───────────────────────────────────────────────────────────────────
+
+/** Pede algo à IA sem travar a tela: o botão diz o que está acontecendo. */
+async function estPedir(r, campo, valor, fazer) {
+  r[campo] = valor; estDesenhar();
+  try { await fazer(); } catch (e) { showToast(e.message, true); }
+  r[campo] = false;
+  if (estRota() === r) estDesenhar();
 }
 
-async function terminarSessaoEst() {
-  const t = estTela;
-  if (estTimer) { clearInterval(estTimer); estTimer = null; }
-  const respostas = Object.entries(t.resp).map(([id, resposta]) => ({ id, resposta }));
-  if (!respostas.length) { irEst({ nome: "painel" }); return; }
-  irEst({ nome: "carregando", texto: "Corrigindo…" });
-  try {
-    const r = await estRpc("estudo.responder", { sessao: t.sessao, respostas });
-    irEst({ nome: "resultado", r, questoes: t.questoes, resp: t.resp, tipo: t.tipo });
-    carregarAbaEstudo();
-  } catch (e) { showToast(e.message, true); irEst({ nome: "painel" }); carregarAbaEstudo(); }
+async function estResponderCartao(acertou) {
+  const r = estRota(), c = r.lista[r.i];
+  est.copia = N.copiaComCartao(est.copia, c.id, acertou);
+  r.certos += acertou ? 1 : 0; r.virado = false; r.i++;
+  estDesenhar();
+  try { await estRpc("cartoes.responder", { id: c.id, acertou }); } catch (e) { showToast(e.message, true); }
 }
 
-function estResultadoHTML() {
-  const { r, questoes, resp, tipo } = estTela;
-  const nomeMat = (id) => estEdital?.find((m) => m.id === id)?.nome ?? id;
-  const erradas = questoes.filter((q) => q.id in resp && resp[q.id] !== q.certa);
-  return `<header class="est-tema-topo"><small>${EST_TIPO[tipo]}</small><h2>${r.ok} de ${r.n}</h2><p>${pct(r.ok, r.n)} de acerto${erradas.length ? ` · ${erradas.length} ${erradas.length === 1 ? "erro foi" : "erros foram"} para o caderno e viraram cartão` : ""}.</p></header>
-    ${r.porMateria.length > 1 ? `<section class="hoje-bloco"><h3>Por matéria</h3><div class="est-barras">${r.porMateria.map((m) => `<div class="est-barra"><span>${escHtml(nomeMat(m.materia))}</span><div><i style="width:${Math.round((m.ok / m.n) * 100)}%"></i></div><small>${m.ok}/${m.n}</small></div>`).join("")}</div></section>` : ""}
-    ${erradas.length ? `<section class="hoje-bloco"><h3>Correção</h3>${erradas.map((q) => `<details class="est-mat"><summary>${escHtml(q.enunciado.replace(/\s+/g, " ").slice(0, 110))}…</summary>
-      <div class="est-enunciado">${renderMarkdown(q.enunciado)}</div>
-      <p>Você: <b>${resp[q.id] === null ? "sem resposta" : `${LETRAS[resp[q.id]]}) ${escHtml(q.alternativas[resp[q.id]])}`}</b><br>Certa: <b>${LETRAS[q.certa]}) ${escHtml(q.alternativas[q.certa])}</b></p>
-      <div class="est-explica erro">${escHtml(q.explicacao)}</div></details>`).join("")}</section>` : ""}
-    <div class="est-botoes"><button class="hoje-acao principal" data-est-ir="painel">Voltar ao Estudo</button></div>`;
+async function estCorrigirRedacao(form) {
+  const r = estRota(), texto = (est.rascunhos[r.id] ?? "").trim(), tema = (r.temaFixo ? r.tema : form.tema.value).trim(), foto = est.foto;
+  r.temaDigitado = tema;
+  await estPedir(r, "enviando", true, async () => {
+    const imagem = foto ? { mime: foto.type || "image/jpeg", base64: await new Promise((ok, falha) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = () => falha(new Error("não li a foto")); fr.readAsDataURL(foto); }) } : undefined;
+    const c = await estRpc("estudo.redacao", { prova: r.prova, texto: texto || undefined, tema: tema || undefined, imagem });
+    est.foto = null;
+    if (estRota() === r) estTrocar({ nome: "correcao", prova: r.prova, c });
+    void estReler();
+  });
 }
 
-// ---------- redação ----------
+const EST_ACOES = {
+  voltar: estVoltar,
+  continuar: () => estIr({ nome: "quiz", sel: null }),
+  simulado: (b) => uMenu(b, [
+    { rotulo: "15 questões", icone: "clock", detalhe: "45 minutos, todas as matérias", fazer: () => estComecar(...EST_COMECOS.mini) },
+    { rotulo: "45 questões", icone: "clock", detalhe: "2 horas e 15 minutos, todas as matérias", fazer: () => estComecar(...EST_COMECOS.simulado) }], "Simulado"),
+  dez: (b) => estComecar({ tipo: "materia", materia: b.dataset.id }, N.MATERIAS.find((m) => m.id === b.dataset.id).nome),
+  treinar: (b) => estComecar({ tipo: "tema", tema: b.dataset.id }, N.temaDe(b.dataset.id).nome),
+  reler: (b) => estTrocar({ nome: "tema", id: b.dataset.id }),
+  "obra-questoes": (b) => estComecar({ tipo: "leitura", obra: b.dataset.id }, N.PACOTE.obras.find((o) => o.id === b.dataset.id).titulo),
+  contas: () => estComecar({ tipo: "matematica", tipos: est.mat.tipos, nivel: Number(est.mat.nivel), quantidade: Number(est.mat.quantas) }, "Matemática"),
+  misturar: () => { est.mat.tipos = []; estDesenhar(); },
+  seguir: estSeguir, anterior: () => estMover(est.sessao.i - 1), entregar: estEntregar,
+  virar: () => { estRota().virado = true; estDesenhar(); },
+  errei: () => estResponderCartao(false), acertei: () => estResponderCartao(true),
+  explicar: (b) => estPedir(estRota(), "pedindo", "explicar", async () => { const { texto } = await estRpc("estudo.outraExplicacao", { tema: b.dataset.id }); est.copia = { ...est.copia, outras: { ...est.copia.outras, [b.dataset.id]: texto } }; estRota().aba = "resumo"; }),
+  novas: (b) => { const r = estRota(); return estPedir(r, "pedindo", "questoes", async () => {
+    const s = await estRpc("estudo.questoes", { tipo: "tema", tema: b.dataset.id, prova: est.prova, gerar: true });
+    const novas = s.questoes.map((q) => ({ id: q.id, tema: q.tema, e: q.enunciado, a: q.alternativas, c: q.certa, x: q.explicacao }));
+    est.extras = [...est.extras, ...novas].slice(-200); estGuardar("extras", est.extras);
+    if (estRota() === r) await estAbrirSessao("tema", N.temaDe(b.dataset.id).nome, novas); else showToast("As questões novas estão prontas no tema.");
+  }); },
+  duvida: (b) => { const t = N.temaDe(b.dataset.id); estPedirAEly(`Quero tirar dúvidas de ${t.nome} (${t.nomeMateria}) para o vestibular. Me pergunta o que não entendi.`); },
+  lida: async (b) => { const id = b.dataset.id, lida = !est.copia.lidas.includes(id); est.copia = { ...est.copia, lidas: lida ? [...est.copia.lidas, id] : est.copia.lidas.filter((x) => x !== id) }; estDesenhar(); try { await estRpc("estudo.marcarLeitura", { id, lida }); } catch (e) { showToast(e.message, true); } },
+  datas: () => estPedir(estRota(), "buscando", true, async () => { await estRpc("estudo.datas"); await estReler(); showToast("Datas conferidas."); }),
+  escrever: (b) => { est.foto = null; estIr({ nome: "escrever", id: b.dataset.id, prova: b.dataset.prova, tema: b.dataset.tema, temaFixo: !!b.dataset.tema, proposta: b.dataset.proposta }); },
+  criterios: (b) => estIr({ nome: "criterios", prova: b.dataset.prova }),
+};
 
-function estRedacaoHTML() {
-  const t = estTela;
-  if (t.correcao) {
-    const c = t.correcao;
-    return `<button class="est-voltar" data-est-ir="painel">${ico("arrow-left", "ico-sm")}<span>Estudo</span></button>
-      <header class="est-tema-topo"><small>Redação · ${t.prova === "enem" ? "Enem" : "Fuvest"} · estimativa</small><h2>${c.nota} / ${c.max}</h2>${c.resumo ? `<p>${escHtml(c.resumo)}</p>` : ""}</header>
-      <section class="hoje-bloco">${c.criterios.map((k) => `<div class="est-criterio"><div><b>${escHtml(k.nome)}</b><span>${k.nota}/${k.max}</span></div><p>${escHtml(k.comentario)}</p></div>`).join("")}</section>
-      ${c.melhorar.length ? `<section class="hoje-bloco"><h3>Para a próxima</h3>${c.melhorar.map((m) => `<div class="hoje-linha">${ico("chevron-right", "ico-sm")}<span>${escHtml(m)}</span></div>`).join("")}</section>` : ""}
-      <div class="est-botoes"><button class="hoje-acao" data-est-ir="redacao">Corrigir outra</button></div>`;
-  }
-  return `<button class="est-voltar" data-est-ir="painel">${ico("arrow-left", "ico-sm")}<span>Estudo</span></button>
-    <header class="est-tema-topo"><small>Redação</small><h2>Corrigir uma redação</h2><p>Cole o texto ou mande a foto da folha. A nota é uma estimativa pelos critérios da prova.</p></header>
-    <form id="est-red-form" class="est-red">
-      <div class="hoje-habitos-chips">${[["fuvest", "Fuvest"], ["enem", "Enem"]].map(([id, n]) => `<label class="hoje-chip${(t.prova ?? "fuvest") === id ? " feito" : ""}"><input type="radio" name="prova" value="${id}" ${(t.prova ?? "fuvest") === id ? "checked" : ""} hidden>${n}</label>`).join("")}</div>
-      <input type="text" name="tema" placeholder="Tema proposto (opcional)" maxlength="300">
-      <textarea name="texto" rows="14" placeholder="Cole aqui a redação…"></textarea>
-      <div class="est-botoes">
-        <label class="hoje-acao">${ico("camera", "ico-sm")}<span id="est-red-foto-txt">Foto da folha</span><input type="file" name="foto" accept="image/*" hidden></label>
-        <button type="submit" class="hoje-acao principal">${ico("check", "ico-sm")}<span>Corrigir</span></button>
-      </div>
-    </form>`;
-}
-
-async function enviarRedacaoEst(form) {
-  const fd = new FormData(form);
-  const prova = String(fd.get("prova") || "fuvest");
-  const texto = String(fd.get("texto") || "").trim();
-  const tema = String(fd.get("tema") || "").trim();
-  const arq = fd.get("foto");
-  let imagem;
-  if (arq && arq.size) {
-    const dados = await new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = falha; r.readAsDataURL(arq); });
-    imagem = { mime: arq.type || "image/jpeg", base64: dados.split(",")[1] };
-  }
-  if (!texto && !imagem) { showToast("Cole o texto ou escolha a foto.", true); return; }
-  irEst({ nome: "carregando", texto: "Corrigindo a redação…" });
-  try {
-    const c = await estRpc("estudo.redacao", { prova, texto: texto || undefined, tema: tema || undefined, imagem });
-    irEst({ nome: "redacao", prova, correcao: c });
-    carregarAbaEstudo();
-  } catch (e) { showToast(e.message, true); irEst({ nome: "redacao", prova }); }
-}
-
-// ---------- cartões ----------
-
-function estCartoesHTML() {
-  const t = estTela;
-  const c = t.lista?.[t.i];
-  const topo = `<button class="est-voltar" data-est-ir="painel">${ico("arrow-left", "ico-sm")}<span>Estudo</span></button>`;
-  if (!t.lista) return `${topo}<div class="est-carregando">Carregando…</div>`;
-  if (!c) return `${topo}<header class="est-tema-topo"><small>Cartões</small><h2>${t.lista.length ? "Revisão feita" : "Nada para revisar hoje"}</h2><p>${t.lista.length ? `${t.acertos} de ${t.lista.length} de primeira.` : "Os erros dos treinos voltam aqui no dia certo."}</p></header>`;
-  return `${topo}<header class="est-tema-topo"><small>Cartão ${t.i + 1} de ${t.lista.length}</small></header>
-    <div class="est-cartao"><p>${escHtml(c.frente)}</p>${t.virado ? `<hr><p><b>${escHtml(c.verso)}</b></p>` : ""}</div>
-    <div class="est-botoes">${t.virado
-      ? `<button class="hoje-acao principal" data-est-cartao="1">${ico("check", "ico-sm")}<span>Acertei</span></button><button class="hoje-acao" data-est-cartao="0">${ico("x", "ico-sm")}<span>Errei</span></button>`
-      : `<button class="hoje-acao principal" data-est-virar="1">Mostrar a resposta</button>`}</div>`;
-}
-
-async function abrirCartoesEst() {
-  irEst({ nome: "cartoes", lista: null, i: 0, virado: false, acertos: 0 });
-  try {
-    const r = await estRpc("cartoes.list");
-    const venc = new Set(r.vencidos);
-    estTela.lista = r.cartoes.filter((c) => venc.has(c.id));
-  } catch (e) { showToast(e.message, true); estTela.lista = []; }
-  desenharEstudoAba();
-}
-
-// ---------- eventos ----------
-
-document.getElementById("view-estudo")?.addEventListener("click", async (ev) => {
-  const alvo = (sel) => ev.target.closest(sel);
-  let b;
-  if ((b = alvo("[data-est-prova]"))) { estProva = b.dataset.estProva; desenharEstudoAba(); return; }
-  if ((b = alvo("[data-est-ir]"))) {
-    const ir = b.dataset.estIr;
-    if (ir === "cartoes") abrirCartoesEst();
-    else if (ir === "redacao") irEst({ nome: "redacao" });
-    else { irEst({ nome: "painel" }); carregarAbaEstudo(); }
-    return;
-  }
-  if ((b = alvo("[data-est-tema]"))) { abrirTemaEst(b.dataset.estTema); return; }
-  if ((b = alvo("[data-est-refazer]"))) { estTela.apostila = null; desenharEstudoAba(); estRpc("estudo.apostila", { tema: b.dataset.estRefazer, refazer: true }).then((r) => { estTela.apostila = r.texto; desenharEstudoAba(); }).catch((e) => showToast(e.message, true)); return; }
-  if ((b = alvo("[data-est-sessao]"))) { comecarSessaoEst(b.dataset.estSessao, b.dataset.tema ? { tema: b.dataset.tema } : {}); return; }
-  if ((b = alvo("[data-est-materia]"))) { comecarSessaoEst("materia", { materia: b.dataset.estMateria }); return; }
-  if ((b = alvo("[data-est-marcar]"))) {
-    try { estEstado = await estRpc("estudo.marcar", { bloco: b.dataset.estMarcar, feito: b.dataset.feito !== "1" }); desenharEstudoAba(); } catch (e) { showToast(e.message, true); }
-    return;
-  }
-  if ((b = alvo("[data-est-alt]"))) { estTela.sel = Number(b.dataset.estAlt); desenharEstudoAba(); return; }
-  if (alvo("[data-est-confirmar]")) {
-    const t = estTela, q = t.questoes[t.i];
-    t.resp[q.id] = t.sel;
-    if (t.cronometro) estAvancar(); else { t.mostrou = true; desenharEstudoAba(); }
-    return;
-  }
-  if (alvo("[data-est-prox]")) { estAvancar(); return; }
-  if (alvo("[data-est-sair]")) {
-    if (!estTela.confirmaSair) { estTela.confirmaSair = true; desenharEstudoAba(); return; }
-    terminarSessaoEst(); // o que já respondeu conta; o resto não
-    return;
-  }
-  if (alvo("[data-est-virar]")) { estTela.virado = true; desenharEstudoAba(); return; }
-  if ((b = alvo("[data-est-cartao]"))) {
-    const t = estTela, c = t.lista[t.i], acertou = b.dataset.estCartao === "1";
-    try { await estRpc("cartoes.responder", { id: c.id, acertou }); } catch (e) { showToast(e.message, true); }
-    if (acertou) t.acertos++;
-    t.i++; t.virado = false; desenharEstudoAba();
-    if (t.i >= t.lista.length) carregarAbaEstudo();
-    return;
-  }
-  if ((b = alvo("[data-est-leituras]")) || (b = alvo("[data-est-datas]"))) {
-    const metodo = b.dataset.estLeituras ? "estudo.leituras" : "estudo.datas";
-    b.disabled = true;
-    showToast(metodo === "estudo.leituras" ? "Pesquisando a lista da Fuvest…" : "Pesquisando as datas oficiais…");
-    try { estEstado = await estRpc(metodo); desenharEstudoAba(); showToast("Atualizado."); } catch (e) { showToast(e.message, true); b.disabled = false; }
-    return;
-  }
-  if ((b = alvo("[data-est-abrir]"))) { ev.preventDefault(); window.nx.abrirLink(b.dataset.estAbrir); return; }
-  if ((b = alvo("[data-est-pedir]"))) { ev.preventDefault(); estPedirAEly(b.dataset.estPedir); return; }
-});
-
-document.getElementById("view-estudo")?.addEventListener("change", async (ev) => {
-  const cb = ev.target.closest("[data-est-lida]");
-  if (cb) { try { estEstado = await estRpc("estudo.marcarLeitura", { id: cb.dataset.estLida, lida: cb.checked }); } catch (e) { showToast(e.message, true); } return; }
-  const r = ev.target.closest("#est-red-form input[name=prova]");
-  if (r) { estTela.prova = r.value; ev.target.closest("form").querySelectorAll(".hoje-chip").forEach((l) => l.classList.toggle("feito", l.querySelector("input").checked)); return; }
-  const f = ev.target.closest("#est-red-form input[name=foto]");
-  if (f) { const t = document.getElementById("est-red-foto-txt"); if (t) t.textContent = f.files?.[0]?.name ?? "Foto da folha"; }
-});
-
-document.getElementById("view-estudo")?.addEventListener("submit", (ev) => {
-  if (ev.target.id === "est-red-form") { ev.preventDefault(); enviarRedacaoEst(ev.target); }
-});
+(() => {
+  const v = document.getElementById("view-estudo");
+  v.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    const d = b.dataset;
+    if (d.est) { void EST_ACOES[d.est]?.(b); return; }
+    if (d.estIr) { estIr(d.estIr === "cartoes" ? { nome: "cartoes", i: 0, certos: 0 } : { nome: d.estIr }); return; }
+    if (d.estTrocar) { estTrocar({ nome: d.estTrocar }); return; }
+    if (d.estTema) { estIr({ nome: "tema", id: d.estTema }); return; }
+    if (d.estMateria) { estIr({ nome: "materia", id: d.estMateria }); return; }
+    if (d.estObra) { estIr({ nome: "obra", id: d.estObra }); return; }
+    if (d.estComecar) { estComecar(...EST_COMECOS[d.estComecar]); return; }
+    if (d.estAlt) { estEscolher(Number(d.estAlt)); return; }
+    if (d.estQ) { estMover(Number(d.estQ)); return; }
+    if (d.estAbrir) { window.nx.abrirLink(d.estAbrir); return; }
+    if (d.estTipo) { const t = est.mat.tipos; est.mat.tipos = t.includes(d.estTipo) ? t.filter((x) => x !== d.estTipo) : [...t, d.estTipo]; estDesenhar(); return; }
+    if (d.seg) {
+      if (d.seg === "prova") { est.prova = d.v; estGuardar("prova", d.v); } else if (d.seg === "aba") estRota().aba = d.v; else if (d.seg === "provared") estRota().prova = d.v; else est.mat[d.seg] = d.v;
+      estDesenhar();
+    }
+  });
+  v.addEventListener("input", (e) => {
+    const r = estRota();
+    if (r.nome !== "escrever") return;
+    if (e.target.name === "texto") { const t = e.target.value; if (t) est.rascunhos[r.id] = t; else delete est.rascunhos[r.id]; estGuardar("rascunhos", est.rascunhos); }
+    if (e.target.name === "tema") r.temaDigitado = e.target.value;
+    if (e.target.name === "foto") { est.foto = e.target.files?.[0] ?? null; if (est.foto && est.foto.size > 9_000_000) { est.foto = null; e.target.value = ""; showToast("A foto passa de 9 MB. Use uma menor.", true); } }
+    const n = estPalavras(est.rascunhos[r.id] ?? "");
+    v.querySelector("[data-est-ajuda]").textContent = estAjuda(n);
+    v.querySelector("[data-est-corrigir]").disabled = !!r.enviando || (n < 50 && !est.foto);
+  });
+  v.addEventListener("submit", (e) => { if (e.target.matches("[data-est-form]")) { e.preventDefault(); void estCorrigirRedacao(e.target); } });
+  document.addEventListener("keydown", (e) => {
+    if (layoutEl.getAttribute("data-view") !== "estudo" || !N || e.ctrlKey || e.altKey || e.metaKey || document.querySelector(".u-veu, .u-menu")) return;
+    const r = estRota(), noCampo = e.target.matches?.("input, textarea, select");
+    if (gavetaAtual || (noCampo && !v.contains(e.target))) return;
+    if (e.key === "Escape" && est.pilha.length > 1) { e.preventDefault(); void estVoltar(); return; }
+    if (noCampo) return;
+    // Enter num botão que não é alternativa é dele (Anterior, Sair...).
+    const outroBotao = e.key === "Enter" && e.target.closest?.("button, a") && !e.target.matches(".est-alt");
+    if (r.nome === "quiz") {
+      const j = "abcde".indexOf(e.key.toLowerCase()), n = Number(e.key);
+      if (e.key.length === 1 && j >= 0) { e.preventDefault(); estEscolher(j); } else if (n >= 1 && n <= 5) { e.preventDefault(); estEscolher(n - 1); } else if (e.key === "Enter" && !outroBotao) { e.preventDefault(); estSeguir(); } else if (est.sessao.fimEm && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); estMover(est.sessao.i + (e.key === "ArrowLeft" ? -1 : 1)); }
+    } else if (r.nome === "cartoes" && r.lista?.[r.i]) {
+      if (!r.virado && (e.key === "Enter" || e.key === " ") && !outroBotao) { e.preventDefault(); EST_ACOES.virar(); } else if (r.virado && (e.key === "1" || e.key === "2")) { e.preventDefault(); void estResponderCartao(e.key === "2"); }
+    }
+  }, true);
+})();
 
 /** Leva o pedido ao Chat, como se ele tivesse digitado. */
 function estPedirAEly(texto) {

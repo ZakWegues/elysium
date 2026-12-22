@@ -263,7 +263,8 @@ function switchView(view) {
   if (typeof fecharGaveta === "function") fecharGaveta();
   layoutEl.setAttribute("data-view", view);
   vtabs.forEach(b => {
-    const ativa = b.dataset.view === view;
+    // A Academia não tem aba: mora no Hoje.
+    const ativa = b.dataset.view === (view === "academia" ? "hoje" : view);
     b.classList.toggle("active", ativa);
     b.setAttribute("aria-selected", ativa ? "true" : "false");
     // Tab só para na aba ativa; entre as abas, as setas (08/10).
@@ -271,7 +272,7 @@ function switchView(view) {
     if (ativa) b.classList.remove("has-news");
   });
   moverPolegar();
-  try { localStorage.setItem(VIEW_KEY, view); } catch { /* modo privado, ignora */ }
+  try { localStorage.setItem(VIEW_KEY, view === "academia" ? "hoje" : view); } catch { /* modo privado, ignora */ }
 
   // Chat e Caixa são a mesma tela em modos diferentes: reaproveita o switchChatMode que já
   // existe em vez de duplicar a lógica dos dois timelines.
@@ -282,6 +283,7 @@ function switchView(view) {
   if (view === "chat") carregarBolhasChat();
   if (view === "hoje") carregarHoje();
   if (view === "estudo") carregarAbaEstudo();
+  if (view === "academia") void carregarAcademia();
   // Voltar à Início buscava TODOS os dados de novo e redesenhava a grade inteira meio segundo
   // depois da troca (um tranco no meio da animação). Dados de menos de 30 s ficam.
   if (view === "inicio" && Date.now() - inicioAtualizadoEm > 30_000) {

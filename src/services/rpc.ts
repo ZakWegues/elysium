@@ -75,7 +75,9 @@ import { adicionarNaLista, alternarItem, apagarLista, limparFeitos, listarListas
 import { mudouDepois } from "./maisRecente";
 import { apagarHabito, apagarMeta, avancarMeta, listarHabitos, listarMetas, marcarHabito, pausarHabito, resumirHabito, salvarHabito, salvarMeta } from "./habitos";
 import { fatosDoDia, montarPainelHoje } from "./hoje";
-import { ajustarDescanso, apagarRegistro, apagarCorrida, apagarTreino, apagarTreinoFeito, cancelarSessao, copiaAcademia, limparTreinoDoCelular, salvarTreinoFeito, editarFichaSalvando, estadoAcademia, importarHistorico, importarTreinos, iniciarSessao, lerPerfil, marcarTreino, montarPainelCorpo, pedidoDeCarga, pedidoDeExercicioFeito, pedidoDeSeries, registrarCorrida, registrarPeso, registrarSeries, salvarPerfil, salvarTreino, terminarSessao, voltarFichaAnterior, type EdicaoDaFicha, type TreinoDoCelular, type PerfilCorpo } from "./corpo";
+import { limparAtivo } from "./andamento";
+import type { TreinoAtivo } from "../compartilhado/treinoAtivo";
+import { sessaoAtual, sincronizarAndamento, ajustarDescanso, apagarRegistro, apagarCorrida, apagarTreino, apagarTreinoFeito, cancelarSessao, copiaAcademia, limparTreinoDoCelular, salvarTreinoFeito, editarFichaSalvando, estadoAcademia, importarHistorico, importarTreinos, iniciarSessao, lerPerfil, marcarTreino, montarPainelCorpo, pedidoDeCarga, pedidoDeExercicioFeito, pedidoDeSeries, registrarCorrida, registrarPeso, registrarSeries, salvarPerfil, salvarTreino, terminarSessao, voltarFichaAnterior, type EdicaoDaFicha, type TreinoDoCelular, type PerfilCorpo } from "./corpo";
 import { fraseDoRegistro, fraseDoResumo, lerFicha, salvarFicha, sincronizarDescanso, type TreinoDaFicha } from "./academia";
 import { guardarImagem, lerImagem } from "./imagensExercicios";
 import { dicaDoCorpo, ideiaDoDia, marcarTeste } from "./ideiasDoDia";
@@ -1826,11 +1828,25 @@ const METHODS: Record<string, MethodDef> = {
   },
   // 21/12: a Academia do celular (tela cheia, offline): a cópia para usar sem o PC e o treino feito.
   "academia.copia": { handler: async () => copiaAcademia() },
+  // 21/12: um treino em andamento para os dois aparelhos (vale a versão mais alta).
+  "academia.andamento": {
+    handler: async (params) => {
+      let treino: TreinoAtivo | undefined;
+      try { if (params["treino"]) treino = limparAtivo(params["treino"]); } catch (e) { throw new RpcError(400, (e as Error).message); }
+      const antes = sessaoAtual()?.descansoAte;
+      const r = sincronizarAndamento({ treino, encerrou: optionalString(params, "encerrou") });
+      // A tela do PC liga o descanso como timer (avisa aqui e no celular). O celular já agenda o dele:
+      // daqui só sai o timer velho.
+      if (r.andamento?.descansoAte !== antes) sincronizarDescanso(params["de"] !== "pc");
+      return r;
+    },
+  },
   "academia.salvarTreino": {
     handler: async (params) => {
       let t: TreinoDoCelular;
       try { t = limparTreinoDoCelular(params["treino"]); } catch (e) { throw new RpcError(400, (e as Error).message); }
       const resumo = salvarTreinoFeito(t);
+      sincronizarDescanso();
       return { resumo, frase: fraseDoResumo(resumo), copia: copiaAcademia() };
     },
   },

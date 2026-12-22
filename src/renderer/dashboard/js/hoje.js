@@ -250,7 +250,7 @@ function desenharEstudoDoDia(blocos) {
     </div>`).join("");
 }
 
-// 20/12 (Fase 4): o treino da vez — marcar feito aqui; o nome abre a gaveta Academia.
+// 20/12 (Fase 4): o treino da vez — marcar feito aqui; o nome abre a Academia.
 function desenharTreinoDoDia(t) {
   if (!t) return "";
   return `<div class="hoje-sub">Academia</div>
