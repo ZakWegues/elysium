@@ -21,6 +21,8 @@ import { escolherPerfilStudio, VOICESTUDIO_URL, vozesDoStudio } from "./voiceStu
 
 /** Quem toca o PCM (a janela do gravador). O main registra. */
 export interface Tocador {
+  /** 21/12: uma fala inteira em MP3/WAV (a voz do Edge): a janela decodifica, toca e avisa `tocou`. */
+  arquivo(id: string, audio: Uint8Array, ganho: number): void;
   pcm(id: string, pcm: Uint8Array, taxa: number, ganho: number): void;
   fim(id: string): void;
   parar(): void;
@@ -59,15 +61,19 @@ export function juntarPcm(sobra: number | null, pedaco: Uint8Array): { pcm: Uint
   return { pcm: b, sobra: null };
 }
 
-/** Uma frase pedida ao estúdio: os pedaços que já chegaram e quem quer os próximos. */
-interface Pedido {
-  texto: string;
+/** Uma fala chegando em PCM: os pedaços que já vieram e quem quer os próximos. */
+export interface Fluxo {
   pedacos: Uint8Array[];
   taxa: number;
   pronto: boolean;
   falhou: boolean;
   ouvintes: Set<() => void>;
 }
+export function novoFluxo(taxa = 24000): Fluxo { return { pedacos: [], taxa, pronto: false, falhou: false, ouvintes: new Set() }; }
+export function avisarFluxo(p: Fluxo): void { for (const f of [...p.ouvintes]) f(); }
+
+/** Uma frase pedida ao estúdio. */
+interface Pedido extends Fluxo { texto: string }
 
 const pedidos = new Map<string, Pedido>();
 const filaEnvio: Pedido[] = [];
@@ -78,14 +84,13 @@ let sobra: number | null = null;
 let prazo: NodeJS.Timeout | null = null;
 let perfil: { em: number; id: string | null } | null = null;
 
-function avisarPedido(p: Pedido): void { for (const f of p.ouvintes) f(); }
 
 function falhar(motivo: string): void {
   // 25/11: fechado, cada fala tentava e falhava. A pausa dobra a cada falha (até 30 min) e só a
   // primeira vai para o log; abriu de novo, volta ao normal.
   if (falhas === 0) console.warn(`[TTS] VoiceStudio: ${motivo} — a fala vai pela outra voz`);
   ruimAte = Date.now() + pausaDoStudio(++falhas);
-  for (const p of [atual, ...filaEnvio]) if (p) { p.falhou = true; avisarPedido(p); pedidos.delete(p.texto); }
+  for (const p of [atual, ...filaEnvio]) if (p) { p.falhou = true; avisarFluxo(p); pedidos.delete(p.texto); }
   filaEnvio.length = 0;
   atual = null;
   try { ws?.close(); } catch { /* já fechado */ }
@@ -123,13 +128,13 @@ function abrir(): Promise<boolean> {
         let m: { type?: string; sample_rate?: number; detail?: string };
         try { m = JSON.parse(e.data); } catch { return; }
         if (m.type === "start") { p.taxa = Number(m.sample_rate) || 24000; sobra = null; }
-        else if (m.type === "done") { desarmar(); p.pronto = true; avisarPedido(p); atual = null; bombear(); }
+        else if (m.type === "done") { desarmar(); p.pronto = true; avisarFluxo(p); atual = null; bombear(); }
         else if (m.type === "error") falhar(`erro: ${String(m.detail ?? "").slice(0, 120)}`);
         return;
       }
       const j = juntarPcm(sobra, new Uint8Array(e.data as ArrayBuffer));
       sobra = j.sobra;
-      if (j.pcm.length) { p.pedacos.push(j.pcm); armar(30_000, "parou no meio da frase"); avisarPedido(p); }
+      if (j.pcm.length) { p.pedacos.push(j.pcm); armar(30_000, "parou no meio da frase"); avisarFluxo(p); }
     };
   }).finally(() => { abrindo = null; });
   return abrindo;
@@ -151,7 +156,7 @@ async function bombear(): Promise<void> {
 function pedir(texto: string): Pedido {
   const ja = pedidos.get(texto);
   if (ja && !ja.falhou) return ja;
-  const p: Pedido = { texto, pedacos: [], taxa: 24000, pronto: false, falhou: false, ouvintes: new Set() };
+  const p: Pedido = { texto, ...novoFluxo() };
   pedidos.set(texto, p);
   // Guarda só as últimas frases (a fila de fala pede uma à frente).
   if (pedidos.size > 12) pedidos.delete(pedidos.keys().next().value as string);
@@ -172,9 +177,22 @@ let idAtual = "";
  * antes de sair som — quem chama fala pela outra voz. `aoComecar` recebe a duração estimada.
  */
 export function falarNoStudio(texto: string, ganho: number, aoComecar: (durMs: number) => void, cancelado: () => boolean): Promise<boolean> {
+  return tocador ? falarFluxo(pedir(texto.trim()), texto, ganho, aoComecar, cancelado) : Promise.resolve(false);
+}
+
+/** Toca um MP3/WAV inteiro. `false` = não há onde tocar. */
+export function falarArquivo(audio: Uint8Array, ganho: number): Promise<boolean> {
   const t = tocador;
   if (!t) return Promise.resolve(false);
-  const p = pedir(texto.trim());
+  const id = crypto.randomUUID();
+  idAtual = id;
+  return new Promise((ok) => { esperarTocar.set(id, () => ok(true)); t.arquivo(id, audio, ganho); });
+}
+
+/** Toca uma fala que ainda está chegando. As mesmas regras do `falarNoStudio`, com qualquer origem. */
+export function falarFluxo(p: Fluxo, texto: string, ganho: number, aoComecar: (durMs: number) => void, cancelado: () => boolean): Promise<boolean> {
+  const t = tocador;
+  if (!t) return Promise.resolve(false);
   const id = crypto.randomUUID();
   idAtual = id;
   return new Promise<boolean>((ok) => {
@@ -196,8 +214,8 @@ export function falarNoStudio(texto: string, ganho: number, aoComecar: (durMs: n
       }
       if (p.pronto || p.falhou) {
         p.ouvintes.delete(passo);
-        t.fim(id);
         esperarTocar.set(id, () => ok(true));
+        t.fim(id);
       }
     };
     p.ouvintes.add(passo);

@@ -22,6 +22,7 @@ export const SEMPRE = [
 ];
 
 const GRUPOS: { re: RegExp; nomes: string[] }[] = [
+  { re: /documento|word|docx|pdf|planilha|excel|apresentacao|slide|power ?point|\bsite\b|script|codigo|projeto|relatorio|curriculo|organiz|a fundo|completa/, nomes: ["tarefa_no_hermes"] },
   { re: /janela|maximiz|minimiz|organiz|lado a lado|dividid|quadrante|cascata|foca (n|o|a)|traz (o|a)|fecha tudo|deixa so/, nomes: ["janela", "organizar_janelas", "fechar_tudo_menos", "janela_em_foco"] },
   { re: /instal|desinstal|baix(a|ar|e) (o|um|a)|winget|loja|store|atualiz\w* (os |meus )?(app|programa)|tem (versao|atualiza)/, nomes: ["buscar_app", "instalar_app", "atualizar_apps", "versao_do_elysium"] },
   { re: /music|toca|tocando|spotify|playlist|pausa|continua|proxima|anterior|volume|som\b|mudo|album|artista|faixa|banda|cancao/, nomes: ["gerar_playlist", "volume", "tocando_agora"] },

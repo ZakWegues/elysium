@@ -35,9 +35,9 @@ import { esquecerAparelhos, listarAparelhos } from "../services/aparelhos";
 import { avisarQuandoMudar, esquecerPareados, idDoQr, listarPareados, revogar, tokenDoAparelho, tokensVivos } from "../services/aparelhosTokens";
 import { estadoDaPonte, iniciarPonte, ligarPonte, permitidosMudaram } from "../services/ponte";
 import * as QRCode from "qrcode";
-import { getConfig, getApiKey, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, setOpenRouterKey } from "./config";
+import { getConfig, getApiKey, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, setOpenRouterKey, getTavilyKey, setTavilyKey } from "./config";
 import { agendarMedicao, conferirChave, medirProvedores } from "../services/medirProvedores";
-import { resumoDosProvedores } from "../services/cotaProvedores";
+import { ligarCotasNoDisco, resumoDosProvedores } from "../services/cotaProvedores";
 import { limparCacheClima } from "../services/clima";
 import { getLocalIPv4, getAllLocalIPv4 } from "./network";
 import { inputHost } from "../services/inputHost";
@@ -62,7 +62,7 @@ import { state } from "./state";
 import { aCada, esperarOcioso, pararIntervalos } from "./proativo";
 import { notify } from "./notify";
 import { createTray, refreshTray, updateLastCommand, buildIcon as iconePadrao, aoInterromperFala, marcarFalaNaBandeja } from "./tray";
-import { transcribe } from "../services/stt";
+import { registrarDecodificador, transcribe } from "../services/stt";
 import { conversaRecente, clearHistory, desfazerUltimoTurno, registrarEstadoDaTela, registrarFalaDaEly, ultimaConversaEm, registrarTelaMostrada, telaMostrada } from "../services/brain";
 import { modelosDaGroq } from "../services/catalogoGroq";
 import { desligarPalavraDeAtivacao, escutarDuranteFala, ligarPalavraDeAtivacao, Ouvido, podeInterromper } from "../services/palavraAtivacao";
@@ -92,14 +92,14 @@ import { ElysiumError } from "../services/errors";
 import { processCommand, processCommandStream, executarComando } from "../services/command";
 import { lerPedido, refDoAlvo } from "../services/destino";
 import { definirAberturaNoCelular } from "../services/tocar";
-import { atenderDaPonte, derrubarAparelho, startServer, setActiveToken, broadcastMailboxEvent, broadcastNotify, broadcastEstadoPc, broadcastModo, broadcastPcTrabalhando, broadcastPomodoro, ligarMcp } from "../services/server";
+import { atenderDaPonte, derrubarAparelho, startServer, setActiveToken, broadcastMailboxEvent, broadcastNotify, broadcastEstadoPc, broadcastModo, broadcastPcTrabalhando, broadcastTarefas, broadcastPomodoro, ligarMcp } from "../services/server";
 import { criarPcTrabalhando } from "../services/pcTrabalhando";
 import { iniciarPomodoro, pararRelogioPomodoro, pomodoroParaCliente } from "../services/pomodoro";
 import { aoMudarModo, modoParaCliente } from "../services/modos";
 import { iniciarRotinas, pararRotinas, enfileirarEntrega, listarRotinas, type Entrega } from "../services/rotinas";
 import { avaliarCondicao, executarComPolitica } from "../services/agente";
 import { definicoesDeFerramentas } from "../services/ferramentas";
-import { definirUrlDoMcp, iniciarHermes, interromperHermes, pararHermes, pedidoDoHermes, aplicarConfigHermes, reiniciarHermesPorModelo } from "../services/hermes/cerebro";
+import { definirUrlDoMcp, iniciarHermes, tarefaNoHermes, interromperHermes, pararHermes, pedidoDoHermes, aplicarConfigHermes, reiniciarHermesPorModelo } from "../services/hermes/cerebro";
 import { buscarNovidades } from "../services/novidades";
 import { emitirEvento, MARCOS_OCIOSO } from "../services/eventos";
 import { getRunningApps } from "../actions/systemInfo";
@@ -213,10 +213,21 @@ function createRecorderWindow(): BrowserWindow {
 
 // 12/11: o tocador da voz do VoiceStudio é a janela do gravador (vozStudioStream.ts).
 registrarTocador({
+  arquivo: (id, audio, ganho) => { if (recorderWin && !recorderWin.isDestroyed()) recorderWin.webContents.send("studio:arquivo", id, audio, ganho); else tocou(id); },
   pcm: (id, pcm, taxa, ganho) => { if (recorderWin && !recorderWin.isDestroyed()) recorderWin.webContents.send("studio:pcm", id, pcm, taxa, ganho); else tocou(id); },
   fim: (id) => { if (recorderWin && !recorderWin.isDestroyed()) recorderWin.webContents.send("studio:fim", id); else tocou(id); },
   parar: () => { if (recorderWin && !recorderWin.isDestroyed()) recorderWin.webContents.send("studio:parar"); },
 });
+/** 21/12: a janela do gravador também decodifica o áudio do celular (m4a) para o Parakeet. */
+const decodificando = new Map<string, (pcm: Float32Array | null) => void>();
+registrarDecodificador((audio) => new Promise((ok) => {
+  if (!recorderWin || recorderWin.isDestroyed()) { ok(null); return; }
+  const id = crypto.randomUUID();
+  const t = setTimeout(() => { decodificando.delete(id); ok(null); }, 10_000);
+  decodificando.set(id, (pcm) => { clearTimeout(t); decodificando.delete(id); ok(pcm); });
+  recorderWin.webContents.send("audio:decodificar", id, audio);
+}));
+ipcMain.on("audio:decodificado", (_e, id: unknown, pcm: unknown) => { decodificando.get(String(id))?.(pcm instanceof Float32Array ? pcm : null); });
 ipcMain.on("studio:tocou", (_e, id: unknown) => { if (typeof id === "string") tocou(id); });
 
 function openDashboard(): void {
@@ -1453,18 +1464,19 @@ ipcMain.handle("celular:liberar-chaves", async () => (await import("../services/
 ipcMain.handle("aoVivo:config", async () => (await import("../services/liveGemini")).configDoAoVivo());
 ipcMain.handle("aoVivo:esquecer-modelo", async () => (await import("../services/liveGemini")).esquecerModeloLive());
 ipcMain.handle("config:set-reserva-key", async (_e, qual: unknown, chave: unknown) => {
-  if (qual !== "openrouter" || typeof chave !== "string" || chave.length > 300) return { ok: false, erro: "pedido inválido" };
+  if ((qual !== "openrouter" && qual !== "tavily") || typeof chave !== "string" || chave.length > 300) return { ok: false, erro: "pedido inválido" };
   const k = chave.trim();
-  const gravar = setOpenRouterKey;
+  const gravar = qual === "tavily" ? setTavilyKey : setOpenRouterKey;
   if (!k) { gravar(""); return { ok: true }; }
   const c = await conferirChave(qual, k);
   if (!c.ok) return { ok: false, erro: c.erro };
   gravar(k);
+  if (qual === "tavily") return { ok: true, teste: "As pesquisas passam a usar ela primeiro." };
   // Mede os modelos novos em segundo plano: a cadeia passa a usar os mais rápidos.
-  void medirProvedores({ comOpenRouter: true }).catch(() => {});
+  void medirProvedores({ comOpenRouter: true, soOpenRouter: true }).catch(() => {});
   return { ok: true, teste: "Medindo a velocidade dos modelos dela em segundo plano." };
 });
-ipcMain.handle("cerebro:status", () => ({ chaves: { openrouter: !!getOpenRouterKey() }, ...resumoDosProvedores() }));
+ipcMain.handle("cerebro:status", () => ({ chaves: { openrouter: !!getOpenRouterKey(), tavily: !!getTavilyKey() }, ...resumoDosProvedores() }));
 // 26/10: Ajustes → Voz — a amostra toca a voz escolhida agora (já gravada pelo change do campo) e
 // a cota do dia (uso por modelo, do app e do Hermes; limites aprendidos dos 429).
 ipcMain.handle("voz:amostra", () => { interruptAll(); void speak("Oi! Eu sou a Ely. Assim fica a minha voz — gostou?"); return true; });
@@ -2110,15 +2122,18 @@ app.on("ready", async () => {
     })().catch((e) => console.warn("[memoria] arrumação falhou:", e instanceof Error ? e.message : e));
   });
   // 25/11: tarefas em segundo plano: terminou, avisa aqui e no celular.
-  ligarSegundoPlano(
-    async (pedido) => (await executarComando(pedido, { canal: "texto", deFundo: true })).reply,
-    (t) => {
+  ligarSegundoPlano({
+    executar: async (pedido) => (await executarComando(pedido, { canal: "texto", deFundo: true })).reply,
+    noHermes: tarefaNoHermes,
+    aoMudar: (lista) => { enviarAoDash("fundo:tarefas", lista); broadcastTarefas(lista); },
+    aoTerminar: (t) => {
       const titulo = t.estado === "pronta" ? "Terminei" : "Não deu";
       notify(titulo, `${t.pedido.slice(0, 80)} — ${t.resultado.slice(0, 160)}`);
       mandarAoCelular("aviso", titulo, t.resultado.slice(0, 900) || t.pedido, { push: "reminder", ref: `ely:${t.id}`, dados: { ref: `ely:${t.id}`, fala: t.resultado.slice(0, 900) } });
-      enviarAoDash("chat:reply", `**${titulo}:** ${t.pedido}\n\n${t.resultado}`);
+      // O trabalho do Hermes já tem o cartão dele no chat; os outros contam o resultado em texto.
+      if (t.tipo === "ely") enviarAoDash("chat:reply", `**${titulo}:** ${t.pedido}\n\n${t.resultado}`);
     },
-  );
+  });
   // O que ele ouve entra nas sugestões de música, mesmo com as telas fechadas.
   setInterval(() => { if (isSpotifyConnected()) getSpotifyNowPlaying().catch(() => { /* sem rede */ }); }, 40_000);
 
@@ -2126,6 +2141,7 @@ app.on("ready", async () => {
   const cfg = getConfig();
   startServer(serverToken, processCommand, cfg.serverPort ?? 4200, processCommandStream);
   // 10/12: a cadeia aprende quais modelos estão mais rápidos (1×/dia, sem jogo aberto).
+  ligarCotasNoDisco(path.join(app.getPath("userData"), "cota-provedores.json"));
   agendarMedicao();
   avisarQuandoMudar(permitidosMudaram);
   iniciarPonte({ tokens: () => tokensVivos(getOrCreateServerToken()), atender: atenderDaPonte });

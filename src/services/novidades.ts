@@ -39,7 +39,7 @@ export class LimiteDaPesquisa extends Error {}
 
 /** A resposta da pesquisa, ou erro se ela só disse que bateu o limite. */
 async function pesquisar(pergunta: string): Promise<string> {
-  const r = await searchWeb(pergunta);
+  const r = await searchWeb(pergunta, { fundo: true, noticias: true });
   if (AVISO_DE_LIMITE.test(r ?? "")) throw new LimiteDaPesquisa("pesquisa no limite");
   return r;
 }

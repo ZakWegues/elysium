@@ -1,9 +1,9 @@
 import { getApiKey, getConfig, getGeminiKey, getOpenRouterKey, marcarModeloMorto } from "../main/config";
 import { apiKeyError, networkError } from "./errors";
 import { modelosGemini } from "./gemini";
-import { registrarUsoGemini } from "./cotaGemini";
+import { cotaEsgotada, registrarUsoGemini } from "./cotaGemini";
 import { registrarModelo } from "./contextoComando";
-import { modeloBloqueado, registrarFalha, registrarSucesso } from "./cotaProvedores";
+import { anotarLimites, aprenderLatencia, duracaoMs, Falha, modeloBloqueado, registrarFalha, registrarSucesso } from "./cotaProvedores";
 import { modeloLocalDisponivel } from "./modeloLocal";
 import { garantirOllama } from "./ollamaVivo";
 
@@ -62,6 +62,12 @@ function noGemini(p: { provider: Provider; soLocal?: boolean }): boolean {
   return p.provider === "ollama" && !p.soLocal && !!getGeminiKey();
 }
 let ultimoModeloLeve = "";
+/** O elo "flash" (21/12): o Gemini mais forte que ainda tem cota hoje. Sem nenhum, falha na hora e a cadeia segue. */
+async function modeloForteGemini(): Promise<string> {
+  const livre = (await modelosGemini(getGeminiKey())).flash.slice(0, 3).find((m) => !cotaEsgotada(m) && !modeloBloqueado("gemini", m));
+  if (!livre) throw new ProviderError("gemini", "os Gemini fortes estão sem cota agora", 429, "");
+  return livre;
+}
 async function modeloLeveGemini(): Promise<string> {
   // 10/12: pula o Flash-Lite que acabou de tomar 429 (cotaProvedores); todos fora = falha na hora.
   const lista = (await modelosGemini(getGeminiKey())).lite;
@@ -125,6 +131,8 @@ export interface PedidoComFerramentas {
   timeoutMs?: number;
   /** 10/12: é o modelo local de verdade (sem o desvio para o Gemini). */
   soLocal?: boolean;
+  /** 21/12: cancela o pedido (outro modelo da cadeia respondeu antes). */
+  sinal?: AbortSignal;
 }
 
 export interface ChatPedido {
@@ -151,6 +159,8 @@ export interface ChatPedido {
    * resposta longa não pode ser morta por ser longa, e um modelo travado ainda é pego.
    */
   onToken?: (token: string) => void;
+  /** 21/12: cancela o pedido (outro modelo da cadeia respondeu antes). Cancelado não conta como falha. */
+  sinal?: AbortSignal;
   /** 05/11: vai direto ao Ollama, sem passar pelo Gemini (modo sem censura). */
   soLocal?: boolean;
   /**
@@ -179,10 +189,30 @@ export class ProviderError extends Error {
 function sinalDeConexao(p: ChatPedido): { signal: AbortSignal; liberar: () => void } {
   const padrao = p.provider === "ollama" ? 60_000 : 30_000;
   const ms = p.timeoutMs ?? padrao;
-  if (!p.onToken) return { signal: AbortSignal.timeout(ms), liberar: () => {} };
+  const com = (s: AbortSignal) => (p.sinal ? AbortSignal.any([s, p.sinal]) : s);
+  if (!p.onToken) return { signal: com(AbortSignal.timeout(ms)), liberar: () => {} };
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(new Error(`sem resposta em ${ms} ms`)), ms);
-  return { signal: ctrl.signal, liberar: () => clearTimeout(timer) };
+  const timer = setTimeout(() => ctrl.abort(new DOMException(`sem resposta em ${ms} ms`, "TimeoutError")), ms);
+  return { signal: com(ctrl.signal), liberar: () => clearTimeout(timer) };
+}
+
+/** A falha de rede como a cota entende: passou do prazo é diferente de sem conexão. */
+const falhaDeRede = (e: unknown): Falha => (e instanceof Error && e.name === "TimeoutError" ? { tempo: true } : { rede: true });
+/** A falha HTTP, com o prazo que o provedor deu para voltar (`retry-after`, só a Groq manda). */
+function falhaHttp(res: Response, corpo: string): Falha {
+  const esperaMs = res.status === 429 ? duracaoMs(res.headers.get("retry-after")) : undefined;
+  return { status: res.status, corpo, ...(esperaMs ? { esperaMs } : {}) };
+}
+
+/**
+ * O raciocínio de cada família. Os Gemini fortes pensam bastante por padrão (o Flash levava de 3 a
+ * 30 s); aqui a resposta é curta e a pressa manda. O Lite já vem no mínimo.
+ */
+function raciocinio(prov: Provider, modelo: string, esforco?: "low" | "medium" | "high"): Record<string, unknown> {
+  if (prov === "openrouter") return RACIOCINIO_CURTO;
+  if (prov === "groq") return esforco && /gpt-oss/i.test(modelo) ? { reasoning_effort: esforco } : {};
+  if (prov === "gemini" && !/lite|^gemini-[12]\b/.test(modelo)) return { reasoning_effort: esforco ?? "low" };
+  return {};
 }
 
 /** Endereço base do Ollama sem o sufixo `/v1`, que só serve ao endpoint compatível. */
@@ -225,33 +255,37 @@ async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
   let res: Response;
   let modeloUsado = p.model;
   const conexao = sinalDeConexao(p);
+  const t0 = Date.now();
   try {
+    // O modelo se escolhe antes: "sem cota" na escolha não é falha de rede.
+    if (gemini) modeloUsado = p.model === "flash" ? await modeloForteGemini() : p.provider === "ollama" || !p.model ? await modeloLeveGemini() : p.model;
     res = await fetch(URLS[prov], {
       method: "POST",
       headers: cabecalhos(prov, apiKey),
       body: JSON.stringify({
-        model: modeloUsado = gemini && (p.provider === "ollama" || !p.model) ? await modeloLeveGemini() : p.model,
+        model: modeloUsado,
         messages: p.messages,
         temperature: p.temperature,
         max_tokens: p.maxTokens,
         ...(p.json ? { response_format: { type: "json_object" } } : {}),
         ...(p.onToken ? { stream: true } : {}),
-        ...(p.esforco && prov === "groq" && /gpt-oss/i.test(p.model) ? { reasoning_effort: p.esforco } : {}),
-        ...(prov === "openrouter" ? RACIOCINIO_CURTO : {}),
+        ...raciocinio(prov, modeloUsado, p.esforco),
       }),
       signal: conexao.signal,
     });
   } catch (e) {
-    registrarFalha(prov, modeloUsado, { rede: true });
+    if (e instanceof ProviderError || p.sinal?.aborted) throw e;
+    registrarFalha(prov, modeloUsado, falhaDeRede(e));
     throw networkError(String(e));
   } finally {
     conexao.liberar();
   }
 
-  if (gemini) registrarUsoGemini("texto", modeloUsado, res.status);
+  anotarLimites(prov, modeloUsado, res.headers);
   if (!res.ok) {
     const corpo = await corpoCurto(res);
-    registrarFalha(prov, modeloUsado, { status: res.status, corpo });
+    if (gemini) registrarUsoGemini("texto", modeloUsado, res.status, corpo);
+    registrarFalha(prov, modeloUsado, falhaHttp(res, corpo));
     if (res.status === 401) throw apiKeyError();
     // Modelo aposentado: anota para o `getConfig()` seguinte já devolver o padrão, em
     // vez de bater no mesmo id morto em todo comando até alguém editar o código.
@@ -261,12 +295,13 @@ async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
     if (prov === "groq" && res.status === 429) ultimoLimiteGroq = Date.now();
     throw new ProviderError(prov, `HTTP ${res.status} ${corpo.slice(0, 300)}`, res.status, corpo);
   }
+  if (gemini) registrarUsoGemini("texto", modeloUsado, res.status);
   registrarSucesso(prov, modeloUsado);
-  registrarModelo(`${prov}/${modeloUsado}`);
 
   if (p.onToken) {
+    let primeira = 0;
     // SSE: linhas "data: {...}" separadas por linha em branco, terminando em "data: [DONE]".
-    return lerLinhas(res, p.timeoutMs ?? 30_000, (linha) => {
+    const texto = await lerLinhas(res, p.timeoutMs ?? 30_000, (linha) => {
       if (!linha.startsWith("data:")) return null;
       const bruto = linha.slice(5).trim();
       if (!bruto || bruto === "[DONE]") return null;
@@ -274,10 +309,14 @@ async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
         const j = JSON.parse(bruto) as { choices?: { delta?: { content?: string } }[] };
         return j.choices?.[0]?.delta?.content ?? null;
       } catch { return null; }
-    }, p.onToken);
+    }, (t) => { if (!primeira) { primeira = Date.now(); aprenderLatencia(prov, p.model, primeira - t0); } p.onToken!(t); });
+    // Quem perdeu a largada dupla não assina a resposta.
+    if (!p.sinal?.aborted) registrarModelo(`${prov}/${modeloUsado}`);
+    return texto;
   }
 
   const dados = await res.json() as { choices?: { message?: { content?: string } }[] };
+  if (!p.sinal?.aborted) registrarModelo(`${prov}/${modeloUsado}`);
   return dados.choices?.[0]?.message?.content ?? "";
 }
 
@@ -320,6 +359,7 @@ async function chamarOllama(pedido: ChatPedido): Promise<string> {
       // sair da VRAM paga o recarregamento, que nesta máquina leva alguns segundos.
       }, conexao.signal);
   } catch (e) {
+    if (p.sinal?.aborted) throw e;
     registrarFalha("ollama", p.model, { rede: true });
     throw new ProviderError("ollama", `não consegui falar com o Ollama: ${String(e)}`);
   } finally {
@@ -403,7 +443,7 @@ export async function callChat(p: ChatPedido): Promise<string> {
     // Import tardio: a cadeia importa este arquivo.
     const { elosLivres, naCadeia } = await import("./cadeia");
     if (elosLivres("fundo").length) {
-      const r = await naCadeia("fundo", (elo) => elo.provider === "ollama" ? chamarOllama({ ...p, provider: "ollama", model: elo.model }) : chamarNuvem({ ...p, provider: elo.provider, model: elo.model }, elo.provider));
+      const r = await naCadeia("fundo", (elo, corrida) => elo.provider === "ollama" ? chamarOllama({ ...p, provider: "ollama", model: elo.model, sinal: corrida.sinal }) : chamarNuvem({ ...p, provider: elo.provider, model: elo.model, sinal: corrida.sinal }, elo.provider));
       return r.valor;
     }
   }
@@ -462,26 +502,35 @@ export async function callChatComFerramentas(p: PedidoComFerramentas): Promise<R
     if (!apiKey) throw apiKeyError();
     let res: Response;
     let modeloUsado = p.model;
+    const t0 = Date.now(), prazo = AbortSignal.timeout(p.timeoutMs ?? 30_000);
     try {
+      if (prov === "gemini") modeloUsado = p.model === "flash" ? await modeloForteGemini() : gemini || !p.model ? await modeloLeveGemini() : p.model;
       res = await fetch(URLS[prov], {
         method: "POST",
         headers: cabecalhos(prov, apiKey),
-        body: JSON.stringify({ model: modeloUsado = prov === "gemini" && (gemini || !p.model) ? await modeloLeveGemini() : p.model, messages, tools, tool_choice: "auto", temperature: p.temperature, max_tokens: p.maxTokens, ...(prov === "openrouter" ? RACIOCINIO_CURTO : {}) }),
-        signal: AbortSignal.timeout(p.timeoutMs ?? 30_000),
+        body: JSON.stringify({ model: modeloUsado, messages, tools, tool_choice: "auto", temperature: p.temperature, max_tokens: p.maxTokens, ...raciocinio(prov, modeloUsado, prov === "groq" ? "low" : undefined) }),
+        signal: p.sinal ? AbortSignal.any([prazo, p.sinal]) : prazo,
       });
-    } catch (e) { registrarFalha(prov, modeloUsado, { rede: true }); throw networkError(String(e)); }
-    if (prov === "gemini") registrarUsoGemini("texto", modeloUsado, res.status);
+    } catch (e) {
+      if (e instanceof ProviderError || p.sinal?.aborted) throw e;
+      registrarFalha(prov, modeloUsado, falhaDeRede(e));
+      throw networkError(String(e));
+    }
+    anotarLimites(prov, modeloUsado, res.headers);
     if (!res.ok) {
       const corpo = await corpoCurto(res);
-      registrarFalha(prov, modeloUsado, { status: res.status, corpo });
+      if (prov === "gemini") registrarUsoGemini("texto", modeloUsado, res.status, corpo);
+      registrarFalha(prov, modeloUsado, falhaHttp(res, corpo));
       if (res.status === 401) throw apiKeyError();
       if (prov === "groq" && res.status === 404 && /model_not_found|does not exist/i.test(corpo)) marcarModeloMorto("groq", p.model);
       if (prov === "groq" && res.status === 429) ultimoLimiteGroq = Date.now();
       throw new ProviderError(prov, `HTTP ${res.status} ${corpo.slice(0, 300)}`, res.status, corpo);
     }
+    if (prov === "gemini") registrarUsoGemini("texto", modeloUsado, res.status);
     registrarSucesso(prov, modeloUsado);
-    registrarModelo(`${prov}/${modeloUsado}`);
     const dados = await res.json() as { choices?: { message?: { content?: string | null; tool_calls?: unknown } }[] };
+    aprenderLatencia(prov, p.model, Date.now() - t0);
+    if (!p.sinal?.aborted) registrarModelo(`${prov}/${modeloUsado}`);
     const msg = dados.choices?.[0]?.message;
     return { content: msg?.content ?? "", toolCalls: lerChamadas(msg?.tool_calls) };
   }
@@ -494,7 +543,7 @@ export async function callChatComFerramentas(p: PedidoComFerramentas): Promise<R
     keep_alive: cfg.ollamaKeepAlive || "60s",
     options: { temperature: p.temperature, num_predict: p.maxTokens, num_ctx: cfg.ollamaNumCtx || 8192 },
   };
-  const prazo = AbortSignal.timeout(p.timeoutMs ?? 60_000);
+  const prazo = AbortSignal.any([AbortSignal.timeout(p.timeoutMs ?? 60_000), ...(p.sinal ? [p.sinal] : [])]);
   try {
     res = await postOllama(corpoDoPedido, prazo);
     // 15/12: o qwen3.5:9b às vezes escreve a chamada num formato que o Ollama não lê ("expected

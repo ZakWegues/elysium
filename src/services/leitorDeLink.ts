@@ -20,12 +20,15 @@ import type { Canal } from "./estiloResposta";
 const MAX_BYTES = 2_000_000;
 const MAX_TEXTO = 12_000;
 
+const ACENTOS: Record<string, string> = { acute: "\u0301", grave: "\u0300", circ: "\u0302", tilde: "\u0303", uml: "\u0308", cedil: "\u0327" };
 const ENTIDADES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…", laquo: "«", raquo: "»" };
 
 function decodificar(s: string): string {
   return s
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    // &ccedil; &atilde; &eacute;…: a letra mais o acento.
+    .replace(/&([a-z])(acute|grave|circ|tilde|uml|cedil);/gi, (_, letra, ac) => (letra + ACENTOS[ac.toLowerCase()]).normalize("NFC"))
     .replace(/&([a-z]+);/gi, (m, n) => ENTIDADES[n.toLowerCase()] ?? m);
 }
 
@@ -184,6 +187,13 @@ function baixar(url: string): Promise<Resposta> {
   });
 }
 
+/** 21/12: site antigo em ISO-8859-1 vinha com "Gr\ufffdmio". Vale o charset do cabeçalho ou da página. Pura. */
+export function decodificarPagina(corpo: Uint8Array, tipo = ""): string {
+  const inicio = new TextDecoder("latin1").decode(corpo.subarray(0, 2048));
+  const nome = /charset=["']?([\w-]+)/i.exec(tipo)?.[1] ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(inicio)?.[1] ?? "utf-8";
+  try { return new TextDecoder(nome).decode(corpo); } catch { return new TextDecoder("utf-8").decode(corpo); }
+}
+
 export async function lerLink(url: string): Promise<{ titulo: string; texto: string; url: string }> {
   if (!urlPermitida(url)) throw new Error("Esse endereço não é uma página pública.");
   // Redirecionamento à mão (08/10): com "follow" os saltos do meio aconteciam ANTES de
@@ -207,7 +217,7 @@ export async function lerLink(url: string): Promise<{ titulo: string; texto: str
   if (res.status < 200 || res.status >= 300) throw new Error(`A página respondeu ${res.status}.`);
   const tipo = String(res.headers["content-type"] ?? "");
   if (!/text\/html|text\/plain|xhtml/.test(tipo)) throw new Error("Esse link não é uma página de texto.");
-  const html = new TextDecoder("utf-8").decode(res.corpo.subarray(0, MAX_BYTES));
+  const html = decodificarPagina(res.corpo.subarray(0, MAX_BYTES), tipo);
   const { titulo, texto } = /text\/plain/.test(tipo) ? { titulo: "", texto: html.slice(0, MAX_TEXTO) } : extrairTextoLegivel(html);
   if (texto.length < 80) throw new Error("Não achei texto para ler nessa página (pode precisar de login ou ser só vídeo).");
   return { titulo, texto, url: atual };

@@ -1,17 +1,25 @@
-import { getApiKey, getConfig } from "../main/config";
-import { apiKeyError, networkError } from "./errors";
+import { getApiKey, getConfig, getGeminiKey } from "../main/config";
+import { cotaEsgotada, registrarUsoGemini } from "./cotaGemini";
+import { modeloBloqueado, registrarFalha } from "./cotaProvedores";
+import { apiKeyError, ElysiumError, networkError } from "./errors";
+import { transcreverPcm } from "./parakeet";
 import { nomesParaOuvir } from "./gostos";
 
 const GROQ_STT_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 
+/** O áudio do celular em PCM de 16 kHz, para o Parakeet. O main registra (a janela do gravador decodifica). */
+let decodificar: (audio: Uint8Array) => Promise<Float32Array | null> = async () => null;
+export function registrarDecodificador(fn: typeof decodificar): void { decodificar = fn; }
+
+/** Os dois Whisper da Groq têm cota separada: acabou um, vai o outro. */
+const WHISPERS = ["whisper-large-v3-turbo", "whisper-large-v3"];
+
 /**
- * Transcrição de voz via Groq Whisper.
- * Recebe o áudio gravado (webm/opus do MediaRecorder) e devolve o texto PT-BR.
+ * Transcrição de voz: recebe o áudio gravado (webm do PC, m4a do celular) e devolve o texto PT-BR.
+ * 21/12: antes era só a Groq, e o áudio do celular se perdia com ela fora. Agora: Whisper da Groq →
+ * o de transcrição do Gemini → o Parakeet deste PC.
  */
 export async function transcribe(audio: Uint8Array): Promise<string> {
-  const apiKey = getApiKey();
-  if (!apiKey) throw apiKeyError();
-
   if (!audio || audio.byteLength < 1024) {
     console.error(`[STT] áudio vazio/curto demais (${audio?.byteLength ?? 0} bytes) — tratando como silêncio`);
     // áudio vazio/curto demais — trata como fala não captada
@@ -19,13 +27,67 @@ export async function transcribe(audio: Uint8Array): Promise<string> {
   }
 
   const { mime, ext, label } = detectAudioType(audio);
-  console.log(`[STT] transcrevendo ${audio.byteLength} bytes, formato detectado pela assinatura: ${label} — enviado à Groq como ${mime}/${ext}`);
+  console.log(`[STT] transcrevendo ${audio.byteLength} bytes (${label})`);
+  let falha: unknown = apiKeyError();
+  if (getApiKey()) {
+    const escolhido = getConfig().sttModel;
+    for (const modelo of [escolhido, ...WHISPERS.filter((m) => m !== escolhido)]) {
+      if (modeloBloqueado("groq", modelo)) { falha = networkError(`${modelo} sem cota`); continue; }
+      try { return await pelaGroq(audio, modelo, mime, ext); }
+      catch (e) { falha = e; if (e instanceof ElysiumError && e.kind === "api_key") break; }
+    }
+  }
+  const g = await peloGemini(audio, mime);
+  if (g !== null) return g;
+  try {
+    const pcm = await decodificar(audio);
+    const texto = pcm ? await transcreverPcm(pcm) : "";
+    if (texto) { console.log("[STT] transcrito no PC (Parakeet)"); return texto; }
+  } catch (e) { console.warn("[STT] Parakeet:", e instanceof Error ? e.message : e); }
+  throw falha;
+}
 
-  const cfg = getConfig();
+/** O corpo do pedido ao modelo de transcrição do Gemini. Pura. */
+export function corpoDoGemini(audio: Uint8Array, mime: string, nomes: string[]): object {
+  return {
+    model: MODELO_GEMINI,
+    input: [{ type: "audio", data: Buffer.from(audio).toString("base64"), mime_type: mime }],
+    generation_config: { transcription_config: { language_codes: ["pt-BR"], ...(nomes.length ? { custom_vocabulary: nomes } : {}) } },
+  };
+}
+const MODELO_GEMINI = "gemini-transcribe-1";
+
+/** O texto da resposta das interações. `null` = formato inesperado. Pura. */
+export function textoDaInteracao(j: unknown): string | null {
+  const o = j as { output_text?: string; steps?: { type?: string; content?: { type?: string; text?: string }[] }[] };
+  if (typeof o.output_text === "string") return o.output_text.trim();
+  const saida = (o.steps ?? []).filter((s) => s.type === "model_output");
+  return saida.length ? saida.flatMap((s) => s.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join(" ").trim() : null;
+}
+
+/** `null` = não deu (sem chave, sem cota, recusou); "" = não havia fala. */
+async function peloGemini(audio: Uint8Array, mime: string): Promise<string | null> {
+  const chave = getGeminiKey();
+  if (!chave || cotaEsgotada(MODELO_GEMINI) || audio.byteLength > 12 * 1024 * 1024) return null;
+  try {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST", headers: { "x-goog-api-key": chave, "Content-Type": "application/json" }, signal: AbortSignal.timeout(20_000),
+      body: JSON.stringify(corpoDoGemini(audio, mime, nomesParaOuvir())),
+    });
+    const corpo = await r.text();
+    registrarUsoGemini("escuta", MODELO_GEMINI, r.status, r.ok ? "" : corpo);
+    if (!r.ok) { console.warn(`[STT] Gemini respondeu ${r.status}: ${corpo.replace(/\s+/g, " ").slice(0, 160)}`); return null; }
+    const texto = textoDaInteracao(JSON.parse(corpo));
+    if (texto !== null) console.log("[STT] transcrito pelo Gemini");
+    return texto;
+  } catch (e) { console.warn("[STT] Gemini:", e instanceof Error ? e.message : e); return null; }
+}
+
+async function pelaGroq(audio: Uint8Array, modelo: string, mime: string, ext: string): Promise<string> {
   const form = new FormData();
   const blob = new Blob([Buffer.from(audio)], { type: mime });
   form.append("file", blob, `audio.${ext}`);
-  form.append("model", cfg.sttModel);
+  form.append("model", modelo);
   form.append("language", "pt");
   // 25/11: com detalhes, para saber quando não havia fala nenhuma.
   form.append("response_format", "verbose_json");
@@ -39,13 +101,15 @@ export async function transcribe(audio: Uint8Array): Promise<string> {
   try {
     res = await fetch(GROQ_STT_URL, {
       // 31/10: o pedido de voz não pode ficar pendurado sem prazo.
-      signal: AbortSignal.timeout(30_000),
+      // 21/12: curto, para a reserva entrar logo; áudio grande ganha mais tempo de envio.
+      signal: AbortSignal.timeout(12_000 + Math.min(30_000, Math.round(audio.byteLength / 50))),
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}` },
+      headers: { Authorization: `Bearer ${getApiKey()}` },
       body: form,
     });
   } catch (e) {
     console.error("[STT] falha de rede ao chamar a Groq:", e);
+    registrarFalha("groq", modelo, (e as Error)?.name === "TimeoutError" ? { tempo: true } : { rede: true });
     throw networkError(String(e));
   }
 
@@ -53,6 +117,7 @@ export async function transcribe(audio: Uint8Array): Promise<string> {
   if (!res.ok) {
     const text = await safeText(res);
     console.error(`[STT] Groq retornou ${res.status}: ${text}`);
+    registrarFalha("groq", modelo, { status: res.status, corpo: text });
     throw networkError(`STT HTTP ${res.status} ${text}`);
   }
 

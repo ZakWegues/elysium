@@ -242,6 +242,15 @@ export function broadcastPcTrabalhando(texto: string | null): void {
   }
 }
 
+/** 21/12: as tarefas de segundo plano mudaram (etapa, pergunta, fim) — o cartão do celular acompanha. */
+export function broadcastTarefas(tarefas: object[]): void {
+  if (wsClients.size === 0) return;
+  const frame = buildTextFrame(JSON.stringify({ type: "tarefas", tarefas }));
+  for (const c of wsClients) {
+    try { c.socket.write(frame); } catch { wsClients.delete(c); }
+  }
+}
+
 /** O pomodoro mudou de fase (fase 20): o card do celular acompanha na hora. */
 export function broadcastPomodoro(pomodoro: object): void {
   if (wsClients.size === 0) return;

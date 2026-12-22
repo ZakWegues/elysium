@@ -110,6 +110,8 @@ export interface AppConfig {
    * (Groq/local, conforme `routerProvider`/`chatProvider`).
    */
   cerebro: "hermes" | "elysium";
+  /** 21/12: fora da conversa, o Hermes acorda para tarefas (criar documento, planilha, site, organizar arquivos). */
+  hermesQuando: "sob-demanda" | "nunca";
   hermesPerfil: string;
   /** Mandar a memória pessoal ao Hermes (vai para um modelo de terceiros). Desligado por padrão. */
   hermesContextoPessoal: boolean;
@@ -336,6 +338,7 @@ export const DEFAULTS: AppConfig = {
   // por resposta; o agente do ELYSIUM na Groq, 0,6–1,8 s. O dono escolheu "medir e decidir pelos
   // números": o padrão vira o cérebro rápido, e o Hermes fica como opção nos Ajustes.
   cerebro: "elysium",
+  hermesQuando: "sob-demanda",
   // 19/10: um perfil só — o mesmo Hermes que o dono usa direto (sessões e memória em comum).
   hermesPerfil: "default",
   hermesContextoPessoal: false,
@@ -399,9 +402,9 @@ function loadDefaults(): AppConfig {
 }
 
 // Store seguro no userData. A API key vive aqui.
-const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; mcpToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string }>({
+const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; mcpToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string; tavilyKey: string }>({
   name: "elysium-config",
-  defaults: { apiKey: "", overrides: {}, serverToken: "", mcpToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "" },
+  defaults: { apiKey: "", overrides: {}, serverToken: "", mcpToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "", tavilyKey: "" },
 });
 // 13/12: a Mistral saiu (o plano grátis da API acabou); some a chave que tenha ficado guardada.
 { const s = store as unknown as { get(k: string): unknown; delete(k: string): void }; if (s.get("mistralKey")) s.delete("mistralKey"); }
@@ -649,6 +652,7 @@ export function getConfig(): AppConfig {
     ollamaRouterModel: healOllama(merged.ollamaRouterModel, DEFAULTS.ollamaRouterModel, "ollamaRouterModel"),
     ollamaChatModel:   healOllama(merged.ollamaChatModel,   DEFAULTS.ollamaChatModel,   "ollamaChatModel"),
     cerebro: merged.cerebro === "elysium" ? "elysium" : "hermes",
+    hermesQuando: merged.hermesQuando === "nunca" ? "nunca" : "sob-demanda",
     // 19/10: o perfil separado `ely` acabou — o ELYSIUM usa o perfil do dono. Quem tinha "ely"
     // gravado passa para o "default".
     hermesPerfil: /^[a-z0-9][a-z0-9_-]{0,31}$/.test(String(merged.hermesPerfil ?? "")) && merged.hermesPerfil !== "ely" ? merged.hermesPerfil : DEFAULTS.hermesPerfil,
@@ -750,7 +754,7 @@ export function setApiKey(key: string): void {
 // Migração preguiçosa: o primeiro acesso a um segredo antigo em texto puro o regrava cifrado.
 // Sem cifra disponível (raro), fica como estava — perder a chave seria pior.
 // O `serverToken` NÃO entra: ele já viaja no QR para o celular, e os scripts locais o leem.
-type ChaveSecreta = "apiKey" | "githubToken" | "googleClientSecret" | "geminiApiKey" | "openrouterKey";
+type ChaveSecreta = "apiKey" | "githubToken" | "googleClientSecret" | "geminiApiKey" | "openrouterKey" | "tavilyKey";
 const PREFIXO_CIFRA = "enc:v1:";
 
 function cifraDisponivel(): boolean {
@@ -825,6 +829,14 @@ export function setOpenRouterKey(chave: string): void {
   gravarSegredo("openrouterKey", chave);
 }
 
+/** 21/12: chave opcional de busca (Tavily). Vazia = a pesquisa usa só os buscadores sem chave. */
+export function getTavilyKey(): string {
+  return lerSegredo("tavilyKey");
+}
+export function setTavilyKey(chave: string): void {
+  gravarSegredo("tavilyKey", chave);
+}
+
 /**
  * Cliente OAuth do Google (bloco 120), criado pelo dono no Google Cloud dele. Ao lado da
  * chave da Groq, fora dos `overrides`: não vai no backup nem no diagnóstico.
@@ -853,8 +865,9 @@ export function hasApiKey(): boolean {
  */
 export function getOrCreateMcpToken(): string {
   const existing = store.get("mcpToken", "");
-  if (/^[0-9a-f]{48}$/.test(existing)) return existing;
-  const token = crypto.randomBytes(24).toString("hex");
+  // 21/12: 56 letras; o de 48 é da geração antiga e é trocado uma vez.
+  if (/^[0-9a-f]{56}$/.test(existing)) return existing;
+  const token = crypto.randomBytes(28).toString("hex");
   store.set("mcpToken", token);
   return token;
 }

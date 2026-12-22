@@ -3,13 +3,15 @@ import { gerarGemini } from "./gemini";
 import { callChat } from "./llm";
 import { apiKeyError, networkError } from "./errors";
 import { canalAtual, Fonte, registrarFontes } from "./contextoComando";
+import { pedeAtualidade } from "./atualidade";
+import { pesquisarEResponder } from "./pesquisa";
+import type { Canal } from "./estiloResposta";
 
 /**
  * Busca na web.
  *
- * Não há chave de serviço de busca em lugar nenhum do projeto, e isso é de propósito:
- * a Groq pesquisa sozinha e devolve a resposta já redigida. Uma conta a menos para o
- * usuário criar, um segredo a menos para guardar, e a mesma chave da Groq que já existe.
+ * 21/12: quem pesquisa é o próprio app (`pesquisa.ts`), sem chave obrigatória. A Groq com o
+ * navegador dela, descrita abaixo, ficou de reserva.
  *
  * 🔴 Até setembro de 2026 isso era o `groq/compound-mini`, que pesquisava sem precisar de
  * ferramenta. Em 28/09 ele sumiu do catálogo. Hoje a busca é o `gpt-oss` com a ferramenta
@@ -124,18 +126,17 @@ async function lerSiteNoNavegador(site: string, pergunta: string): Promise<strin
   const lidas = (await Promise.all(urls.map((u) => textoRenderizado(u).catch((e) => { console.warn(`[site] ${u}:`, e instanceof Error ? e.message : e); return null; }))))
     .filter((p): p is NonNullable<typeof p> => !!p);
   if (!lidas.length) return null;
-  const cfg = getConfig();
   const varias = lidas.length > 1;
   const sistema = `${LER_SITE_PROMPT}\nO texto abaixo é o que ${varias ? "cada página mostra" : "a página mostra"} AGORA, já aberta. Responda só por ele.`
     + (varias ? " São sites diferentes com nome parecido: se o número for igual, diga uma vez; se divergir, diga o de cada um com o domínio, curto." : "");
   const paginas = lidas.map((p) => `PÁGINA: ${p.titulo} (${new URL(p.url).hostname})\n${p.texto.slice(0, varias ? 6000 : 15_000)}`).join("\n\n---\n\n");
-  const resposta = (await callChat({
-    provider: "groq", model: cfg.brainModel, temperature: 0.1, maxTokens: 700, timeoutMs: 40_000, esforco: "low",
-    messages: [
-      { role: "system", content: sistema },
-      { role: "user", content: `${paginas}\n\nPERGUNTA: ${pergunta}` },
-    ],
-  })).trim();
+  const messages = [
+    { role: "system" as const, content: sistema },
+    { role: "user" as const, content: `${paginas}\n\nPERGUNTA: ${pergunta}` },
+  ];
+  const { cabeNoLimite, estimarTokens, naCadeia } = await import("./cadeia");
+  const tam = estimarTokens(messages) + 700;
+  const resposta = (await naCadeia("conversa", (elo) => callChat({ provider: elo.provider, model: elo.model, soLocal: elo.provider === "ollama", messages, temperature: 0.1, maxTokens: 700, timeoutMs: 20_000, esforco: "low" }), { pular: (elo) => !cabeNoLimite(elo, tam) })).valor.trim();
   if (!resposta) return null;
   console.log(`[site] navegador leu ${lidas.map((p) => new URL(p.url).hostname).join(", ")} em ${Date.now() - t0} ms`);
   registrarFontes(lidas.map((p) => ({ titulo: p.titulo || new URL(p.url).hostname, url: p.url })));
@@ -170,36 +171,56 @@ export async function groqComBusca(prompt: string, maxTokens = 6000, modelo?: st
   return data.choices?.[0]?.message?.content ?? "";
 }
 
-export async function searchWeb(query: string): Promise<string> {
+/** 21/12: a mesma pergunta em meia hora não pesquisa de novo. */
+const CACHE_MS = 30 * 60_000;
+const cache = new Map<string, { em: number; texto: string; fontes: Fonte[] }>();
+function guardar(chave: string, texto: string, fontes: Fonte[]): string {
+  cache.set(chave, { em: Date.now(), texto, fontes });
+  if (cache.size > 40) cache.delete(cache.keys().next().value as string);
+  registrarFontes(fontes);
+  return texto;
+}
+
+/**
+ * Pesquisa e responde. 21/12: primeiro a pesquisa do próprio app (`pesquisa.ts`), que não depende da
+ * cota de busca de ninguém; depois o Gemini (se a busca do Google voltar ao plano dele), a Groq com
+ * o navegador dela e o Hermes, se estiver de pé. `fundo` = briefing e vigias (não gastam a cota da conversa).
+ */
+export async function searchWeb(query: string, op: { fundo?: boolean; noticias?: boolean; consulta?: string } = {}): Promise<string> {
   const canal = canalAtual();
-  // 26/10: com a chave do Gemini, a busca do Google pelo próprio Gemini (grounding): poucos
-  // segundos, contra 30–45 s da pesquisa pelo Hermes. Falhou → Hermes → Groq, como antes.
+  const chave = `${canal}|${query.trim().toLowerCase()}`;
+  const guardada = cache.get(chave);
+  if (guardada && Date.now() - guardada.em < CACHE_MS) { registrarFontes(guardada.fontes); return guardada.texto; }
+  const sistema = canal === "texto" ? SEARCH_PROMPT_TEXTO : SEARCH_SYSTEM_PROMPT;
+  const t0 = Date.now();
+  const propria = await pesquisarEResponder({ sistema, pergunta: query, recente: op.fundo || pedeAtualidade(query), fundo: op.fundo, noticias: op.noticias, ...(op.consulta ? { consultas: [op.consulta] } : {}) })
+    .catch((e) => { console.warn("[busca] a pesquisa do app falhou:", e instanceof Error ? e.message : e); return null; });
+  if (propria?.texto) {
+    console.log(`[busca] app em ${Date.now() - t0} ms, ${propria.fontes.length} fonte(s) (${propria.modelo})`);
+    return guardar(chave, canal === "voz" ? propria.texto.replace(/\*\*/g, "") : propria.texto, propria.fontes);
+  }
   if (getGeminiKey()) {
-    const t0 = Date.now();
     const data = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     const r = await gerarGemini({
-      sistema: `${canal === "texto" ? SEARCH_PROMPT_TEXTO : SEARCH_SYSTEM_PROMPT}\nHoje é ${data}. Pesquise antes de responder.`,
+      sistema: `${sistema}\nHoje é ${data}. Pesquise antes de responder.`,
       mensagens: [{ papel: "user", texto: query }],
       buscar: true, temperatura: 0.3, maxTokens: 2048, prazoMs: 30_000,
     }).catch(() => null);
     if (r?.texto) {
       console.log(`[busca] Gemini em ${Date.now() - t0} ms, ${r.fontes.length} fonte(s) (${r.modelo})`);
-      registrarFontes(r.fontes);
-      return canal === "voz" ? r.texto.replace(/\*\*/g, "") : r.texto;
-    }
-    console.warn("[busca] Gemini sem resposta; indo pelo Hermes/Groq");
-  }
-  // Fase 23: com o Hermes como cérebro, ele pesquisa (busca + navegador dele, fontes de verdade).
-  // Fora do ar, lento ou sem resposta → a busca de sempre, pela Groq.
-  if (getConfig().cerebro !== "elysium") {
-    try {
-      const { pesquisarViaHermes } = await import("./hermes/cerebro");
-      const r = await pesquisarViaHermes(query, canal);
-      if (r && r.texto) { registrarFontes(r.fontes); return r.texto; }
-    } catch (e) {
-      console.warn("[busca] pesquisa pelo Hermes falhou, indo pela Groq:", e instanceof Error ? e.message : e);
+      return guardar(chave, canal === "voz" ? r.texto.replace(/\*\*/g, "") : r.texto, r.fontes);
     }
   }
+  try { return await buscaDaGroq(query, canal); }
+  catch (e) {
+    const { hermesPronto, pesquisarViaHermes } = await import("./hermes/cerebro");
+    const h = hermesPronto() ? await pesquisarViaHermes(query, canal).catch(() => null) : null;
+    if (h?.texto) return guardar(chave, h.texto, h.fontes);
+    throw e;
+  }
+}
+
+async function buscaDaGroq(query: string, canal: Canal): Promise<string> {
   const apiKey = getApiKey();
   if (!apiKey) throw apiKeyError();
   const cfg = getConfig();

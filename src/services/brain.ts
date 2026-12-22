@@ -7,7 +7,7 @@ import { getApiKey, getConfig, getGeminiKey, AppConfig, nomeDoUsuario } from "..
 import { blocoDeInstrucoes, Canal, estiloValido, maxTokensDaConversa, personaStark, regrasDaConversa } from "./estiloResposta";
 import { apiKeyError } from "./errors";
 import { callChat, ChatMessage, Provider } from "./llm";
-import { elosLivres, naCadeia } from "./cadeia";
+import { cabeNoLimite, Corrida, elosLivres, estimarTokens, naCadeia } from "./cadeia";
 import { quemOcupaGpu } from "./gpuGuard";
 import { contextoDoMomento } from "./persona";
 import { lerHumor, linhaDoHumor } from "./humor";
@@ -486,12 +486,14 @@ export function conversaRecente(n = 10): string {
 
 /** A falha técnica em português de gente — a fala que substitui o "não entendi". */
 export function motivoDaFalha(falha: string): string {
-  if (/\b429\b|rate limit/i.test(falha)) {
+  if (/\b429\b|rate limit|sem cota/i.test(falha)) {
     const s = /try again in ([\d.]+)s/i.exec(falha)?.[1];
-    return `O cérebro local está fora do ar e a Groq pediu uma pausa${s ? ` de ${Math.ceil(Number(s))} segundos` : ""}. Tente de novo daqui a pouco.`;
+    return s ? `Bati no limite de uso de agora. Em ${Math.ceil(Number(s))} segundos eu volto; me pede de novo.` : "Bati no limite de uso de todos os modelos agora. Me pede de novo em um minutinho.";
   }
-  if (/ollama/i.test(falha)) return "Não consegui falar com o Ollama, o cérebro local. Confira se ele está aberto e tente de novo.";
-  return "Não consegui pensar agora: o cérebro não respondeu. Tente de novo em instantes.";
+  // O Ollama é local: o "fetch failed" dele não é falta de internet.
+  if (/ollama/i.test(falha)) return "O modelo deste PC não respondeu. Me pede de novo em instantes.";
+  if (/sem conex|network|fetch failed|ENOTFOUND/i.test(falha)) return "Estou sem internet agora. Confere a conexão e me pede de novo.";
+  return "Travei aqui e não consegui responder. Me pede de novo, por favor.";
 }
 
 export async function decideBrain(text: string, jaRegistrado = false): Promise<BrainAction[]> {
@@ -624,13 +626,15 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
   // responder, o fallback não pode recomeçar do zero — o cliente veria a resposta do
   // primeiro seguida da do segundo. Nesse caso o parcial é a resposta.
   let parcial = "";
-  const tentar = async (provider: Provider, modelo?: string): Promise<string | null> => {
+  // `corrida` (21/12): na largada dupla dois modelos escrevem; só os pedaços do vencedor sobem.
+  const tentar = async (provider: Provider, modelo?: string, corrida?: Corrida): Promise<string | null> => {
     if (provider === "groq" && !getApiKey()) return null;
     const model = modelo ?? (provider === "ollama" ? cfg.ollamaChatModel : cfg.brainModel);
-    parcial = "";
+    if (!corrida) parcial = "";
     const texto = await callChat({
       provider, model, messages, soLocal: !!semCensura || (!!modelo && provider === "ollama"), temperature: 0.6, maxTokens: maxTokensDaConversa(canal, estiloValido(cfg.estiloResposta)), timeoutMs: canal === "texto" ? 90_000 : 30_000,
-      onToken: onToken ? (t) => { parcial += t; onToken(t); } : undefined,
+      ...(corrida ? { sinal: corrida.sinal } : {}),
+      onToken: corrida ? (t) => { if (corrida.ganhar()) { parcial += t; onToken?.(t); } } : onToken ? (t) => { parcial += t; onToken(t); } : undefined,
     });
     return texto.trim() || null;
   };
@@ -648,12 +652,13 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
   // cota agora. Se um provedor cair DEPOIS de começar a escrever, o parcial é a resposta (o celular
   // já mostrou aqueles pedaços).
   // O "auto" mandava a conversa curta de voz ao modelo local (lento, GPU); com nuvem livre, vai à nuvem.
+  const tamanho = estimarTokens(messages) + 600;
   if (cfg.chatProvider !== "ollama" && elosLivres("conversa").some((e) => e.provider !== "ollama")) {
     try {
-      const r = await naCadeia("conversa", async (elo) => {
-        try { const t = await tentar(elo.provider, elo.model); if (!t) throw new Error("resposta vazia"); return t; }
-        catch (e) { if (parcial.trim()) return parcial.trim(); throw e; }
-      });
+      const r = await naCadeia("conversa", async (elo, corrida) => {
+        try { const t = await tentar(elo.provider, elo.model, corrida); if (!t) throw new Error("resposta vazia"); return t; }
+        catch (e) { if (!corrida.sinal.aborted && parcial.trim()) return parcial.trim(); throw e; }
+      }, { largadaMs: canal === "voz" ? 1200 : 2000, pular: (elo) => !cabeNoLimite(elo, tamanho) });
       if (r.elo.provider === "ollama") marcarReserva();
       return r.valor;
     } catch (e) {

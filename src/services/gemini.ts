@@ -1,5 +1,5 @@
 import { getGeminiKey } from "../main/config";
-import { cotaEsgotada, registrarUsoGemini } from "./cotaGemini";
+import { buscaDoGoogleNegada, cotaEsgotada, negarBuscaDoGoogle, registrarUsoGemini } from "./cotaGemini";
 
 /**
  * Gemini pela chave do Google AI Studio do dono (24/10). Rápido e de cota grande: escreve as telas
@@ -18,10 +18,16 @@ const RESERVA = { flash: ["gemini-3.5-flash"], lite: ["gemini-3.5-flash-lite"] }
 export type Busca = (url: string, init?: RequestInit) => Promise<Response>;
 export type Modelos = { flash: string[]; lite: string[] };
 
+/** Nomes sem número que não servem aqui (caros, de áudio, de imagem, ou apelidos). */
+const NAO_SAO_FLASH = /^(pro|ultra|nano|omni|live|exp|embedding|transcribe|flash|robotics|tts|image|latest)$/;
+
 /** "gemini-2.5-flash" → [2, 5]; nomes com sufixo (preview, exp, imagem, tts, data) não entram. Pura. */
 function versao(nome: string, tipo: "flash" | "lite"): number[] | null {
   const re = tipo === "flash" ? /^gemini-(\d+(?:\.\d+)?)-flash$/ : /^gemini-(\d+(?:\.\d+)?)-flash-lite$/;
   const m = re.exec(nome);
+  // 21/12: os novos vêm sem número ("gemini-helium", "gemini-helium-lite"): são os mais recentes.
+  const semNumero = /^gemini-([a-z]+)(-lite)?$/.exec(nome);
+  if (semNumero && !NAO_SAO_FLASH.test(semNumero[1]) && !!semNumero[2] === (tipo === "lite")) return [100];
   return m ? m[1].split(".").map(Number) : null;
 }
 
@@ -87,7 +93,8 @@ const VALIDADE_VELOCIDADE_MS = 30 * 60_000;
 export async function medirModelosGemini(chave: string, busca: Busca = fetch): Promise<Map<string, number | null>> {
   if (velocidade && velocidade.chave === chave && Date.now() - velocidade.em < VALIDADE_VELOCIDADE_MS) return velocidade.ms;
   const { flash, lite } = await modelosGemini(chave, busca);
-  const candidatos = [...flash.slice(0, 3), ...lite.slice(0, 2)];
+  // 21/12: os fortes têm poucos usos por dia; medir três deles a cada meia hora gastava a cota.
+  const candidatos = [...lite.slice(0, 2), ...flash.slice(0, 1)];
   const medidas = await Promise.all(candidatos.map(async (modelo) => {
     // 26/10: no plano grátis os Flash têm 20 usos por dia; esgotado hoje não gasta nem um teste.
     if (cotaEsgotada(modelo)) return [modelo, null] as const;
@@ -203,6 +210,8 @@ export function fontesDoGrounding(meta: { groundingChunks?: { web?: { uri?: stri
 /** Gera. `null` = sem chave ou nenhum modelo respondeu. */
 export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave = getGeminiKey()): Promise<{ texto: string; modelo: string; fontes: FonteGemini[] } | null> {
   if (!chave) return null;
+  const comBusca = !!(p.buscar || p.lerPaginas);
+  if (comBusca && buscaDoGoogleNegada()) return null;
   const { flash, lite } = await modelosGemini(chave, busca);
   const medido = velocidade?.chave === chave ? velocidade.ms : undefined;
   // Esgotado hoje conta como falha (vai para o fim), mesmo sem medição.
@@ -219,7 +228,7 @@ export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave =
     const corpo = {
       ...(p.sistema ? { systemInstruction: { parts: [{ text: p.sistema }] } } : {}),
       contents: p.mensagens.map((m) => ({ role: m.papel, parts: [{ text: m.texto }, ...(m.imagem ? [{ inlineData: { mimeType: m.imagem.mime, data: m.imagem.base64 } }] : [])] })),
-      ...(p.buscar || p.lerPaginas ? { tools: [...(p.lerPaginas ? [{ url_context: {} }] : []), { google_search: {} }] } : {}),
+      ...(comBusca ? { tools: [...(p.lerPaginas ? [{ url_context: {} }] : []), { google_search: {} }] } : {}),
       generationConfig: {
         temperature: p.temperatura ?? 0.3,
         maxOutputTokens: p.maxTokens ?? 8192,
@@ -227,7 +236,7 @@ export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave =
         // 2.5: sem "pensar" (é o que dá a velocidade; as tarefas aqui não precisam).
         ...(/^gemini-2\.5-flash/.test(modelo) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
         // 11/11: o 3.x pensa por padrão; quem pede `pensamento: "baixo"` (as telas) corta isso.
-        ...(p.pensamento === "baixo" && /^gemini-[3-9]/.test(modelo) ? { thinkingConfig: { thinkingLevel: "low" } } : {}),
+        ...(p.pensamento === "baixo" && !/^gemini-[12]\b/.test(modelo) ? { thinkingConfig: { thinkingLevel: "low" } } : {}),
       },
     };
     const sinais = [AbortSignal.timeout(p.prazoMs ?? 45_000), ...(p.sinal ? [p.sinal] : [])];
@@ -239,6 +248,13 @@ export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave =
         signal: AbortSignal.any(sinais),
       });
       if (!r.ok) {
+        // 21/12: 429 com a busca do Google é a busca fora do plano, não o modelo sem cota: o modelo
+        // continua valendo para conversa, e a pesquisa vai na hora para a do próprio app.
+        if (comBusca && r.status === 429) {
+          negarBuscaDoGoogle();
+          console.warn(`[gemini] busca do Google recusada (${modelo}); hoje a pesquisa é a do app`);
+          return null;
+        }
         registrarUsoGemini("texto", modelo, r.status, await r.text().catch(() => ""));
         if (r.status === 404) marcarSumido(modelo);
         console.warn(`[gemini] ${modelo} respondeu ${r.status}; tentando o próximo`);

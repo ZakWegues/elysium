@@ -10,7 +10,7 @@ import { app } from "electron";
  * vem do log dele (`API call #… provider=gemini`).
  */
 
-export type Categoria = "voz" | "texto";
+export type Categoria = "voz" | "texto" | "escuta";
 type Modelo = { usos: number; limite?: number; esgotado?: boolean; pausaAte?: number; /** 25/11: quantos 429 seguidos. */ seguidos?: number; categoria: Categoria };
 type Estado = { dia: string; modelos: Record<string, Modelo>; avisado: Record<string, boolean> };
 
@@ -127,6 +127,22 @@ export function horaDaVirada(agora = new Date()): string {
     if (diaDaCota(t) !== diaDaCota(agora)) return t.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   }
   return "meia-noite do Pacífico";
+}
+
+/**
+ * 21/12: a busca do Google saiu do plano grátis (44 recusas em 44 numa semana). Recusou uma vez, não
+ * se tenta de novo até a virada do dia: uma pergunta não pode gastar três tentativas à toa.
+ */
+export function buscaDoGoogleNegada(): boolean {
+  try { return carregar().avisado["busca:negada"] === true; } catch { return false; }
+}
+export function negarBuscaDoGoogle(): void {
+  try { carregar().avisado["busca:negada"] = true; salvar(); } catch { /* sem disco */ }
+}
+
+/** Quantos usos ainda cabem hoje, pelo limite que o Google já informou (sem limite conhecido = muitos). */
+export function folgaHoje(modelo: string): number {
+  try { const m = carregar().modelos[modelo]; return m?.limite ? Math.max(0, m.limite - m.usos - (usoDoHermes().uso[modelo] ?? 0)) : Infinity; } catch { return Infinity; }
 }
 
 export function cotaEsgotada(modelo: string): boolean {

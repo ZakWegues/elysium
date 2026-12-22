@@ -61,10 +61,14 @@ export async function enriquecerPlano(pedido: string, tipo: TipoPlano, jaTem: st
   // Groq trocava filmes e inventava onde assistir):
   //  1) a Groq PESQUISANDO traz só a lista certa — título no Brasil, ano, onde assistir/comprar;
   //  2) a Groq sem busca completa as fichas DESSA lista (resumo, gênero, nota), que são estáveis.
+  // 21/12: a etapa 1 é a pesquisa do próprio app; a Groq com busca ficou de reserva.
   const { groqComBusca } = await import("./webSearch");
-  const lista = await groqComBusca(`Pesquise e liste, para este pedido: "${pedido}" (tipo ${tipo}).
+  const { pesquisarEResponder } = await import("./pesquisa");
+  const pedidoDaLista = `Pesquise e liste, para este pedido: "${pedido}" (tipo ${tipo}).
 Responda SÓ JSON: {"titulo": "nome curto do plano", "itens": [{"titulo": "nome no Brasil", "ano": "AAAA", "onde": "onde assistir/comprar no Brasil hoje, se souber", "feito": false}]}
-Lista completa e na ordem certa (lançamento, salvo pedido); o que ele disse que já viu/fez vai com "feito": true. Só itens reais, conferidos.`, 2500)
+Lista completa e na ordem certa (lançamento, salvo pedido); o que ele disse que já viu/fez vai com "feito": true. Só itens reais, conferidos.`;
+  const pesquisada = await pesquisarEResponder({ sistema: "Você monta listas a partir de páginas pesquisadas.", pergunta: pedidoDaLista, consultas: [`${pedido}`.slice(0, 200), `${pedido} lista completa em ordem`.slice(0, 200)], json: true, maxTokens: 2500 }).catch(() => null);
+  const lista = pesquisada && lerJsonDoPlano(pesquisada.texto.replace(/"ano"\s*:/g, '"_ano":'))?.itens.length ? pesquisada.texto : await groqComBusca(pedidoDaLista, 2500)
     .catch((e) => { console.warn("[planos] Groq com busca falhou:", e instanceof Error ? e.message : e); return ""; });
   const base = lerJsonDoPlano(lista.replace(/"ano"\s*:/g, '"_ano":'));
   let brutos: { titulo: string; ano?: string; onde?: string; feito?: boolean }[] = [];

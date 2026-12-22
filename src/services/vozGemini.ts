@@ -1,6 +1,7 @@
 import { getGeminiKey } from "../main/config";
 import { cotaEsgotada, registrarUsoGemini } from "./cotaGemini";
 import type { Humor } from "./humor";
+import { avisarFluxo, juntarPcm, novoFluxo, type Fluxo } from "./vozStudioStream";
 
 /**
  * A voz da Ely pelo Gemini (26/10, pedido do dono: "uma voz legal de graça"). Com a chave do Google
@@ -133,4 +134,71 @@ export async function sintetizarVozGemini(
     }
   }
   return null;
+}
+
+/** O pedaço de áudio de um evento do streaming (`step.delta` com `delta.type: "audio"`). Pura. */
+export function audioDoEvento(dado: string): Buffer | null {
+  try {
+    const j = JSON.parse(dado) as { event_type?: string; delta?: { type?: string; data?: string } };
+    return j.event_type === "step.delta" && j.delta?.type === "audio" && j.delta.data ? Buffer.from(j.delta.data, "base64") : null;
+  } catch { return null; }
+}
+
+/**
+ * 21/12: a fala chegando aos poucos — o som começa no primeiro pedaço, em vez de esperar a frase
+ * inteira (2,5 a 6 s medidos). O fluxo volta na hora; `falhou` sem nenhum pedaço = vai a outra voz.
+ */
+export function fluxoVozGemini(texto: string, voz: string, estilo: string, o: { busca?: Busca; chave?: string; sinal?: AbortSignal } = {}): Fluxo {
+  const f = novoFluxo();
+  const fim = (falhou: boolean) => { if (f.pronto || f.falhou) return; f.falhou = falhou; f.pronto = !falhou; avisarFluxo(f); };
+  void (async () => {
+    const chave = o.chave ?? getGeminiKey();
+    if (!chave || !texto.trim()) { fim(true); return; }
+    // Cada modelo de voz tem a própria cota: o recusado passa a vez ao outro, na mesma fala.
+    for (const modelo of MODELOS_TTS.filter((m) => !cotaEsgotada(m))) if (await tentar(chave, modelo)) { fim(false); return; }
+    fim(true);
+  })();
+  return f;
+
+  async function tentar(chave: string, modelo: string): Promise<boolean> {
+    const tipos = new Set<string>();
+    try {
+      const prazo = AbortSignal.timeout(30_000);
+      const r = await (o.busca ?? fetch)(`${BASE}/interactions`, {
+        method: "POST", headers: { "x-goog-api-key": chave, "Content-Type": "application/json" }, signal: o.sinal ? AbortSignal.any([prazo, o.sinal]) : prazo,
+        body: JSON.stringify({
+          model: modelo,
+          input: [{ type: "user_input", content: [{ type: "text", text: texto, annotations: [{ type: "speech_metadata", style: estilo }] }] }],
+          response_format: { type: "audio", mime_type: "audio/l16", sample_rate: 24_000 },
+          generation_config: { speech_config: [{ voice: vozGeminiValida(voz) }] },
+          stream: true,
+        }),
+      });
+      registrarUsoGemini("voz", modelo, r.status, r.ok ? "" : await r.clone().text().catch(() => ""));
+      if (!r.ok || !r.body) throw new Error(`respondeu ${r.status}`);
+      const dec = new TextDecoder();
+      let resto = "", sobra: number | null = null;
+      const linha = (l: string) => {
+        if (!l.startsWith("data:")) return;
+        const dado = l.slice(5).trim(), audio = audioDoEvento(dado);
+        if (!audio) { tipos.add(/"event_type"\s*:\s*"([\w.]+)"/.exec(dado)?.[1] ?? "?"); return; }
+        const j = juntarPcm(sobra, !f.pedacos.length && audio.subarray(0, 4).toString() === "RIFF" ? audio.subarray(44) : audio);
+        sobra = j.sobra;
+        if (j.pcm.length) { f.pedacos.push(j.pcm); avisarFluxo(f); }
+      };
+      for await (const pedaco of r.body as unknown as AsyncIterable<Uint8Array>) {
+        const linhas = (resto + dec.decode(pedaco, { stream: true })).split(/\r?\n/);
+        resto = linhas.pop() ?? "";
+        linhas.forEach(linha);
+      }
+      linha(resto);
+      if (!f.pedacos.length) throw new Error(`sem áudio (${[...tipos].join(", ")})`);
+      return true;
+    } catch (e) {
+      if (!o.sinal?.aborted) console.warn(`[voz-gemini] ${modelo} aos poucos:`, e instanceof Error ? e.message : e);
+      // Já saiu som (ou mandaram parar): recomeçar do zero em outro modelo repetiria a fala.
+      if (f.pedacos.length || o.sinal?.aborted) { fim(true); return true; }
+      return false;
+    }
+  }
 }

@@ -63,6 +63,10 @@ export function resultadosDaBusca(html: string, maximo = 3): string[] {
 export async function acharEnderecos(site: string, pergunta: string): Promise<string[]> {
   const direto = enderecoDoSite(site);
   if (direto) return [direto];
+  // 21/12: o Bing passou a devolver resultado genérico para robô; a pesquisa do app vem antes.
+  const { acharNaWeb } = await import("./pesquisa");
+  const achados = (await acharNaWeb(`${site} ${pergunta}`.slice(0, 200), 3)).map((a) => a.url);
+  if (achados.length) return achados;
   try {
     const q = encodeURIComponent(`${site} ${pergunta}`.slice(0, 200));
     const r = await fetch(`https://www.bing.com/search?q=${q}&setlang=pt-br`, {

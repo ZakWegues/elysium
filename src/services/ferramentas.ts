@@ -965,6 +965,18 @@ export const FERRAMENTAS: Ferramenta[] = [
     acao: a => ({ action: "look_at_screen", question: str(a, "pergunta") }),
   },
   {
+    // 21/12: o trabalho de várias etapas (o Hermes, em segundo plano). Fora de `pedeHermes` o agente decide.
+    name: "tarefa_no_hermes",
+    description: "Faz em segundo plano um TRABALHO de várias etapas: criar documento, planilha, apresentação, site, script ou projeto; organizar arquivos; pesquisa a fundo; preencher ou percorrer um site. Volta na hora; o usuário é avisado quando ficar pronto. Não use para pergunta, plano, lembrete ou ação simples.",
+    parameters: obj({ pedido: s("O pedido completo, com todos os detalhes que o usuário deu") }, ["pedido"]),
+    executar: async a => {
+      const { podeTarefaNoHermes } = await import("./hermes/cerebro");
+      if (!podeTarefaNoHermes()) return "Esse tipo de trabalho precisa do Hermes instalado e ligado em Ajustes, Cérebro.";
+      const { porEmSegundoPlano } = await import("./segundoPlano");
+      return porEmSegundoPlano(str(a, "pedido"), { tipo: "hermes" });
+    },
+  },
+  {
     name: "buscar_na_web",
     description: "Pesquisa na internet (Google) e resume. Use para notícias, preços, fatos recentes que você não sabe.",
     parameters: obj({ busca: s("O que pesquisar") }, ["busca"]),

@@ -1,6 +1,7 @@
 import { getConfig, getGeminiKey } from "../main/config";
 import { gerarGemini, type Mensagem } from "./gemini";
 import { abrirSessaoDeTela, hermesPronto } from "./hermes/cerebro";
+import { cabeNoLimite, estimarTokens, naCadeia } from "./cadeia";
 import { callChat, type ChatMessage } from "./llm";
 import type { Gerador } from "./telaInteligente";
 
@@ -9,8 +10,8 @@ import type { Gerador } from "./telaInteligente";
  * dele ou o fixado), senão a Groq. Nunca o local de 7B — sem os dois, `null` (sem tela e sem oferta).
  *
  * Groq: o modelo da conversa (gpt-oss-120b) tem teto de 8 mil tokens/min na conta gratuita e o
- * prompt das telas sozinho passa disso (413 medido em 22/10). Vai o Llama 4 Scout, que tem cota
- * maior; troca pelo `modelo` do pedido (bancada).
+ * prompt do gerador livre sozinho passa disso (413 medido em 22/10). 21/12: o Llama 4 Scout saiu da
+ * Groq; as telas prontas (prompt curto) têm a cadeia de reserva quando o Gemini falha.
  */
 export type Provedor = "gemini" | "hermes" | "groq";
 /**
@@ -24,7 +25,7 @@ export const MODELOS_HERMES_TELAS = [
   "google/gemma-4-31b-it:free",
   "thinkingmachines/inkling:free",
 ] as const;
-export const MODELO_GROQ_TELAS ="meta-llama/llama-4-scout-17b-16e-instruct";
+export const MODELO_GROQ_TELAS = "openai/gpt-oss-120b";
 
 /**
  * Medido em 22/10: a conta gratuita da Groq só tem gpt-oss-120b/20b e qwen3.8-27b, com teto de
@@ -54,6 +55,16 @@ export function geradorDeTelas(forcar?: Provedor, modelo?: string): Gerador | nu
           const prazoMs = sistema.length < 6000 ? 15_000 : 45_000;
           const r = await gerarGemini({ sistema, mensagens, temperatura: 0.3, maxTokens: 8192, prazoMs, pensamento: "baixo" });
           if (r) { mensagens.push({ papel: "model", texto: r.texto }); return { texto: r.texto, provedor: "gemini", modelo: r.modelo }; }
+          if (sistema.length < 6000) {
+            const messages: ChatMessage[] = [{ role: "system", content: sistema }, ...mensagens.map((m): ChatMessage => ({ role: m.papel === "model" ? "assistant" : "user", content: m.texto }))];
+            const tam = estimarTokens(messages) + 3000;
+            const c = await naCadeia("conversa", async (elo) => {
+              const t = await callChat({ provider: elo.provider, model: elo.model, messages, temperature: 0.3, maxTokens: 3000, timeoutMs: 20_000, esforco: "low" });
+              if (!t.trim()) throw new Error("resposta vazia");
+              return t;
+            }, { pular: (elo) => elo.provider === "gemini" || elo.provider === "ollama" || !cabeNoLimite(elo, tam) }).catch(() => null);
+            if (c) { mensagens.push({ papel: "model", texto: c.valor }); return { texto: c.valor, provedor: c.elo.provider === "groq" ? "groq" : "openrouter", modelo: c.elo.model }; }
+          }
           const hermes = getConfig().cerebro === "hermes" && hermesPronto() ? geradorDeTelas("hermes") : null;
           if (!hermes) return null;
           console.warn("[UI] Gemini sem resposta; a tela vai pelo Hermes");

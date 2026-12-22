@@ -38,6 +38,8 @@ import { aplicarConfigHermes, estadoHermes } from "./hermes/cerebro";
 import { resumoDosProvedores } from "./cotaProvedores";
 import { rankingAtual } from "./cadeia";
 import { medirProvedores } from "./medirProvedores";
+import { sendFileToMobile } from "../actions/sendToMobile";
+import { pararTarefa, responderTarefa, tarefaDeFundo, tarefasDeFundo } from "./segundoPlano";
 
 function hostnameOf(): string {
   try { return os.hostname(); } catch { return "PC"; }
@@ -1952,11 +1954,13 @@ const METHODS: Record<string, MethodDef> = {
   "hermes.status": { handler: async () => estadoHermes() },
   "hermes.set": {
     handler: async (params) => {
-      const patch: { cerebro?: "hermes" | "elysium"; hermesContextoPessoal?: boolean } = {};
+      const patch: { cerebro?: "hermes" | "elysium"; hermesContextoPessoal?: boolean; hermesQuando?: "sob-demanda" | "nunca" } = {};
+      const antes = getConfig().cerebro;
       if (params["cerebro"] === "hermes" || params["cerebro"] === "elysium") patch.cerebro = params["cerebro"];
       if (typeof params["contextoPessoal"] === "boolean") patch.hermesContextoPessoal = params["contextoPessoal"];
+      if (params["quando"] === "sob-demanda" || params["quando"] === "nunca") patch.hermesQuando = params["quando"];
       setOverride(patch);
-      aplicarConfigHermes();
+      if (patch.cerebro && patch.cerebro !== antes) aplicarConfigHermes();
       return estadoHermes();
     },
   },
@@ -2179,6 +2183,28 @@ const METHODS: Record<string, MethodDef> = {
   // 10/12: a cadeia de provedores — o que respondeu hoje, o que está fora e a medição de velocidade.
   "cerebro.status": {
     handler: async () => ({ ...resumoDosProvedores(), ranking: rankingAtual() }),
+  },
+  // 21/12: as tarefas de segundo plano — o cartão com a etapa, Parar, Sim/Não e o resultado.
+  "tarefas.fundo": { handler: async () => ({ tarefas: tarefasDeFundo() }) },
+  "tarefas.fundo.parar": { handler: async (params) => ({ ok: pararTarefa(requireString(params, "id")), tarefas: tarefasDeFundo() }) },
+  "tarefas.fundo.responder": { handler: async (params) => ({ ok: responderTarefa(requireString(params, "id"), params["sim"] === true), tarefas: tarefasDeFundo() }) },
+  // Só arquivo que a própria tarefa criou, pela posição dele: nenhum caminho vem de fora.
+  "tarefas.fundo.arquivo": {
+    handler: async (params) => {
+      const caminho = tarefaDeFundo(requireString(params, "id"))?.arquivos[Number(params["indice"]) || 0];
+      if (!caminho || !fs.existsSync(caminho)) throw new RpcError(404, "Não achei mais esse arquivo.");
+      if (params["para"] === "celular") {
+        if (fs.statSync(caminho).isDirectory()) throw new RpcError(400, "Isso é uma pasta. Abra no PC.");
+        const e = await sendFileToMobile(caminho);
+        return { message: `Mandei "${e.nome}" para a Caixa.` };
+      }
+      const { shell } = await import("electron");
+      const { abreDireto } = await import("./hermes/tarefas");
+      const indice = fs.statSync(caminho).isDirectory() ? path.join(caminho, "index.html") : caminho;
+      if (abreDireto(indice) && fs.existsSync(indice)) { const erro = await shell.openPath(indice); if (erro) throw new RpcError(500, "O Windows não conseguiu abrir."); }
+      else shell.showItemInFolder(caminho);
+      return { message: "Abri no PC." };
+    },
   },
   // 10/12: a Ely do celular sem o PC (chavesCelular.ts) — só depois do OK nos Ajustes do PC.
   "celular.chaves": {

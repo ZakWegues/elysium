@@ -11,14 +11,27 @@
  *  - 404 (modelo saiu do ar) → fora por 24 h;
  *  - 5xx, tempo esgotado, rede → fora por 30 s.
  *
- * Também conta os usos do dia por provedor, para a linha "Hoje: …" dos Ajustes. Tudo em memória:
- * reiniciar o app zera, e tudo bem — o pior caso é uma tentativa a mais.
+ * Também conta os usos do dia por provedor, para a linha "Hoje: …" dos Ajustes.
+ *
+ * 21/12 (o dono: "a cota excede e demora para trocar de modelo"):
+ *  - a Groq diz em cada resposta quanto sobra (`x-ratelimit-*`): o modelo sai da fila ANTES do 429;
+ *  - a cota grátis do OpenRouter é da conta, não do modelo: um 429 dela tira todos;
+ *  - duas demoras seguidas (tempo esgotado) tiram o modelo por 10 min;
+ *  - tudo fica em disco: reiniciar o app não esquece quem está sem cota (`ligarCotasNoDisco`).
  */
+import * as fs from "node:fs";
 
-export type Falha = { status?: number; corpo?: string; rede?: boolean };
+export type Falha = { status?: number; corpo?: string; rede?: boolean; /** passou do prazo */ tempo?: boolean; /** o provedor disse quando voltar */ esperaMs?: number };
+/** O que a Groq informou na última resposta de um modelo. */
+export type Limites = { pedidos?: number; pedidosDe?: number; pedidosVolta?: number; tokens?: number; tokensDe?: number; tokensVolta?: number };
 
 const bloqueios = new Map<string, { ate: number; motivo: string }>();
 const usos = new Map<string, { ok: number; falhas: number; dia: string }>();
+const limites = new Map<string, Limites>();
+const demoras = new Map<string, number>();
+const latencias = new Map<string, number>();
+let ultimo: { modelo: string; em: number } | null = null;
+const CONTA = "*";
 
 const chave = (provedor: string, modelo: string) => `${provedor}/${modelo}`;
 const hoje = (agora: number) => new Date(agora).toISOString().slice(0, 10);
@@ -26,6 +39,10 @@ const hoje = (agora: number) => new Date(agora).toISOString().slice(0, 10);
 /** Por quanto tempo tirar um modelo da fila depois desta falha (ms), e por quê. Pura. */
 export function pausaPorFalha(f: Falha, agora = Date.now()): { ms: number; motivo: string } {
   const corpo = (f.corpo ?? "").toLowerCase();
+  if (f.status === 429 && f.esperaMs) {
+    const ms = Math.min(24 * 60 * 60_000, Math.max(2_000, f.esperaMs + 500));
+    return { ms, motivo: ms > 10 * 60_000 ? "cota do dia" : "limite por minuto" };
+  }
   if (f.status === 429) {
     // O Gemini diz no `quotaId` qual cota foi (…PerMinute… ou …PerDay…); a Groq, no texto.
     if (/perminute|per minute|tokens per min|requests per min|\btpm\b|\brpm\b|try again in \d+(\.\d+)?s/.test(corpo)) return { ms: 65_000, motivo: "limite por minuto" };
@@ -39,6 +56,7 @@ export function pausaPorFalha(f: Falha, agora = Date.now()): { ms: number; motiv
   if (f.status === 404) return { ms: 24 * 60 * 60_000, motivo: "modelo fora do ar" };
   if (f.status === 402) return { ms: 6 * 60 * 60_000, motivo: "sem crédito" };
   if (f.status === 400) return { ms: 0, motivo: "pedido recusado" };
+  if (f.tempo) return { ms: 30_000, motivo: "demorou demais" };
   return { ms: 30_000, motivo: f.rede ? "sem conexão" : `falhou${f.status ? ` (${f.status})` : ""}` };
 }
 
@@ -55,8 +73,61 @@ export function usosDoDia(provedor: string, agora = Date.now()): number {
 }
 
 export function modeloBloqueado(provedor: string, modelo: string, agora = Date.now()): boolean {
-  const b = bloqueios.get(chave(provedor, modelo));
-  return !!b && b.ate > agora;
+  const fora = (k: string) => (bloqueios.get(k)?.ate ?? 0) > agora;
+  return fora(chave(provedor, modelo)) || fora(chave(provedor, CONTA));
+}
+
+/** "2m59.56s", "7.66s", "120ms", "1h2m" (o formato dos cabeçalhos da Groq) → ms. Pura. */
+export function duracaoMs(t: string | null | undefined): number | undefined {
+  if (!t) return undefined;
+  if (/^\d+(\.\d+)?$/.test(t.trim())) return Number(t) * 1000;
+  const un: Record<string, number> = { d: 86_400_000, h: 3_600_000, m: 60_000, s: 1000, ms: 1 };
+  let total = 0, achou = false;
+  for (const m of t.matchAll(/(\d+(?:\.\d+)?)(ms|d|h|m|s)/g)) { total += Number(m[1]) * un[m[2]]; achou = true; }
+  return achou ? Math.ceil(total) : undefined;
+}
+
+/** Lê os `x-ratelimit-*` de uma resposta (só a Groq manda). Sem pedidos no dia → fora até a volta. */
+export function anotarLimites(provedor: string, modelo: string, h: { get(nome: string): string | null }, agora = Date.now()): void {
+  const num = (n: string) => { const v = h.get(`x-ratelimit-${n}`); return v === null || v === "" || Number.isNaN(Number(v)) ? undefined : Number(v); };
+  const volta = (n: string) => { const ms = duracaoMs(h.get(`x-ratelimit-reset-${n}`)); return ms === undefined ? undefined : agora + ms; };
+  const l: Limites = {
+    pedidos: num("remaining-requests"), pedidosDe: num("limit-requests"), pedidosVolta: volta("requests"),
+    tokens: num("remaining-tokens"), tokensDe: num("limit-tokens"), tokensVolta: volta("tokens"),
+  };
+  if (l.pedidos === undefined && l.tokens === undefined) return;
+  limites.set(chave(provedor, modelo), l);
+  if (l.pedidos === 0 && l.pedidosVolta) { bloqueios.set(chave(provedor, modelo), { ate: l.pedidosVolta, motivo: "cota do dia" }); gravar(); }
+}
+
+/** Cabe um pedido de `tokens` agora? `undefined` = o provedor ainda não disse. */
+export function cabeAgora(provedor: string, modelo: string, tokens: number, agora = Date.now()): boolean | undefined {
+  const l = limites.get(chave(provedor, modelo));
+  if (!l?.tokensDe) return undefined;
+  if (tokens >= l.tokensDe * 0.95) return false;
+  if (l.tokens !== undefined && l.tokensVolta && l.tokensVolta > agora) {
+    // O balde enche aos poucos: o que já voltou desde a última resposta conta.
+    const cheioEm = l.tokensVolta - agora, faltam = l.tokensDe - l.tokens;
+    const porMs = l.tokensDe / 60_000;
+    return tokens < Math.min(l.tokensDe, Math.max(l.tokens, l.tokensDe - Math.min(faltam, cheioEm * porMs)));
+  }
+  return true;
+}
+
+/** 21/12: a velocidade vem dos pedidos de verdade (média que puxa para os últimos), sem gastar cota medindo. */
+export function aprenderLatencia(provedor: string, modelo: string, ms: number): void {
+  const k = chave(provedor, modelo), antes = latencias.get(k);
+  latencias.set(k, Math.round(antes === undefined ? ms : antes * 0.7 + ms * 0.3));
+}
+export function latenciasAprendidas(): Record<string, number> {
+  return Object.fromEntries(latencias);
+}
+
+/** O saldo grátis do OpenRouter (`GET /api/v1/key`): zerado, a conta inteira fica fora até a virada. */
+export function anotarSaldoDoOpenRouter(restam: number | null, agora = Date.now()): void {
+  if (restam === null || restam > 0) { if (bloqueios.delete(chave("openrouter", CONTA))) gravar(); return; }
+  bloqueios.set(chave("openrouter", CONTA), { ate: agora + ateViradaUtc(agora), motivo: "cota grátis do dia" });
+  gravar();
 }
 
 function contar(provedor: string, ok: boolean, agora: number): void {
@@ -68,32 +139,76 @@ function contar(provedor: string, ok: boolean, agora: number): void {
 }
 
 export function registrarSucesso(provedor: string, modelo: string, agora = Date.now()): void {
-  bloqueios.delete(chave(provedor, modelo));
+  const k = chave(provedor, modelo);
+  if (bloqueios.delete(k)) gravar();
+  demoras.delete(k);
+  if (provedor !== "busca") ultimo = { modelo: k, em: agora };
   contar(provedor, true, agora);
+  if (agora - gravadoEm > 60_000) gravar();
 }
 
 /** Anota a falha e devolve quanto tempo o modelo fica fora (0 = não sai da fila). */
 export function registrarFalha(provedor: string, modelo: string, f: Falha, agora = Date.now()): number {
-  const { ms, motivo } = pausaPorFalha(f, agora);
+  let { ms, motivo } = pausaPorFalha(f, agora);
   contar(provedor, false, agora);
+  let alvo = chave(provedor, modelo);
+  if (f.tempo) {
+    const n = (demoras.get(alvo) ?? 0) + 1;
+    demoras.set(alvo, n);
+    if (n >= 2) ms = 10 * 60_000;
+  }
+  // A cota grátis do OpenRouter é da conta: trocar de modelo lá dentro não adianta.
+  if (provedor === "openrouter" && f.status === 429 && /free-models-per-(day|min)/i.test(f.corpo ?? "")) {
+    alvo = chave(provedor, CONTA);
+    if (/per-min/i.test(f.corpo ?? "")) ms = 60_000;
+  }
   if (ms > 0) {
-    bloqueios.set(chave(provedor, modelo), { ate: agora + ms, motivo });
-    console.warn(`[cadeia] ${provedor}/${modelo} fora por ${Math.round(ms / 1000)} s (${motivo})`);
+    bloqueios.set(alvo, { ate: agora + ms, motivo });
+    gravar();
+    console.warn(`[cadeia] ${alvo} fora por ${Math.round(ms / 1000)} s (${motivo})`);
   }
   return ms;
 }
 
 /** Para os Ajustes e o diagnóstico: usos do dia e o que está fora agora. */
-export function resumoDosProvedores(agora = Date.now()): { usos: Record<string, { ok: number; falhas: number }>; fora: { modelo: string; motivo: string; volta: number }[] } {
+export function resumoDosProvedores(agora = Date.now()): { usos: Record<string, { ok: number; falhas: number }>; fora: { modelo: string; motivo: string; volta: number }[]; restam: { modelo: string; pedidos: number; de?: number }[]; ultimo: { modelo: string; em: number } | null } {
   const d = hoje(agora);
   const u: Record<string, { ok: number; falhas: number }> = {};
   for (const [p, x] of usos) if (x.dia === d) u[p] = { ok: x.ok, falhas: x.falhas };
   const fora = [...bloqueios].filter(([, b]) => b.ate > agora).map(([m, b]) => ({ modelo: m, motivo: b.motivo, volta: b.ate }));
-  return { usos: u, fora };
+  const restam = [...limites].filter(([, l]) => l.pedidos !== undefined && (l.pedidosVolta ?? 0) > agora).map(([m, l]) => ({ modelo: m, pedidos: l.pedidos!, de: l.pedidosDe }));
+  return { usos: u, fora, restam, ultimo };
+}
+
+// ── Em disco ─────────────────────────────────────────────────────────────────
+let arquivo = "";
+let gravadoEm = 0;
+
+/** Liga a cópia em disco e traz o que ainda vale (chamado uma vez, na subida do app). */
+export function ligarCotasNoDisco(caminho: string, agora = Date.now()): void {
+  arquivo = caminho;
+  try {
+    const j = JSON.parse(fs.readFileSync(caminho, "utf8")) as { bloqueios?: [string, { ate: number; motivo: string }][]; usos?: [string, { ok: number; falhas: number; dia: string }][]; limites?: [string, Limites][]; latencias?: [string, number][] };
+    for (const [k, b] of j.bloqueios ?? []) if (b.ate > agora) bloqueios.set(k, b);
+    for (const [k, u] of j.usos ?? []) if (u.dia === hoje(agora)) usos.set(k, u);
+    for (const [k, l] of j.limites ?? []) limites.set(k, l);
+    for (const [k, l] of j.latencias ?? []) latencias.set(k, l);
+  } catch { /* primeira vez */ }
+}
+
+function gravar(): void {
+  if (!arquivo) return;
+  gravadoEm = Date.now();
+  try { fs.writeFileSync(arquivo, JSON.stringify({ bloqueios: [...bloqueios], usos: [...usos], limites: [...limites], latencias: [...latencias] })); } catch { /* sem disco: fica na memória */ }
 }
 
 /** Só para os testes. */
 export function zerarCotas(): void {
   bloqueios.clear();
   usos.clear();
+  limites.clear();
+  demoras.clear();
+  latencias.clear();
+  ultimo = null;
+  arquivo = "";
 }

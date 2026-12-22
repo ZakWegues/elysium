@@ -5,16 +5,11 @@ function ehModoDeConta(): boolean {
 }
 import { matematicaParaOuvido, paraOuvido } from "./falaParaOuvido";
 import { MsEdgeTTS, OUTPUT_FORMAT, ProsodyOptions } from "msedge-tts";
-import * as os from "node:os";
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { spawn, ChildProcess } from "node:child_process";
 import { getConfig, getGeminiKey } from "../main/config";
-import { duracaoDoWav, estiloDaFala, sintetizarVozGemini, vozGeminiValida } from "./vozGemini";
-import { spawnPs } from "../actions/ps";
+import { estiloDaFala, fluxoVozGemini, sintetizarVozGemini, vozGeminiValida } from "./vozGemini";
 import type { Humor } from "./humor";
 import { duracaoDoMp3, Palavra, palavrasDoMetadado, palavrasPeloTexto } from "./bolota";
-import { falarNoStudio, pararStudio, prepararNoStudio, usaStudio } from "./vozStudioStream";
+import { falarArquivo, falarFluxo, falarNoStudio, pararStudio, prepararNoStudio, usaStudio, type Fluxo } from "./vozStudioStream";
 
 // 13/10: a Thalita Multilingual é a geração mais nova das vozes pt-BR do Edge (a Francisca é a
 // antiga) — o dono achou a voz "estranha" e pediu a melhor possível.
@@ -107,7 +102,6 @@ function chaveMp3(voz: string, limpo: string, p: ProsodyOptions): string {
   return `${voz}|${p.rate}|${p.pitch}|${p.volume}|${limpo}`;
 }
 
-let _tts: MsEdgeTTS | null = null;
 let _cancelFn: (() => void) | null = null;
 
 export function cancelSpeak(): void {
@@ -159,8 +153,7 @@ const cachePalavras = new Map<string, Palavra[]>();
 
 /**
  * Fase 21 (bloco 214): avisa quando o áudio da Ely COMEÇA a tocar, com a duração e o tempo de
- * cada palavra. O player imprime uma marca logo antes do `play`, então o aviso não depende de
- * adivinhar quanto o PowerShell leva para compilar o Add-Type.
+ * cada palavra.
  */
 export interface AudioTocando { texto: string; durMs: number; palavras: Palavra[] }
 let ouvinteAudio: (a: AudioTocando) => void = () => {};
@@ -205,7 +198,48 @@ function marcarVozRuim(voz: string): string {
  * em Ajustes → Voz. Falhou ou cota acabou → o Edge neural de sempre. Nunca a robótica.
  */
 function usarVozGemini(): boolean {
-  return getConfig().vozProvedor !== "edge" && !!getGeminiKey();
+  return getConfig().vozProvedor !== "edge" && !!getGeminiKey() && Date.now() >= geminiLentoAte;
+}
+
+/**
+ * 21/12: a fala não espera mais que isto pelo primeiro som do Gemini. Passou (ou falhou), o RESTO da
+ * resposta vai na voz do Edge também: trocar de voz a cada frase soa pior que qualquer uma delas.
+ * A pausa dobra a cada vez (2, 4… até 30 min) e zera quando o Gemini volta a responder a tempo.
+ */
+const ESPERA_DO_GEMINI_MS = 2500;
+let geminiLentoAte = 0;
+let geminiLento = 0;
+/** 2, 4, 8… até 30 min. Pura. */
+export function pausaDoGeminiLento(vezes: number): number { return Math.min(30, 2 ** Math.max(1, vezes)) * 60_000; }
+function marcarGeminiLento(motivo: string): void {
+  geminiLentoAte = Date.now() + pausaDoGeminiLento(++geminiLento);
+  console.warn(`[TTS] voz do Gemini ${motivo}; a do Edge fala por ${Math.round((geminiLentoAte - Date.now()) / 60_000)} min`);
+}
+
+/** As falas do Gemini em andamento ou prontas: a que o `preSintetizar` começou é a MESMA que toca. */
+const fluxos = new Map<string, { f: Fluxo; parar: AbortController }>();
+function fluxoDaFala(limpo: string, humor?: Humor): { f: Fluxo; parar: AbortController } {
+  const cfg = getConfig();
+  const voz = vozGeminiValida(cfg.vozGemini), estilo = estiloDaFala({ noite: ehNoite(), humor, velocidade: cfg.velocidadeFala });
+  const chave = `${voz}|${estilo}|${limpo}`;
+  const ja = fluxos.get(chave);
+  if (ja && !ja.f.falhou) return ja;
+  const parar = new AbortController();
+  const novo = { f: fluxoVozGemini(limpo, voz, estilo, { sinal: parar.signal }), parar };
+  fluxos.set(chave, novo);
+  if (fluxos.size > 12) fluxos.delete(fluxos.keys().next().value as string);
+  return novo;
+}
+
+/** O primeiro som chega a tempo? Pura com o fluxo. */
+export function comecouATempo(f: Fluxo, prazoMs: number): Promise<boolean> {
+  return new Promise((ok) => {
+    const fim = (v: boolean) => { clearTimeout(t); f.ouvintes.delete(ver); ok(v); };
+    const ver = () => { if (f.pedacos.length) fim(true); else if (f.falhou) fim(false); };
+    const t = setTimeout(() => fim(false), prazoMs);
+    f.ouvintes.add(ver);
+    ver();
+  });
 }
 
 async function falaGemini(limpo: string, humor?: Humor): Promise<Buffer | null> {
@@ -216,8 +250,8 @@ async function falaGemini(limpo: string, humor?: Humor): Promise<Buffer | null> 
   const guardado = cacheMp3.get(chave);
   if (guardado) return guardado;
   const t0 = Date.now();
-  const r = await sintetizarVozGemini(limpo, voz, estilo).catch(() => null);
-  if (!r) { console.warn("[TTS] voz do Gemini indisponível — vai a do Edge"); return null; }
+  const r = await sintetizarVozGemini(limpo, voz, estilo, { prazoMs: 7000 }).catch(() => null);
+  if (!r) { marcarGeminiLento("não respondeu"); return null; }
   console.log(`[TTS] Gemini ${r.modelo} (${voz}) em ${Date.now() - t0} ms`);
   cacheMp3.set(chave, r.wav);
   if (cacheMp3.size > 20) cacheMp3.delete(cacheMp3.keys().next().value as string);
@@ -304,160 +338,80 @@ export function dividirEmFrases(texto: string, minimo = 110): string[] {
 export function preSintetizar(texto: string, humor?: Humor): void {
   // 12/11: com o VoiceStudio, a frase seguinte já vai sendo gerada no estúdio.
   if (usaStudio()) { prepararNoStudio(cleanTextForSpeech(texto)); return; }
+  // 21/12: na MESMA voz que vai falar (antes preparava sempre a do Edge, e o preparo ia para o lixo).
+  const limpo = cleanTextForSpeech(texto);
+  if (limpo && usarVozGemini()) { fluxoDaFala(limpo, humor); return; }
   sintetizarMp3(texto, humor).catch(() => { /* o synthesize tenta de novo na hora */ });
 }
 
+/** O MP3 do Edge com até 3 tentativas (a voz de reserva entra sozinha). `null` = fica só o texto. */
+async function mp3ComTentativas(texto: string, humor: Humor | undefined, cancelado: () => boolean): Promise<Buffer | null> {
+  // 25/10: o dono não quer a voz do SAPI ("travada e sem sentimento"): esgotou, a Ely fica calada.
+  for (let n = 1; n <= 3 && !cancelado(); n++) {
+    try { return await sintetizarMp3(texto, humor); }
+    catch (e) {
+      console.error(`[TTS] síntese neural falhou (${n}/3):`, e instanceof Error ? e.message : e);
+      if (n < 3) await new Promise((r) => setTimeout(r, n * 900));
+    }
+  }
+  return null;
+}
+
+/**
+ * Fala no PC. 21/12: um tocador só, sempre aberto (a janela do gravador, Web Audio), no lugar de um
+ * PowerShell por frase: some a espera entre as frases e o arquivo temporário.
+ */
 export async function synthesize(text: string, humor?: Humor): Promise<void> {
-  if (!text?.trim()) return;
-  const clean = cleanTextForSpeech(text);
+  const clean = text?.trim() ? cleanTextForSpeech(text) : "";
   if (!clean) return;
+  let parado = false;
+  let soltar = () => {};
+  const interrompida = new Promise<void>((r) => { soltar = r; });
+  const parar = () => { if (parado) return; parado = true; pararStudio(); soltar(); };
+  _cancelFn = parar;
+  let relogio = setTimeout(parar, TTS_TIMEOUT_MS);
+  /** Começou a sair: o prazo passa a ser o tamanho da fala. */
+  const comecou = (durMs: number, palavras: Palavra[] = []) => {
+    if (parado) return;
+    clearTimeout(relogio);
+    relogio = setTimeout(parar, durMs * 2 + 15_000);
+    avisarAudio({ texto: clean, durMs, palavras: palavras.length ? palavras : palavrasPeloTexto(clean, durMs) });
+  };
+  try {
+    await Promise.race([falarAgora(text, clean, humor, () => parado, comecou), interrompida]);
+  } catch (err) {
+    console.error("[TTS] falha ao tocar a fala neural:", err);
+  } finally {
+    clearTimeout(relogio);
+    if (_cancelFn === parar) _cancelFn = null;
+  }
+}
 
-  return new Promise<void>((resolve) => {
-    let settled = false;
-    let ps: ChildProcess | null = null;
-    let tmpFile = "";
-
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(globalTimer);
-      _cancelFn = null;
-      resolve();
-    };
-
-    _cancelFn = () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(globalTimer);
-      ps?.kill();
-      pararStudio();
-      if (tmpFile) fs.unlink(tmpFile, () => {});
-      _cancelFn = null;
-      resolve();
-    };
-
-    const globalTimer = setTimeout(() => { if (!settled) _cancelFn?.(); }, TTS_TIMEOUT_MS);
-
-    (async () => {
-      try {
-        // 🔴 msedge-tts 1.3.4 dava "Connect Error" em toda chamada nesta máquina (pendência
-        // 9 da §15) e a voz vivia no fallback SAPI, robótica. O endpoint do Edge mudou o
-        // handshake; a 2.x acompanha. Na 2.x o `toStream` devolve { audioStream,
-        // metadataStream } em vez do stream direto.
-        // Pendência 10 da §15: a chave `voice` existia no config e nunca era lida.
-        // 12/11: o VoiceStudio em streaming primeiro (vozStudioStream.ts). Falhou antes de sair
-        // som → segue para o Gemini/Edge logo abaixo, nesta mesma fala.
-        if (usaStudio()) {
-          const tocou = await falarNoStudio(clean, ehNoite() ? 0.7 : 1, (durMs) => {
-            if (!settled) avisarAudio({ texto: clean, durMs, palavras: palavrasPeloTexto(clean, durMs) });
-          }, () => settled);
-          if (settled) return;
-          if (tocou) { finish(); return; }
-        }
-        let voz = vozUtilizavel(vozDoMomento());
-        let prosodia = prosodiaAgora(voz, humor);
-        let chave = chaveMp3(voz, clean, prosodia);
-        const jaPronto = cacheMp3.get(chave);
-        let palavras = cachePalavras.get(chave) ?? [];
-        // O `{}` é obrigatório: a 2.0.7 declara o terceiro parâmetro como opcional e lê
-        // `metadataOptions.voiceLocale` sem conferir a partir da SEGUNDA chamada na mesma
-        // instância — a primeira fala saía neural e todas as seguintes caíam no SAPI.
-        // 26/10: a voz do Gemini primeiro (com a chave e sem o Edge escolhido em Ajustes → Voz).
-        const wav = usarVozGemini() ? await falaGemini(clean, humor) : null;
-        if (settled) return;
-        let mp3: Buffer = wav ?? jaPronto ?? Buffer.alloc(0);
-        // 25/10: o dono não quer mais a voz do SAPI ("travada e sem sentimento"). Falhou a
-        // neural: até 3 tentativas, cada uma numa conexão nova; esgotou, a Ely fica calada
-        // (o texto continua na tela) em vez de falar robótica.
-        for (let tentativa = 1; !wav && !jaPronto && !mp3.length && tentativa <= 3 && !settled; tentativa++) {
-          try {
-            if (!_tts) _tts = new MsEdgeTTS();
-            await _tts.setMetadata(voz, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
-            const { audioStream, metadataStream } = _tts.toStream(clean, prosodia);
-            const lerPalavras = coletarPalavras(metadataStream);
-
-            const chunks: Buffer[] = [];
-            audioStream.on("data", (c: Buffer) => { if (!settled) chunks.push(c); });
-
-            await new Promise<void>((res, rej) => {
-              audioStream.on("end", res);
-              audioStream.on("error", rej);
-            });
-            mp3 = Buffer.concat(chunks);
-            palavras = lerPalavras();
-            guardarPalavras(chave, palavras);
-            if (!mp3.length) throw new Error("stream neural retornou 0 bytes");
-          } catch (err) {
-            _tts = null;
-            console.error(`[TTS] falha na síntese neural com a ${voz} (tentativa ${tentativa}/3):`, err);
-            // 26/10: a voz escolhida falhou → a próxima tentativa já vai na reserva neural, sem
-            // esperar; falhou a reserva também, uma espera curta atravessa as rajadas do serviço.
-            const reserva = vozUtilizavel(marcarVozRuim(voz));
-            if (reserva !== voz) { voz = reserva; prosodia = prosodiaAgora(voz, humor); chave = chaveMp3(voz, clean, prosodia); }
-            else if (tentativa < 3) await new Promise((r) => setTimeout(r, tentativa * 900));
-          }
-        }
-
-        if (settled) return;
-
-        if (!mp3.length) {
-          console.error("[TTS] síntese neural indisponível — fala só em texto desta vez");
-          finish();
-          return;
-        }
-
-        tmpFile = path.join(os.tmpdir(), `nx_tts_${Date.now()}.${wav ? "wav" : "mp3"}`);
-        fs.writeFileSync(tmpFile, mp3);
-
-        // MCI (winmm.dll): "play alias wait" blocks until playback completes.
-        // Works on Win10/11 for MP3 without any external codec.
-        // O caminho vai em $env:NX_ARQUIVO (bloco 198): a pasta temporária é do usuário, e um
-        // nome de usuário com aspas curvas fecharia a string do script antigo.
-        const psScript = [
-          "Add-Type @\"",
-          "using System;using System.Text;using System.Runtime.InteropServices;",
-          "public class NxMci {",
-          "    [DllImport(\"winmm.dll\",CharSet=CharSet.Auto)]",
-          "    public static extern int mciSendString(string cmd,StringBuilder sb,int sz,IntPtr h);",
-          "}",
-          "\"@",
-          "$f = $env:NX_ARQUIVO",
-          "[NxMci]::mciSendString('open \"'+$f+'\" alias nx_s',$null,0,[IntPtr]::Zero)|Out-Null",
-          // Fase 21: a marca de "começou a tocar" para a bolota pulsar junto.
-          "[Console]::Out.WriteLine('NX_PLAY'); [Console]::Out.Flush()",
-          "[NxMci]::mciSendString('play nx_s wait',$null,0,[IntPtr]::Zero)|Out-Null",
-          "[NxMci]::mciSendString('close nx_s',$null,0,[IntPtr]::Zero)|Out-Null",
-          "Remove-Item $f -Force -EA 0",
-        ].join("\n");
-
-        ps = spawnPs(psScript, { NX_ARQUIVO: tmpFile });
-        const durMs = wav ? duracaoDoWav(wav) : duracaoDoMp3(mp3.length);
-        if (wav) palavras = [];
-        const tocando: AudioTocando = { texto: clean, durMs, palavras: palavras.length ? palavras : palavrasPeloTexto(clean, durMs) };
-        let avisado = false;
-        ps.stdout?.on("data", (d: Buffer) => {
-          if (!avisado && !settled && d.toString().includes("NX_PLAY")) { avisado = true; avisarAudio(tocando); }
-        });
-
-        let stderr = "";
-        ps.stderr?.on("data", (d: Buffer) => { stderr += d.toString(); });
-        ps.on("close", (code) => {
-          if (code !== 0) {
-            console.error(`[TTS] powershell (playback neural) saiu com código ${code}: ${stderr.trim()}`);
-            fs.unlink(tmpFile, () => {});
-          }
-          finish();
-        });
-        ps.on("error", (err) => {
-          console.error("[TTS] falha ao spawnar powershell (playback neural):", err);
-          fs.unlink(tmpFile, () => {});
-          finish();
-        });
-      } catch (err) {
-        console.error("[TTS] falha ao tocar a fala neural:", err);
-        _tts = null; // reset so next call opens a fresh connection
-        finish();
-      }
-    })();
-  });
+async function falarAgora(texto: string, clean: string, humor: Humor | undefined, cancelado: () => boolean, comecou: (durMs: number, palavras?: Palavra[]) => void): Promise<void> {
+  const t0 = Date.now();
+  // 12/11: o VoiceStudio primeiro. Falhou antes de sair som → Gemini/Edge, nesta mesma fala.
+  if (usaStudio() && await falarNoStudio(clean, ehNoite() ? 0.7 : 1, comecou, cancelado)) return;
+  if (cancelado()) return;
+  if (usarVozGemini()) {
+    const { f, parar } = fluxoDaFala(clean, humor);
+    // Se ele demorar, a do Edge já vem vindo: a troca não custa outra espera.
+    const reserva = setTimeout(() => { if (!f.pedacos.length && !cancelado()) sintetizarMp3(texto, humor).catch(() => {}); }, 1300);
+    const aTempo = await comecouATempo(f, ESPERA_DO_GEMINI_MS);
+    clearTimeout(reserva);
+    if (cancelado()) { if (!f.pronto) parar.abort(); return; }
+    if (aTempo) {
+      geminiLento = 0;
+      console.log(`[TTS] Gemini: primeiro som em ${Date.now() - t0} ms`);
+      await falarFluxo(f, clean, ehNoite() ? 0.8 : 1, comecou, cancelado);
+      return;
+    }
+    if (!f.falhou) parar.abort();
+    marcarGeminiLento(f.falhou ? "não respondeu" : "demorou para começar");
+  }
+  const mp3 = await mp3ComTentativas(texto, humor, cancelado);
+  if (!mp3 || cancelado()) { if (!mp3) console.error("[TTS] síntese neural indisponível — fala só em texto desta vez"); return; }
+  const voz = vozUtilizavel(vozDoMomento());
+  console.log(`[TTS] Edge: primeiro som em ${Date.now() - t0} ms`);
+  comecou(duracaoDoMp3(mp3.length), cachePalavras.get(chaveMp3(voz, clean, prosodiaAgora(voz, humor))));
+  await falarArquivo(mp3, 1);
 }

@@ -1,5 +1,6 @@
-import { callChat, callChatComFerramentas, Provider } from "./llm";
-import { atualizarLivresDoOpenRouter, cadeiaDe, Elo, gravarRanking, rankingAtual } from "./cadeia";
+import { callChat, callChatComFerramentas, chaveDoProvedor, Provider } from "./llm";
+import { anotarSaldoDoOpenRouter } from "./cotaProvedores";
+import { atualizarLivresDoOpenRouter, cadeiaDe, Elo, gravarRanking, OPENROUTER_PREFERIDOS, rankingAtual } from "./cadeia";
 import { emJogo } from "./modoJogo";
 
 /**
@@ -8,6 +9,9 @@ import { emJogo } from "./modoJogo";
  *
  *  1. conversa em streaming ("diga só: pronto") — o tempo até a 1ª palavra é o que ele sente;
  *  2. uma ferramenta só (`hora_em`, "que horas são em Tóquio?") — o modelo chama a ferramenta?
+ *
+ * 21/12: a Groq e o Gemini não são mais medidos todo dia (a Groq grátis tem poucos pedidos por dia, e
+ * medir gastava parte): a velocidade deles vem dos pedidos de verdade (`aprenderLatencia`).
  *
  * O resultado vira o ranking da cadeia (`gravarRanking`). Roda dentro do app (as chaves ficam onde
  * estão), por pedido (Ajustes, RPC `cerebro.medir`) e 1×/dia em silêncio — sem o OpenRouter na
@@ -51,7 +55,7 @@ async function medirUm(e: Elo): Promise<Medida> {
 let medindo: Promise<Medida[]> | null = null;
 
 /** Mede e grava o ranking. `comOpenRouter` inclui todos os `:free` com ferramentas. */
-export function medirProvedores(op: { comOpenRouter?: boolean } = {}): Promise<Medida[]> {
+export function medirProvedores(op: { comOpenRouter?: boolean; soOpenRouter?: boolean } = {}): Promise<Medida[]> {
   if (medindo) return medindo;
   medindo = (async () => {
     if (op.comOpenRouter) await atualizarLivresDoOpenRouter(true);
@@ -59,13 +63,15 @@ export function medirProvedores(op: { comOpenRouter?: boolean } = {}): Promise<M
     const elos: Elo[] = [];
     for (const e of [...cadeiaDe("conversa"), ...cadeiaDe("ferramentas")]) {
       if (e.provider === "ollama" || vistos.has(nomeDoElo(e))) continue;
-      if (e.provider === "openrouter" && !op.comOpenRouter) continue;
+      if (e.provider === "openrouter" ? !op.comOpenRouter : op.soOpenRouter) continue;
       vistos.add(nomeDoElo(e));
       elos.push(e);
     }
     if (op.comOpenRouter) {
-      // Todos os grátis com ferramentas, não só os 5 da cadeia: o ranking decide quais entram.
-      for (const id of await atualizarLivresDoOpenRouter()) {
+      // Os preferidos que a conta enxerga, não só os 5 da cadeia: o ranking decide quais entram. Até 8:
+      // cada um gasta dois dos ~50 pedidos grátis do dia.
+      const livres = await atualizarLivresDoOpenRouter();
+      for (const id of OPENROUTER_PREFERIDOS.filter((m) => livres.includes(m)).slice(0, 8)) {
         const e: Elo = { provider: "openrouter" as Provider, model: id };
         if (!vistos.has(nomeDoElo(e))) { vistos.add(nomeDoElo(e)); elos.push(e); }
       }
@@ -96,7 +102,8 @@ export function agendarMedicao(): void {
       if (await emJogo()) return;
       const r = rankingAtual();
       const orVelho = !Object.entries(r).some(([k, v]) => k.startsWith("openrouter/") && Date.now() - v.quando < 7 * 24 * 60 * 60_000);
-      await medirProvedores({ comOpenRouter: orVelho });
+      await conferirSaldoDoOpenRouter();
+      if (orVelho) await medirProvedores({ comOpenRouter: true, soOpenRouter: true });
     } catch (e) {
       console.warn("[medir] falhou:", e instanceof Error ? e.message : e);
     }
@@ -105,9 +112,28 @@ export function agendarMedicao(): void {
   setInterval(() => void rodar(), 24 * 60 * 60_000).unref?.();
 }
 
-/** Confere a chave nova antes de guardar: o OpenRouter aceita? Não gasta cota de modelo. */
-export async function conferirChave(_qual: "openrouter", chave: string): Promise<{ ok: boolean; erro?: string }> {
-  const url = "https://openrouter.ai/api/v1/key";
+/** Quantos pedidos grátis a conta do OpenRouter ainda tem hoje; zerado, ela sai da cadeia inteira. */
+export async function conferirSaldoDoOpenRouter(): Promise<number | null> {
+  const chave = chaveDoProvedor("openrouter");
+  if (!chave) return null;
+  try {
+    const res = await fetch("https://openrouter.ai/api/v1/key", { headers: { Authorization: `Bearer ${chave}` }, signal: AbortSignal.timeout(10_000) });
+    const restam = res.ok ? saldoDoOpenRouter(await res.json()) : null;
+    if (restam !== null) anotarSaldoDoOpenRouter(restam);
+    return restam;
+  } catch { return null; }
+}
+
+/** O que sobra em `free_model_daily_requests` ({limit, used} ou {remaining}); `null` = não veio. Pura. */
+export function saldoDoOpenRouter(j: unknown): number | null {
+  const d = (j as { data?: { free_model_daily_requests?: { limit?: number; used?: number; remaining?: number } } })?.data?.free_model_daily_requests;
+  if (typeof d?.remaining === "number") return d.remaining;
+  return typeof d?.limit === "number" && typeof d.used === "number" ? Math.max(0, d.limit - d.used) : null;
+}
+
+/** Confere a chave nova antes de guardar: o serviço aceita? Não gasta cota de modelo. */
+export async function conferirChave(qual: "openrouter" | "tavily", chave: string): Promise<{ ok: boolean; erro?: string }> {
+  const url = qual === "tavily" ? "https://api.tavily.com/usage" : "https://openrouter.ai/api/v1/key";
   try {
     const res = await fetch(url, { headers: { Authorization: `Bearer ${chave}` }, signal: AbortSignal.timeout(10_000) });
     if (res.ok) return { ok: true };

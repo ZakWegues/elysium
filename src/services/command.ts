@@ -3,6 +3,7 @@ import { cuidarDoDestino } from "./tocar";
 import type { AlvoNoCelular } from "./destino";
 import { opinar, opiniaoSobreIniciativa } from "./iniciativa";
 import { perguntaDoFundo, pedeSegundoPlano, porEmSegundoPlano, situacaoDoFundo } from "./segundoPlano";
+import { pedeHermes } from "./hermes/tarefas";
 import { comandoDeVigia, criarVigia, pedeVigia } from "./vigias";
 import { desfazerArrumacao, ehDesfazerArrumacao } from "./memoriaArrumada";
 import { substituirFatos } from "./memoryStore";
@@ -25,7 +26,7 @@ import { respostaSemSaber, viaRapida } from "./cerebroHibrido";
 import type { Canal } from "./estiloResposta";
 import { planoDaResposta, type PlanoDaResposta } from "./contextoComando";
 import { abrirNoCelularAtual, aberturaDoPedido, caminhoDoPedido, comContexto, Fonte, fontesDoPedido, marcarCaminho, marcarReserva, modeloDoPedido, motivoDaReserva, musicasDaResposta, MusicasDaResposta, registrarFontes, registrarModelo, registrarMusicas, usouReserva } from "./contextoComando";
-import { estadoHermes } from "./hermes/cerebro";
+import { estadoHermes, podeTarefaNoHermes } from "./hermes/cerebro";
 import { agirViaHermes, registrarForaDoHermes, responderEsclarecimentoHermes } from "./hermes/cerebro";
 import { criarFiltroDeFontes, separarFontes } from "./hermes/pesquisa";
 import { ehEntradaDoLive } from "./live";
@@ -231,7 +232,9 @@ async function executarNoContexto(
   if (!ganchos.deFundo) {
     const fundo = pedeSegundoPlano(text);
     const vigia = fundo ? null : pedeVigia(text);
-    const reply = perguntaDoFundo(text) ? situacaoDoFundo() : fundo ? porEmSegundoPlano(fundo) : vigia ? criarVigia(vigia, text) : ehDesfazerArrumacao(text) ? desfazerArrumacao(substituirFatos) : comandoDeVigia(text);
+    // 21/12: criar documento, planilha, site, organizar arquivos… vai para o Hermes, em segundo plano.
+    const trabalho = !vigia && pedeHermes(fundo ?? text) && podeTarefaNoHermes();
+    const reply = perguntaDoFundo(text) ? situacaoDoFundo() : trabalho ? porEmSegundoPlano(fundo ?? text, { tipo: "hermes" }) : fundo ? porEmSegundoPlano(fundo) : vigia ? criarVigia(vigia, text) : ehDesfazerArrumacao(text) ? desfazerArrumacao(substituirFatos) : comandoDeVigia(text);
     if (reply) {
       registrarTurnoUsuario(text);
       recordAssistantReply(reply);

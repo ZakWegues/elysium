@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld("nx", {
   uiCancelar:      (id: string) => ipcRenderer.send("ui:cancelar", id),
   uiEstado:        (programa: string, vars: Record<string, unknown>) => ipcRenderer.send("ui:estado", programa, vars),
   uiPedido:        (rota: string, params: Record<string, string>) => ipcRenderer.invoke("ui:pedido", rota, params),
+  // 21/12: as tarefas de segundo plano mudaram (etapa, pergunta, fim).
+  onTarefasDeFundo: (cb: (lista: unknown[]) => void) => { ipcRenderer.on("fundo:tarefas", (_e, l) => cb(l)); },
   onChatBusy:      (cb: ()             => void) => { ipcRenderer.on("chat:busy",          ()       => cb()); },
   onRotinaExecutada: (cb: (r: unknown) => void) => { ipcRenderer.on("rotina:executada", (_e, r) => cb(r)); },
   getHistory:      ()                           => ipcRenderer.invoke("history:get"),

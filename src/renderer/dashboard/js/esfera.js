@@ -151,7 +151,7 @@
 
   // Conversa vazia: a esfera aparece inteira, no lugar do "EL". Com mensagens, ela recua.
   const olharVazio = () => {
-    vazio = !!document.getElementById("chat-vazio") || timeline.querySelectorAll(".bubble").length === 0;
+    vazio = !!document.getElementById("chat-vazio") || timeline.querySelectorAll(".bubble, .trabalho").length === 0;
   };
   new MutationObserver(olharVazio).observe(timeline, { childList: true });
   olharVazio();

@@ -80,7 +80,7 @@ export async function conferirVigias(agora = Date.now()): Promise<{ titulo: stri
         else { avisos.push({ titulo: `CI de ${v.alvo}`, corpo: "Não achei CI com esse nome nos seus repositórios recentes. Parei de vigiar." }); acabaram.add(v.id); }
         if (e && antes && e !== antes && e !== "PENDING") { avisos.push({ titulo: `CI de ${v.alvo}`, corpo: e === "SUCCESS" ? "Passou." : "Falhou." }); acabaram.add(v.id); }
       } else {
-        const r = await searchWeb(`Responda começando com SIM ou NÃO e uma frase com data e nomes. Só SIM com confirmação oficial. Já aconteceu: ${v.alvo}?`);
+        const r = await searchWeb(`Responda começando com SIM ou NÃO e uma frase com data e nomes. Só SIM com confirmação oficial. Já aconteceu: ${v.alvo}?`, { fundo: true, consulta: v.alvo });
         const frase = lerVeredito(r);
         if (frase) { avisos.push({ titulo: "Você pediu para avisar", corpo: frase }); acabaram.add(v.id); }
       }

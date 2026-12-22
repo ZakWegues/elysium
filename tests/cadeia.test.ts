@@ -3,8 +3,12 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp" }, safeStorage: {} }));
 vi.mock("electron-store", () => ({ default: class { o: Record<string, unknown>; constructor(c: { defaults?: Record<string, unknown> }) { this.o = { ...c?.defaults }; } get(k: string, d?: unknown) { return this.o[k] ?? d; } set(k: string, v: unknown) { this.o[k] = v; } } }));
 
-import { GROQ_FERRAMENTAS, GROQ_LEVE, montarCadeia, ordenarPelaMedicao, OPENROUTER_PREFERIDOS } from "../src/services/cadeia";
-import { modeloBloqueado, pausaPorFalha, registrarFalha, registrarSucesso, resumoDosProvedores, zerarCotas } from "../src/services/cotaProvedores";
+import { saldoDoOpenRouter } from "../src/services/medirProvedores";
+import { correr, GROQ_FERRAMENTAS, GROQ_LEVE, montarCadeia, ordenarPelaMedicao, OPENROUTER_PREFERIDOS } from "../src/services/cadeia";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { anotarLimites, anotarSaldoDoOpenRouter, cabeAgora, duracaoMs, ligarCotasNoDisco, modeloBloqueado, pausaPorFalha, registrarFalha, registrarSucesso, resumoDosProvedores, zerarCotas } from "../src/services/cotaProvedores";
 import { ferramentasDoPedido, nomesDoPedido, SEMPRE } from "../src/services/ferramentasDoPedido";
 import { migrarCerebroRapido } from "../src/main/config";
 
@@ -17,8 +21,12 @@ describe("cadeia de provedores (10/12)", () => {
     expect(nomes(montarCadeia("conversa", { ...base, groq: false }))).toEqual(["gemini/"]);
   });
 
-  it("ferramentas: o modelo de cota própria da Groq vai na frente, a menos que a medição diga que ele não chama ferramentas", () => {
-    expect(nomes(montarCadeia("ferramentas", base))[0]).toBe(`groq/${GROQ_FERRAMENTAS}`);
+  it("ferramentas (21/12): os bons primeiro, depois o qwen; quem não chama ferramentas vai para o fim", () => {
+    expect(nomes(montarCadeia("ferramentas", base))).toEqual(["groq/openai/gpt-oss-120b", "gemini/flash", "gemini/", `groq/${GROQ_FERRAMENTAS}`, `groq/${GROQ_LEVE}`]);
+    // O Gemini forte lento (mais de 4 s nos pedidos de verdade) sai do caminho.
+    expect(nomes(montarCadeia("ferramentas", { ...base, ranking: { "gemini/flash": { ms: 6000 } } }))).not.toContain("gemini/flash");
+    // Na conversa ele só entra se for rápido.
+    expect(nomes(montarCadeia("conversa", { ...base, ranking: { "gemini/flash": { ms: 900 } } }))).toContain("gemini/flash");
     const ruim = montarCadeia("ferramentas", { ...base, ranking: { [`groq/${GROQ_FERRAMENTAS}`]: { ms: 200, ferramentas: false } } });
     expect(nomes(ruim)[0]).toBe("groq/openai/gpt-oss-120b");
     expect(nomes(ruim).at(-1)).toBe(`groq/${GROQ_FERRAMENTAS}`);
@@ -41,11 +49,11 @@ describe("cadeia de provedores (10/12)", () => {
 
   it("OpenRouter: os grátis da lista viva, ordenados pela medição, até 5", () => {
     const livres = [...OPENROUTER_PREFERIDOS, "outro/modelo:free"];
-    const ranking = { "openrouter/google/gemma-4-31b-it:free": { ms: 300, ferramentas: true }, "openrouter/meta/muse-ember-1.1:free": { ms: 900, ferramentas: true } };
+    const ranking = { "openrouter/google/gemma-4-31b-it:free": { ms: 300, ferramentas: true }, "openrouter/scaledown/toolcall:free": { ms: 900, ferramentas: true } };
     const c = montarCadeia("conversa", { ...base, openrouter: true, openrouterLivres: livres, ranking }).filter((e) => e.provider === "openrouter");
     expect(c).toHaveLength(5);
     expect(c[0].model).toBe("google/gemma-4-31b-it:free");
-    expect(c[1].model).toBe("meta/muse-ember-1.1:free");
+    expect(c[1].model).toBe("scaledown/toolcall:free");
   });
 
   it("ordenarPelaMedicao: medidos primeiro, depois os não medidos, e os sem ferramentas por último quando precisa", () => {
@@ -71,6 +79,93 @@ describe("cota dos provedores (10/12)", () => {
     registrarSucesso("groq", "m", 3000);
     expect(modeloBloqueado("groq", "m", 3001)).toBe(false);
     expect(resumoDosProvedores(3001).usos.groq).toEqual({ ok: 1, falhas: 1 });
+  });
+});
+
+describe("cota que se antecipa (21/12)", () => {
+  beforeEach(() => zerarCotas());
+  const cab = (o: Record<string, string>) => new Headers(o);
+
+  it("lê os prazos da Groq", () => {
+    expect(duracaoMs("2m59.56s")).toBe(179_560);
+    expect(duracaoMs("120ms")).toBe(120);
+    expect(duracaoMs("1h2m")).toBe(3_720_000);
+    expect(duracaoMs("7")).toBe(7000);
+    expect(duracaoMs(null)).toBeUndefined();
+  });
+
+  it("sem pedidos no dia o modelo sai da fila antes do 429; sem tokens no minuto, o pedido vai para o próximo", () => {
+    anotarLimites("groq", "a", cab({ "x-ratelimit-remaining-requests": "0", "x-ratelimit-limit-requests": "100", "x-ratelimit-reset-requests": "14m24s" }), 1000);
+    expect(modeloBloqueado("groq", "a", 2000)).toBe(true);
+    expect(modeloBloqueado("groq", "a", 1000 + 15 * 60_000)).toBe(false);
+    anotarLimites("groq", "b", cab({ "x-ratelimit-remaining-tokens": "500", "x-ratelimit-limit-tokens": "8000", "x-ratelimit-reset-tokens": "56s" }), 1000);
+    expect(cabeAgora("groq", "b", 3000, 1000)).toBe(false);
+    expect(cabeAgora("groq", "b", 3000, 1000 + 30_000)).toBe(true); // o balde encheu um pouco
+    expect(cabeAgora("groq", "b", 7900, 1000 + 90_000)).toBe(false); // nunca caberia
+    expect(cabeAgora("groq", "c", 10)).toBeUndefined();
+  });
+
+  it("a cota grátis do OpenRouter tira a conta inteira; o saldo traz de volta", () => {
+    registrarFalha("openrouter", "x:free", { status: 429, corpo: "Rate limit exceeded: free-models-per-day" }, 1000);
+    expect(modeloBloqueado("openrouter", "outro:free", 2000)).toBe(true);
+    anotarSaldoDoOpenRouter(12, 3000);
+    expect(modeloBloqueado("openrouter", "outro:free", 3001)).toBe(false);
+    expect(saldoDoOpenRouter({ data: { free_model_daily_requests: { limit: 50, used: 50 } } })).toBe(0);
+    expect(saldoDoOpenRouter({ data: {} })).toBeNull();
+  });
+
+  it("duas demoras seguidas tiram por 10 min; o retry-after manda no prazo", () => {
+    expect(registrarFalha("gemini", "m", { tempo: true }, 1000)).toBe(30_000);
+    expect(registrarFalha("gemini", "m", { tempo: true }, 40_000)).toBe(600_000);
+    expect(pausaPorFalha({ status: 429, corpo: "", esperaMs: 4000 }).ms).toBe(4500);
+  });
+
+  it("reiniciar não esquece quem está sem cota", () => {
+    const arq = path.join(os.tmpdir(), `cotas-${process.pid}.json`);
+    ligarCotasNoDisco(arq);
+    registrarFalha("groq", "z", { status: 429, corpo: "tokens per day" });
+    zerarCotas();
+    expect(modeloBloqueado("groq", "z")).toBe(false);
+    ligarCotasNoDisco(arq);
+    expect(modeloBloqueado("groq", "z")).toBe(true);
+    fs.rmSync(arq);
+  });
+});
+
+describe("largada dupla (21/12)", () => {
+  const A = { provider: "groq" as const, model: "a" }, B = { provider: "gemini" as const, model: "b" }, L = { provider: "ollama" as const, model: "l" };
+  const espera = (ms: number, sinal?: AbortSignal) => new Promise<void>((ok, nao) => { const t = setTimeout(ok, ms); sinal?.addEventListener("abort", () => { clearTimeout(t); nao(new Error("cancelado")); }); });
+
+  it("o primeiro calado: o segundo larga junto, vence e o primeiro é cancelado; só o vencedor escreve", async () => {
+    const escrito: string[] = []; let cancelado = false;
+    const r = await correr("teste", [A, B], async (elo, c) => {
+      c.sinal.addEventListener("abort", () => { cancelado = true; });
+      await espera(elo === A ? 400 : 10, c.sinal);
+      if (c.ganhar()) escrito.push(elo.model);
+      return elo.model;
+    }, 30);
+    expect(r).toEqual({ valor: "b", elo: B });
+    expect(escrito).toEqual(["b"]);
+    expect(cancelado).toBe(true);
+  });
+
+  it("o primeiro rápido: ninguém mais larga", async () => {
+    const usados: string[] = [];
+    await correr("teste", [A, B], async (elo) => { usados.push(elo.model); await espera(5); return 1; }, 60);
+    await espera(80);
+    expect(usados).toEqual(["a"]);
+  });
+
+  it("falhou: vai na hora para o próximo; o local só entra quando não há nuvem correndo; todos falhando, o último erro sobe", async () => {
+    const t0 = Date.now(), usados: string[] = [];
+    const r = await correr("teste", [A, B, L], async (elo) => { usados.push(elo.model); if (elo !== L) throw new Error(elo.model); return "ok"; }, 5000);
+    expect(r.elo).toBe(L);
+    expect(Date.now() - t0).toBeLessThan(500);
+    const so: string[] = [];
+    await correr("teste", [A, L], async (elo) => { so.push(elo.model); await espera(60); return 1; }, 10);
+    expect(so).toEqual(["a"]);
+    await expect(correr("teste", [A, B], async (elo) => { throw new Error(elo.model); }, 0)).rejects.toThrow("b");
+    await expect(correr("teste", [], async () => 1, 0)).rejects.toThrow("nenhum provedor");
   });
 });
 

@@ -21,7 +21,7 @@ export interface Fatiador {
   fim(): string;
 }
 
-export function criarFatiador(minimoPrimeira = 40, minimoDemais = 80): Fatiador {
+export function criarFatiador(minimoPrimeira = 25, minimoDemais = 80): Fatiador {
   let buffer = "";
   let pendente = "";
   let soltas = 0;

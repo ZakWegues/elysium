@@ -6,9 +6,9 @@ import { enderecoLocal } from "../src/services/ollamaVivo";
 
 describe("cérebro fora do ar (fase 12)", () => {
   it("diz a causa em vez de 'não entendi'", () => {
-    expect(motivoDaFalha('HTTP 429 {"error":{"message":"Rate limit reached ... Please try again in 10.7925s."}}')).toMatch(/pausa de 11 segundos/);
-    expect(motivoDaFalha("não consegui falar com o Ollama: TypeError: fetch failed")).toMatch(/Ollama/);
-    expect(motivoDaFalha("resposta sem ação aproveitável")).toMatch(/não respondeu/);
+    expect(motivoDaFalha('HTTP 429 {"error":{"message":"Rate limit reached ... Please try again in 10.7925s."}}')).toMatch(/Em 11 segundos/);
+    expect(motivoDaFalha("não consegui falar com o Ollama: TypeError: fetch failed")).toMatch(/modelo deste PC/);
+    expect(motivoDaFalha("resposta sem ação aproveitável")).toMatch(/não consegui responder/);
   });
 
   it("só tenta subir Ollama local", () => {

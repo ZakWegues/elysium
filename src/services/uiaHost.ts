@@ -231,6 +231,8 @@ class UiaHost {
     p.stderr.on("data", (c: string) => { const t = c.trim(); if (t && !t.startsWith("#< CLIXML")) console.warn("[uia] stderr:", t.slice(0, 300)); });
     const morreu = () => { if (this.proc !== p) return; this.proc = null; for (const w of this.pend.splice(0)) { clearTimeout(w.t); w.falha(new Error("o leitor de janelas caiu")); } };
     p.on("error", morreu);
+    // 21/12: escrever num host que acabou de fechar dá EPIPE no `stdin`; sem ouvinte, derrubava o app.
+    p.stdin.on("error", morreu);
     p.on("close", morreu);
     this.proc = p;
     return p;

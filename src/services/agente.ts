@@ -10,7 +10,7 @@ import { callChatComFerramentas, ChatMessage, ChamadaDeFerramenta, Provider } fr
 import { definicoesDeFerramentas, executarFerramenta, ferramenta, normalizarArgs } from "./ferramentas";
 import { contextoRecente, falasRecentes, provedorDoRoteador, BrainAction } from "./brain";
 import { LINHA_DA_MEMORIA_VELHA } from "./atualidade";
-import { elosLivres, naCadeia, cabeNoLimite, estimarTokens } from "./cadeia";
+import { Corrida, elosLivres, naCadeia, cabeNoLimite, estimarTokens } from "./cadeia";
 import { marcarReserva } from "./contextoComando";
 import { ferramentasDoPedido } from "./ferramentasDoPedido";
 import { blocoDoAppAgora } from "./conhecerOApp";
@@ -199,7 +199,11 @@ export async function agir(
   // rápida (Groq → Gemini → OpenRouter), pulando o que estiver sem cota agora. As rodadas
   // seguintes ficam no mesmo modelo — o histórico das ferramentas é do formato dele.
   const pelaCadeia = elosLivres("ferramentas").some((e) => e.provider !== "ollama");
-  const tentar = (prov: Provider, mod: string) => callChatComFerramentas({
+  // Cada rodada é só o modelo ESCOLHENDO a ferramenta; quem executa é o laço, depois. Por isso a
+  // largada dupla nunca repete uma ação.
+  const largadaMs = opcoes.canal === "texto" ? 2000 : 1500;
+  const tentar = (prov: Provider, mod: string, corrida?: Corrida) => callChatComFerramentas({
+    ...(corrida ? { sinal: corrida.sinal } : {}),
     provider: prov, model: mod, messages, tools: ferramentasDaVez,
     temperature: 0.1, maxTokens: 600, soLocal: pelaCadeia && prov === "ollama",
   });
@@ -230,12 +234,16 @@ export async function agir(
       if (rodada === 0 && pelaCadeia) {
         // 14/12: o elo cujo limite por minuto não comporta o pedido nem tenta (o 413 da Groq).
         const tam = estimarTokens(messages, ferramentasDaVez);
-        const r = await naCadeia("ferramentas", (elo) => tentar(elo.provider, elo.model), { pular: (elo) => !cabeNoLimite(elo, tam + 600) });
+        const r = await naCadeia("ferramentas", (elo, corrida) => tentar(elo.provider, elo.model, corrida), { largadaMs, pular: (elo) => !cabeNoLimite(elo, tam + 600) });
         prov = r.elo.provider; mod = r.elo.model;
         // Só o modelo local é "reserva" de verdade (mais fraco): aí a bolha ganha o selo.
         if (prov === "ollama") marcarReserva();
         resposta = r.valor;
-      } else resposta = await tentar(prov, mod);
+      } else {
+        // 21/12: não cabe mais no minuto deste modelo → já vai para o próximo, sem esperar o 429.
+        if (pelaCadeia && !cabeNoLimite({ provider: prov, model: mod }, estimarTokens(messages, ferramentasDaVez) + 600)) throw new Error("não cabe no limite por minuto");
+        resposta = await tentar(prov, mod);
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       // O local falhou (fora do ar, sem suporte a ferramentas): mesma rede de segurança do
@@ -254,7 +262,7 @@ export async function agir(
         try {
           const atual = { prov, mod };
           const tam = estimarTokens(messages, ferramentasDaVez);
-          const r = await naCadeia("ferramentas", (elo) => tentar(elo.provider, elo.model), { pular: (elo) => (elo.provider === atual.prov && elo.model === atual.mod) || !cabeNoLimite(elo, tam + 600) });
+          const r = await naCadeia("ferramentas", (elo, corrida) => tentar(elo.provider, elo.model, corrida), { largadaMs, pular: (elo) => (elo.provider === atual.prov && elo.model === atual.mod) || !cabeNoLimite(elo, tam + 600) });
           prov = r.elo.provider; mod = r.elo.model;
           if (prov === "ollama") marcarReserva();
           resposta = r.valor;

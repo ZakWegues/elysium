@@ -29,6 +29,9 @@ describe("Gemini (24/10)", () => {
 
   it("fica o Flash estável mais novo; o Lite é a reserva; preview/imagem/pro não entram", () => {
     expect(escolherModelos(LISTA.models.map((m) => m.name))).toEqual({ flash: ["gemini-3-flash", "gemini-2.5-flash"], lite: ["gemini-2.5-flash-lite"] });
+    // 21/12: nome sem número é o mais novo; pro, live e embedding continuam fora.
+    expect(escolherModelos(["models/gemini-3.6-flash", "models/gemini-helium", "models/gemini-helium-lite", "models/gemini-pro", "models/gemini-embedding", "models/gemini-live"]))
+      .toEqual({ flash: ["gemini-helium", "gemini-3.6-flash"], lite: ["gemini-helium-lite"] });
     expect(escolherModelos([])).toEqual({ flash: ["gemini-3.5-flash"], lite: ["gemini-3.5-flash-lite"] });
   });
 

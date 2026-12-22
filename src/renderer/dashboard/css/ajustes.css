@@ -255,3 +255,11 @@
 /* 31/10: dentro da gaveta quem rola é a gaveta. Os blocos que vieram de popover (o QR do Celular,
    presets…) traziam o max-height de 56vh do popover e eram cortados ao meio, com um vão embaixo. */
 #gaveta-corpo .pop-corpo { max-height: none; overflow: visible; }
+
+/* 21/12: quem está respondendo, o que resta e quem volta quando. */
+#provedores-hoje { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.cer-linha { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); }
+.cer-linha b { color: var(--text); font-weight: 600; margin-right: 4px; }
+.cer-linha i { font-style: normal; text-align: right; }
+.cer-atual i { color: var(--green); }
+.cer-fora b { opacity: .6; }

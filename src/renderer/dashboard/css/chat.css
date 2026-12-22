@@ -680,3 +680,25 @@ body.com-esfera #chat-vazio { padding-top: min(40vh, 340px); }
 .self-vazio span { font-size: 13px; line-height: 1.5; }
 #timeline-self:has(.self-vazio) { display: flex; }
 #timeline-self.hidden:has(.self-vazio) { display: none; }
+
+/* 21/12: o trabalho em segundo plano — etapa ao vivo, pergunta e arquivos prontos. */
+.trabalho { align-self: flex-start; width: min(460px, 86%); padding: 13px 15px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); animation: mov-entra var(--mov-base) var(--mov-suave) both; }
+.trabalho header { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--muted); }
+.trab-luz { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.trabalho.fazendo .trab-luz { background: var(--purple-bright); animation: trab-pulso 1.6s ease-in-out infinite; }
+.trabalho.pronta .trab-luz { background: var(--green); }
+.trabalho.falhou .trab-luz { background: var(--red); }
+.trabalho.pergunta .trab-luz { background: var(--yellow); }
+.trabalho.pergunta { border-color: color-mix(in srgb, var(--yellow) 45%, transparent); }
+@keyframes trab-pulso { 50% { opacity: .35; } }
+.trabalho h4 { margin: 5px 0 9px; font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.trab-etapa, .trab-arquivo, .trab-acoes { display: flex; align-items: center; gap: 8px; }
+.trab-etapa span { flex: 1; font-size: 12.5px; color: var(--muted); }
+.trab-fala { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.trab-acoes, .trab-arquivo { margin-top: 10px; }
+.trab-arquivo b { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trabalho button { min-height: 30px; padding: 0 13px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; transition: background var(--mov-micro); }
+.trabalho button:hover { background: color-mix(in srgb, var(--text) 16%, transparent); }
+.trabalho button.trab-sim { background: rgba(var(--purple-rgb), 0.34); font-weight: 600; }
+.trabalho button.trab-sim:hover { background: rgba(var(--purple-rgb), 0.5); }
+@media (prefers-reduced-motion: reduce) { .trabalho .trab-luz { animation: none !important; } }

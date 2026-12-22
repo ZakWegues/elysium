@@ -246,11 +246,17 @@ export function jsonDaResposta(texto: string): unknown {
 
 // ---------- modelo ----------
 
-export async function pedirModelo(sistema: string, usuario: string, o: { imagem?: { mime: string; base64: string }; buscar?: boolean; maxTokens?: number; json?: boolean } = {}): Promise<{ texto: string; fontes: string[] }> {
+export async function pedirModelo(sistema: string, usuario: string, o: { imagem?: { mime: string; base64: string }; buscar?: boolean; consultas?: string[]; maxTokens?: number; json?: boolean } = {}): Promise<{ texto: string; fontes: string[] }> {
   const { gerarGemini } = await import("./gemini");
   const r = await gerarGemini({ sistema, mensagens: [{ papel: "user", texto: usuario, ...(o.imagem ? { imagem: o.imagem } : {}) }], maxTokens: o.maxTokens ?? 6000, prazoMs: 90_000, temperatura: 0.6, ...(o.buscar ? { buscar: true, lerPaginas: true } : {}) }).catch(() => null);
   if (r?.texto) return { texto: r.texto, fontes: r.fontes.map((f) => f.url) };
-  if (o.imagem || o.buscar) throw new Error("o Gemini não respondeu (precisa dele para isso)");
+  if (o.buscar) {
+    const { pesquisarEResponder } = await import("./pesquisa");
+    const p = await pesquisarEResponder({ sistema, pergunta: usuario, ...(o.consultas ? { consultas: o.consultas } : {}), json: true, maxTokens: o.maxTokens ?? 2000 }).catch(() => null);
+    if (p?.texto) return { texto: p.texto, fontes: p.fontes.map((f) => f.url) };
+    throw new Error("a pesquisa não respondeu agora");
+  }
+  if (o.imagem) throw new Error("o Gemini não respondeu (precisa dele para isso)");
   const cfg = getConfig();
   const provider: Provider = getApiKey() ? "groq" : "ollama";
   const texto = await callChat({ provider, model: provider === "ollama" ? cfg.ollamaChatModel : cfg.brainModel, json: o.json, messages: [{ role: "system", content: sistema }, { role: "user", content: usuario }], temperature: 0.6, maxTokens: o.maxTokens ?? 6000, timeoutMs: 90_000 });
@@ -490,12 +496,10 @@ export async function videosDoTema(temaId: string, refazer = false): Promise<Vid
   const prontos = PACOTE.temas[temaId]?.v ?? [];
   if (!refazer && prontos.length) return prontos.map(({ titulo, canal, url }) => ({ titulo, canal, url }));
   if (g && !refazer && Date.now() - g.em < 30 * DIA_MS && g.videos.length) return g.videos;
-  const { texto } = await pedirModelo(
-    "Você acha videoaulas no YouTube para vestibular. Pesquise e devolva só links reais de vídeos (youtube.com/watch?v=...) que você encontrou na busca, de canais de cursinho ou professores conhecidos.",
-    `Videoaulas sobre "${t.nome}" (${materiaPorId(t.materia)!.nome}) para Fuvest/Enem. Responda só JSON: {"videos":["https://www.youtube.com/watch?v=..."]} com até 6 links.`,
-    { buscar: true, maxTokens: 1200 },
-  );
-  const links = [...new Set([...(texto.match(/https?:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}/g) ?? [])])].slice(0, 8);
+  // 21/12: os endereços vêm direto do buscador (sem modelo no meio, não há link inventado).
+  const { acharNaWeb } = await import("./pesquisa");
+  const achados = await acharNaWeb(`site:youtube.com videoaula ${t.nome} ${materiaPorId(t.materia)!.nome} vestibular Enem Fuvest`, 8);
+  const links = [...new Set(achados.flatMap((x) => x.url.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}/g) ?? []))].slice(0, 8);
   const conferidos = (await Promise.all(links.map((l) => conferirVideo(l)))).filter((v): v is Video => !!v).slice(0, 5);
   store.set("videos", { ...ler("videos"), [temaId]: { videos: conferidos, em: Date.now() } });
   return conferidos;
@@ -563,7 +567,7 @@ export async function atualizarLeituras(hoje = new Date()): Promise<Leituras> {
   const { texto, fontes } = await pedirModelo(
     "Você pesquisa no site oficial da Fuvest e em fontes confiáveis. Nunca invente obras: só o que a pesquisa mostrou.",
     `Hoje é ${hoje.toLocaleDateString("pt-BR")}. Quais são as obras de leitura obrigatória da Fuvest para o próximo vestibular (o que acontece no fim deste ano ou no próximo)? Responda só JSON: {"ano":"<ano do vestibular>","obras":[{"titulo":"...","autor":"..."}]}`,
-    { buscar: true, maxTokens: 1500 },
+    { buscar: true, maxTokens: 1500, consultas: [`lista de obras obrigatórias Fuvest ${hoje.getFullYear() + 2}`, "Fuvest leituras obrigatórias lista oficial"] },
   );
   const j = jsonDaResposta(texto) as { ano?: string; obras?: { titulo?: string; autor?: string }[] } | null;
   const lista = (j?.obras ?? []).map((o) => ({ titulo: String(o.titulo ?? "").trim(), autor: String(o.autor ?? "").trim() })).filter((o) => o.titulo)
@@ -586,7 +590,7 @@ export async function atualizarDatas(hoje = new Date()): Promise<Datas> {
   const { texto, fontes } = await pedirModelo(
     "Você pesquisa calendários oficiais de vestibular (Fuvest, Inep, Seduc-SP). Nunca invente datas: só as que a pesquisa confirmou; se não houver data oficial ainda, deixe de fora.",
     `Hoje é ${hoje.toLocaleDateString("pt-BR")}. Datas das próximas provas: Fuvest (1ª e 2ª fase), Enem (os dois dias) e Provão Paulista. Responda só JSON: {"provas":[{"prova":"Fuvest","fase":"1ª fase","data":"AAAA-MM-DD"}]}`,
-    { buscar: true, maxTokens: 1500 },
+    { buscar: true, maxTokens: 1500, consultas: [`calendário Fuvest ${hoje.getFullYear() + 2} datas 1ª fase 2ª fase`, `Enem ${hoje.getFullYear() + 1} data das provas`, `Provão Paulista ${hoje.getFullYear() + 1} data da prova`] },
   );
   const j = jsonDaResposta(texto) as { provas?: { prova?: string; fase?: string; data?: string }[] } | null;
   const lista = (j?.provas ?? []).map((p) => ({ prova: String(p.prova ?? "").trim(), fase: String(p.fase ?? "").trim(), data: String(p.data ?? "").trim() }))

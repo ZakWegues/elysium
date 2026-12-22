@@ -2,16 +2,20 @@ import { marcarMotivoReserva } from "../contextoComando";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { getConfig, getGeminiKey, nomeDoUsuario, setOverride } from "../../main/config";
+import { app } from "electron";
+import { getConfig, getGeminiKey, getOpenRouterKey, nomeDoUsuario, setOverride } from "../../main/config";
 import { filaDoHermes, modeloDoHermes, modelosGemini } from "../gemini";
-import { hermesSemCota } from "../cotaGemini";
+import { folgaHoje, hermesSemCota } from "../cotaGemini";
+import { cadeiaDe } from "../cadeia";
+import type { Andamento } from "../segundoPlano";
+import { filaDasTarefas, lerResultado, promptDaTarefa } from "./tarefas";
 import type { Canal } from "../estiloResposta";
 import { modoAtivo } from "../modos";
 import { falasRecentes, telaMostrada } from "../brain";
 import { buildMemoryBlock } from "../memoryStore";
 import { liberacaoAtiva, pedirConfirmacao } from "../confirmacao";
 import { ConexaoHermes } from "./conexao";
-import { acharHermes, encerrarArvore, garantirBuscaDoHermes, garantirMcp, garantirPerfil, gravarFilaDoPerfil, gravarModeloDoPerfil, lerFilaDoPerfil, lerModeloDoPerfil, subirServidor, ServidorHermes, PERFIL_PADRAO, PERFIL_TELAS, garantirPerfilDeTelas } from "./processo";
+import { acharHermes, encerrarArvore, garantirBuscaDoHermes, garantirMcp, garantirPerfil, gravarFilaDoPerfil, gravarModeloDoPerfil, lerFilaDoPerfil, lerModeloDoPerfil, subirServidor, ServidorHermes, PERFIL_PADRAO, PERFIL_TELAS, garantirPerfilDeTelas, rodarHermes } from "./processo";
 import { contextoDoTurno } from "./persona";
 import { FimDoTurno, PRAZO_SINAL_FRIO_MS, PRAZO_SINAL_QUENTE_MS, rodarTurno } from "./sessao";
 import { aprovacaoPerigosa, descricaoDaAprovacao, falaDoEsclarecimento, respostaDeRecusa, respostasDoEsclarecimento, tipoDaPergunta } from "./aprovacoes";
@@ -67,7 +71,21 @@ const s = {
   reiniciouPorModeloEm: 0,
   /** 01/12: o último pedido (conversa ou pesquisa) — 30 min sem nada, o Hermes dorme. */
   ultimoUso: Date.now(),
+  /** 21/12: há uma tarefa de segundo plano rodando (não dorme no meio). */
+  emTarefa: false,
+  mcpDoDonoVisto: false,
 };
+
+/**
+ * 21/12: fora do modo "Hermes na conversa", ele só acorda para tarefas, num perfil próprio. O perfil do
+ * dono tem no fim da fila uma entrada paga; o das tarefas só tem o que é de graça.
+ */
+const PERFIL_TAREFAS = "elysium-tarefas";
+const naConversa = () => getConfig().cerebro === "hermes";
+/** Dá para mandar tarefa ao Hermes? (instalado, e o dono não desligou) */
+export function podeTarefaNoHermes(): boolean {
+  return !naConversa() && getConfig().hermesQuando !== "nunca" && !!acharHermes();
+}
 
 /**
  * 01/12 (o dono: "o PC puxa muita RAM"; escolheu "dorme sem uso"): o Hermes (~630 MB de Python)
@@ -82,7 +100,7 @@ let vigiaDoSono: NodeJS.Timeout | null = null;
 function vigiarSono(): void {
   if (vigiaDoSono) return;
   vigiaDoSono = setInterval(() => {
-    if (!deveDormir({ pronto: hermesPronto(), ocupado: !!s.pedido || s.pesquisando > 0 || !!s.esclarecimento, ultimoUso: s.ultimoUso, agora: Date.now() })) return;
+    if (!deveDormir({ pronto: hermesPronto(), ocupado: s.emTarefa || !!s.pedido || s.pesquisando > 0 || !!s.esclarecimento, ultimoUso: s.ultimoUso, agora: Date.now() })) return;
     console.log("[hermes] dormindo (30 min sem pedidos) — acorda no próximo");
     encerrarProcesso();
     s.con = null;
@@ -137,6 +155,7 @@ export function pedidoDoHermes(): string {
 }
 
 function perfil(): string {
+  if (!naConversa()) return PERFIL_TAREFAS;
   return (getConfig().hermesPerfil || PERFIL_PADRAO).trim() || PERFIL_PADRAO;
 }
 
@@ -184,13 +203,13 @@ async function ajustarModeloDoHermes(exe: string, p: string, chave: string): Pro
 
 /** A chave do Gemini mudou: o Hermes sobe de novo para trocar de modelo (e receber a chave). */
 export function reiniciarHermesPorModelo(): void {
-  if (getConfig().cerebro !== "hermes") return;
+  if (!naConversa()) return;
   pararHermes();
   setTimeout(() => { s.saindo = false; void iniciarHermes(); }, 1500);
 }
 
-export async function iniciarHermes(): Promise<void> {
-  if (getConfig().cerebro !== "hermes" || s.saindo) return;
+export async function iniciarHermes(paraTarefa = false): Promise<void> {
+  if (!(naConversa() || paraTarefa) || s.saindo) return;
   vigiarSono();
   s.ultimoUso = Date.now();
   if (s.estado === "subindo" || hermesPronto()) return;
@@ -203,14 +222,17 @@ export async function iniciarHermes(): Promise<void> {
     if (s.urlMcp) await garantirMcp(exe, s.urlMcp, perfil()).catch(e => console.warn("[hermes] MCP:", e instanceof Error ? e.message : e));
     await garantirBuscaDoHermes(exe, perfil()).catch(e => console.warn("[hermes] busca:", e instanceof Error ? e.message : e));
     // 22/10: o perfil das telas (sem ferramentas). Em segundo plano: não segura a subida do Hermes.
-    void garantirPerfilDeTelas(exe).catch(e => console.warn("[hermes] perfil das telas:", e instanceof Error ? e.message : e));
+    if (naConversa()) void garantirPerfilDeTelas(exe).catch(e => console.warn("[hermes] perfil das telas:", e instanceof Error ? e.message : e));
     const chaveGemini = getGeminiKey();
-    await ajustarModeloDoHermes(exe, perfil(), chaveGemini).catch(e => console.warn("[hermes] modelo Gemini:", e instanceof Error ? e.message : e));
+    // Nas tarefas a falha não passa: o perfil nasce como cópia do dele, com a entrada paga na fila.
+    if (!naConversa()) await ajustarModeloDasTarefas(exe, chaveGemini);
+    else await ajustarModeloDoHermes(exe, perfil(), chaveGemini).catch(e => console.warn("[hermes] modelo Gemini:", e instanceof Error ? e.message : e));
     const t0 = Date.now();
     // A chave do Gemini vai só no ambiente do processo (nunca para arquivo do Hermes).
-    s.servidor = await subirServidor(exe, perfil(), undefined, chaveGemini ? { GEMINI_API_KEY: chaveGemini } : {});
+    s.servidor = await subirServidor(exe, perfil(), undefined, { ...(chaveGemini ? { GEMINI_API_KEY: chaveGemini } : {}), ...(!naConversa() && getOpenRouterKey() ? { OPENROUTER_API_KEY: getOpenRouterKey() } : {}) });
     // 01/12: dormir também encerra o processo — isso não é queda.
-    s.servidor.filho.on("exit", () => { if (!s.saindo && s.estado !== "dormindo") reiniciarDepois("o processo do Hermes saiu"); });
+    const filho = s.servidor.filho;
+    filho.on("exit", () => { if (!s.saindo && s.servidor?.filho === filho && s.estado !== "dormindo") reiniciarDepois("o processo do Hermes saiu"); });
     const con = new ConexaoHermes();
     await con.abrir(s.servidor.url);
     con.responderPedidosCom((metodo, params) => tratarPedido(metodo, params));
@@ -220,7 +242,14 @@ export async function iniciarHermes(): Promise<void> {
     s.estado = "pronto";
     s.tentativas = 0;
     console.log(`[hermes] pronto em ${Date.now() - t0} ms (perfil ${perfil()})`);
-    void abrirSessao().catch(e => console.warn("[hermes] sessão:", e instanceof Error ? e.message : e));
+    // O perfil do dono também usa estas ferramentas quando ele abre o Hermes por fora: o endereço
+    // (com o token) precisa ser o de agora. Só se já estava registrado lá.
+    if (!naConversa() && s.urlMcp && !s.mcpDoDonoVisto) {
+      s.mcpDoDonoVisto = true;
+      const url = s.urlMcp;
+      void rodarHermes(exe, ["-p", PERFIL_PADRAO, "config", "get", "mcp_servers.elysium.url"]).then((v) => /\/mcp\//.test(v) ? garantirMcp(exe, url, PERFIL_PADRAO) : undefined).catch(() => {});
+    }
+    if (naConversa()) void abrirSessao().catch(e => console.warn("[hermes] sessão:", e instanceof Error ? e.message : e));
   } catch (e) {
     s.estado = "erro";
     s.erro = e instanceof Error ? e.message : String(e);
@@ -231,12 +260,14 @@ export async function iniciarHermes(): Promise<void> {
 }
 
 function reiniciarDepois(motivo: string): void {
-  if (s.saindo || getConfig().cerebro !== "hermes") return;
+  if (s.saindo) return;
   s.estado = "erro";
   s.erro = motivo;
   s.con = null;
   s.sessao = null;
   encerrarProcesso();
+  // Só para tarefas: quem o levanta de novo é a próxima tarefa.
+  if (!naConversa()) return;
   // Recuo: 10 s, 30 s, 90 s… até 10 min. Uma chave errada não vira um laço quente.
   const espera = Math.min(600_000, 10_000 * 3 ** Math.min(s.tentativas++, 4));
   setTimeout(() => { void iniciarHermes(); }, espera).unref?.();
@@ -257,8 +288,10 @@ export function pararHermes(): void {
 
 /** Ligado/desligado em Ajustes: sobe ou derruba sem reiniciar o app. */
 export function aplicarConfigHermes(): void {
-  if (getConfig().cerebro === "hermes") { s.saindo = false; void iniciarHermes(); }
-  else { pararHermes(); s.saindo = false; }
+  // O perfil muda junto com o modo: derruba o que estiver de pé e sobe no certo.
+  pararHermes();
+  s.saindo = false;
+  if (naConversa()) void iniciarHermes();
 }
 
 async function abrirSessao(): Promise<{ id: string; ultimoUso: number; turnos: number }> {
@@ -471,6 +504,78 @@ export async function pesquisarViaHermes(pergunta: string, canal: Canal, prazoMs
     return { texto: canal === "voz" ? limparParaVoz(r.texto) : r.texto, fontes: r.fontes };
   } finally {
     s.pesquisando--;
+  }
+}
+
+/** O modelo e a fila das tarefas: o Gemini forte se ainda tem folga hoje, senão o Lite; nada pago. */
+async function ajustarModeloDasTarefas(exe: string, chave: string): Promise<void> {
+  if (!chave) throw new Error("as tarefas precisam da chave do Gemini");
+  const modelos = await modelosGemini(chave);
+  const alvo = modelos.flash.find((m) => !hermesSemCota(m) && folgaHoje(m) >= 15) ?? modelos.lite.find((m) => !hermesSemCota(m)) ?? modelos.lite[0];
+  const atual = await lerModeloDoPerfil(exe, PERFIL_TAREFAS);
+  if (atual.provider !== "gemini" || atual.modelo !== alvo) await gravarModeloDoPerfil(exe, PERFIL_TAREFAS, "gemini", alvo);
+  const livres = getOpenRouterKey() ? cadeiaDe("ferramentas").filter((e) => e.provider === "openrouter").map((e) => e.model) : [];
+  const fila = filaDasTarefas(alvo, modelos, hermesSemCota, livres);
+  if (JSON.stringify(fila) !== JSON.stringify(await lerFilaDoPerfil(exe, PERFIL_TAREFAS))) await gravarFilaDoPerfil(exe, PERFIL_TAREFAS, fila);
+  // Os serviços de apoio dele (resumir, dar título, aprovar) escolhem modelo sozinhos: só grátis.
+  if ((await rodarHermes(exe, ["-p", PERFIL_TAREFAS, "config", "get", "auxiliary.free_only"], 30_000)).trim().toLowerCase() !== "true") {
+    await rodarHermes(exe, ["-p", PERFIL_TAREFAS, "config", "set", "auxiliary.free_only", "true"], 30_000);
+  }
+  s.modelo = alvo;
+  console.log(`[hermes] tarefas em ${alvo}; reserva: ${fila.map((f) => f.model).join(" → ") || "nenhuma"}`);
+}
+
+/** Onde ficam os arquivos que ela cria, quando ele não diz outro lugar. */
+function pastaDasTarefas(): string {
+  const p = path.join(app.getPath("documents"), "Ely");
+  fs.mkdirSync(p, { recursive: true });
+  return p;
+}
+
+/**
+ * Uma tarefa inteira no Hermes (21/12), em segundo plano: acorda se preciso, abre uma sessão só dela,
+ * conta as etapas e só pergunta o que não tem volta. Lança com a causa em português.
+ */
+export async function tarefaNoHermes(pedido: string, a: Andamento): Promise<{ fala: string; arquivos: string[] }> {
+  s.emTarefa = true;
+  s.ultimoUso = Date.now();
+  let id = "";
+  try {
+    if (!hermesPronto()) {
+      a.etapa("Acordando…");
+      await iniciarHermes(true);
+      // Outra subida em andamento: espera ela.
+      for (let i = 0; i < 120 && s.estado === "subindo" && !a.sinal.aborted; i++) await new Promise((r) => setTimeout(r, 500));
+    }
+    if (a.sinal.aborted) throw new Error("parada");
+    if (!hermesPronto()) throw new Error("Não consegui abrir a parte do app que faz esse tipo de trabalho. Tenta de novo daqui a pouco.");
+    const con = s.con!, pasta = pastaDasTarefas();
+    id = (await con.chamar<{ session_id: string }>("session.create", { title: `ELYSIUM: ${pedido.slice(0, 50)}`, hidden: false, cwd: pasta, cwd_explicit: true }, 30_000)).session_id;
+    s.pedido = pedido;
+    a.etapa("Pensando no trabalho…");
+    const t0 = Date.now();
+    let fim = await rodarTurno(con, id, promptDaTarefa(pedido, { pasta, conversa: blocoDaConversa(falasRecentes(6)), agora: new Date() }), {
+      prazoSinalMs: 60_000, prazoTurnoMs: 20 * 60_000, prazoSilencioMs: 4 * 60_000, onEtapa: a.etapa, sinal: a.sinal,
+    }, { aguardar: (fn) => { s.aguardando = fn; } });
+    while (fim.tipo === "pergunta") {
+      const tipo = tipoDaPergunta(fim.metodo);
+      if (tipo === "esclarecimento") fim.responder(respostasDoEsclarecimento(fim.params, "Escolha o que achar melhor e siga."));
+      else if (tipo === "recusar") fim.responder(respostaDeRecusa(fim.metodo));
+      else fim.responder({ choice: !aprovacaoPerigosa(fim.params) || await a.perguntar(descricaoDaAprovacao(fim.params)) ? "once" : "deny" });
+      fim = await fim.resto;
+    }
+    if (fim.tipo === "erro") {
+      console.warn(`[hermes] tarefa falhou em ${Date.now() - t0} ms: ${fim.motivo}`);
+      throw new Error(fim.motivo === "parada" ? "parada" : /429|quota|RESOURCE_EXHAUSTED/i.test(fim.motivo) ? "Os modelos grátis bateram no limite de hoje no meio do trabalho. Me pede de novo mais tarde." : "Não consegui terminar. Me pede de novo, se der com um pouco mais de detalhe.");
+    }
+    const r = lerResultado(fim.texto, (c) => fs.existsSync(c));
+    console.log(`[hermes] tarefa pronta em ${Math.round((Date.now() - t0) / 1000)} s, ${r.arquivos.length} arquivo(s)`);
+    return r;
+  } finally {
+    s.pedido = "";
+    s.emTarefa = false;
+    s.ultimoUso = Date.now();
+    if (id) void s.con?.chamar("session.close", { session_id: id }, 5_000).catch(() => {});
   }
 }
 

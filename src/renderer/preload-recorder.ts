@@ -18,6 +18,12 @@ contextBridge.exposeInMainWorld("elysium", {
   onStudioPcm:    (cb: (id: string, pcm: Uint8Array, taxa: number, ganho: number) => void) => {
     ipcRenderer.on("studio:pcm", (_e, id, pcm, taxa, ganho) => cb(String(id), pcm as Uint8Array, Number(taxa), Number(ganho)));
   },
+  // 21/12: uma fala inteira em MP3 (a voz do Edge) e o áudio do celular virando PCM para o Parakeet.
+  onStudioArquivo: (cb: (id: string, audio: Uint8Array, ganho: number) => void) => {
+    ipcRenderer.on("studio:arquivo", (_e, id, audio, ganho) => cb(String(id), audio as Uint8Array, Number(ganho)));
+  },
+  onDecodificar:  (cb: (id: string, audio: Uint8Array) => void) => { ipcRenderer.on("audio:decodificar", (_e, id, audio) => cb(String(id), audio as Uint8Array)); },
+  sendDecodificado: (id: string, pcm: Float32Array | null) => { ipcRenderer.send("audio:decodificado", id, pcm); },
   onStudioFim:    (cb: (id: string) => void) => { ipcRenderer.on("studio:fim", (_e, id) => cb(String(id))); },
   onStudioParar:  (cb: () => void) => { ipcRenderer.on("studio:parar", () => cb()); },
   sendStudioTocou: (id: string) => { ipcRenderer.send("studio:tocou", id); },

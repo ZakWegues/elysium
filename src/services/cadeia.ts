@@ -1,7 +1,7 @@
 import Store from "electron-store";
 import { getConfig } from "../main/config";
-import { chaveDoProvedor, Provider, ProviderError } from "./llm";
-import { modeloBloqueado, usosDoDia } from "./cotaProvedores";
+import { chaveDoProvedor, Provider } from "./llm";
+import { cabeAgora, latenciasAprendidas, modeloBloqueado, usosDoDia } from "./cotaProvedores";
 
 /**
  * A cadeia de provedores (10/12). O dono: "a cota estoura" e "priorizo muito a velocidade".
@@ -23,10 +23,13 @@ export type Tarefa = "conversa" | "ferramentas" | "fundo";
 export interface Elo { provider: Provider; model: string }
 
 /** Os grátis do OpenRouter que aceitam ferramentas, do mais rápido ao mais lento (palpite até medir). */
-// 15/12: medidos com ferramenta (volume 40): muse-ember 2,5 s e scaledown/toolcall 2,2 s acertaram;
-// o nemotron-lightning, que vinha primeiro, dava tempo esgotado no fundo.
+// 15/12: medidos com ferramenta (volume 40): scaledown/toolcall 2,2 s acertou; o nemotron-lightning,
+// que vinha primeiro, dava tempo esgotado no fundo. 21/12: o muse-ember saiu da lista grátis; entraram
+// os novos (quem não está na lista viva da conta não é usado, e a medição reordena).
 export const OPENROUTER_PREFERIDOS = [
-  "meta/muse-ember-1.1:free",
+  "scaledown/toolcall-fast:free",
+  "prime-intellect/intellect-4:free",
+  "z-ai/glm-5.3:free",
   "scaledown/toolcall:free",
   "nvidia/nemotron-3.5-lightning:free",
   "google/gemma-4-26b-a4b-it:free",
@@ -35,6 +38,8 @@ export const OPENROUTER_PREFERIDOS = [
   "nvidia/nemotron-3.5-super-vl:free",
   "nvidia/nemotron-3-ultra-550b-a55b:free",
 ];
+/** O elo do Gemini forte: `llm.ts` troca pelo melhor Flash com cota na hora. */
+export const GEMINI_FORTE = "flash";
 export const GROQ_LEVE = "openai/gpt-oss-20b";
 /**
  * Para as ferramentas, outro modelo da Groq com cota POR MINUTO própria: o gpt-oss-120b aceita 8 mil
@@ -65,35 +70,47 @@ export function montarCadeia(
   d: { groq: boolean; gemini: boolean; openrouter: boolean; ollama: boolean; groqModelo: string; ollamaModelo: string; openrouterLivres: string[]; ranking: Record<string, { ms: number; ferramentas?: boolean }> },
 ): Elo[] {
   const groq: Elo[] = d.groq ? [{ provider: "groq", model: d.groqModelo }, ...(d.groqModelo !== GROQ_LEVE ? [{ provider: "groq" as const, model: GROQ_LEVE }] : [])] : [];
-  const gemini: Elo[] = d.gemini ? [{ provider: "gemini", model: "" }] : [];
+  // 21/12: dois degraus do Gemini. "flash" é o modelo forte (Helium ou o Flash mais novo), poucos
+  // usos por dia; "" é o Flash-Lite. Nas ferramentas o forte entra antes, a menos que esteja lento.
+  const msFlash = d.ranking[`gemini/${GEMINI_FORTE}`]?.ms;
+  const forte: Elo[] = d.gemini && (tarefa === "ferramentas" ? (msFlash ?? 0) < 4000 : tarefa === "conversa" && msFlash !== undefined && msFlash < 1500) ? [{ provider: "gemini", model: GEMINI_FORTE }] : [];
+  const lite: Elo[] = d.gemini ? [{ provider: "gemini", model: "" }] : [];
+  const gemini: Elo[] = [...forte, ...lite];
   const rankOr: Record<string, { ms: number; ferramentas?: boolean }> = {};
   for (const [k, v] of Object.entries(d.ranking)) if (k.startsWith("openrouter/")) rankOr[k.slice("openrouter/".length)] = v;
   const livres = d.openrouterLivres.length ? d.openrouterLivres : OPENROUTER_PREFERIDOS;
   const base = [...OPENROUTER_PREFERIDOS.filter((m) => livres.includes(m)), ...livres.filter((m) => !OPENROUTER_PREFERIDOS.includes(m))];
   const openrouter: Elo[] = d.openrouter ? ordenarPelaMedicao(base, rankOr, tarefa === "ferramentas").slice(0, 5).map((model) => ({ provider: "openrouter", model })) : [];
   const ollama: Elo[] = d.ollama ? [{ provider: "ollama", model: d.ollamaModelo }] : [];
-  const scout: Elo[] = d.groq ? [{ provider: "groq", model: GROQ_FERRAMENTAS }] : [];
   // Fundo: os que a conversa menos usa primeiro. Nunca o modelo que o agente usa primeiro (medido
   // 10/12: o resumo de fundo gastava os ~7 mil tokens/min do qwen3.8 e o agente caía no Gemini).
-  if (tarefa === "fundo") return [...openrouter, ...groq.slice(-1), ...gemini, ...ollama];
+  if (tarefa === "fundo") return [...openrouter, ...groq.slice(-1), ...lite, ...ollama];
   // Conversa e ferramentas: o gpt-oss-120b (o melhor rápido) → Gemini → o 20b (mesma Groq, cota
   // própria). O Gemini só passa à frente se a medição o achar MUITO mais rápido (50 ms não troca o
   // modelo bom pelo fraco).
   const ms = (e: Elo) => d.ranking[`${e.provider}/${e.model}`]?.ms;
-  const gMs = groq[0] && ms(groq[0]), geMs = gemini[0] && ms(gemini[0]);
+  const gMs = groq[0] && ms(groq[0]), geMs = lite[0] && ms(lite[0]);
   const geminiNaFrente = !!gMs && !!geMs && geMs < gMs * 0.6;
   const rapidos = geminiNaFrente ? [...gemini, ...groq] : [...groq.slice(0, 1), ...gemini, ...groq.slice(1)];
-  // Ferramentas: o Scout primeiro (cota folgada e rápido), a menos que a medição diga que ele não
-  // chama ferramentas direito; na conversa ele fica de reserva depois dos outros da Groq.
-  const scoutOk = d.ranking[`groq/${GROQ_FERRAMENTAS}`]?.ferramentas !== false;
-  if (tarefa === "ferramentas") return [...(scoutOk ? scout : []), ...rapidos, ...openrouter, ...(scoutOk ? [] : scout), ...ollama];
-  return [...rapidos, ...scout, ...openrouter, ...ollama];
+  // 21/12: o qwen3.8 vinha na frente nas ferramentas, por ter cota própria, e errava pedido de várias
+  // etapas ("o modelo é burro"). Agora entra depois dos bons; se a medição disser que ele não chama
+  // ferramentas, vai para o fim.
+  const qwen: Elo[] = d.groq ? [{ provider: "groq", model: GROQ_FERRAMENTAS }] : [];
+  const qwenOk = d.ranking[`groq/${GROQ_FERRAMENTAS}`]?.ferramentas !== false;
+  if (tarefa === "ferramentas") {
+    const bons = geminiNaFrente ? [...gemini, ...groq.slice(0, 1)] : [...groq.slice(0, 1), ...gemini];
+    return [...bons, ...(qwenOk ? qwen : []), ...groq.slice(1), ...openrouter, ...(qwenOk ? [] : qwen), ...ollama];
+  }
+  return [...rapidos, ...qwen, ...openrouter, ...ollama];
 }
 
 /** A cadeia de agora: chaves, a lista do OpenRouter guardada e o ranking da última medição. */
 export function cadeiaDe(tarefa: Tarefa): Elo[] {
   const cfg = getConfig();
   const g = guardado.get("openrouterLivres");
+  // A velocidade dos pedidos de verdade vale mais que a da última medição.
+  const ranking: Record<string, { ms: number; ferramentas?: boolean }> = { ...guardado.get("ranking") };
+  for (const [k, ms] of Object.entries(latenciasAprendidas())) ranking[k] = { ...ranking[k], ms };
   return montarCadeia(tarefa, {
     groq: !!chaveDoProvedor("groq"),
     gemini: !!chaveDoProvedor("gemini"),
@@ -102,7 +119,7 @@ export function cadeiaDe(tarefa: Tarefa): Elo[] {
     groqModelo: cfg.brainModel,
     ollamaModelo: cfg.ollamaChatModel,
     openrouterLivres: g.ids,
-    ranking: guardado.get("ranking"),
+    ranking,
   });
 }
 
@@ -116,7 +133,6 @@ export function elosLivres(tarefa: Tarefa, agora = Date.now()): Elo[] {
 }
 const OPENROUTER_FUNDO_POR_DIA = 15;
 
-/** Erro que vale tentar no próximo elo (cota, rede, servidor, chave, modelo fora). Pura. */
 /**
  * 14/12: tokens por minuto do plano grátis da Groq por modelo (o 413 do qwen: 7322 pedidos, limite 7000).
  * Pedido estimado maior que o limite nem tenta: vai direto ao próximo elo. Fora da tabela = sem limite conhecido.
@@ -124,6 +140,9 @@ const OPENROUTER_FUNDO_POR_DIA = 15;
 const LIMITE_POR_MINUTO: [RegExp, number][] = [[/qwen/i, 7000], [/gpt-oss-120b/i, 8000], [/gpt-oss-20b/i, 8000], [/llama-3\.1-8b|instant/i, 6000]];
 export function cabeNoLimite(elo: Elo, tokens: number): boolean {
   if (elo.provider !== "groq") return true;
+  // 21/12: a própria Groq diz quanto sobra neste minuto; a tabela só vale antes da primeira resposta.
+  const agora = cabeAgora(elo.provider, elo.model, tokens);
+  if (agora !== undefined) return agora;
   const lim = LIMITE_POR_MINUTO.find(([re]) => re.test(elo.model))?.[1];
   return lim === undefined || tokens < lim * 0.9;
 }
@@ -133,28 +152,73 @@ export function estimarTokens(...partes: unknown[]): number {
   return Math.ceil(partes.reduce<number>((n, p) => n + (typeof p === "string" ? p.length : JSON.stringify(p ?? "").length), 0) / 3.5);
 }
 
-export function valeTentarOProximo(e: unknown): boolean {
-  // 400 também: um grátis do OpenRouter pode não aceitar `response_format` e o próximo aceitar.
-  return e instanceof ProviderError || e instanceof Error;
-}
+/** O que cada tentativa recebe: o sinal que a cancela e `ganhar()`, chamado ao sair o 1º pedaço de texto. */
+export interface Corrida { sinal: AbortSignal; /** `false` = outro modelo já respondeu; ignore o pedaço. */ ganhar: () => boolean }
+
+/** O fundo não insiste: três modelos no máximo, para não queimar a cota do que o dono pede. */
+const TENTATIVAS_DO_FUNDO = 3;
 
 /**
- * Roda `fn` no primeiro elo livre; se ele falhar, no próximo. Devolve o valor e o elo que deu
- * certo. `inicio` permite começar depois de um elo (o agente, se o elo dele cair no meio).
+ * Roda `fn` no primeiro elo livre; se ele falhar, no próximo. Devolve o valor e o elo que deu certo.
+ *
+ * `largadaMs` liga a largada dupla (21/12: "demora para trocar de modelo"): se o elo não deu sinal
+ * nesse prazo, o próximo larga junto. Vale o primeiro que responder e o outro é cancelado. No
+ * máximo dois ao mesmo tempo, e o modelo local só entra quando não sobrou nuvem (ele acorda a GPU).
  */
-export async function naCadeia<T>(tarefa: Tarefa, fn: (elo: Elo) => Promise<T>, op: { pular?: (elo: Elo) => boolean } = {}): Promise<{ valor: T; elo: Elo }> {
-  let ultimo: unknown = new Error("nenhum provedor de modelo disponível (sem chave ou todos fora agora)");
-  for (const elo of elosLivres(tarefa)) {
-    if (op.pular?.(elo)) continue;
-    try {
-      return { valor: await fn(elo), elo };
-    } catch (e) {
-      ultimo = e;
-      if (!valeTentarOProximo(e)) break;
-      console.warn(`[cadeia] ${tarefa}: ${elo.provider}/${elo.model || "lite"} falhou (${e instanceof Error ? e.message.slice(0, 120) : e}); tentando o próximo`);
-    }
-  }
-  throw ultimo;
+export function naCadeia<T>(tarefa: Tarefa, fn: (elo: Elo, corrida: Corrida) => Promise<T>, op: { pular?: (elo: Elo) => boolean; largadaMs?: number } = {}): Promise<{ valor: T; elo: Elo }> {
+  let fila = elosLivres(tarefa).filter((e) => !op.pular?.(e));
+  if (tarefa === "fundo") fila = fila.slice(0, TENTATIVAS_DO_FUNDO);
+  return correr(tarefa, fila, fn, op.largadaMs ?? 0);
+}
+
+/** A corrida em si, com a fila dada (os testes montam à mão). */
+export function correr<T>(tarefa: string, fila: Elo[], fn: (elo: Elo, corrida: Corrida) => Promise<T>, largadaMs: number): Promise<{ valor: T; elo: Elo }> {
+  return new Promise((resolver, recusar) => {
+    const correndo = new Map<number, AbortController>();
+    let proximo = 0, acabou = false, vencedor: number | null = null;
+    let ultimo: unknown = new Error("nenhum provedor de modelo disponível (sem chave ou todos fora agora)");
+    let relogio: NodeJS.Timeout | undefined;
+
+    const largar = (peloRelogio: boolean): void => {
+      clearTimeout(relogio);
+      if (acabou || vencedor !== null) return;
+      if (proximo >= fila.length) {
+        if (!correndo.size) { acabou = true; recusar(ultimo); }
+        return;
+      }
+      if (peloRelogio && (correndo.size >= 2 || fila[proximo].provider === "ollama")) return;
+      if (correndo.size && fila[proximo].provider === "ollama") return;
+      const n = proximo++, elo = fila[n], ctrl = new AbortController();
+      correndo.set(n, ctrl);
+      const ganhar = (): boolean => {
+        if (acabou) return false;
+        if (vencedor === null) {
+          vencedor = n;
+          clearTimeout(relogio);
+          for (const [k, c] of correndo) if (k !== n) c.abort(new Error("outro modelo respondeu antes"));
+        }
+        return vencedor === n;
+      };
+      if (largadaMs > 0) relogio = setTimeout(() => {
+        if (proximo < fila.length && correndo.size < 2 && fila[proximo].provider !== "ollama") console.log(`[cadeia] ${tarefa}: ${elo.provider}/${elo.model || "lite"} sem sinal em ${largadaMs} ms; o próximo larga junto`);
+        largar(true);
+      }, largadaMs);
+      Promise.resolve().then(() => fn(elo, { sinal: ctrl.signal, ganhar })).then((valor) => {
+        correndo.delete(n);
+        if (!ganhar()) return;
+        acabou = true;
+        resolver({ valor, elo });
+      }, (e) => {
+        correndo.delete(n);
+        if (acabou || (vencedor !== null && vencedor !== n)) return;
+        vencedor = null;
+        ultimo = e;
+        console.warn(`[cadeia] ${tarefa}: ${elo.provider}/${elo.model || "lite"} falhou (${e instanceof Error ? e.message.slice(0, 120) : e}); tentando o próximo`);
+        largar(false);
+      });
+    };
+    largar(false);
+  });
 }
 
 // ── Lista viva do OpenRouter e ranking ────────────────────────────────────────

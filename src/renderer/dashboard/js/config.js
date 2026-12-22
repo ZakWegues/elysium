@@ -117,26 +117,40 @@ document.getElementById("gemini-save").addEventListener("click", async () => {
 });
 void mostrarGemini();
 
-// ── 10/12: a chave de reserva (OpenRouter) e o uso do dia por provedor. ──
+// ── 10/12: as chaves opcionais (OpenRouter; Tavily para a pesquisa, 21/12) e o uso do dia por provedor. ──
 async function mostrarReservas() {
   try {
     const st = await window.nx.cerebroStatus();
-    for (const qual of ["openrouter"]) {
+    for (const qual of ["openrouter", "tavily"]) {
       const input = document.getElementById(`${qual}-input`);
       if (st?.chaves?.[qual]) { input.value = ""; input.placeholder = "Chave salva (cole outra para trocar; vazio + Salvar remove)"; }
     }
     const el = document.getElementById("provedores-hoje");
-    const usos = Object.entries(st?.usos ?? {}).map(([p, u]) => `${p} ${u.ok}${u.falhas ? ` (${u.falhas} recusas)` : ""}`);
-    const fora = (st?.fora ?? []).map((f) => `${f.modelo}: ${f.motivo}`);
-    el.textContent = (usos.length ? `Respostas: ${usos.join(" · ")}` : "Nenhuma resposta ainda hoje") + (fora.length ? ` — fora agora: ${fora.join("; ")}` : "");
+    // 21/12: quem respondeu por último, o que resta hoje e quem está de fora, com a hora da volta.
+    const CASAS = { groq: "Groq", gemini: "Gemini", openrouter: "OpenRouter", ollama: "neste PC", busca: "pesquisa" };
+    const nome = (m) => {
+      const [casa, ...resto] = String(m).split("/");
+      const modelo = resto.join("/").replace(/^.*\//, "").replace(/:free$/, "");
+      return { modelo: !modelo || modelo === "*" ? "todos" : modelo === "flash" ? "o mais forte" : modelo, casa: CASAS[casa] ?? casa };
+    };
+    const linha = (m, direita, extra = "") => { const n = nome(m); return `<div class="cer-linha${extra}"><span><b>${escHtml(n.modelo)}</b> ${escHtml(n.casa)}</span><i>${escHtml(direita)}</i></div>`; };
+    const hora = (ms) => new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    const total = Object.entries(st?.usos ?? {}).filter(([p]) => p !== "busca").reduce((n, [, u]) => n + u.ok, 0);
+    const quanto = (r) => r.de ? `restam ${r.pedidos} de ${r.de}` : `restam ${r.pedidos}`;
+    const doUltimo = (st?.restam ?? []).find((r) => r.modelo === st?.ultimo?.modelo);
+    el.innerHTML = [
+      st?.ultimo ? linha(st.ultimo.modelo, `${doUltimo ? `${quanto(doUltimo)} · ` : ""}respondeu às ${hora(st.ultimo.em)}`, " cer-atual") : "",
+      ...(st?.restam ?? []).filter((r) => r !== doUltimo).map((r) => linha(r.modelo, quanto(r))),
+      ...(st?.fora ?? []).map((f) => linha(f.modelo, `${f.motivo}, volta às ${hora(f.volta)}`, " cer-fora")),
+    ].join("") + `<small>${total ? `${total} ${total === 1 ? "resposta" : "respostas"} hoje` : "Nenhuma resposta ainda hoje"}</small>`;
   } catch { /* ignore */ }
 }
-for (const qual of ["openrouter"]) {
+for (const qual of ["openrouter", "tavily"]) {
   document.getElementById(`${qual}-save`).addEventListener("click", async () => {
     const input = document.getElementById(`${qual}-input`);
     const k = input.value.trim();
-    const nome = "OpenRouter";
-    if (!k && !(await confirmarNaTela(`Remover a chave da ${nome}?`, "Ela sai da cadeia de reserva.", "Remover"))) return;
+    const nome = qual === "tavily" ? "Tavily" : "OpenRouter";
+    if (!k && !(await confirmarNaTela(`Remover a chave da ${nome}?`, qual === "tavily" ? "A pesquisa volta a usar só os buscadores sem chave." : "Ela sai da cadeia de reserva.", "Remover"))) return;
     try {
       const r = await window.nx.setReservaKey(qual, k);
       addBubble(r?.ok ? "system" : "error", r?.ok ? (k ? `Chave da ${nome} salva. ${r.teste ?? ""}` : `Chave da ${nome} removida.`) : `Não salvei: ${r?.erro ?? "chave inválida"}`);

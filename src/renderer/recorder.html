@@ -135,15 +135,8 @@
     falas.delete(id);
     window.elysium.sendStudioTocou(id);
   }
-  window.elysium.onStudioPcm((id, pcm, taxa, ganho) => {
+  function agendar(id, buf, ganho) {
     const c = contexto();
-    const bytes = pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm);
-    const n = bytes.length >> 1;
-    if (!n) return;
-    const dv = new DataView(bytes.buffer, bytes.byteOffset, n * 2);
-    const buf = c.createBuffer(1, n, taxa || 24000);
-    const canal = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) canal[i] = dv.getInt16(i * 2, true) / 32768;
     const fonte = c.createBufferSource();
     fonte.buffer = buf;
     const g = c.createGain();
@@ -159,6 +152,32 @@
     f.fimEm = fimDaLinha;
     falas.set(id, f);
     fonte.onended = () => { tocando.delete(fonte); if (falas.get(id)?.ultimo === fonte) terminou(id); };
+  }
+  window.elysium.onStudioPcm((id, pcm, taxa, ganho) => {
+    const c = contexto();
+    const bytes = pcm instanceof Uint8Array ? pcm : new Uint8Array(pcm);
+    const n = bytes.length >> 1;
+    if (!n) return;
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, n * 2);
+    const buf = c.createBuffer(1, n, taxa || 24000);
+    const canal = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) canal[i] = dv.getInt16(i * 2, true) / 32768;
+    agendar(id, buf, ganho);
+  });
+  // 21/12: MP3/WAV inteiro (a voz do Edge). Parou enquanto decodificava: não toca.
+  window.elysium.onStudioArquivo?.(async (id, audio, ganho) => {
+    falas.set(id, { ultimo: null, fechada: true, fimEm: 0 });
+    try {
+      const buf = await contexto().decodeAudioData(new Uint8Array(audio).buffer);
+      if (falas.has(id)) agendar(id, buf, ganho);
+    } catch { terminou(id); }
+  });
+  // 21/12: o áudio do celular em 16 kHz mono, para o Parakeet quando a nuvem não atende.
+  window.elysium.onDecodificar?.(async (id, audio) => {
+    try {
+      const buf = await new OfflineAudioContext(1, 16000, 16000).decodeAudioData(new Uint8Array(audio).buffer);
+      window.elysium.sendDecodificado(id, new Float32Array(buf.getChannelData(0)));
+    } catch { window.elysium.sendDecodificado(id, null); }
   });
   window.elysium.onStudioFim((id) => {
     const f = falas.get(id);

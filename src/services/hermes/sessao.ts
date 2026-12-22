@@ -31,6 +31,10 @@ export interface OpcoesTurno {
   prazoSinalMs: number;
   prazoTurnoMs?: number;
   prazoSilencioMs?: number;
+  /** 21/12: tarefa de fundo — a etapa vai para o cartão dela, não para o "Pesquisando…" da conversa. */
+  onEtapa?: (texto: string) => void;
+  /** 21/12: "Parar" no cartão. */
+  sinal?: AbortSignal;
 }
 
 /** Eventos que mostram que o agente está trabalhando neste turno. Puro. */
@@ -108,7 +112,7 @@ export function rodarTurno(
       } else if (e.type === "tool.start") {
         // 13/11: o que o Hermes está fazendo, traduzido ("Pesquisando…"), para a Ely flutuante.
         const { nome, args } = nomeNoEventoHermes(e.payload);
-        if (nome) avisarEstadoAoVivo(estadoDaFerramenta(nome, args));
+        if (nome) (op.onEtapa ?? avisarEstadoAoVivo)(estadoDaFerramenta(nome, args));
       } else if (e.type === "message.complete") {
         terminar(lerFim(e.payload, acumulado));
       }
@@ -128,6 +132,11 @@ export function rodarTurno(
       anterior({ tipo: "pergunta", texto: acumulado.trim(), metodo, params, responder, resto });
       acumulado = "";
     });
+
+    op.sinal?.addEventListener("abort", () => {
+      void con.chamar("session.interrupt", { session_id: sessionId }, 5_000).catch(() => {});
+      terminar({ tipo: "erro", motivo: "parada" });
+    }, { once: true });
 
     const tSinal = setTimeout(() => {
       if (sinal) return;

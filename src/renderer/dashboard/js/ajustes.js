@@ -47,6 +47,10 @@ const AJUSTES = [
       { chave: "cerebro", rotulo: "Cérebro principal", tipo: "select", opcoes: [
         ["elysium", "Rápido — o agente do ELYSIUM (recomendado)"], ["hermes", "Hermes — o agente instalado neste PC (mais lento)"]],
         dica: "Rápido: responde em ~1 s pela cadeia Groq → Gemini → OpenRouter, pulando o que estiver sem cota. Hermes: tudo que não é atalho vai para ele (medido: 5 a 65 s por resposta, e ~40 s para acordar)." },
+      // 21/12: o Hermes como braço para tarefas, em segundo plano.
+      { chave: "hermesQuando", rotulo: "Trabalhos em segundo plano", tipo: "select", opcoes: [
+        ["sob-demanda", "Ligado: acorda quando eu peço"], ["nunca", "Desligado"]],
+        dica: "Criar documento, planilha, apresentação ou site, organizar arquivos e pesquisar a fundo. O Hermes acorda só para isso, a Ely continua respondendo na hora e avisa quando ficar pronto." },
       { chave: "hermesContextoPessoal", rotulo: "Mandar minha memória ao Hermes", tipo: "bool",
         dica: "Desligado: o Hermes recebe só seu nome, o tratamento e suas instruções. Ligado, também os fatos guardados na memória — que vão para o modelo na nuvem que o Hermes usa." },
       // 12/11: a via rápida (cerebroHibrido.viaRapida).
@@ -370,7 +374,7 @@ async function desenharEstadoHermes() {
   let h = null;
   try { h = (await window.nx.rpc("hermes.status")).result; } catch { /* preload antigo */ }
   if (!h) { el.textContent = ""; return; }
-  const rotulo = { pronto: "Hermes no ar", subindo: "Hermes subindo…", "sem-hermes": "Hermes não instalado neste PC", erro: "Hermes fora do ar", desligado: "Hermes desligado" }[h.estado] ?? h.estado;
+  const rotulo = { pronto: "Hermes no ar", subindo: "Hermes subindo…", "sem-hermes": "Hermes não instalado neste PC", erro: "Hermes fora do ar", desligado: "Hermes desligado", dormindo: "Hermes dormindo" }[h.estado] ?? h.estado;
   const det = [h.modelo, h.latenciaMs ? `1ª palavra em ${(h.latenciaMs / 1000).toFixed(1).replace(".", ",")} s` : "", h.estado === "erro" && h.erro ? h.erro : ""].filter(Boolean).join(" · ");
   el.innerHTML = `<b>${escHtml(rotulo)}</b>${det ? ` — ${escHtml(det)}` : ""} (perfil ${escHtml(h.perfil)})`;
 }

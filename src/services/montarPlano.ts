@@ -149,6 +149,11 @@ Responda SÓ JSON: {"itens": [{"titulo": "o nome exatamente como eu dei", "faixa
 "preco" é o valor típico (número em reais). Se não achar, deixe o item de fora.`;
   let texto = "";
   if (getGeminiKey()) texto = (await gerarGemini({ mensagens: [{ papel: "user", texto: pedido }], buscar: true, leve: true, temperatura: 0.1, maxTokens: 2000, prazoMs: 40_000 }).catch(() => null))?.texto ?? "";
+  // 21/12: a pesquisa do app, uma busca por item; os trechos dos buscadores já trazem o preço.
+  if (!lerPrecos(texto).length) {
+    const { pesquisarEResponder } = await import("./pesquisa");
+    texto = (await pesquisarEResponder({ sistema: "Você acha preços em resultados de busca de lojas do Brasil.", pergunta: pedido, consultas: alvos.slice(0, 6).map((i) => `${i.titulo} preço comprar Brasil`), soTrechos: true, json: true, fundo: true, maxTokens: 1500 }).catch(() => null))?.texto ?? "";
+  }
   if (!lerPrecos(texto).length) {
     const { groqComBusca } = await import("./webSearch");
     texto = await groqComBusca(pedido, 1500).catch(() => "");
