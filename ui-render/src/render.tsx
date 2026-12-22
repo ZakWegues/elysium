@@ -81,6 +81,7 @@ function Tela() {
   const [programa, setPrograma] = useState<Programa | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const timerEstado = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const veioAosPoucos = useRef(false);
 
   useEffect(() => {
     const sair = aoReceber((m) => {
@@ -116,8 +117,11 @@ function Tela() {
   // A entrada em cascata só na 1ª pintura de cada programa.
   useEffect(() => {
     const el = caixa.current;
-    if (!el || !programa || programa.streaming) return;
+    if (!el || !programa) return;
+    if (programa.streaming) { veioAosPoucos.current = true; return; }
     for (const p of el.querySelectorAll<SVGPathElement>('.iui-chart-plot path[fill="none"]')) p.setAttribute("pathLength", "1");
+    // Já apareceu bloco a bloco: a tela pronta não entra de novo.
+    if (veioAosPoucos.current) { veioAosPoucos.current = false; return; }
     el.classList.add("entrando");
     const t = setTimeout(() => el.classList.remove("entrando"), 700);
     return () => clearTimeout(t);

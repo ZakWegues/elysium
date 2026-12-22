@@ -65,7 +65,7 @@ export function decidirTela(modo: ModoInterativo | string | undefined, pergunta:
 // ── geração ─────────────────────────────────────────────────────────────────────────────
 
 type Validacao = { ok: boolean; programa: string; erros: string[]; declaracoes: number };
-type Validador = { validarPrograma: (bruto: string) => Validacao };
+type Validador = { validarPrograma: (bruto: string) => Validacao; aproveitarPrograma?: (bruto: string) => string | null };
 
 /** Onde mora o renderer pronto: no app empacotado (dist/renderer/ui) ou no repo (ui-render/dist). */
 function pastaDoRenderer(): string {
@@ -128,7 +128,8 @@ export function pedidoDeCorrecao(programa: string, erros: string[]): string {
  * novo). `null` = ninguém para gerar.
  */
 export type Conversa = {
-  enviar: (usuario: string) => Promise<{ texto: string; provedor: string; modelo: string | null } | null>;
+  /** `aoPedaco` recebe o texto até aqui, quando quem gera sabe mandar em partes. */
+  enviar: (usuario: string, aoPedaco?: (ateAqui: string) => void) => Promise<{ texto: string; provedor: string; modelo: string | null } | null>;
   fechar: () => void;
   /** Passa para o próximo modelo (conversa nova). false = não há outro. */
   trocar?: () => boolean;
@@ -262,7 +263,20 @@ export function estadoEmTexto(programa: string, vars: Record<string, unknown>, m
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 
-async function gerarTelaCrua(pergunta: string, respostaTexto: string, gerador: Gerador, registro?: (r: { tentativa: number; ok: boolean; erros: string[]; ms: number; provedor?: string; modelo?: string | null }) => void, sinal?: AbortSignal, contexto = ""): Promise<Tela | null> {
+/** O que já dá para desenhar do programa que ainda está chegando: só as linhas completas. Pura. */
+export function programaParcial(ateAqui: string): string | null {
+  const t = ateAqui.replace(/\r\n/g, "\n");
+  const i = t.search(/^root\s*=/m), f = t.lastIndexOf("\n");
+  if (i < 0 || f <= i) return null;
+  const linhas = t.slice(i, f).trimEnd();
+  // Só o `root` ainda não mostra nada: espera o primeiro bloco.
+  return linhas.includes("\n") ? linhas : null;
+}
+
+/** Entre um pedaço desenhado e o próximo: a tela cresce sem redesenhar a cada palavra. */
+const RITMO_PARCIAL_MS = 350;
+
+async function gerarTelaCrua(pergunta: string, respostaTexto: string, gerador: Gerador, registro?: (r: { tentativa: number; ok: boolean; erros: string[]; ms: number; provedor?: string; modelo?: string | null }) => void, sinal?: AbortSignal, contexto = "", aoParcial?: (programa: string) => void): Promise<Tela | null> {
   const v = carregarValidador();
   const sistema = promptDasTelas();
   const t0 = Date.now();
@@ -291,6 +305,15 @@ async function gerarTelaCrua(pergunta: string, respostaTexto: string, gerador: G
   if (!conversa) { registro?.({ tentativa: 1, ok: false, erros: [sinal?.aborted ? "cancelada" : "sem gerador"], ms: Date.now() - t0 }); return null; }
   try {
     let usuario = pedidoDaTela(pergunta, respostaTexto, contexto);
+    let desenhado = "", ultimoDesenho = 0;
+    // Só a 1ª tentativa aparece aos poucos: a correção troca a tela pronta de uma vez.
+    const aoPedaco = !aoParcial ? undefined : (ateAqui: string) => {
+      if (sinal?.aborted || Date.now() - ultimoDesenho < RITMO_PARCIAL_MS) return;
+      const parcial = programaParcial(ateAqui);
+      if (!parcial || parcial === desenhado) return;
+      desenhado = parcial; ultimoDesenho = Date.now();
+      aoParcial(parcial);
+    };
     // 1ª e 2ª (correção) no mesmo modelo; errou as duas: uma 3ª, do zero, no próximo modelo da lista
     // (23/10: o nemotron às vezes erra a ordem dos argumentos duas vezes seguidas).
     for (let tentativa = 1; tentativa <= 3; tentativa++) {
@@ -300,13 +323,19 @@ async function gerarTelaCrua(pergunta: string, respostaTexto: string, gerador: G
         usuario = pedidoDaTela(pergunta, respostaTexto, contexto);
       }
       const t1 = Date.now();
-      const r = await ouCancela(conversa.enviar(usuario).catch(falhou));
+      const r = await ouCancela(conversa.enviar(usuario, tentativa === 1 ? aoPedaco : undefined).catch(falhou));
       if (sinal?.aborted) return null;
       if (!r) { registro?.({ tentativa, ok: false, erros: ["sem resposta do modelo"], ms: Date.now() - t1 }); return null; }
       const val = v.validarPrograma(r.texto);
       registro?.({ tentativa, ok: val.ok, erros: val.erros, ms: Date.now() - t1, provedor: r.provedor, modelo: r.modelo });
       if (val.ok) return { programa: val.programa, tentativas: tentativa, ms: Date.now() - t0, provedor: r.provedor, modelo: r.modelo, declaracoes: val.declaracoes };
       console.warn(`[UI] tela inválida (tentativa ${tentativa}, ${r.provedor}${r.modelo ? ` ${r.modelo}` : ""}): ${val.erros.slice(0, 3).join(" | ")}`);
+      // A correção também não passou: vale a tela sem os blocos com defeito, melhor que nenhuma.
+      const salvo = tentativa >= 2 ? v.aproveitarPrograma?.(r.texto) : null;
+      if (salvo) {
+        console.log(`[UI] tela aproveitada sem os blocos com defeito (tentativa ${tentativa})`);
+        return { programa: salvo, tentativas: tentativa, ms: Date.now() - t0, provedor: r.provedor, modelo: r.modelo, declaracoes: v.validarPrograma(salvo).declaracoes };
+      }
       usuario = pedidoDeCorrecao(val.programa || r.texto, val.erros);
     }
     return null;

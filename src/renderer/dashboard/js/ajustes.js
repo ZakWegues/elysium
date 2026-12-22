@@ -134,6 +134,9 @@ const AJUSTES = [
         dica: "Enquanto ela fala, diga “Ely”, “ei Ely”, “para”, “chega” ou “espera” e ela para na hora (com “Ely”, já começa a te ouvir). O microfone só abre durante a fala dela; o reconhecimento é do Windows, offline." },
       { chave: "interromperComQualquerFala", rotulo: "Qualquer fala corta (de fone)", tipo: "bool",
         dica: "Falou qualquer coisa enquanto ela fala, ela para e te ouve. Só com fone: na caixa de som o microfone ouve a própria Ely e ela se cortaria sozinha." },
+      // 21/12: ditado.ts.
+      { chave: "ditadoLimpo", rotulo: "Ditado limpo", tipo: "bool",
+        dica: "Diga “digita…” ou “escreve aqui…” e o texto sai onde está o cursor sem “ééé” e com o que você corrigiu falando (“na quinta, não, na sexta” vira “na sexta”). Para sair igual à fala uma vez só: “digita literal…”." },
       { chave: "silenceMs", rotulo: "Silêncio para parar", tipo: "faixa", min: 500, max: 5000, passo: 100, unidade: "ms" },
       { chave: "maxRecordMs", rotulo: "Gravação máxima", tipo: "faixa", min: 10000, max: 300000, passo: 5000, unidade: "ms" },
     ],
@@ -218,6 +221,9 @@ const SECOES_AJUSTES = [
     resumo: (c) => c.climaCidade || "Cidade não definida" },
   { id: "conversa", titulo: "Conversa", icone: "message-circle", nos: ["[data-secao='conversa']"],
     resumo: (c) => `${c.chatHistoryTurns ?? 8} turnos na memória` },
+  { id: "avisos-ely", titulo: "Ely puxa conversa", icone: "bell", nos: ["#sec-avisos-ely"],
+    resumo: (c) => (c.iniciativasPorDia ?? 4) ? `Até ${c.iniciativasPorDia ?? 4} por dia` : "Só responde",
+    aoAbrir: () => desenharAvisosEly() },
   // Fase 23: a memória ganha lugar em Ajustes — é o painel de Memória da Central, com nome de gente.
   { id: "memoria", titulo: "O que a Ely sabe", icone: "bookmark", abrir: () => abrirPainelPc("memoria"),
     resumo: () => "Fatos e conversas que ela lembra" },

@@ -433,3 +433,17 @@ export async function escreverNoCursor(hwnd: string, texto: string): Promise<Foc
   await digitarAosPoucos(texto);
   return await uiaHost.focado().catch(() => f);
 }
+
+/** O campo ainda termina com o que foi ditado? Só assim dá para apagar sem levar texto dele. Pura. */
+export function terminaComDitado(valor: string, texto: string): boolean {
+  const n = (t: string) => t.replace(/\s+/g, " ").trim();
+  return !!n(texto) && n(valor).endsWith(n(texto));
+}
+
+/** Desfazer do ditado (21/12): volta à janela, confere que nada mudou e apaga letra por letra. */
+export async function apagarDitado(hwnd: string, texto: string): Promise<string> {
+  const f = (await uiaHost.frente(hwnd).catch(() => false)) ? await uiaHost.focado().catch(() => null) : null;
+  if (!f?.editavel || !terminaComDitado(f.v, texto)) return "O texto mudou desde o ditado, então não mexi. Ctrl+Z no programa resolve.";
+  await inputHost.key(`{BACKSPACE ${Array.from(texto).length}}`);
+  return "Apaguei o que eu tinha digitado.";
+}

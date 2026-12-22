@@ -68,7 +68,7 @@ export function depoisDaResposta(texto: string, reply: string, podeSugerir: bool
   return { reply: decisao === "oferecer" ? `${reply}\n\n${OFERTA}` : reply, gerar: decisao === "gerar" };
 }
 
-export type FrameUi = { estado?: "gerando"; programa?: string; texto?: string; falhou?: true; cancelada?: true; pergunta?: string; resposta?: string };
+export type FrameUi = { estado?: "gerando"; parcial?: string; programa?: string; texto?: string; falhou?: true; cancelada?: true; pergunta?: string; resposta?: string };
 
 /** Telas do celular sendo geradas, pelo id do pedido: o "Cancelar" do esqueleto aborta aqui. */
 const emCurso = new Map<string, AbortController>();
@@ -95,7 +95,7 @@ export async function gerarParaCelular(
   try {
     enviar({ estado: "gerando" });
     // 13/12 noite: a conversa vai junto — "monta uma tela com a explicação completa" é sobre ELA.
-    const tela = await gerarTela(pergunta, resposta, gerador, undefined, controle.signal, conversaRecente(12)).catch(() => null);
+    const tela = await gerarTela(pergunta, resposta, gerador, undefined, controle.signal, conversaRecente(12), (parcial) => enviar({ estado: "gerando", parcial })).catch(() => null);
     if (tela) {
       console.log(`[UI] tela do celular em ${tela.ms} ms (${tela.tentativas}ª, ${tela.modelo ?? tela.provedor})`);
       enviar({ programa: tela.programa, ...(textos.pronto ? { texto: textos.pronto } : {}) });

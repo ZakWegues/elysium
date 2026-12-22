@@ -187,6 +187,8 @@ export type PedidoGemini = {
   lerPaginas?: boolean;
   /** 11/11: raciocínio baixo nos modelos 3.x (as telas: mais rápido, a qualidade não muda). */
   pensamento?: "baixo";
+  /** 21/12: recebe o texto inteiro até aqui, a cada pedaço (as telas aparecem aos poucos). */
+  aoPedaco?: (ateAqui: string) => void;
 };
 
 export type FonteGemini = { titulo: string; url: string };
@@ -207,6 +209,11 @@ export function fontesDoGrounding(meta: { groundingChunks?: { web?: { uri?: stri
   return fontes;
 }
 
+/** Modelo que acabou de travar ou dar erro do servidor vai para o fim da fila por uns minutos. */
+const ENGASGO_MS = 3 * 60_000;
+const engasgados = new Map<string, number>();
+const engasgado = (m: string) => (engasgados.get(m) ?? 0) > Date.now();
+
 /** Gera. `null` = sem chave ou nenhum modelo respondeu. */
 export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave = getGeminiKey()): Promise<{ texto: string; modelo: string; fontes: FonteGemini[] } | null> {
   if (!chave) return null;
@@ -220,9 +227,12 @@ export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave =
   const todos = ordemDeTentativa(p.leve ? [...ordenarPorVelocidade(lite, ms), ...ordenarPorVelocidade(flash, ms)] : [...ordenarPorVelocidade(flash, ms), ...ordenarPorVelocidade(lite, ms)], ms);
   // 09/11: sem cota (do dia ou numa pausa de 429) nem entra — ia para o fim, mas com três
   // tentativas no máximo ainda gastava uma ou duas antes de desistir.
-  const comCota = todos.filter((m) => !cotaEsgotada(m));
+  const comCota = todos.filter((m) => !cotaEsgotada(m)).sort((a, b) => Number(engasgado(a)) - Number(engasgado(b)));
   // 25/11: nenhum com cota → direto para a reserva de quem chamou, sem três tentativas perdidas.
-  const ordem = comCota.slice(0, 3);
+  // 21/12: os Flash costumam travar juntos (medido: três mudos por 40 s enquanto o Lite respondia em
+  // 3 s). Sem um Lite entre os três, ele entra em segundo.
+  const reservaLeve = comCota.slice(0, 3).some((m) => lite.includes(m)) ? undefined : comCota.find((m) => lite.includes(m));
+  const ordem = (reservaLeve ? [comCota[0], reservaLeve, comCota[1]] : comCota.slice(0, 3)).filter(Boolean);
   for (const modelo of ordem) {
     if (p.sinal?.aborted) return null;
     const corpo = {
@@ -239,9 +249,12 @@ export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave =
         ...(p.pensamento === "baixo" && !/^gemini-[12]\b/.test(modelo) ? { thinkingConfig: { thinkingLevel: "low" } } : {}),
       },
     };
-    const sinais = [AbortSignal.timeout(p.prazoMs ?? 45_000), ...(p.sinal ? [p.sinal] : [])];
+    // 21/12: em pedaços dá para saber cedo que o modelo não vem: mudo por 7 s, vai o próximo.
+    const mudo = new AbortController();
+    const relogio = p.aoPedaco ? setTimeout(() => mudo.abort(new Error("sem o primeiro pedaço em 7 s")), 7_000) : undefined;
+    const sinais = [AbortSignal.timeout(p.prazoMs ?? 45_000), mudo.signal, ...(p.sinal ? [p.sinal] : [])];
     try {
-      const r = await busca(`${BASE}/models/${modelo}:generateContent`, {
+      const r = await busca(`${BASE}/models/${modelo}:${p.aoPedaco ? "streamGenerateContent?alt=sse" : "generateContent"}`, {
         method: "POST",
         headers: { "x-goog-api-key": chave, "Content-Type": "application/json" },
         body: JSON.stringify(corpo),
@@ -257,10 +270,17 @@ export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave =
         }
         registrarUsoGemini("texto", modelo, r.status, await r.text().catch(() => ""));
         if (r.status === 404) marcarSumido(modelo);
+        if (r.status >= 500) engasgados.set(modelo, Date.now() + ENGASGO_MS);
         console.warn(`[gemini] ${modelo} respondeu ${r.status}; tentando o próximo`);
         continue;
       }
       registrarUsoGemini("texto", modelo, r.status);
+      if (p.aoPedaco) {
+        const aoPedaco = p.aoPedaco;
+        const inteiro = (await juntarPedacos(r, (t) => { clearTimeout(relogio); aoPedaco(t); })).trim();
+        if (!inteiro) { console.warn(`[gemini] ${modelo} sem texto`); continue; }
+        return { texto: inteiro, modelo, fontes: [] };
+      }
       const j = await r.json() as { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string; groundingMetadata?: Parameters<typeof fontesDoGrounding>[0] }[] };
       const c = j.candidates?.[0];
       const texto = (c?.content?.parts ?? []).map((x) => x.text ?? "").join("").trim();
@@ -268,10 +288,33 @@ export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave =
       return { texto, modelo, fontes: fontesDoGrounding(c?.groundingMetadata) };
     } catch (e) {
       if (p.sinal?.aborted) return null;
+      engasgados.set(modelo, Date.now() + ENGASGO_MS);
       console.warn(`[gemini] ${modelo} falhou:`, e instanceof Error ? e.message : e);
-    }
+    } finally { clearTimeout(relogio); }
   }
   return null;
+}
+
+/** A resposta em pedaços (SSE): junta o texto e avisa a cada um. */
+async function juntarPedacos(r: Response, aoPedaco: (ateAqui: string) => void): Promise<string> {
+  if (!r.body) return "";
+  const dec = new TextDecoder();
+  let resto = "", texto = "";
+  for await (const pedaco of r.body as unknown as AsyncIterable<Uint8Array>) {
+    resto += dec.decode(pedaco, { stream: true });
+    const linhas = resto.split(/\r?\n/);
+    resto = linhas.pop() ?? "";
+    let novo = "";
+    for (const l of linhas) {
+      if (!l.startsWith("data:")) continue;
+      try {
+        const j = JSON.parse(l.slice(5)) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+        for (const x of j.candidates?.[0]?.content?.parts ?? []) if (!x.thought) novo += x.text ?? "";
+      } catch { /* linha que não é JSON */ }
+    }
+    if (novo) { texto += novo; aoPedaco(texto); }
+  }
+  return texto;
 }
 
 /** Só para os testes. */
@@ -279,4 +322,5 @@ export function zerarListaGemini(): void {
   lista = null;
   velocidade = null;
   sumidos.clear();
+  engasgados.clear();
 }

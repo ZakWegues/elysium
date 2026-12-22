@@ -30,6 +30,7 @@ describe("telas prontas: qual tela (24/10)", () => {
       ["me passa a receita de bolo de cenoura", "receita"],
       ["como fazer brigadeiro", "receita"],
       ["monta um treino de pernas pra academia", "treino"],
+      ["me mostra exercícios para as costas", "treino"],
       ["faz um resumo da Revolução Francesa", "resumo"],
       ["converte 5 km em milhas", "conversor"],
       ["quanto é 100 F em celsius", "conversor"],
@@ -171,5 +172,11 @@ describe("telas prontas ricas e com variações (11/11)", () => {
     expect(pedidoRico("me monta o passo a passo para trocar o pneu", "checklist")).toBe(true);
     expect(pedidoRico("quero um painel dos meus gastos " + "com muita coisa ".repeat(10), "painel")).toBe(true);
     expect(pedidoRico("divide a conta de 300 reais " + "por favor ".repeat(20), "dividir-conta")).toBe(false);
+  });
+});
+
+describe("exercício de estudo não é treino (21/12)", () => {
+  it("só vira tela de treino quando fala do corpo", () => {
+    for (const p of ["como funciona a fotossíntese, com um exercício pra eu testar", "exercícios de matemática sobre função", "exercício de inglês"]) expect(tipoDeTelaPronta(p), p).not.toBe("treino");
   });
 });

@@ -172,12 +172,20 @@ function montarTela(bolha, { programa = null, estado = null, msgId = null } = {}
   const ctrl = { caixa, bolha, msgId: msgId ?? bolha.dataset.msg ?? null, programa: null, estado, iframe: null, mostrou: false, alturaConteudo: 0, aoCancelar: null, aoTentarDeNovo: null };
   if (!programa) animarEsqueleto(ctrl);
 
+  /** 21/12: o que já chegou da tela, enquanto o resto é gerado. É o mesmo quadro até o fim. */
+  ctrl.mostrarParcial = (prog) => {
+    if (ctrl.programa) return;
+    ctrl.parcial = prog;
+    if (!ctrl.iframe) criarQuadro(ctrl); else iniciar(ctrl);
+  };
+
   ctrl.mostrar = (prog) => {
     clearInterval(ctrl.timerEsqueleto);
-    caixa.classList.remove("falhou");
+    caixa.classList.remove("falhou", "montando");
     caixa.querySelector(".tela-falhou")?.remove();
     ctrl.programa = prog;
-    criarQuadro(ctrl);
+    ctrl.parcial = null;
+    if (ctrl.iframe) { iniciar(ctrl); if (ctrl.mostrou) { tirarEsqueleto(ctrl); ajustarPrevia(ctrl); } } else criarQuadro(ctrl);
     guardarNaMensagem(ctrl);
     vigia.observe(caixa);
   };
@@ -185,6 +193,7 @@ function montarTela(bolha, { programa = null, estado = null, msgId = null } = {}
   /** Falhou: sem `aoTentarDeNovo`, some; com ele, vira uma faixa "Tentar de novo". */
   ctrl.falhar = (motivo = "Não consegui montar a tela agora.") => {
     clearInterval(ctrl.timerEsqueleto);
+    ctrl.parcial = null; ctrl.mostrou = false; ctrl.enviou = false;
     if (ctrl.iframe) { telasAbertas.delete(ctrl.iframe.contentWindow); ctrl.iframe.remove(); ctrl.iframe = null; }
     vigia.unobserve(caixa);
     if (!ctrl.aoTentarDeNovo) {
@@ -213,6 +222,10 @@ function montarTela(bolha, { programa = null, estado = null, msgId = null } = {}
   caixasVivas.add(caixa);
   if (programa) ctrl.mostrar(programa);
   return ctrl;
+}
+
+function tirarEsqueleto(ctrl) {
+  setTimeout(() => ctrl.caixa.querySelector(".tela-esqueleto")?.remove(), 320);
 }
 
 /** O iframe da prévia (de novo ao acordar: o programa e o estado guardados voltam junto). */
@@ -255,7 +268,8 @@ function novoIframe() {
 /** A prévia mede o conteúdo: até PREVIA_MAX aparece inteira; acima, corta com esmaecido e botão. */
 function ajustarPrevia(ctrl) {
   const cortada = ctrl.alturaConteudo > PREVIA_MAX + 24;
-  const h = cortada ? PREVIA_MAX : ctrl.alturaConteudo;
+  // Ainda chegando: sobra embaixo o lugar da faixa com os segundos e o Cancelar.
+  const h = (cortada ? PREVIA_MAX : ctrl.alturaConteudo) + (ctrl.caixa.classList.contains("montando") ? 46 : 0);
   ctrl.caixa.style.height = `${h}px`;
   if (ctrl.iframe) ctrl.iframe.style.height = `${ctrl.alturaConteudo}px`;
   ctrl.caixa.classList.toggle("cortada", cortada);
@@ -370,9 +384,10 @@ function dormir(ctrl) {
 function iniciar(ctrl) {
   const base = ctrl.cheia ? ctrl.base : ctrl;
   const w = ctrl.iframe?.contentWindow;
-  if (!w || !base.programa) return;
+  if (!w || !(base.programa || base.parcial)) return;
+  ctrl.enviou = true;
   w.postMessage({ tipo: "config", internet: telasComInternet, modo: ctrl.cheia ? "cheia" : "previa" }, "*");
-  w.postMessage({ tipo: "programa", texto: base.programa, tema: temaDaTela(), ...(base.estado ? { estado: base.estado } : {}) }, "*");
+  w.postMessage({ tipo: "programa", texto: base.programa || base.parcial, tema: temaDaTela(), ...(base.programa ? {} : { streaming: true }), ...(base.estado ? { estado: base.estado } : {}) }, "*");
 }
 
 /** Programa e estado vão junto da mensagem no histórico da conversa (conversas.js). */
@@ -397,14 +412,17 @@ window.addEventListener("message", async (e) => {
   const base = ctrl.cheia ? ctrl.base : ctrl;
   if (m.tipo === "pronta") iniciar(ctrl);
   else if (m.tipo === "altura") {
-    if (ctrl.cheia || (m.px <= 40 && !ctrl.mostrou)) return;
+    // A página ainda vazia também mede uns 42 px: só vale depois de receber algo para desenhar.
+    if (ctrl.cheia || !ctrl.enviou || (m.px <= 40 && !ctrl.mostrou)) return;
     ctrl.alturaConteudo = Math.min(m.px, 4000);
+    if (!ctrl.programa) ctrl.caixa.classList.add("montando");
     ajustarPrevia(ctrl);
     if (!ctrl.mostrou) {
       ctrl.mostrou = true;
       ctrl.caixa.classList.remove("gerando");
       ctrl.caixa.classList.add("pronta");
-      setTimeout(() => ctrl.caixa.querySelector(".tela-esqueleto")?.remove(), 320);
+      // Ainda chegando: o esqueleto fica, só como a faixa de baixo (`montando`).
+      if (ctrl.programa) tirarEsqueleto(ctrl);
       if (isAtBottom()) setTimeout(scrollToBottom, 60);
     }
   } else if (m.tipo === "tecla") {
@@ -464,7 +482,9 @@ async function gerarAqui(ctrl, pergunta, resposta) {
   const id = `vt-${Date.now().toString(36)}`;
   ctrl.aoCancelar = () => window.nx.uiCancelar?.(id);
   ctrl.aoTentarDeNovo = () => gerarAqui(ctrl, pergunta, resposta);
+  telasGerando.set(id, ctrl);
   const r = await window.nx.uiVerComoTela(pergunta, resposta, id).catch(() => null);
+  telasGerando.delete(id);
   if (r?.programa) ctrl.mostrar(r.programa);
   else if (r?.cancelada) { ctrl.aoTentarDeNovo = null; ctrl.falhar(); }
   else ctrl.falhar(r?.erro ?? "Não consegui montar a tela agora.");
@@ -486,9 +506,12 @@ window.nx.onChatTela?.((x) => {
     const ctrl = montarTela(bolha);
     ctrl.aoCancelar = () => window.nx.uiCancelar?.(x.id);
     telasGerando.set(x.id, ctrl);
+    // O quadro já carrega enquanto o modelo pensa: o primeiro bloco aparece assim que chega.
+    criarQuadro(ctrl);
     return;
   }
   const ctrl = telasGerando.get(x.id);
+  if (typeof x.parcial === "string") { ctrl?.mostrarParcial(x.parcial); return; }
   telasGerando.delete(x.id);
   if (!ctrl) return;
   // "Montando a tela…" vira o texto final (pronta, cancelada ou falhou), na bolha e no histórico.

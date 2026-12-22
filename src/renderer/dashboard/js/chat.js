@@ -27,6 +27,7 @@ function addBubble(cls, content, isHtml = false) {
   else div.textContent = content;
   timeline.appendChild(div);
   if (wasBottom) scrollToBottom();
+  return div;
 }
 
 function mostrarChatVazio() {

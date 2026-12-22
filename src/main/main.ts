@@ -138,7 +138,9 @@ import { comecarEscuta, garantirModelo, receberPcm, textoFinal } from "../servic
 import { aoMudarEstadoAoVivo, avisarEstadoAoVivo } from "../services/estadoAoVivo";
 import { atalhoDeTela, pediuNaTela, pedirGuia, vksDe, type Acao } from "../services/guiaDeTela";
 import { insistiu, janelaAlvo, pediuParaEscrever } from "../services/escreverNoApp";
-import { agirNaJanela, escreverNoCursor, literalParaAqui, pediuAcaoNaTela } from "../services/agenteDeTela";
+import { registrarDesfazer } from "../services/desfazer";
+import { ditadoDoPedido, melhorarDitado } from "../services/ditado";
+import { agirNaJanela, apagarDitado, escreverNoCursor, literalParaAqui, pediuAcaoNaTela } from "../services/agenteDeTela";
 import { acharAlvos, definirMarcadorNaTela, falaDaMarca, imagemConfere, pedidoDeMarca, type PedidoDeMarca } from "../services/marcarNaTela";
 import { acharCaixaNaTela } from "../services/olhos";
 import { salvarTela } from "../services/telasSalvas";
@@ -560,12 +562,12 @@ async function puxarConversa(): Promise<void> {
     registrarAtividade(`Puxei conversa: ${i.texto} (${i.porque})`);
     if (ausente) {
       // Mensagem de outra pessoa não passa pelo push da nuvem, só pela ligação direta.
-      mandarAoCelular("aviso", "Ely", i.texto, { ...(i.tipo === "mensagem" ? {} : { push: "pc" as const }), ref: `ely:${i.id}`, dados: { ref: `ely:${i.id}`, fala: i.texto } });
+      mandarAoCelular("aviso", "Ely", i.texto, { ...(i.tipo === "mensagem" ? {} : { push: "pc" as const }), ref: `ely:i:${i.id}`, dados: { ref: `ely:i:${i.id}`, fala: i.texto } });
       return;
     }
     notify("Ely", i.texto);
     enviarAoDash("chat:reply", `${i.texto}\n\n_${i.porque}_`);
-    enviarAoDash("chat:extras", { rapidas: { pergunta: true, sim: false, nao: false, opcoes: [...(i.passo ? [i.passo.pedido] : []), "Agora não", "Não quero esse aviso"], prontas: [] } });
+    enviarAoDash("chat:extras", { rapidas: { pergunta: true, sim: false, nao: false, opcoes: [...(i.passo ? [i.passo.pedido] : []), "Agora não"], prontas: [] }, iniciativa: { id: i.id, ...(i.assunto ? { assunto: i.assunto } : {}) } });
     if (!ehNoite()) speak(i.texto).catch(() => { /* best-effort */ });
   } catch (e) { console.warn("[iniciativa]", e instanceof Error ? e.message : e); }
 }
@@ -844,11 +846,12 @@ async function digitadoNaBolota(texto: string): Promise<void> {
 let pendente: { pedido: string; em: number } | null = null;
 
 /** Fecha o turno de uma ação: memória, resposta e fala. */
-async function responderAcao(pedido: string, fala: string, memoria: string): Promise<void> {
+async function responderAcao(pedido: string, fala: string, memoria: string, desfazer?: string): Promise<void> {
   registrarTurnoUsuario(pedido);
   recordAssistantReply(fala);
   registrarForaDoHermes(pedido, memoria);
   enviarAoDash("voice:reply", fala);
+  if (desfazer) enviarAoDash("chat:extras", { desfazer });
   state.set("speaking");
   await speak(fala).catch(() => {});
 }
@@ -863,7 +866,8 @@ async function escreverAqui(pedido: string, texto: string, meuToken: number): Pr
   if (!f || turnoAtual() !== meuToken) return !!f;
   console.log(`[escrever] aqui (${f.t} "${f.n.slice(0, 30)}") em ${Date.now() - t0} ms`);
   pendente = null;
-  await responderAcao(pedido, "Pronto.", `Escreveu "${texto.slice(0, 200)}" no campo com o cursor.`);
+  registrarDesfazer("Texto ditado", () => apagarDitado(hwnd, texto));
+  await responderAcao(pedido, "Pronto.", `Escreveu "${texto.slice(0, 200)}" no campo com o cursor.`, "Apagar o que ela digitou");
   return true;
 }
 
@@ -992,6 +996,8 @@ async function agirDireto(texto: string, meuToken: number): Promise<boolean> {
   // 14/11: circular / apontar / sublinhar / "onde está X" — marca na tela, sem modelo e sem licença.
   const marca = pedidoDeMarca(pedido);
   if (marca && await marcarNaTela(pedido, marca, meuToken)) return true;
+  const ditado = ditadoDoPedido(pedido);
+  if (ditado && await escreverAqui(pedido, ditado.texto, meuToken)) return true;
   const literal = literalParaAqui(pedido);
   if (literal && (flutuanteAberto() || /\b(aqui|onde (eu )?(estou|to))\b/i.test(pedido)) && await escreverAqui(pedido, literal, meuToken)) return true;
   // "Onde fica…" / "me mostra" e os atalhos (fechar guia, voltar) seguem no guia de tela.
@@ -1050,7 +1056,8 @@ ipcMain.on("audio-data", async (_event, buffer: Buffer) => {
     const audio = new Uint8Array(buffer);
     // 13/11: o texto final pelo Parakeet (local, ~0,3 s); sem o modelo ou vazio, a Groq.
     const local = await textoFinal().catch(() => "");
-    const text  = local || await transcribe(audio);
+    // 21/12: "digita …" sai sem os vícios da fala (ditado.ts); o resto passa igual.
+    const text  = await melhorarDitado(local || await transcribe(audio), audio);
     if (turnoAtual() !== meuToken) return;
 
     // Calibragem da palavra de ativação (bloco 116): acordou pela voz e ninguém pediu nada
@@ -1350,7 +1357,7 @@ async function telaNoChat(pergunta: string, resposta: string, comResposta = fals
   if (comResposta) enviarAoDash("chat:reply", "Montando a tela…");
   enviarAoDash("chat:tela", { id, estado: "gerando" });
   try {
-    const tela = await gerarTela(pergunta, resposta, gerador, undefined, controle.signal, conversaRecente(12));
+    const tela = await gerarTela(pergunta, resposta, gerador, undefined, controle.signal, conversaRecente(12), (parcial) => enviarAoDash("chat:tela", { id, parcial }));
     if (tela) {
       console.log(`[UI] tela em ${tela.ms} ms (${tela.tentativas}ª, ${tela.modelo ?? tela.provedor})`);
       enviarAoDash("chat:tela", { id, programa: tela.programa, ...(comResposta ? { texto: origem === "oferta" ? "Pronto, aqui está como tela." : "Pronto, aqui está a tela." } : {}) });
@@ -1393,7 +1400,7 @@ ipcMain.handle("ui:ver-como-tela", async (_e, pergunta: unknown, resposta: unkno
   const chave = typeof id === "string" && id.length <= 40 ? id : null;
   if (chave) telasEmCurso.set(chave, controle);
   try {
-    const tela = await gerarTela(typeof pergunta === "string" ? pergunta.slice(0, 2000) : "", resposta.slice(0, 6000), gerador, undefined, controle.signal, conversaRecente(12));
+    const tela = await gerarTela(typeof pergunta === "string" ? pergunta.slice(0, 2000) : "", resposta.slice(0, 6000), gerador, undefined, controle.signal, conversaRecente(12), chave ? (parcial) => enviarAoDash("chat:tela", { id: chave, parcial }) : undefined);
     if (tela) return { programa: tela.programa };
     return controle.signal.aborted ? { cancelada: true } : { erro: "Não consegui montar a tela agora." };
   } finally {
@@ -1462,7 +1469,10 @@ ipcMain.handle("config:gemini-status", () => ({ temChave: !!getGeminiKey(), mode
 ipcMain.handle("celular:liberar-chaves", async () => (await import("../services/chavesCelular")).liberarChaves());
 // 10/12: voz ao vivo com o Gemini Live (services/liveGemini.ts; a sessão roda no dashboard).
 ipcMain.handle("aoVivo:config", async () => (await import("../services/liveGemini")).configDoAoVivo());
-ipcMain.handle("aoVivo:esquecer-modelo", async () => (await import("../services/liveGemini")).esquecerModeloLive());
+ipcMain.handle("aoVivo:esquecer-modelo", async (_e, modelo: unknown) => (await import("../services/liveGemini")).esquecerModeloLive(typeof modelo === "string" ? modelo : undefined));
+ipcMain.handle("aoVivo:ferramenta", async (_e, nome: unknown, args: unknown, ouvido: unknown) =>
+  (await import("../services/liveGemini")).ferramentaDoAoVivo(String(nome), args && typeof args === "object" ? args as Record<string, unknown> : {}, String(ouvido ?? "").slice(0, 2000)));
+ipcMain.handle("aoVivo:resposta", async (_e, ouvido: unknown) => (await import("../services/liveGemini")).responderAoVivo(String(ouvido ?? "").slice(0, 500)));
 ipcMain.handle("config:set-reserva-key", async (_e, qual: unknown, chave: unknown) => {
   if ((qual !== "openrouter" && qual !== "tavily") || typeof chave !== "string" || chave.length > 300) return { ok: false, erro: "pedido inválido" };
   const k = chave.trim();

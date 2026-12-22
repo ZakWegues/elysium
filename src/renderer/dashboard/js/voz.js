@@ -337,6 +337,11 @@ function anexarExtras(x) {
         `<button type="button" class="${tipo}" data-rapida="${escHtml(val)}"${tipo === "outra" ? " data-outra=\"1\"" : ""}${i < 4 && tipo === "forte" ? ` title="Alt+${i + 1}"` : ""}>${escHtml(rot)}</button>`).join("")}</div>`);
     }
   }
+  // 21/12: ela falou primeiro — Gostei / Não gostei ao lado (avisos-ely.js).
+  if (x?.iniciativa) {
+    rodape.insertAdjacentHTML("beforeend", botoesDeGosto(x.iniciativa.id));
+    if (x.iniciativa.assunto) rodape.lastElementChild.dataset.assunto = x.iniciativa.assunto;
+  }
   if (x?.sugestoes?.length) {
     rodape.querySelector(".chat-sugestoes")?.remove();
     const html = x.sugestoes.map(s => `<button type="button" data-sugestao="${escHtml(s)}">${escHtml(s)}</button>`).join("");

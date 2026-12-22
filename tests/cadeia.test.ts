@@ -207,13 +207,21 @@ describe("vigia com intervalo (acompanhar, 10/12)", () => {
 
 describe("modelo do Gemini Live no PC (10/12)", () => {
   it("só os de bidiGenerateContent, o mais novo e de áudio nativo", async () => {
-    const { escolherModeloLive } = await import("../src/services/liveGemini");
-    expect(escolherModeloLive([
+    const { modelosLive, declaracoesDoAoVivo } = await import("../src/services/liveGemini");
+    expect(modelosLive([
       { name: "models/gemini-3.5-flash", supportedGenerationMethods: ["generateContent"] },
       { name: "models/gemini-3.1-flash-live", supportedGenerationMethods: ["bidiGenerateContent"] },
       { name: "models/gemini-3.1-flash-native-audio-preview", supportedGenerationMethods: ["bidiGenerateContent"] },
-    ])).toBe("gemini-3.1-flash-native-audio-preview");
-    expect(escolherModeloLive([])).toBeNull();
+    ])[0]).toBe("gemini-3.1-flash-native-audio-preview");
+    expect(modelosLive([])).toEqual([]);
+    // 21/12: o nome novo, sem a versão do Gemini, passa na frente; o de tradução não conversa.
+    const vivo = (name: string) => ({ name, supportedGenerationMethods: ["bidiGenerateContent"] });
+    expect(modelosLive([vivo("models/gemini-3.1-flash-native-audio-preview"), vivo("models/gemini-live-translate-1"), vivo("models/gemini-live-1")])[0]).toBe("gemini-live-1");
+    // As ferramentas vão sem os campos que o Gemini recusa.
+    expect(declaracoesDoAoVivo([
+      { name: "volume", description: "v", parameters: { type: "object", additionalProperties: false, properties: { nivel: { type: "number", minimum: 0 } } } },
+      { name: "clima", description: "c", parameters: { type: "object", properties: {} } }, { name: "desligar", description: "d", parameters: {} },
+    ] as never)).toEqual([{ name: "volume", description: "v", parameters: { type: "object", properties: { nivel: { type: "number" } } } }, { name: "clima", description: "c" }]);
   });
 });
 

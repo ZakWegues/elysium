@@ -27,7 +27,8 @@ export function tipoDeTelaPronta(pedido: string): TipoPronto | null {
   const t = norm(pedido);
   if (unidadesDoConversor(t)) return "conversor";
   if (/\breceita\b|\bcomo (fazer|preparar) (um |uma |o |a )?(bolo|torta|pao|massa|molho|lasanha|feijoada|brigadeiro|pudim|frango|carne|arroz|sopa|salada|biscoito|cookie|panqueca|omelete|pizza)\b|\bmodo de preparo\b|\bingredientes\b/.test(t)) return "receita";
-  if (/\btreino\b(?! da semana)|\bexercicios? (para|de|pra)\b|\bmusculacao\b|\bworkout\b|\bficha de (treino|academia)\b|\bserie de exercicios\b/.test(t)) return "treino";
+  // 21/12: "um exercício pra eu testar" sobre fotossíntese é de estudo, não de academia: só com o corpo.
+  if (/\btreino\b(?! da semana)|\bexercicios? (?:fisicos?|(?:para|de|pra|pro) (?:o |a |os |as )?(?:pernas?|peito|costas|ombros?|biceps|triceps|bracos?|abdomen|abdominal|core|gluteos?|panturrilhas?|quadriceps|posterior|academia|casa|musculacao|corpo|emagrecer|alongamento|coluna|postura|respiracao))\b|\bmusculacao\b|\bworkout\b|\bficha de (treino|academia)\b|\bserie de exercicios\b/.test(t)) return "treino";
   if (/\bresum\w*|\bsintese\b|\bpontos principais\b|\bguia rapido\b|\bcolinha\b|\bcola (de|sobre)\b/.test(t)) return "resumo";
   if (/\bdivid\w* (a |essa |esta )?conta\b|\brachar\b|\bgorjeta\b|taxa de servico/.test(t)) return "dividir-conta";
   if (/\bfinanci\w*|\bemprestim\w*|\bparcel\w*|\bprestac\w*|\bjuros\b|\bconsorcio\b|tabela price|\bsac\b/.test(t) && !/\bcompar/.test(t)) return "financiamento";
@@ -325,9 +326,28 @@ export function lerDados<T extends TipoComDados>(tipo: T, bruto: string): { ok: 
   if (i < 0 || j <= i) return { ok: false, erro: "a resposta não tem um objeto JSON" };
   let obj: unknown;
   try { obj = JSON.parse(sem.slice(i, j + 1)); } catch (e) { return { ok: false, erro: `JSON inválido: ${e instanceof Error ? e.message : e}` }; }
-  const r = esquemas[tipo].safeParse(obj);
+  let r = esquemas[tipo].safeParse(obj);
+  // 21/12: "R$ 60" onde cabia 60 gastava outra volta inteira ao modelo.
+  if (!r.success && numerosNoLugar(obj, r.error.issues)) r = esquemas[tipo].safeParse(obj);
   if (!r.success) return { ok: false, erro: r.error.issues.slice(0, 4).map((x) => `${x.path.join(".") || "(raiz)"}: ${x.message}`).join("; ") };
   return { ok: true, dados: r.data as Dados<T> };
+}
+
+/** Troca, no próprio objeto, o texto com número ("R$ 1.200,50", "45 min") onde o esquema pedia número. */
+function numerosNoLugar(obj: unknown, erros: readonly { code: string; path: PropertyKey[] }[]): boolean {
+  let mexeu = false;
+  for (const e of erros) {
+    if (e.code !== "invalid_type" || !("expected" in e) || e.expected !== "number") continue;
+    const ultimo = e.path[e.path.length - 1];
+    const pai = e.path.slice(0, -1).reduce<unknown>((o, k) => (o as Record<PropertyKey, unknown> | undefined)?.[k], obj) as Record<PropertyKey, unknown> | undefined;
+    const v = pai?.[ultimo];
+    if (typeof v !== "string") continue;
+    const m = /\d[\d.,]*/.exec(v);
+    if (!m) { if (/gr[áa]tis|gratuit/i.test(v)) { pai![ultimo] = 0; mexeu = true; } continue; }
+    const n = Number(/,\d{1,2}$/.test(m[0]) ? m[0].replace(/\./g, "").replace(",", ".") : /^\d{1,3}(\.\d{3})+$/.test(m[0]) ? m[0].replace(/\./g, "") : m[0].replace(/,/g, ""));
+    if (Number.isFinite(n)) { pai![ultimo] = n; mexeu = true; }
+  }
+  return mexeu;
 }
 
 // ── os programas ────────────────────────────────────────────────────────────────────────

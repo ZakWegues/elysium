@@ -132,6 +132,8 @@ export interface AppConfig {
   assuntosBriefing?: string[];
   /** 25/11: quantas vezes por dia a Ely pode puxar conversa (0 = nunca). */
   iniciativasPorDia?: number;
+  /** 21/12: assuntos sobre os quais ela não puxa conversa. */
+  iniciativasSemAssuntos?: string[];
   /** Fala o resumo do dia na primeira volta ao PC entre 6 e 11 h (fase 13). */
   resumoAutomatico: boolean;
   /** 31/10: a janela do resumo da manhã, "de-até" em horas (padrão "6-11"). */
@@ -202,6 +204,8 @@ export interface AppConfig {
   cerebroRapidoAplicado?: boolean;
   /** 12/11: pergunta de conhecimento atemporal responde sem o Hermes (ver `viaRapida`). Desligado = tudo pelo Hermes. */
   viaRapida?: boolean;
+  /** 21/12: "digita …" sai sem os vícios da fala e com as correções faladas (ditado.ts). */
+  ditadoLimpo?: boolean;
   /**
    * Acompanhar o acesso de fora de casa (Tailscale) no card Saúde, no resumo e na faixa do
    * celular (bloco 122). Desligado por padrão desde o bloco 128: o dono não quer o Tailscale
@@ -288,6 +292,7 @@ export const DEFAULTS: AppConfig = {
   atalhoSelecao: "Control+Shift+E",
   atalhoFlutuante: "Control+Space",
   viaRapida: true,
+  ditadoLimpo: true,
   autoLaunch: true,
   silenceMs: 2500,
   maxRecordMs: 120000,

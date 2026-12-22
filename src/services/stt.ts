@@ -48,11 +48,11 @@ export async function transcribe(audio: Uint8Array): Promise<string> {
 }
 
 /** O corpo do pedido ao modelo de transcrição do Gemini. Pura. */
-export function corpoDoGemini(audio: Uint8Array, mime: string, nomes: string[]): object {
+export function corpoDoGemini(audio: Uint8Array, mime: string, nomes: string[], limpo = false): object {
   return {
     model: MODELO_GEMINI,
     input: [{ type: "audio", data: Buffer.from(audio).toString("base64"), mime_type: mime }],
-    generation_config: { transcription_config: { language_codes: ["pt-BR"], ...(nomes.length ? { custom_vocabulary: nomes } : {}) } },
+    generation_config: { transcription_config: { language_codes: ["pt-BR"], ...(nomes.length ? { custom_vocabulary: nomes } : {}), ...(limpo ? { mode: "smart" } : {}) } },
   };
 }
 const MODELO_GEMINI = "gemini-transcribe-1";
@@ -66,13 +66,13 @@ export function textoDaInteracao(j: unknown): string | null {
 }
 
 /** `null` = não deu (sem chave, sem cota, recusou); "" = não havia fala. */
-async function peloGemini(audio: Uint8Array, mime: string): Promise<string | null> {
+async function peloGemini(audio: Uint8Array, mime: string, limpo?: { nomes: string[]; prazoMs: number }): Promise<string | null> {
   const chave = getGeminiKey();
   if (!chave || cotaEsgotada(MODELO_GEMINI) || audio.byteLength > 12 * 1024 * 1024) return null;
   try {
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-      method: "POST", headers: { "x-goog-api-key": chave, "Content-Type": "application/json" }, signal: AbortSignal.timeout(20_000),
-      body: JSON.stringify(corpoDoGemini(audio, mime, nomesParaOuvir())),
+      method: "POST", headers: { "x-goog-api-key": chave, "Content-Type": "application/json" }, signal: AbortSignal.timeout(limpo?.prazoMs ?? 20_000),
+      body: JSON.stringify(corpoDoGemini(audio, mime, limpo?.nomes ?? nomesParaOuvir(), !!limpo)),
     });
     const corpo = await r.text();
     registrarUsoGemini("escuta", MODELO_GEMINI, r.status, r.ok ? "" : corpo);
@@ -81,6 +81,11 @@ async function peloGemini(audio: Uint8Array, mime: string): Promise<string | nul
     if (texto !== null) console.log("[STT] transcrito pelo Gemini");
     return texto;
   } catch (e) { console.warn("[STT] Gemini:", e instanceof Error ? e.message : e); return null; }
+}
+
+/** 21/12 — ditado: sem os vícios da fala e com as correções faladas já aplicadas. `null` = não deu. */
+export function transcreverLimpo(audio: Uint8Array, nomes: string[]): Promise<string | null> {
+  return peloGemini(audio, detectAudioType(audio).mime, { nomes, prazoMs: 5_000 + Math.min(10_000, Math.round(audio.byteLength / 50)) });
 }
 
 async function pelaGroq(audio: Uint8Array, modelo: string, mime: string, ext: string): Promise<string> {

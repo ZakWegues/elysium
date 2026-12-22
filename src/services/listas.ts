@@ -96,7 +96,7 @@ export function pedidoDeNota(texto: string): string | null {
  * "escreve aí/aqui": "escreve um poema" é pedido de texto para a Ely, não ditado. Pura.
  */
 export function pedidoDeDitado(texto: string): string | null {
-  const m = /^\s*(?:digita|digite|escreve a[ií]|escreva a[ií]|escreve aqui|escreva aqui)\s*[:,]?\s+(.{1,1000})$/i.exec(texto);
+  const m = /^\s*(?:digita|digite|escreve a[ií]|escreva a[ií]|escreve aqui|escreva aqui)\s*[:,]?\s+([\s\S]{1,4000})$/i.exec(texto);
   return m ? m[1].trim() : null;
 }
 

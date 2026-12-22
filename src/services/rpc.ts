@@ -1335,6 +1335,31 @@ const METHODS: Record<string, MethodDef> = {
   // Tarefas (fase 17): os lembretes viram lista de afazeres, com ressalva ao concluir.
   // 01/12: planos — rotina, lista e lembrete num lugar só (services/planos.ts).
   // 01/12: "o que a Ely notou" (services/presenca.ts) — a aba Hoje mostra; dispensar some.
+  // 21/12: o controle da Ely puxar conversa (quantas por dia, sobre o quê, gostei / não gostei).
+  "iniciativas.get": { handler: async () => ({ controle: (await import("./iniciativa")).controleDosAvisos() }) },
+  "iniciativas.salvar": {
+    handler: async (params) => {
+      const { controleDosAvisos, ligarTipo, limparAssuntos, MAX_POR_DIA } = await import("./iniciativa");
+      const patch: Partial<AppConfig> = {};
+      if (params["porDia"] !== undefined) {
+        const n = Number(params["porDia"]);
+        if (!Number.isInteger(n) || n < 0 || n > MAX_POR_DIA) throw new RpcError(400, "valor inválido");
+        patch.iniciativasPorDia = n;
+      }
+      if (params["semAssuntos"] !== undefined) patch.iniciativasSemAssuntos = limparAssuntos(params["semAssuntos"]);
+      if (typeof params["tipo"] === "string" && !ligarTipo(params["tipo"], params["ligado"] === true)) throw new RpcError(400, "tipo desconhecido");
+      if (Object.keys(patch).length) { if (aplicadorDeConfig) await aplicadorDeConfig(patch); else setOverride(patchDeConfigSeguro(patch)); }
+      return { controle: controleDosAvisos() };
+    },
+  },
+  "iniciativas.opinar": {
+    handler: async (params) => {
+      const { controleDosAvisos, opinar } = await import("./iniciativa");
+      const fala = opinar(params["gostou"] === true ? "gostou" : "nao", Date.now(), requireString(params, "id"));
+      if (!fala) throw new RpcError(404, "não achei mais esse aviso");
+      return { fala, controle: controleDosAvisos() };
+    },
+  },
   "presenca.agora": {
     handler: async () => {
       const { oQueNotei } = await import("./presenca");

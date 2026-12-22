@@ -2,7 +2,7 @@
 // Microfone a 16 kHz com cancelamento de eco → WebSocket do Gemini → alto-falante a 24 kHz. Ele
 // pode falar por cima: o Gemini manda `interrupted` e a fila do alto-falante é descartada.
 // Sem chave/modelo ou se cair na largada, o botão volta ao live antigo (window.nx.alternarLive).
-const aoVivo = { ws: null, mic: null, ctxIn: null, ctxOut: null, proc: null, fila: [], fimDaFila: 0, ouvido: "", dito: "", ligado: false };
+const aoVivo = { ws: null, mic: null, ctxIn: null, ctxOut: null, proc: null, fila: [], fimDaFila: 0, ouvido: "", dito: "", ultimoOuvido: "", esperandoSim: false, pronto: false, ligado: false };
 
 function b64DeInt16(f32) {
   const i16 = new Int16Array(f32.length);
@@ -47,10 +47,59 @@ function desligarAoVivo() {
   aoVivo.mic?.getTracks().forEach((t) => t.stop());
   calarAoVivo();
   void aoVivo.ctxIn?.close(); void aoVivo.ctxOut?.close();
-  Object.assign(aoVivo, { ws: null, mic: null, ctxIn: null, ctxOut: null, proc: null, ouvido: "", dito: "" });
+  Object.assign(aoVivo, { ws: null, mic: null, ctxIn: null, ctxOut: null, proc: null, ouvido: "", dito: "", ultimoOuvido: "", esperandoSim: false });
 }
 
-async function ligarAoVivo() {
+/** O que ele falou neste turno; ainda não veio nada novo, vale o turno anterior. */
+const ouvidoAgora = () => aoVivo.ouvido.trim() || aoVivo.ultimoOuvido;
+
+function mostrarOuvido() {
+  const t = aoVivo.ouvido.trim();
+  if (!t) return;
+  addBubble("user", t);
+  aoVivo.ultimoOuvido = t; aoVivo.ouvido = "";
+  void contarOSim(aoVivo.ws);
+}
+
+/**
+ * 21/12: a Ely mexe no PC durante o ao vivo. As ferramentas rodam no processo principal, com as
+ * mesmas confirmações do chat; daqui só sai o pedido e volta o resultado.
+ */
+async function usarFerramentas(ws, chamadas) {
+  const ouvido = ouvidoAgora();
+  // Ele acabou de dizer "sim" e o modelo pediu a mesma coisa de novo: vale a resposta dele, uma vez só.
+  const t = aoVivo.ouvido.trim();
+  if (t && aoVivo.esperandoSim) {
+    addBubble("user", t);
+    aoVivo.ultimoOuvido = t; aoVivo.ouvido = "";
+    const r = await conferirSim();
+    if (r && aoVivo.ws === ws && ws.readyState === 1) { ws.send(JSON.stringify({ toolResponse: { functionResponses: chamadas.map((c) => ({ id: c.id, name: c.name, response: { result: r } })) } })); return; }
+  }
+  mostrarOuvido();
+  const functionResponses = await Promise.all(chamadas.map(async (c) => {
+    const linha = addBubble("system", `${String(c.name).replace(/_/g, " ")}…`);
+    const r = await window.nx.aoVivoFerramenta(c.name, c.args ?? {}, ouvido).catch(() => null);
+    linha?.remove?.();
+    if (r?.pergunta) aoVivo.esperandoSim = true;
+    return { id: c.id, name: c.name, response: { result: r?.resultado ?? "Não consegui." } };
+  }));
+  if (aoVivo.ws === ws && ws.readyState === 1) ws.send(JSON.stringify({ toolResponse: { functionResponses } }));
+}
+
+/** "Sim" falado depois de uma pergunta: quem executa é a fala dele, nunca o modelo. */
+async function conferirSim() {
+  if (!aoVivo.esperandoSim) return null;
+  aoVivo.esperandoSim = false;
+  const r = await window.nx.aoVivoResposta(aoVivo.ultimoOuvido).catch(() => null);
+  if (r) addBubble("system", r);
+  return r;
+}
+async function contarOSim(ws) {
+  const r = await conferirSim();
+  if (r && aoVivo.ws === ws && ws.readyState === 1) ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: `[resultado no PC: ${r}] Conte em uma frase curta.` }] }], turnComplete: true } }));
+}
+
+async function ligarAoVivo(tentativa = 1) {
   const cfg = await window.nx.aoVivoConfig?.();
   if (!cfg) return false;
   let mic;
@@ -62,33 +111,44 @@ async function ligarAoVivo() {
   aoVivo.ctxOut = new AudioContext({ sampleRate: 24000 });
   const ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(cfg.chave)}`);
   aoVivo.ws = ws;
+  aoVivo.pronto = false;
   ws.onopen = () => ws.send(JSON.stringify({ setup: {
     model: `models/${cfg.modelo}`,
     generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voz } } } },
     systemInstruction: { parts: [{ text: cfg.sistema }] },
-    tools: [{ googleSearch: {} }],
+    tools: [{ functionDeclarations: cfg.ferramentas }],
     inputAudioTranscription: {}, outputAudioTranscription: {},
   } }));
   ws.onmessage = async (ev) => {
     let j; try { j = JSON.parse(typeof ev.data === "string" ? ev.data : await ev.data.text()); } catch { return; }
-    if (j.setupComplete) { comecarMicAoVivo(); addBubble("system", "Ao vivo com a Ely — pode falar, inclusive por cima. Clique no botão de novo para sair."); return; }
+    if (j.setupComplete) { aoVivo.pronto = true; comecarMicAoVivo(); addBubble("system", "Ao vivo com a Ely — pode falar, inclusive por cima. Clique no botão de novo para sair."); return; }
     if (j.goAway) { desligarAoVivo(); return; }
+    if (j.toolCall?.functionCalls?.length) { void usarFerramentas(ws, j.toolCall.functionCalls); return; }
     const sc = j.serverContent; if (!sc) return;
     if (sc.inputTranscription?.text) aoVivo.ouvido += sc.inputTranscription.text;
     if (sc.outputTranscription?.text) aoVivo.dito += sc.outputTranscription.text;
     if (sc.interrupted) calarAoVivo();
     for (const p of sc.modelTurn?.parts ?? []) {
-      if (aoVivo.ouvido.trim()) { addBubble("user", aoVivo.ouvido.trim()); aoVivo.ouvido = ""; }
+      mostrarOuvido();
       if (p.inlineData?.data) tocarPcm24(p.inlineData.data);
     }
     if (sc.turnComplete) {
-      if (aoVivo.ouvido.trim()) { addBubble("user", aoVivo.ouvido.trim()); aoVivo.ouvido = ""; }
+      mostrarOuvido();
       if (aoVivo.dito.trim()) { addBubble("reply", aoVivo.dito.trim()); aoVivo.dito = ""; }
     }
   };
-  ws.onclose = (ev) => {
+  ws.onclose = async (ev) => {
+    if (aoVivo.ws !== ws) return;
     if (aoVivo.ligado && ev.code !== 1000) {
-      if (/not found|404/i.test(ev.reason)) void window.nx.aoVivoEsquecerModelo?.();
+      // Caiu antes de começar (sem cota, nome antigo): tenta o próximo modelo, sem incomodar.
+      if (!aoVivo.pronto) {
+        await window.nx.aoVivoEsquecerModelo?.(cfg.modelo);
+        desligarAoVivo();
+        if (tentativa < 3 && await ligarAoVivo(tentativa + 1)) return;
+        addBubble("error", "O ao vivo do Gemini não abriu agora. Vai o modo live comum.");
+        window.nx.alternarLive?.();
+        return;
+      }
       addBubble("error", `O ao vivo caiu${ev.reason ? `: ${ev.reason.slice(0, 120)}` : "."}`);
     }
     desligarAoVivo();

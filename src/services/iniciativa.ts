@@ -24,6 +24,8 @@ export interface Iniciativa {
   /** Um próximo passo pronto: o que aparece no botão e o pedido que ele manda. */
   passo?: { rotulo: string; pedido: string };
   peso: number;
+  /** 21/12: o assunto que dá para bloquear sozinho ("nunca mais sobre X"). */
+  assunto?: string;
 }
 
 export interface Fatos {
@@ -61,7 +63,7 @@ export function candidatas(f: Fatos): Iniciativa[] {
   }
   for (const n of f.novidades) {
     const topico = n.topicos[0];
-    if (topico) saida.push({ id: `n:${semAcento(topico).slice(0, 60)}`, tipo: "novidade", peso: 4, texto: `Vi uma coisa sobre ${n.tema}: ${semFim(topico)}. Quer que eu conte mais?`, porque: `você acompanha ${n.tema}`, passo: { rotulo: "Conta mais", pedido: `conta mais sobre: ${semFim(topico)}` } });
+    if (topico) saida.push({ id: `n:${semAcento(topico).slice(0, 60)}`, tipo: "novidade", peso: 4, assunto: n.tema, texto: `Vi uma coisa sobre ${n.tema}: ${semFim(topico)}. Quer que eu conte mais?`, porque: `você acompanha ${n.tema}`, passo: { rotulo: "Conta mais", pedido: `conta mais sobre: ${semFim(topico)}` } });
   }
   if (f.chuvaEm && f.chuvaEm.hora > h && f.chuvaEm.hora - h <= 3 && h >= 8) saida.push({ id: `w:${dia}`, tipo: "clima", peso: 5, texto: `Vem ${f.chuvaEm.texto} lá pelas ${f.chuvaEm.hora}h. Se for sair, leva guarda-chuva.`, porque: "a previsão mudou" });
   // Um oi no fim da tarde, se passou o dia sem se falar. Vale pouco: só quando não há mais nada.
@@ -69,9 +71,15 @@ export function candidatas(f: Fatos): Iniciativa[] {
   return saida;
 }
 
+/** Fala de algum assunto que ele não quer? Palavra inteira, sem ligar para acento. Pura. */
+export function falaDeAssunto(i: Pick<Iniciativa, "texto" | "porque">, assuntos: string[]): boolean {
+  const t = ` ${semAcento(`${i.texto} ${i.porque}`).replace(/[^a-z0-9]+/g, " ")} `;
+  return assuntos.some((a) => { const n = semAcento(a).replace(/[^a-z0-9]+/g, " ").trim(); return n.length > 1 && t.includes(` ${n} `); });
+}
+
 export interface EstadoDaIniciativa {
-  /** Quando ela falou por iniciativa própria (só hoje interessa). */
-  ditas: { id: string; tipo: TipoDeIniciativa; em: number }[];
+  /** Quando ela falou por iniciativa própria (só hoje interessa). `texto` e `op` (21/12): para rever e avaliar depois. */
+  ditas: { id: string; tipo: TipoDeIniciativa; em: number; texto?: string; assunto?: string; op?: "gostou" | "nao" }[];
   /** Quanto ele gosta de cada tipo: começa em 1; 👎 corta pela metade, 👍 sobe um pouco. */
   gosto: Partial<Record<TipoDeIniciativa, number>>;
 }
@@ -80,14 +88,14 @@ export const GOSTO_MINIMO = 0.3;
 const INTERVALO_MS = 90 * MIN;
 
 /** A que vale dizer agora, ou nenhuma. Pura. */
-export function escolher(cands: Iniciativa[], e: EstadoDaIniciativa, o: { agora: Date; porDia: number; ocupado: boolean }): Iniciativa | null {
+export function escolher(cands: Iniciativa[], e: EstadoDaIniciativa, o: { agora: Date; porDia: number; ocupado: boolean; semAssuntos?: string[] }): Iniciativa | null {
   const t = o.agora.getTime(), h = o.agora.getHours() + o.agora.getMinutes() / 60;
   if (o.porDia <= 0 || o.ocupado || h < 8 || h >= 22.5) return null;
   const hoje = e.ditas.filter((d) => new Date(d.em).toDateString() === o.agora.toDateString());
   if (hoje.length >= o.porDia) return null;
   const ultima = Math.max(0, ...e.ditas.map((d) => d.em));
   const jaDitas = new Set(e.ditas.map((d) => d.id));
-  const validas = cands.filter((c) => !jaDitas.has(c.id) && (e.gosto[c.tipo] ?? 1) >= GOSTO_MINIMO
+  const validas = cands.filter((c) => !jaDitas.has(c.id) && !falaDeAssunto(c, o.semAssuntos ?? []) && (e.gosto[c.tipo] ?? 1) >= GOSTO_MINIMO
     // Novidade: uma por dia; o resto vai no briefing.
     && !(c.tipo === "novidade" && hoje.some((d) => d.tipo === "novidade")))
     .map((c) => ({ c, p: c.peso * (e.gosto[c.tipo] ?? 1) })).sort((a, b) => b.p - a.p);
@@ -146,21 +154,74 @@ export async function olharIniciativa(o: { ocupado: boolean; ultimaConversa: num
   const porDia = getConfig().iniciativasPorDia ?? 4;
   if (porDia <= 0 || o.ocupado) return null;
   const e = estado();
-  const i = escolher(candidatas(await juntarFatos(agora, o.ultimaConversa)), e, { agora, porDia, ocupado: o.ocupado });
+  const i = escolher(candidatas(await juntarFatos(agora, o.ultimaConversa)), e, { agora, porDia, ocupado: o.ocupado, semAssuntos: getConfig().iniciativasSemAssuntos ?? [] });
   if (!i) return null;
-  e.ditas = [...e.ditas, { id: i.id, tipo: i.tipo, em: agora.getTime() }].slice(-300);
+  e.ditas = [...e.ditas, { id: i.id, tipo: i.tipo, em: agora.getTime(), texto: i.texto, ...(i.assunto ? { assunto: i.assunto } : {}) }].slice(-300)
+    // O texto só serve para rever os últimos dias; não vira um diário guardado para sempre.
+    .map((d) => (agora.getTime() - d.em > 7 * 24 * 60 * MIN ? { id: d.id, tipo: d.tipo, em: d.em } : d));
   store.set("estado", e);
   if (i.tipo === "acompanhamento") marcarAcompanhado(i.id);
   ultima = { i, em: agora.getTime() };
   return i;
 }
 
-/** O que ele achou da última. Devolve a fala, ou null se não havia iniciativa recente. */
-export function opinar(op: "gostou" | "nao", agora = Date.now()): string | null {
-  const i = ultimaIniciativa(agora);
-  if (!i) return null;
+/** O que ele achou da última (ou da `id`, pelos botões). Devolve a fala, ou null se não achou de qual é. */
+export function opinar(op: "gostou" | "nao", agora = Date.now(), id?: string): string | null {
   const e = estado();
+  const alvo = id ?? ultimaIniciativa(agora)?.id;
+  const i = [...e.ditas].reverse().find((d) => d.id === alvo);
+  if (!i) return null;
+  // Tocou duas vezes, ou mudou de ideia: conta só a última.
+  if (i.op === op) return op === "gostou" ? "Boa, vou continuar avisando." : "Anotado, vou falar menos disso.";
+  i.op = op;
   e.gosto[i.tipo] = novoGosto(e.gosto[i.tipo], op === "gostou");
   store.set("estado", e);
   return op === "gostou" ? "Boa, vou continuar avisando." : (e.gosto[i.tipo] as number) < GOSTO_MINIMO ? "Certo, não falo mais disso por conta própria." : "Anotado, vou falar menos disso.";
+}
+
+// ── o controle dele (21/12) ─────────────────────────────────────────────────────────────────
+
+const ROTULOS: Record<TipoDeIniciativa, string> = {
+  compromisso: "Compromisso chegando", tarefa: "Tarefa do dia", acompanhamento: "Como foi aquilo", mensagem: "Mensagem importante",
+  novidade: "Novidades do que acompanho", clima: "Chuva a caminho", saudade: "Só um oi",
+};
+export const MAX_POR_DIA = 6;
+
+export interface ControleDosAvisos {
+  porDia: number;
+  hoje: number;
+  semAssuntos: string[];
+  tipos: { tipo: TipoDeIniciativa; rotulo: string; ligado: boolean }[];
+  recentes: { id: string; texto: string; em: number; assunto?: string; op?: "gostou" | "nao" }[];
+}
+
+export function controleDosAvisos(agora = new Date()): ControleDosAvisos {
+  const e = estado();
+  return {
+    porDia: getConfig().iniciativasPorDia ?? 4,
+    hoje: e.ditas.filter((d) => new Date(d.em).toDateString() === agora.toDateString()).length,
+    semAssuntos: getConfig().iniciativasSemAssuntos ?? [],
+    tipos: (Object.keys(ROTULOS) as TipoDeIniciativa[]).map((tipo) => ({ tipo, rotulo: ROTULOS[tipo], ligado: (e.gosto[tipo] ?? 1) >= GOSTO_MINIMO })),
+    recentes: e.ditas.filter((d) => d.texto).slice(-5).reverse().map((d) => ({ id: d.id, texto: d.texto!, em: d.em, ...(d.assunto ? { assunto: d.assunto } : {}), ...(d.op ? { op: d.op } : {}) })),
+  };
+}
+
+/** Liga ou desliga um tipo inteiro (o mesmo peso que os 👎 mexem). */
+export function ligarTipo(tipo: string, ligado: boolean): boolean {
+  if (!(tipo in ROTULOS)) return false;
+  const e = estado();
+  e.gosto[tipo as TipoDeIniciativa] = ligado ? 1 : 0.05;
+  store.set("estado", e);
+  return true;
+}
+
+/** Os assuntos bloqueados, sem repetir e sem vazio. Pura. */
+export function limparAssuntos(x: unknown): string[] {
+  const vistos = new Set<string>();
+  return (Array.isArray(x) ? x : []).filter((a): a is string => typeof a === "string").map((a) => a.trim().slice(0, 40)).filter((a) => {
+    const n = semAcento(a);
+    if (n.length < 2 || vistos.has(n)) return false;
+    vistos.add(n);
+    return true;
+  }).slice(0, 30);
 }

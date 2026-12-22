@@ -26,6 +26,10 @@ describe("a Ely puxa conversa (25/11)", () => {
     expect(escolher(candidatas(fatos(as(14), n)), vazio(), livre(as(14)))?.tipo).toBe("novidade");
     expect(escolher(candidatas(fatos(as(14), n)), vazio(), { ...livre(as(14)), ocupado: true })).toBe(null);
     expect(escolher(candidatas(fatos(as(23), n)), vazio(), livre(as(23)))).toBe(null);
+    // 21/12: assunto que ele não quer (palavra inteira, sem acento) fica de fora.
+    const tema = n.novidades![0].tema;
+    expect(escolher(candidatas(fatos(as(14), n)), vazio(), { ...livre(as(14)), semAssuntos: [tema.toUpperCase()] })).toBe(null);
+    expect(escolher(candidatas(fatos(as(14), n)), vazio(), { ...livre(as(14)), semAssuntos: ["sai", ""] })?.tipo).toBe("novidade");
     expect(escolher(candidatas(fatos(as(7), n)), vazio(), livre(as(7)))).toBe(null);
     expect(escolher(candidatas(fatos(as(14), n)), vazio(), livre(as(14), 0))).toBe(null);
     const cheio = vazio(); for (let k = 0; k < 4; k++) cheio.ditas.push({ id: `d${k}`, tipo: "clima", em: as(8 + k).getTime() });

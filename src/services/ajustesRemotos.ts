@@ -62,6 +62,8 @@ export const AJUSTES_REMOTOS: GrupoRemoto[] = [
       { chave: "continuarConversa", rotulo: "Responder sem chamar de novo", tipo: "bool" },
       { chave: "interromperFalando", rotulo: "Cortar a Ely pela voz", tipo: "bool" },
       { chave: "interromperComQualquerFala", rotulo: "Qualquer fala corta (de fone)", tipo: "bool" },
+      { chave: "ditadoLimpo", rotulo: "Ditado limpo", tipo: "bool",
+        dica: "“Digita…” escreve no PC sem “ééé” e com o que você corrigiu falando. “Digita literal…” sai igual à fala." },
       { chave: "resumoAutomatico", rotulo: "Resumo do dia pela manhã", tipo: "bool" },
       { chave: "resumoHoras", rotulo: "Horário do resumo", tipo: "select", opcoes: [["5-10", "5 h às 10 h"], ["6-11", "6 h às 11 h"], ["7-12", "7 h às 12 h"], ["8-13", "8 h às 13 h"], ["9-14", "9 h às 14 h"]] },
     ],
@@ -84,7 +86,7 @@ export const AJUSTES_REMOTOS: GrupoRemoto[] = [
   },
 ];
 
-const PADROES_SEM_CONFIG: Partial<Record<keyof AppConfig, unknown>> = { vozProvedor: "gemini", vozGemini: "Kore", viaRapida: true };
+const PADROES_SEM_CONFIG: Partial<Record<keyof AppConfig, unknown>> = { vozProvedor: "gemini", vozGemini: "Kore", viaRapida: true, ditadoLimpo: true };
 
 /** O esquema com o valor de agora de cada campo (o que o celular desenha). Pura. */
 export function ajustesComValores(cfg: AppConfig): (GrupoRemoto & { campos: (CampoRemoto & { valor: unknown })[] })[] {

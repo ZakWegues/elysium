@@ -39,6 +39,19 @@ export function provedorDeTelas(): Provedor | null {
   return null;
 }
 
+type RespostaDoGerador = NonNullable<Awaited<ReturnType<NonNullable<Awaited<ReturnType<Gerador>>>["enviar"]>>>;
+
+/** O primeiro resultado que não é `null`; `outro` só começa se `um` falhar ou passar de `esperaMs`. */
+export function primeiroQueServe<T>(um: Promise<T | null>, outro: () => Promise<T | null>, esperaMs: number): Promise<T | null> {
+  return new Promise((ok) => {
+    let faltam = 2, comecou = false;
+    const chegou = (v: T | null) => { faltam--; if (v !== null) { clearTimeout(relogio); ok(v); } else if (!faltam) ok(null); };
+    const comecar = () => { if (comecou) return; comecou = true; clearTimeout(relogio); outro().catch(() => null).then(chegou); };
+    const relogio = setTimeout(comecar, esperaMs);
+    um.catch(() => null).then((v) => { chegou(v); if (v === null) comecar(); });
+  });
+}
+
 export function geradorDeTelas(forcar?: Provedor, modelo?: string): Gerador | null {
   const provedor = forcar ?? provedorDeTelas();
   if (provedor === "gemini") {
@@ -47,15 +60,15 @@ export function geradorDeTelas(forcar?: Provedor, modelo?: string): Gerador | nu
       // Gemini não respondeu (cota, rede): o resto da conversa vai pelo Hermes, se estiver de pé.
       let reserva: Awaited<ReturnType<Gerador>> = null;
       return {
-        enviar: async (usuario) => {
+        enviar: async (usuario, aoPedaco) => {
           if (reserva) return reserva.enviar(usuario);
           mensagens.push({ papel: "user", texto: usuario });
           // 26/10: os dados de uma tela pronta (prompt curto, JSON pequeno) saem em 2–5 s; uma chamada
           // presa 45 s (medido) vale mais como nova tentativa no próximo modelo. O gerador livre segue com 45 s.
-          const prazoMs = sistema.length < 6000 ? 15_000 : 45_000;
-          const r = await gerarGemini({ sistema, mensagens, temperatura: 0.3, maxTokens: 8192, prazoMs, pensamento: "baixo" });
-          if (r) { mensagens.push({ papel: "model", texto: r.texto }); return { texto: r.texto, provedor: "gemini", modelo: r.modelo }; }
-          if (sistema.length < 6000) {
+          const curta = sistema.length < 6000, prazoMs = curta ? 15_000 : 45_000;
+          const peloGemini = gerarGemini({ sistema, mensagens, temperatura: 0.3, maxTokens: 8192, prazoMs, pensamento: "baixo", ...(aoPedaco ? { aoPedaco } : {}) })
+            .then((x): RespostaDoGerador | null => x && { texto: x.texto, provedor: "gemini", modelo: x.modelo });
+          const pelaCadeia = async (): Promise<RespostaDoGerador | null> => {
             const messages: ChatMessage[] = [{ role: "system", content: sistema }, ...mensagens.map((m): ChatMessage => ({ role: m.papel === "model" ? "assistant" : "user", content: m.texto }))];
             const tam = estimarTokens(messages) + 3000;
             const c = await naCadeia("conversa", async (elo) => {
@@ -63,8 +76,12 @@ export function geradorDeTelas(forcar?: Provedor, modelo?: string): Gerador | nu
               if (!t.trim()) throw new Error("resposta vazia");
               return t;
             }, { pular: (elo) => elo.provider === "gemini" || elo.provider === "ollama" || !cabeNoLimite(elo, tam) }).catch(() => null);
-            if (c) { mensagens.push({ papel: "model", texto: c.valor }); return { texto: c.valor, provedor: c.elo.provider === "groq" ? "groq" : "openrouter", modelo: c.elo.model }; }
-          }
+            return c && { texto: c.valor, provedor: c.elo.provider === "groq" ? "groq" : "openrouter", modelo: c.elo.model };
+          };
+          // 21/12: Gemini engasgado (medido: 38 s até trocar) → em 4 s a cadeia corre junto; vale quem
+          // responder primeiro.
+          const r = curta ? await primeiroQueServe(peloGemini, pelaCadeia, 4_000) : await peloGemini;
+          if (r) { mensagens.push({ papel: "model", texto: r.texto }); return r; }
           const hermes = getConfig().cerebro === "hermes" && hermesPronto() ? geradorDeTelas("hermes") : null;
           if (!hermes) return null;
           console.warn("[UI] Gemini sem resposta; a tela vai pelo Hermes");
