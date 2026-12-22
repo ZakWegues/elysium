@@ -61,6 +61,13 @@ describe("notas e ditado (02/10)", async () => {
     expect(pedidoDeDitado("digita bom dia a todos")).toBe("bom dia a todos");
     expect(pedidoDeDitado("escreve aí: chego em 10 minutos")).toBe("chego em 10 minutos");
     expect(pedidoDeDitado("escreve um poema sobre o mar")).toBeNull();
+    // 22/12: o recado para a Ely não entra no texto.
+    expect(pedidoDeDitado("Digita bom dia no meu pc")).toBe("bom dia");
+    expect(pedidoDeDitado("Digita para mim no meu PC bom dia, por favor.")).toBe("bom dia");
+    expect(pedidoDeDitado("digita aí: oi, tudo bem")).toBe("oi, tudo bem");
+    expect(pedidoDeDitado("digita bom dia no campo de texto que já tá selecionado")).toBe("bom dia");
+    expect(pedidoDeDitado("digita eu estou no meu pc")).toBe("eu estou no meu pc");
+    expect(pedidoDeDitado("digita chego no campo às 8")).toBe("chego no campo às 8");
     expect(fastRoute("digita olá")).toEqual([{ action: "type_text", text: "olá" }]);
   });
 });

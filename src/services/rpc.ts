@@ -2264,6 +2264,21 @@ const METHODS: Record<string, MethodDef> = {
   "aoVivo.testar": {
     handler: async () => (await import("./liveGemini")).testarAoVivo(),
   },
+  // 22/12: o ao vivo do celular usando o PC. A sessão é de lá; daqui saem as regras, as ferramentas e
+  // o resultado de cada uma, com a mesma política e as mesmas confirmações do PC.
+  "aoVivo.instrucoes": {
+    handler: async () => (await import("./liveGemini")).instrucoesDoAoVivo(),
+  },
+  "aoVivo.ferramenta": {
+    handler: async (params) => {
+      const args = params["args"];
+      const { ferramentaPeloCelular } = await import("./liveGemini");
+      return ferramentaPeloCelular(requireString(params, "nome"), args && typeof args === "object" && !Array.isArray(args) ? args as Record<string, unknown> : {}, (optionalString(params, "ouvido") ?? "").slice(0, 2000));
+    },
+  },
+  "aoVivo.resposta": {
+    handler: async (params) => ({ resultado: await (await import("./liveGemini")).responderAoVivo(requireString(params, "ouvido").slice(0, 500)) }),
+  },
   "cerebro.medir": {
     handler: async (params) => ({ medidas: await medirProvedores({ comOpenRouter: params["openrouter"] === true }) }),
   },

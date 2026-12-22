@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp" }, safeStorage: {} }));
+vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getVersion: () => "0" }, safeStorage: {} }));
 vi.mock("electron-store", () => ({ default: class { o: Record<string, unknown>; constructor(c: { defaults?: Record<string, unknown> }) { this.o = { ...c?.defaults }; } get(k: string, d?: unknown) { return this.o[k] ?? d; } set(k: string, v: unknown) { this.o[k] = v; } } }));
 
 import { saldoDoOpenRouter } from "../src/services/medirProvedores";
@@ -222,6 +222,22 @@ describe("modelo do Gemini Live no PC (10/12)", () => {
       { name: "volume", description: "v", parameters: { type: "object", additionalProperties: false, properties: { nivel: { type: "number", minimum: 0 } } } },
       { name: "clima", description: "c", parameters: { type: "object", properties: {} } }, { name: "desligar", description: "d", parameters: {} },
     ] as never)).toEqual([{ name: "volume", description: "v", parameters: { type: "object", properties: { nivel: { type: "number" } } } }, { name: "clima", description: "c" }]);
+  });
+});
+
+describe("ao vivo do celular mexendo no PC (22/12)", () => {
+  it("leva as regras e as ferramentas, com a de digitar", async () => {
+    const { instrucoesDoAoVivo, ferramentaDoAoVivo } = await import("../src/services/liveGemini");
+    const i = await instrucoesDoAoVivo();
+    expect(i.ferramentas.map((f) => f.name)).toContain("digitar_no_pc");
+    expect(i.sistema).toContain("digitar_no_pc");
+    expect((await ferramentaDoAoVivo("energia", {}, "desliga")).resultado).toContain("chat");
+  }, 20_000);
+  it("o 403 do Spotify diz o motivo certo", async () => {
+    const { motivoDo403 } = await import("../src/services/spotify");
+    expect(motivoDo403('{"error":{"message":"Insufficient client scope"}}')).toContain("permissão");
+    expect(motivoDo403("Active premium subscription required for the owner of the app.")).toContain("criou o acesso");
+    expect(motivoDo403('{"error":{"reason":"PREMIUM_REQUIRED"}}')).toContain("Premium");
   });
 });
 

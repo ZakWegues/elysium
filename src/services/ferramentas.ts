@@ -1368,10 +1368,18 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "escrever_texto",
-    description: "Escreve um texto pedido (e-mail, mensagem, lista) e digita/cola onde o usuário está.",
+    description: "Salva um texto pedido (e-mail, mensagem, lista) num arquivo da Área de Trabalho e copia. Para digitar no campo aberto: digitar_no_pc.",
     parameters: obj({ conteudo: s("O texto completo"), descricao: s("O que é") }, ["conteudo", "descricao"]),
     executar: a => acao({ action: "write_text", content: str(a, "conteudo"), description: str(a, "descricao") }),
     acao: a => ({ action: "write_text", content: str(a, "conteudo"), description: str(a, "descricao") }),
+  },
+  {
+    // 22/12: no ao vivo não havia como digitar no PC, e escrever_texto cria arquivo.
+    name: "digitar_no_pc",
+    description: "Digita no PC, no campo onde o cursor já está (chat, navegador, documento). Mande só o texto final, sem \"digita\" nem \"no meu PC\".",
+    parameters: obj({ texto: s("O texto exato a digitar") }, ["texto"]),
+    executar: a => acao({ action: "type_text", text: str(a, "texto") }),
+    acao: a => ({ action: "type_text", text: str(a, "texto") }),
   },
   {
     name: "criar_arquivo",

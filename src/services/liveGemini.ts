@@ -16,7 +16,7 @@ import { vozGeminiValida } from "./vozGemini";
 export const FERRAMENTAS_DO_AO_VIVO = [
   "abrir_programa", "fechar_programa", "abrir_site", "janela", "volume", "midia", "tocar_musica", "tocando_agora",
   "adicionar_na_lista", "ver_lista", "criar_lembrete", "lembretes", "criar_timer", "ver_tarefas", "concluir_tarefa",
-  "treino_de_hoje", "marcar_treino", "clima", "painel_do_dia", "hora_em", "buscar_na_web", "tarefa_no_hermes",
+  "digitar_no_pc", "treino_de_hoje", "marcar_treino", "clima", "painel_do_dia", "hora_em", "buscar_na_web", "tarefa_no_hermes",
 ];
 
 /** O esquema no formato que o Gemini aceita (ele recusa campos de JSON Schema que não conhece). Pura. */
@@ -88,16 +88,35 @@ export async function configDoAoVivo(): Promise<{ chave: string; modelo: string;
   }
   const modelo = cache.modelos.find((m) => (recusados.get(m) ?? 0) < Date.now());
   if (!modelo) return null;
+  return { chave, modelo, voz: vozGeminiValida(getConfig().vozGemini), ...(await instrucoesDoAoVivo()) };
+}
+
+/**
+ * O que a sessão precisa saber do PC: as regras e as ferramentas. 22/12: separado porque o ao vivo do
+ * celular roda lá (com a chave de lá) e só busca isto aqui. Chamado na largada da conversa.
+ */
+export async function instrucoesDoAoVivo(): Promise<{ sistema: string; ferramentas: ReturnType<typeof declaracoesDoAoVivo> }> {
   leuDeFora = false;
   const { definicoesDeFerramentas } = await import("./ferramentas");
   const sistema = [
     "Você é a Ely, assistente pessoal do dono, em português do Brasil. Conversa por voz ao vivo: frases curtas e naturais, calorosas, sem listas nem markdown.",
     "Você mexe no PC dele pelas ferramentas: use-as na hora, sem anunciar antes, e só diga que fez depois do resultado. Nunca diga que fez algo sem chamar a ferramenta.",
+    "Pediu para digitar ou escrever em algum lugar do PC: digitar_no_pc com o texto exato, na hora, sem perguntar onde — é no campo que já está aberto.",
     "Algo atual (notícia, preço, placar, data recente): buscar_na_web antes de responder. Criar documento, planilha ou site: tarefa_no_hermes.",
     "Se o resultado for uma pergunta de confirmação, repita a pergunta e espere: quem confirma é ele, falando.",
     buildMemoryBlock(""),
   ].filter(Boolean).join("\n");
-  return { chave, modelo, sistema, voz: vozGeminiValida(getConfig().vozGemini), ferramentas: declaracoesDoAoVivo(definicoesDeFerramentas()) };
+  return { sistema, ferramentas: declaracoesDoAoVivo(definicoesDeFerramentas()) };
+}
+
+/** Uma ferramenta pedida no ao vivo do celular: o que abre em app (música, site) volta para abrir lá. */
+export async function ferramentaPeloCelular(nome: string, args: Record<string, unknown>, ouvido: string): Promise<{ resultado: string; pergunta?: boolean; abrir?: unknown }> {
+  const { aberturaDoPedido, comContexto } = await import("./contextoComando");
+  return comContexto("voz", async () => {
+    const r = await ferramentaDoAoVivo(nome, args, ouvido);
+    const abrir = aberturaDoPedido();
+    return { ...r, ...(abrir ? { abrir } : {}) };
+  }, ouvido, "celular", true);
 }
 
 /** O modelo recusou (404, sem cota): fica de fora uma hora, e a lista é lida de novo. */

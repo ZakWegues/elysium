@@ -38,7 +38,7 @@ export const FONTES_EXTERNAS = new Set([
  */
 const ALTO_IMPACTO = new Set([
   "energia", "fechar_programa", "lembrar_fato", "esquecer_fato", "criar_rotina", "apagar_rotina",
-  "rodar_rotina", "escrever_texto", "criar_arquivo", "abrir_programa", "rodar_preset",
+  "rodar_rotina", "escrever_texto", "digitar_no_pc", "criar_arquivo", "abrir_programa", "rodar_preset",
   // 31/10: tirar um arquivo do PC por instrução escondida numa página é o vazamento clássico.
   "enviar_arquivo",
 ]);
@@ -55,6 +55,7 @@ const INTENCAO: Record<string, RegExp> = {
   // 21/10: arquivo para o celular — depois de ler conteúdo de fora, só se o pedido pediu.
   mandar_arquivo_para_o_celular: /\b(celular|telefone|manda|mande|envia|envie|passa)\b/,
   escrever_texto: /\b(escrev|digit|cola|redij|redig)/,
+  digitar_no_pc: /\b(escrev|digit|cola|redij|redig)/,
   criar_arquivo: /\b(arquivo|salva|salve|grava|documento|txt)\b/,
   lembrar_fato: /\b(lembr|guard|memoriz|anot|grav)/,
   esquecer_fato: /\b(esquec|apag|remov|tira)/,

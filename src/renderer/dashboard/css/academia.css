@@ -8,7 +8,7 @@
 .acad-vez { padding: 18px 0 6px; }
 .acad-vez > .u-fila { padding: 0 18px 14px; }
 .acad-previa .u-linha { padding: 8px 18px; box-shadow: inset 0 1px 0 var(--u-divisor); }
-.acad-fig { width: 40px; height: 40px; border-radius: 10px; flex: none; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; background: var(--u-s2); color: var(--area-academia); }
+.acad-fig { width: 40px; height: 40px; border-radius: 10px; flex: none; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; background: var(--u-s2); color: var(--area-musculo); }
 .acad-fig svg:not(.ico) { width: 36px; height: 35px; }
 .acad-fig.foto { background: #fff; }
 .acad-fig img { width: 100%; height: 100%; object-fit: contain; }
@@ -67,7 +67,7 @@
 .acad-lida li { display: flex; justify-content: space-between; gap: 14px; font-size: 13.5px; } .acad-lida li span:last-child { color: var(--muted); white-space: nowrap; }
 .acad-guia { display: flex; flex-direction: column; gap: 12px; }
 .acad-guia img { width: 100%; max-height: 340px; object-fit: contain; border-radius: 14px; background: #fff; }
-.acad-guia .mapa { display: flex; justify-content: center; color: var(--area-academia); } .acad-guia .mapa svg { width: 190px; height: 184px; }
+.acad-guia .mapa { display: flex; justify-content: center; color: var(--area-musculo); } .acad-guia .mapa svg { width: 190px; height: 184px; }
 .acad-guia ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 /* biblioteca */
 .acad-chips { flex-wrap: wrap; gap: 6px; }
@@ -84,7 +84,7 @@
 .acad-musculo:hover { background: var(--u-s2); }
 .acad-musculo > span:last-child { color: var(--muted); font-size: 12px; text-align: right; } .acad-musculo b { color: var(--text); font-size: 13.5px; }
 .acad-musculo .trilho { position: relative; height: 7px; border-radius: 4px; background: var(--u-s3); }
-.acad-musculo .trilho i { display: block; height: 100%; border-radius: 4px; background: var(--area-academia); transition: width 240ms; }
+.acad-musculo .trilho i { display: block; height: 100%; border-radius: 4px; background: var(--area-musculo); transition: width 240ms; }
 .acad-musculo.ok .trilho i { background: var(--u-ok); } .acad-musculo.acima .trilho i { background: var(--u-aviso); }
 .acad-musculo .trilho em { position: absolute; top: -3px; width: 2px; height: 13px; border-radius: 1px; background: var(--muted); }
 

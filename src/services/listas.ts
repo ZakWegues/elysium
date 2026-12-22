@@ -93,11 +93,21 @@ export function pedidoDeNota(texto: string): string | null {
 
 /**
  * "Digita bom dia a todos" → digita onde o cursor está (02/10, ditado). Só com "digita" ou
- * "escreve aí/aqui": "escreve um poema" é pedido de texto para a Ely, não ditado. Pura.
+ * "escreve aí/aqui": "escreve um poema" é pedido de texto para a Ely, não ditado.
+ * 22/12: o recado para ela não entra no texto — "digita para mim no meu PC bom dia, por favor"
+ * escrevia a frase inteira. Só no começo e no fim, e "no PC" só com nome de computador. Pura.
  */
+const NO_PC = "(?:a[ií] )?n[oa] (?:meu |seu )?(?:pc|computador|notebook)";
+const NO_CAMPO = "(?:a[ií] )?(?:n[oa] (?:campo|caixa)(?: de texto)?(?: (?:que|onde|selecionad|j[aá]) ?.{0,40})?|onde (?:est[aá]|t[aá]) o cursor)";
+const RECADO_ANTES = new RegExp(`^(?:(?:para|pra) mim|a[ií]|aqui|por favor|${NO_PC}|${NO_CAMPO.replace(".{0,40}", "[^:,]{0,40}")}(?=\\s*[:,]))\\s*[:,]?\\s+`, "i");
+const RECADO_DEPOIS = new RegExp(`[\\s,]+(?:(?:para|pra) mim|por favor|${NO_PC}|${NO_CAMPO})\\s*[.!]?$`, "i");
 export function pedidoDeDitado(texto: string): string | null {
   const m = /^\s*(?:digita|digite|escreve a[ií]|escreva a[ií]|escreve aqui|escreva aqui)\s*[:,]?\s+([\s\S]{1,4000})$/i.exec(texto);
-  return m ? m[1].trim() : null;
+  if (!m) return null;
+  let t = m[1].trim();
+  for (let i = 0; i < 4; i++) { const n = t.replace(RECADO_ANTES, "").trim(); if (!n || n === t) break; t = n; }
+  for (let i = 0; i < 4; i++) { const n = t.replace(RECADO_DEPOIS, "").trim(); if (!n || n === t || /(?:^|\s)(?:estou|t[oô]|est[aá]|t[aá]|fic\w+|jog\w+|mex\w+|salv\w+)$/i.test(n)) break; t = n; }
+  return t;
 }
 
 /** Uma lista em frase curta (para a voz e para a ferramenta). Pura. */

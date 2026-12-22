@@ -405,7 +405,9 @@ function mesmoToken(a: string, b: string): boolean {
 async function atenderMcp(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const token = (req.url ?? "").split("?")[0].slice("/mcp/".length);
   if (!mcp || !ehDoProprioPc(req.socket.remoteAddress) || !mesmoToken(token, mcp.token)) {
-    contarRecusa(req);
+    // 22/12: conta à parte. O Hermes aberto com o endereço antigo tentava sem parar e, em 20 recusas,
+    // travava o PC inteiro (127.0.0.1) para o resto do servidor.
+    contarRecusa(req, "mcp:");
     sendJson(res, 401, { error: "Unauthorized" });
     return;
   }
@@ -510,8 +512,8 @@ export function proximaRecusa(r: { n: number; desde: number; bloqueadoAte: numbe
   return atual;
 }
 
-function contarRecusa(req: http.IncomingMessage): void {
-  const ip = req.socket.remoteAddress ?? "unknown";
+function contarRecusa(req: http.IncomingMessage, grupo = ""): void {
+  const ip = grupo + (req.socket.remoteAddress ?? "unknown");
   recusas.set(ip, proximaRecusa(recusas.get(ip), Date.now()));
   if (recusas.size > 256) for (const [k, v] of recusas) if (Date.now() - v.desde > JANELA_RECUSA_MS && v.bloqueadoAte < Date.now()) recusas.delete(k);
 }

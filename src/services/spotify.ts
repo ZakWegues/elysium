@@ -185,6 +185,13 @@ async function ensureAccessToken(): Promise<string> {
   return accessToken;
 }
 
+/** 22/12: 403 quer dizer coisas diferentes, e "exige Premium" para todas mandava procurar no lugar errado. Pura. */
+export function motivoDo403(corpo: string): string {
+  if (/scope/i.test(corpo)) return "Falta permissão no Spotify: saia e conecte de novo nos Ajustes do PC";
+  if (/not registered|developer dashboard|owner of the app/i.test(corpo)) return "O Spotify não liberou esta conexão: ele exige Premium na conta que criou o acesso";
+  return "Ação não permitida — o Spotify exige conta Premium";
+}
+
 async function api(
   path: string,
   init: { method?: string; body?: unknown; query?: Record<string, string> } = {},
@@ -206,7 +213,11 @@ async function api(
   // 204 é a resposta normal dos comandos de reprodução: deu certo, sem corpo.
   if (res.status === 204) return null;
   if (res.status === 404) throw new Error("Nenhum dispositivo do Spotify ativo");
-  if (res.status === 403) throw new Error("Ação não permitida — o Spotify exige conta Premium");
+  if (res.status === 403) {
+    const motivo = await safeText(res);
+    console.warn(`[spotify] 403 em ${path.replace(/[A-Za-z0-9]{20,}/g, "…")}: ${motivo.slice(0, 160)}`);
+    throw new Error(motivoDo403(motivo));
+  }
   if (!res.ok) throw new Error(`Spotify HTTP ${res.status} ${await safeText(res)}`);
 
   const text = await res.text();
@@ -353,10 +364,10 @@ export async function acharColecao(busca: string): Promise<{ uri: string; nome: 
 
 /** 21/12: as playlists dele (as 30 primeiras), para tocar na Academia. */
 export async function minhasPlaylists(): Promise<{ nome: string; uri: string; total: number; capa: string | null }[]> {
-  type Item = { name?: string; uri?: string; tracks?: { total?: number }; images?: { url?: string }[] | null } | null;
+  type Item = { name?: string; uri?: string; tracks?: { total?: number }; items?: { total?: number }; images?: { url?: string }[] | null } | null;
   const r = await api("/me/playlists", { query: { limit: "30" } }) as { items?: Item[] } | null;
   return (r?.items ?? []).filter((i): i is NonNullable<Item> => !!i?.uri)
-    .map(i => ({ nome: i.name ?? "Playlist", uri: i.uri!, total: i.tracks?.total ?? 0, capa: i.images?.[0]?.url ?? null }));
+    .map(i => ({ nome: i.name ?? "Playlist", uri: i.uri!, total: (i.items ?? i.tracks)?.total ?? 0, capa: i.images?.[0]?.url ?? null }));
 }
 
 const TIPOS = { pc: /^computer$/i, celular: /^smartphone$/i };
@@ -409,7 +420,7 @@ export async function criarPlaylist(nome: string, musicas: { titulo: string; art
     return { nome, total: lista.length, uri: `spotify:playlist:${p.id}` };
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
-    if (/Premium|scope|HTTP 401/i.test(m)) throw new Error("Saia e conecte o Spotify de novo no PC para liberar playlists.");
+    if (/Premium|permissão|HTTP 401/i.test(m)) throw new Error("Saia e conecte o Spotify de novo no PC para liberar playlists.");
     throw e;
   }
 }
