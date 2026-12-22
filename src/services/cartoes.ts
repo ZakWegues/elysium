@@ -1,15 +1,15 @@
 import Store from "electron-store";
 import crypto from "node:crypto";
+import { paraHoje, responder, type Nota, vencidos } from "../compartilhado/fsrs";
 import { diaLocal } from "./hora";
 import { radicais, semAcento } from "./texto";
 
 /**
  * Cartões de revisão com repetição espaçada (fase 20, bloco 209).
  *
- * O sistema de Leitner: cinco caixas, cada uma com um intervalo maior (1, 3, 7, 14 e 30
- * dias). Acertou, o cartão sobe de caixa e volta mais tarde; errou, volta para a caixa 1 e
- * aparece amanhã. É o que o Anki faz, sem a configuração — o que importa é rever no dia
- * certo, e a Ely lembra por ele.
+ * 21/12: a conta é o FSRS-6, o algoritmo do Anki (`compartilhado/fsrs.ts`, a mesma do celular): cada
+ * cartão guarda por quantos dias a memória dele aguenta e o quanto é difícil, e volta quando a chance
+ * de lembrar chega a 90%. Os das cinco caixas de antes entram com o que já sabiam na primeira resposta.
  *
  * De onde vêm os cartões:
  *  - do quiz (modo estudo): cada pergunta que ele errou vira cartão sozinha — o modelo põe
@@ -26,7 +26,7 @@ export interface Cartao {
   id: string;
   frente: string;
   verso: string;
-  /** 1 a 5. */
+  /** 1 a 5: o intervalo em faixas (o que o app antigo do celular mostra e usa). */
   caixa: number;
   /** Dia local (YYYY-MM-DD) em que volta. */
   proxima: string;
@@ -34,13 +34,16 @@ export interface Cartao {
   criadoEm: number;
   acertos: number;
   erros: number;
+  /** 21/12 (FSRS): estabilidade em dias, dificuldade de 1 a 10 e o dia da última resposta. */
+  s?: number;
+  d?: number;
+  ultimo?: string;
 }
 
-export const INTERVALOS = [1, 3, 7, 14, 30];
 export const MAX_CARTOES = 2000;
 const MAX_TEXTO = 300;
 
-const store = new Store<{ cartoes: Cartao[] }>({ name: "cartoes", defaults: { cartoes: [] } });
+const store = new Store<{ cartoes: Cartao[]; /** Como estavam nas cinco caixas, antes da conta nova. */ antesDoFsrs?: Cartao[] }>({ name: "cartoes", defaults: { cartoes: [] } });
 
 function somarDias(dia: string, n: number): string {
   const [a, m, d] = dia.split("-").map(Number);
@@ -63,8 +66,8 @@ export function criarCartao(frente: string, verso: string, origem: Cartao["orige
   const todos = listarCartoes();
   const igual = todos.find(c => chave(c.frente) === chave(f));
   if (igual) {
-    // A mesma pergunta errada de novo: volta para a caixa 1, com o verso mais novo.
-    const novo = { ...igual, verso: v, caixa: 1, proxima: somarDias(diaLocal(hoje), 1) };
+    // A mesma pergunta errada de novo: conta como "Errei", com o verso mais novo.
+    const novo = { ...responder(igual, 1, diaLocal(hoje)), verso: v };
     store.set("cartoes", todos.map(c => (c.id === igual.id ? novo : c)));
     return novo;
   }
@@ -86,23 +89,22 @@ export function apagarCartao(id: string): boolean {
   return true;
 }
 
-/** Os que vencem hoje (ou venceram), dos mais atrasados para os mais novos. */
-export function cartoesVencidos(hoje = new Date()): Cartao[] {
-  const d = diaLocal(hoje);
-  return listarCartoes().filter(c => c.proxima <= d).sort((a, b) => a.proxima.localeCompare(b.proxima) || a.caixa - b.caixa);
-}
+/** Os vencidos, do que está mais perto de ser esquecido ao mais firme. */
+export const cartoesVencidos = (hoje = new Date()): Cartao[] => vencidos(listarCartoes(), diaLocal(hoje));
+/** Os de hoje: os vencidos até o limite do dia (o atraso entra aos poucos). */
+export const cartoesDeHoje = (hoje = new Date()): Cartao[] => paraHoje(listarCartoes(), diaLocal(hoje));
 
-/** A regra de Leitner. Pura. */
-export function proximoEstado(c: Pick<Cartao, "caixa">, acertou: boolean, hoje = new Date()): { caixa: number; proxima: string } {
-  const caixa = acertou ? Math.min(5, c.caixa + 1) : 1;
-  return { caixa, proxima: somarDias(diaLocal(hoje), acertou ? INTERVALOS[caixa - 1] : 1) };
-}
-
-export function responderCartao(id: string, acertou: boolean, hoje = new Date()): Cartao | null {
+/**
+ * A resposta: 1 Errei, 2 Difícil, 3 Bom, 4 Fácil (pela voz e no app antigo, só certo ou errado). `dia` é
+ * o da resposta no celular, que pode ter subido depois.
+ */
+export function responderCartao(id: string, nota: Nota | boolean, hoje = new Date(), dia?: string): Cartao | null {
   const todos = listarCartoes();
   const c = todos.find(x => x.id === id);
   if (!c) return null;
-  const novo: Cartao = { ...c, ...proximoEstado(c, acertou, hoje), acertos: c.acertos + (acertou ? 1 : 0), erros: c.erros + (acertou ? 0 : 1) };
+  if (!store.get("antesDoFsrs")) store.set("antesDoFsrs", todos);
+  const quando = dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) && dia < diaLocal(hoje) ? dia : diaLocal(hoje);
+  const novo = responder(c, typeof nota === "boolean" ? (nota ? 3 : 1) : nota, quando);
   store.set("cartoes", todos.map(x => (x.id === id ? novo : x)));
   return novo;
 }
@@ -127,6 +129,7 @@ export function importarCartoes(lista: unknown): number {
       proxima: typeof c.proxima === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.proxima) ? c.proxima : diaLocal(),
       origem: c.origem === "quiz" ? "quiz" : "manual", criadoEm: Number(c.criadoEm) || Date.now(),
       acertos: Number(c.acertos) || 0, erros: Number(c.erros) || 0,
+      ...(Number(c.s) > 0 && Number(c.d) >= 1 && /^\d{4}-\d{2}-\d{2}$/.test(String(c.ultimo)) ? { s: Number(c.s), d: Math.min(10, Number(c.d)), ultimo: String(c.ultimo) } : {}),
     });
   }
   store.set("cartoes", [...listarCartoes(), ...novos].slice(-MAX_CARTOES));
@@ -259,15 +262,15 @@ function fimDaRevisao(): string {
   return `Fim da revisão: ${s.certos} de ${s.feitos} certos.${amanha ? ` Amanhã ${amanha === 1 ? "volta" : "voltam"} ${amanha} ${amanha === 1 ? "cartão" : "cartões"}.` : ""}`;
 }
 
-/** "Ely, revisão": começa com os vencidos de hoje (até 20). */
+/** "Ely, revisão": começa com os vencidos de hoje (até o limite do dia). */
 export function comecarRevisao(agora = Date.now()): string {
-  const venc = cartoesVencidos(new Date(agora));
+  const venc = cartoesDeHoje(new Date(agora));
   if (!venc.length) {
     const total = listarCartoes().length;
-    return total ? "Nada para revisar hoje. Os cartões voltam no dia certo." : "Você ainda não tem cartões. Erre uma pergunta no modo estudo, ou diga \"guarda pra revisar: pergunta é resposta\".";
+    return total ? "Nada mais para revisar hoje. Os cartões voltam no dia certo." : "Você ainda não tem cartões. Erre uma pergunta no modo estudo, ou diga \"guarda pra revisar: pergunta é resposta\".";
   }
-  sessao = { fila: venc.slice(0, 20).map(c => c.id), atual: null, certos: 0, feitos: 0, ultimo: null, expiraEm: agora + VALIDADE_MS };
-  const n = Math.min(20, venc.length);
+  sessao = { fila: venc.map(c => c.id), atual: null, certos: 0, feitos: 0, ultimo: null, expiraEm: agora + VALIDADE_MS };
+  const n = venc.length;
   return `${n} ${n === 1 ? "cartão" : "cartões"} para hoje. Responda em voz alta; "para" encerra. ${proximaPergunta(sessao)}`;
 }
 

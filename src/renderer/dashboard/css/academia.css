@@ -69,8 +69,52 @@
 .acad-guia img { width: 100%; max-height: 340px; object-fit: contain; border-radius: 14px; background: #fff; }
 .acad-guia .mapa { display: flex; justify-content: center; color: var(--area-academia); } .acad-guia .mapa svg { width: 190px; height: 184px; }
 .acad-guia ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+/* biblioteca */
+.acad-chips { flex-wrap: wrap; gap: 6px; }
+.acad-ops { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; align-content: start; height: min(50vh, 440px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.acad-op { display: flex; align-items: center; gap: 11px; padding: 8px; border: 0; border-radius: 13px; background: transparent; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.acad-op:hover, .acad-op:focus-visible { background: var(--u-s2); }
+.acad-op b { display: block; font-weight: 550; line-height: 1.3; } .acad-op small { color: var(--muted); font-size: 12px; }
+.acad-op .acad-fig { width: 52px; height: 52px; }
+
+/* séries por músculo */
+#view-academia .acad-musculo > span:first-child, .acad-chips [data-m], .acad-op small::first-letter { text-transform: capitalize; }
+.acad-musculos { display: flex; flex-direction: column; margin: 0 -8px; }
+.acad-musculo { display: grid; grid-template-columns: 88px minmax(40px, 1fr) 74px; align-items: center; gap: 10px; min-height: 32px; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.acad-musculo:hover { background: var(--u-s2); }
+.acad-musculo > span:last-child { color: var(--muted); font-size: 12px; text-align: right; } .acad-musculo b { color: var(--text); font-size: 13.5px; }
+.acad-musculo .trilho { position: relative; height: 7px; border-radius: 4px; background: var(--u-s3); }
+.acad-musculo .trilho i { display: block; height: 100%; border-radius: 4px; background: var(--area-academia); transition: width 240ms; }
+.acad-musculo.ok .trilho i { background: var(--u-ok); } .acad-musculo.acima .trilho i { background: var(--u-aviso); }
+.acad-musculo .trilho em { position: absolute; top: -3px; width: 2px; height: 13px; border-radius: 1px; background: var(--muted); }
+
+/* anilhas */
+.acad-peso input { width: 92px; height: 44px; text-align: center; font: inherit; font-size: 20px; font-weight: 700; color: var(--text); background: var(--u-s2); border: 1.5px solid transparent; border-radius: 12px; outline: 0; }
+.acad-peso input:focus { border-color: var(--u-acao); }
+.acad-barra { display: flex; align-items: center; justify-content: center; gap: 2px; height: 116px; }
+.acad-barra i { width: 15px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(var(--fosso), 0.35); } .acad-barra.cheia i { width: 10px; }
+.acad-barra s { width: 18px; height: 8px; border-radius: 3px; background: color-mix(in srgb, var(--text) 45%, transparent); } .acad-barra s.meio { width: 120px; height: 6px; border-radius: 0; } .acad-barra s.fina { height: 2px; }
+.acad-barra u { width: 5px; height: 22px; border-radius: 2px; background: color-mix(in srgb, var(--text) 45%, transparent); }
+.acad-lado-txt { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; } .acad-lado-txt small { color: var(--muted); font-size: 12px; } .acad-lado-txt b { font-size: 24px; } .acad-lado-txt span { color: var(--u-aviso); font-size: 13px; }
+
+/* editar a ficha */
+.acad-fl { display: grid; grid-template-columns: 28px minmax(130px, 1fr) 92px 92px 84px 84px 36px; gap: 8px; align-items: center; min-height: 60px; border-radius: 12px; }
+.acad-fl.cab { min-height: 26px; font-size: 12px; color: var(--muted); text-align: center; } .acad-fl.cab span:nth-child(2) { text-align: left; }
+[data-linhas] .acad-fl { transition: transform 130ms; }
+[data-linhas] .acad-fl.vai { transition: none; position: relative; z-index: 2; background: color-mix(in srgb, var(--text) 10%, var(--bg)); box-shadow: 0 10px 26px rgba(var(--fosso), 0.35); }
+.acad-pega { height: 44px; border: 0; background: transparent; color: var(--muted); cursor: grab; touch-action: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; } .acad-pega:active { cursor: grabbing; } .acad-pega:hover { color: var(--text); }
+.acad-quem { display: flex; align-items: center; gap: 11px; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; padding: 0; } .acad-quem:disabled { cursor: default; } .acad-quem b { font-weight: 550; line-height: 1.3; }
+.acad-num { display: flex; align-items: center; height: 36px; border-radius: 10px; background: var(--u-s2); }
+.acad-num button { flex: none; width: 28px; height: 36px; border: 0; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; } .acad-num button:hover { color: var(--text); }
+.acad-num input, .acad-reps { width: 100%; min-width: 0; height: 36px; text-align: center; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--text); background: transparent; border: 0; outline: 0; padding: 0; }
+.acad-reps { background: var(--u-s2); border-radius: 10px; } select.acad-reps { cursor: pointer; } select.acad-reps option { background: var(--bg); color: var(--text); }
+.acad-num:focus-within, .acad-reps:focus { box-shadow: 0 0 0 1.5px var(--u-acao); }
+input.acad-reps::-webkit-calendar-picker-indicator { display: none !important; }
+
+@media (max-width: 1040px) { .acad-fl { grid-template-columns: 24px minmax(100px, 1fr) 84px 84px 66px 66px 32px; gap: 6px; } .acad-quem .acad-fig { display: none; } .acad-num button { width: 24px; } }
 @media (max-width: 900px) {
   .acad-duas, .acad-treino { grid-template-columns: minmax(0, 1fr); }
+  .acad-ficha .acad-lado { display: contents; } .acad-ficha [data-ficha-musculos] { order: 2; } .acad-ficha > *, .acad-ficha .acad-lado > * { min-width: 0; }
   .acad-lado { position: static; max-height: none; min-width: 0; }
   .acad-lista { flex-direction: row; overflow-x: auto; }
   .acad-item { flex: 0 0 auto; max-width: 210px; }

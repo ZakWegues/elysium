@@ -14,7 +14,12 @@ describe("catálogo dos exercícios (20/12)", () => {
       ["Cadeira Flexora (Máquina)", "cadeira-flexora"], ["Elevação Pélvica (Máquina)", "elevacao-pelvica"],
     ];
     for (const [nome, id] of casos) expect(exercicioDoCatalogo(nome)?.id, nome).toBe(id);
-    expect(exercicioDoCatalogo("Agachamento búlgaro")).toBeNull();
+    expect(exercicioDoCatalogo("Farmer walk")).toBeNull();
+  });
+  it("biblioteca maior (21/12): cada nome cai nele mesmo e os parecidos não se misturam", () => {
+    for (const c of CATALOGO) expect(exercicioDoCatalogo(c.nome)?.id, c.nome).toBe(c.id);
+    const casos: [string, string][] = [["Agachamento Hack", "agachamento-hack"], ["Crucifixo inverso (máquina)", "crucifixo-inverso"], ["Rosca direta", "rosca-direta-halter"], ["Rosca Direta (Barra W)", "rosca-barra"], ["Levantamento terra romeno", "stiff"], ["Abdominal infra", "elevacao-pernas"]];
+    for (const [nome, id] of casos) expect(exercicioDoCatalogo(nome)?.id, nome).toBe(id);
   });
   it("todo exercício tem passos, músculo principal e id único", () => {
     expect(new Set(CATALOGO.map((c) => c.id)).size).toBe(CATALOGO.length);

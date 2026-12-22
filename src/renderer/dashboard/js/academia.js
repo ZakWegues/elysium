@@ -8,8 +8,9 @@
 const T = NxTreino;
 const acad = {
   copia: null, ativo: null, encerrou: null,
-  tela: { t: "inicio" },     // inicio | treino | resumo | historico | editar | ficha
+  tela: { t: "inicio" },     // inicio | treino | resumo | historico | editar | ficha | editarFicha
   ex: 0,                     // o exercício aberto à direita
+  serie: null,               // a última série com o peso em foco (a conta das anilhas vai nela)
   relogio: null, salvar: null, esqueceuVisto: false, imagens: {},
 };
 const acadEl = () => document.getElementById("acad-corpo");
@@ -67,7 +68,7 @@ async function acadAcertar() {
   acad.ativo = pc ?? null;
   if (!pc && (acad.tela.t === "treino" || acad.tela.t === "resumo")) { acad.tela = { t: "inicio" }; void acadReler(); }
   acad.ex = Math.min(acad.ex, Math.max(0, (acad.ativo?.exercicios.length ?? 1) - 1));
-  if (acad.tela.t !== "editar" && acad.tela.t !== "ficha" && acad.tela.t !== "resumo") acadDesenhar();
+  if (!["editar", "ficha", "editarFicha", "resumo"].includes(acad.tela.t)) acadDesenhar();
 }
 
 async function acadReler() {
@@ -134,6 +135,7 @@ function acadVoltar() {
   const t = acad.tela.t;
   if (t === "inicio" || t === "treino") { switchView("hoje"); return; }
   if (t === "resumo") { acadIr({ t: "treino" }); return; }
+  if (t === "editarFicha") { void acadFichaSair(); return; }
   acad.ex = 0;
   acadIr({ t: "inicio" });
 }
@@ -176,7 +178,7 @@ async function acadSalvar() {
   try {
     const r = await acadRpc("academia.salvarTreino", { treino });
     acad.copia = r.copia; acad.ativo = null; acad.ex = 0;
-    if (ficha) { await acadRpc("academia.salvarFicha", { treinos: ficha.map((f) => ({ nome: f.nome, exercicios: f.exercicios })) }); acad.copia = await acadRpc("academia.copia"); }
+    if (ficha) { await acadRpc("academia.salvarFicha", { treinos: ficha.map((f) => ({ id: f.id, nome: f.nome, exercicios: f.exercicios })) }); acad.copia = await acadRpc("academia.copia"); }
     acadIr({ t: "inicio" });
     const n = r.resumo.recordes.length;
     showToast(`Treino salvo${n ? ` · ${n} recorde${n === 1 ? "" : "s"}` : ""}`);
@@ -200,10 +202,9 @@ async function acadSalvarEdicao(botao) {
 
 // ── imagens ─────────────────────────────────────────────────────────────────
 
-const acadGuia = (nome) => acad.copia?.exercicios[nome]?.guia ?? null;
+const acadGuia = (nome) => T.guiaDe(acad.copia, nome);
 /** A imagem do exercício, o mapa dos músculos ou o ícone, nesta ordem. */
-function acadFig(nome) {
-  const g = acadGuia(nome);
+function acadFig(nome, g = acadGuia(nome)) {
   if (!g) return `<span class="acad-fig">${ico("activity")}</span>`;
   const img = acad.imagens[g.id];
   if (img === undefined) void acadBuscarImagem(g.id);
@@ -227,15 +228,15 @@ function acadHtmlInicio() {
   if (!c) return acadTopo("Academia", "Voltar ao Hoje") + `<div class="u-vazio">Abrindo…</div>`;
   if (!c.treinos.length) return acadTopo("Academia", "Voltar ao Hoje", menu) + `<div class="u-vazio"><span class="u-area" style="--area:var(--area-academia)">${ico("clipboard")}</span>Ainda não há ficha. Mande a foto ou o texto dela.<button class="u-btn acao" data-ac="ficha">Mandar a ficha</button></div>`;
   const vez = c.treinos.find((t) => t.id === c.vez) ?? c.treinos[0];
-  const outros = c.treinos.filter((t) => t.id !== vez.id);
+  const outros = c.treinos.filter((t) => t.id !== vez.id), semana = T.seriesDaSemana(c, Date.now());
   const melhor = (nome) => {
     const s = T.anteriorDoExercicio(c, nome).filter((x) => x.tipo !== "aquecimento").reduce((m, x) => (!m || (x.kg ?? 0) > (m.kg ?? 0) ? x : m), null);
     return s ? `<span class="val">${escHtml(`${s.kg !== undefined ? `${T.mostrarNumero(s.kg)} kg × ` : ""}${s.reps}`)}</span>` : "";
   };
   const principal = `<section class="u-bloco acad-vez">
       <div class="u-fila"><div class="u-cresce"><span class="u-selo">Hoje</span><h3 class="u-t2" style="margin-top:8px">${escHtml(vez.nome)}</h3></div>
-        <button class="u-btn acao g" data-ac="${a ? "continuar" : "comecar"}" data-id="${escHtml(vez.id)}">${ico("play", "ico-sm")}${a ? "Continuar o treino" : "Começar"}</button></div>
-      <div class="acad-previa">${vez.exercicios.map((e) => `<button class="u-linha" data-ac="guia" data-nome="${escHtml(e.nome)}">${acadFig(e.nome)}<span class="u-cresce"><b>${escHtml(e.nome)}</b><small>${escHtml(`${e.aquecimento ? `${e.aquecimento} aquec. + ` : ""}${e.series} × ${e.reps}`)}</small></span>${melhor(e.nome)}</button>`).join("")}</div>
+        <button class="u-btn g" data-ac="ficha-editar" data-id="${escHtml(vez.id)}">Editar</button><button class="u-btn acao g" data-ac="${a ? "continuar" : "comecar"}" data-id="${escHtml(vez.id)}">${ico("play", "ico-sm")}${a ? "Continuar o treino" : "Começar"}</button></div>
+      <div class="acad-previa">${vez.exercicios.map((e) => `<button class="u-linha" data-ac="guia" data-nome="${escHtml(e.nome)}">${acadFig(e.nome)}<span class="u-cresce"><b>${escHtml(e.nome)}</b><small class="u-num">${escHtml(T.resumoDoExercicio(e))}</small></span>${melhor(e.nome)}</button>`).join("")}</div>
     </section>`;
   return acadTopo("Academia", "Voltar ao Hoje", menu) + `
     <div class="acad-duas">
@@ -246,6 +247,7 @@ function acadHtmlInicio() {
       </div>
       <aside class="u-pilha g">
         <div class="u-bloco u-dados">${uDado(String(c.treinosNoMes), c.treinosNoMes === 1 ? "treino este mês" : "treinos este mês", true)}${uDado(c.historico[0] ? acadDias(c.historico[0].inicio) : "–", "último treino", true)}</div>
+        ${semana.length ? `<section class="u-pilha"><h3 class="u-sec">Séries na semana</h3><div class="u-bloco"><h4 class="u-t2" style="margin-bottom:12px">${escHtml(T.fraseDoQueFalta(semana))}</h4>${acadMusculos(semana)}</div></section>` : ""}
         ${c.historico.length ? `<section class="u-pilha"><h3 class="u-sec">Histórico</h3><div class="u-grupo">${c.historico.slice(0, 12).map((h) => uLinha({ titulo: h.nome, detalhe: `${acadData(h.inicio)} · ${acadMin(h)} min · ${acadSeries(h.series)}`, valor: h.volume ? acadVol(h.volume) : "", atrs: `data-ac="historico" data-id="${escHtml(h.id)}"` })).join("")}</div></section>` : ""}
       </aside>
     </div>`;
@@ -283,6 +285,7 @@ function acadHtmlTabela(a, modo) {
       <div class="u-cresce"><h3 class="u-t2">${escHtml(e.nome)}</h3>
         <div class="acad-infos">
           ${modo === "ativo" ? `<button class="acad-info" data-ac="descanso-ex" title="Mudar o descanso">${ico("clock", "ico-sm")}Descanso ${T.relogio(e.descansoS * 1000)}</button>` : ""}
+          ${T.usaAnilhas(e.nome) ? `<button class="acad-info" data-ac="anilhas" title="Quais anilhas pôr de cada lado">${ico("layers", "ico-sm")}Anilhas</button>` : ""}
           ${info?.recorde ? `<span>Recorde ${acadKg(info.recorde)}</span>` : ""}
           ${info?.sugestao && modo === "ativo" ? `<span class="sobe">${ico("arrow-up", "ico-sm")}Tente ${acadKg(info.sugestao)}</span>` : ""}
         </div></div>
@@ -350,7 +353,7 @@ function acadDesenhar() {
   if ((acad.tela.t === "treino" || acad.tela.t === "resumo") && !acad.ativo) acad.tela = { t: "inicio" };
   const foco = document.activeElement?.dataset?.foco, sel = foco ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   const t = acad.tela;
-  el.innerHTML = t.t === "treino" ? acadHtmlAtivo() : t.t === "resumo" ? acadHtmlResumo() : t.t === "historico" ? acadHtmlHistorico() : t.t === "ficha" ? acadHtmlFicha()
+  el.innerHTML = t.t === "treino" ? acadHtmlAtivo() : t.t === "resumo" ? acadHtmlResumo() : t.t === "historico" ? acadHtmlHistorico() : t.t === "ficha" ? acadHtmlFicha() : t.t === "editarFicha" ? acadHtmlEditarFicha()
     : t.t === "editar" ? acadTopo("Editar treino", "Cancelar a edição", `<button class="u-btn acao" data-ac="salvar-edicao">Salvar</button>`) + `<div class="u-pilha">${acadHtmlHoras(t.a.inicio, t.min)}${acadHtmlTreino(t.a, "editar")}</div>`
       : acadHtmlInicio();
   acadTique();
@@ -404,11 +407,7 @@ function acadTecla(e) {
 
 // ── cliques ─────────────────────────────────────────────────────────────────
 
-async function acadNomeDoExercicio(titulo) {
-  const a = acadAtual(), ja = new Set(a.exercicios.map((e) => e.nome));
-  const daFicha = [...new Set((acad.copia?.treinos ?? []).flatMap((t) => t.exercicios.map((e) => e.nome)))].filter((n) => !ja.has(n)).slice(0, 14);
-  return uPedir(titulo, { sugestoes: daFicha });
-}
+const acadNomeDoExercicio = (titulo) => acadBiblioteca(titulo, acadAtual().exercicios.map((e) => e.nome));
 
 function acadMenuDoExercicio(botao) {
   const a = acadAtual(), ex = acad.ex, e = a.exercicios[ex];
@@ -437,9 +436,9 @@ function acadComoFazer(nome) {
 }
 
 function acadPrevia(treino) {
-  uFolha({ titulo: treino.nome, html: `<div class="u-grupo">${treino.exercicios.map((e) => `<div class="u-linha">${acadFig(e.nome)}<span class="u-cresce"><b>${escHtml(e.nome)}</b><small>${escHtml(`${e.aquecimento ? `${e.aquecimento} aquec. + ` : ""}${e.series} × ${e.reps}`)}</small></span></div>`).join("")}</div>
-    <div class="pe"><button class="u-btn fantasma" data-nao>Fechar</button><button class="u-btn acao" data-sim>${acad.ativo ? "Voltar ao treino aberto" : "Começar"}</button></div>`,
-  aoAbrir: (el, fechar) => { el.querySelector("[data-nao]").addEventListener("click", fechar); el.querySelector("[data-sim]").addEventListener("click", () => { fechar(); acadComecar(treino); }); } });
+  uFolha({ titulo: treino.nome, html: `<div class="u-grupo">${treino.exercicios.map((e) => `<div class="u-linha">${acadFig(e.nome)}<span class="u-cresce"><b>${escHtml(e.nome)}</b><small class="u-num">${escHtml(T.resumoDoExercicio(e))}</small></span></div>`).join("")}</div>
+    <div class="pe"><button class="u-btn fantasma" data-editar>Editar</button><button class="u-btn acao" data-sim>${acad.ativo ? "Voltar ao treino aberto" : "Começar"}</button></div>`,
+  aoAbrir: (el, fechar) => { el.querySelector("[data-editar]").addEventListener("click", () => { fechar(); acadEditarFicha(treino.id); }); el.querySelector("[data-sim]").addEventListener("click", () => { fechar(); acadComecar(treino); }); } });
 }
 
 function acadEscolherCsv() {
@@ -483,6 +482,7 @@ const ACAD_ACOES = {
     try { acad.copia = (await acadRpc("academia.apagarTreino", { id: h.id })).copia; acadIr({ t: "inicio" }); showToast("Treino apagado."); } catch (e) { showToast(e.message, true); }
   } }]); },
   "menu-topo": (b) => uMenu(b, [
+    ...(acad.copia?.treinos.length ? [{ rotulo: "Editar a ficha", icone: "edit", detalhe: "Ordem, séries, exercícios e treinos", fazer: () => acadEditarFicha() }] : []),
     { rotulo: "Trocar a ficha", icone: "camera", detalhe: "Por foto ou texto", fazer: () => acadIr({ t: "ficha" }) },
     ...(acad.copia?.temFichaAnterior ? [{ rotulo: "Voltar a ficha anterior", icone: "rotate", fazer: async () => {
       if (!await uConfirmar("Voltar a ficha anterior?", "A atual vira a anterior: dá para trocar de novo.", { sim: "Voltar" })) return;

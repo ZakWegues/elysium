@@ -22,7 +22,7 @@ import { falaDaNota, notaNecessaria } from "./notas";
 import { montarPlano, type PedidoPlano } from "./planoEstudo";
 import { aplicarDespejo, dataValida } from "./despejo";
 import { comecarPomodoro, estadoPomodoro, falaDaFase, falaDoEstado, pararPomodoro, pularFase } from "./pomodoro";
-import { cartoesVencidos, criarCartao } from "./cartoes";
+import { cartoesDeHoje, criarCartao } from "./cartoes";
 
 /** Os argumentos do modelo para o plano, conferidos (data e hora só no formato certo). */
 function argsDoPlano(a: Record<string, unknown>): PedidoPlano {
@@ -825,7 +825,7 @@ export const FERRAMENTAS: Ferramenta[] = [
     name: "estudo_desempenho",
     description: "O estudo para o vestibular na aba Estudo: plano de hoje, acerto por matéria, temas mais fracos, último simulado, caderno de erros e dias até a prova. Use para 'o que estudo hoje?', 'quanto acertei em história?', 'como tô indo nos simulados?', 'qual meu ponto fraco?'.",
     parameters: obj({}),
-    executar: async () => fraseDoEstudo(cartoesVencidos().length),
+    executar: async () => fraseDoEstudo(cartoesDeHoje().length),
   },
   {
     name: "estudo_questoes",

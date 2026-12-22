@@ -18,41 +18,73 @@ var NxTreino = (() => {
   // <stdin>
   var stdin_exports = {};
   __export(stdin_exports, {
+    DESCANSOS: () => DESCANSOS,
     ESQUECIDO_MS: () => ESQUECIDO_MS,
+    FAIXAS_DE_REPS: () => FAIXAS_DE_REPS,
+    PLACAS: () => PLACAS,
+    PREFERENCIAS_PADRAO: () => PREFERENCIAS_PADRAO,
+    VISUAL_DA_ANILHA: () => VISUAL_DA_ANILHA,
+    acharNaBiblioteca: () => acharNaBiblioteca,
     adicionarExercicio: () => adicionarExercicio,
     adicionarSerie: () => adicionarSerie,
     ajustarDescanso: () => ajustarDescanso,
     alternarFeita: () => alternarFeita,
+    alvoPadrao: () => alvoPadrao,
     anteriorDe: () => anteriorDe,
     anteriorDoExercicio: () => anteriorDoExercicio,
+    apagarDaFicha: () => apagarDaFicha,
     ativoDoHistorico: () => ativoDoHistorico,
+    barraDe: () => barraDe,
     copiaComTreino: () => copiaComTreino,
     copiarAnterior: () => copiarAnterior,
+    duplicarTreino: () => duplicarTreino,
     editarSerie: () => editarSerie,
+    ehComposto: () => ehComposto,
     esquecido: () => esquecido,
     fichaComMudancas: () => fichaComMudancas,
+    fraseDoQueFalta: () => fraseDoQueFalta,
+    guiaDe: () => guiaDe,
+    inicioDaSemana: () => inicioDaSemana,
     lerNumero: () => lerNumero,
+    limparPreferencias: () => limparPreferencias,
     marcadas: () => marcadas,
     marcarTodas: () => marcarTodas,
+    montarAnilhas: () => montarAnilhas,
     montarAtivo: () => montarAtivo,
     mostrarNumero: () => mostrarNumero,
     moverExercicio: () => moverExercicio,
+    moverNaFicha: () => moverNaFicha,
+    moverNaLista: () => moverNaLista,
     mudarDescansoDoExercicio: () => mudarDescansoDoExercicio,
+    mudarNaFicha: () => mudarNaFicha,
     mudarNota: () => mudarNota,
     mudouAFicha: () => mudouAFicha,
+    musculoCurto: () => musculoCurto,
+    musculosDaBiblioteca: () => musculosDaBiblioteca,
     naoMarcadas: () => naoMarcadas,
     norm: () => norm,
     novoIdTreino: () => novoIdTreino,
+    opcoesDeExercicio: () => opcoesDeExercicio,
     paraEnviar: () => paraEnviar,
     passar: () => passar,
+    porNaFicha: () => porNaFicha,
+    problemaDaFicha: () => problemaDaFicha,
     proximoTipo: () => proximoTipo,
     relogio: () => relogio,
     removerExercicio: () => removerExercicio,
     removerSerie: () => removerSerie,
+    renomearTreino: () => renomearTreino,
+    resumoDoExercicio: () => resumoDoExercicio,
     resumoLocal: () => resumoLocal,
+    seriesDaFicha: () => seriesDaFicha,
+    seriesDaSemana: () => seriesDaSemana,
+    tirarDaFicha: () => tirarDaFicha,
     totais: () => totais,
+    treinoNovo: () => treinoNovo,
     trocarExercicio: () => trocarExercicio,
-    trocarTipo: () => trocarTipo
+    trocarNaFicha: () => trocarNaFicha,
+    trocarTipo: () => trocarTipo,
+    usaAnilhas: () => usaAnilhas
   });
 
   // ../elysium-m/src/lib/treinoAtivo.ts
@@ -258,6 +290,161 @@ var NxTreino = (() => {
     let historico = [{ ...t, series, volume }, ...c.historico.filter((h) => h.id !== t.id)].sort((x, y) => y.inicio - x.inicio).slice(0, 60);
     return { ...c, exercicios, historico };
   }
+
+  // ../elysium-m/src/lib/academiaExtras.ts
+  var PLACAS = [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5], PREFERENCIAS_PADRAO = { placas: [20, 15, 10, 5, 2.5, 1.25], barras: {}, alvos: {} };
+  function limparPreferencias(x) {
+    let o = x ?? {}, placas = Array.isArray(o.placas) ? PLACAS.filter((p) => o.placas.includes(p)) : [], barras = {};
+    for (let [n, v] of Object.entries(o.barras ?? {}).slice(0, 80)) typeof v == "number" && v >= 0 && v <= 60 && (barras[n.slice(0, 80)] = v);
+    let alvos = {};
+    for (let [m, v] of Object.entries(o.alvos ?? {}).slice(0, 20)) {
+      let [a, b] = Array.isArray(v) ? v.map((n) => Math.round(Number(n))) : [];
+      a >= 0 && b <= 40 && a <= b && b > 0 && (alvos[m.slice(0, 40)] = [a, b]);
+    }
+    return { placas: placas.length ? placas : PREFERENCIAS_PADRAO.placas, barras, alvos };
+  }
+  function acharNaBiblioteca(lista, nome) {
+    let palavras = new Set(norm(nome).split(" ")), melhor = null;
+    for (let e of lista) for (let a of e.apelidos) (!melhor || a.length > melhor.n) && a.split(" ").every((p) => palavras.has(p)) && (melhor = { e, n: a.length });
+    return melhor?.e ?? null;
+  }
+  function guiaDe(copia, nome) {
+    return copia?.exercicios[nome]?.guia ?? acharNaBiblioteca(copia?.biblioteca ?? [], nome);
+  }
+  function opcoesDeExercicio(copia, texto = "", musculo = "", fora = []) {
+    let meus = /* @__PURE__ */ new Map();
+    for (let e of [...copia?.treinos ?? [], ...copia?.historico ?? []].flatMap((t) => t.exercicios)) meus.has(norm(e.nome)) || meus.set(norm(e.nome), e.nome);
+    let lista = [...meus.values()].map((nome) => {
+      let guia = guiaDe(copia, nome);
+      return { nome, guia, meu: !0 };
+    }), ja = new Set(lista.map((o) => o.guia?.id));
+    for (let { apelidos: _a, ...guia } of copia?.biblioteca ?? []) ja.has(guia.id) || lista.push({ nome: guia.nome, guia, meu: !1 });
+    let apelidos = new Map((copia?.biblioteca ?? []).map((e) => [e.id, e.apelidos.join(" ")])), ps = norm(texto).split(" ").filter(Boolean), tirar = new Set(fora.map(norm)), principal = (o) => o.guia?.primarios[0] ?? "";
+    return lista.filter((o) => !tirar.has(norm(o.nome)) && (!musculo || musculoCurto(principal(o)) === musculo) && ps.every((p) => norm([o.nome, apelidos.get(o.guia?.id ?? "") ?? "", ...o.guia?.primarios ?? []].join(" ")).includes(p))).sort((a, b) => Number(b.meu) - Number(a.meu) || ordemDo(principal(a)) - ordemDo(principal(b)) || a.nome.localeCompare(b.nome));
+  }
+  var musculosDaBiblioteca = (copia) => [...new Set((copia?.biblioteca ?? []).map((e) => musculoCurto(e.primarios[0] ?? "")))].filter(Boolean).sort((a, b) => ordemDo(a) - ordemDo(b)), novoIdDaFicha = () => Array.from({ length: 10 }, () => Math.floor(Math.random() * 16).toString(16)).join(""), FAIXAS_DE_REPS = ["4–6", "6–8", "8–10", "8–12", "10–12", "12–15", "15–20"], DESCANSOS = [45, 60, 90, 120, 150, 180, 240];
+  function moverNaLista(xs, de, para) {
+    let r = [...xs], [x] = r.splice(de, 1);
+    return x !== void 0 && r.splice(Math.max(0, Math.min(r.length, para)), 0, x), r;
+  }
+  var noTreino = (ts, id, f) => ts.map((t) => t.id === id ? f(t) : t), moverNaFicha = (ts, id, de, para) => noTreino(ts, id, (t) => ({ ...t, exercicios: moverNaLista(t.exercicios, de, para) })), tirarDaFicha = (ts, id, i) => noTreino(ts, id, (t) => ({ ...t, exercicios: t.exercicios.filter((_, k) => k !== i) }));
+  function mudarNaFicha(ts, id, i, campos) {
+    return noTreino(ts, id, (t) => ({ ...t, exercicios: t.exercicios.map((e, k) => {
+      if (k !== i) return e;
+      let n = { ...e, ...campos };
+      return n.series = Math.max(1, Math.min(10, Math.round(n.series))), n.aquecimento = Math.max(0, Math.min(5, Math.round(n.aquecimento))), n.reps = (n.reps.trim() || e.reps).replace(/\s*-\s*/g, "–").slice(0, 12), n.descanso !== void 0 && (n.descanso = Math.max(15, Math.min(600, Math.round(n.descanso)))), n;
+    }) }));
+  }
+  function porNaFicha(ts, id, nome) {
+    let n = nome.trim().slice(0, 80);
+    if (!n) return ts;
+    let ja = ts.flatMap((t) => t.exercicios).find((e) => norm(e.nome) === norm(n)), composto = ehComposto(n), novo = ja ? { ...ja } : { nome: n, tipo: composto ? "composto" : "isolador", aquecimento: composto ? 2 : 0, series: 3, reps: composto ? "8–10" : "10–12", descanso: composto ? 120 : 90 };
+    return noTreino(ts, id, (t) => t.exercicios.length >= 30 ? t : { ...t, exercicios: [...t.exercicios, novo] });
+  }
+  function trocarNaFicha(ts, id, i, nome) {
+    let n = nome.trim().slice(0, 80);
+    return n ? noTreino(ts, id, (t) => ({ ...t, exercicios: t.exercicios.map((e, k) => {
+      if (k !== i) return e;
+      let { carga: _c, obs: _o, ...resto } = e;
+      return { ...resto, nome: n, tipo: ehComposto(n) ? "composto" : "isolador" };
+    }) })) : ts;
+  }
+  var nomeLivre = (ts, base) => {
+    let n = base, k = 2;
+    for (; ts.some((t) => norm(t.nome) === norm(n)); ) n = `${base} ${k++}`;
+    return n.slice(0, 40);
+  };
+  function treinoNovo(ts, id = novoIdDaFicha()) {
+    let letra = "ABCDEFGHIJKLMN"[ts.length] ?? String(ts.length + 1);
+    return { id, treinos: [...ts, { id, nome: nomeLivre(ts, `Treino ${letra}`), exercicios: [], ordem: ts.length }] };
+  }
+  function duplicarTreino(ts, de, id = novoIdDaFicha()) {
+    let i = ts.findIndex((t2) => t2.id === de);
+    if (i < 0) return { treinos: ts, id: de };
+    let t = ts[i], r = [...ts];
+    return r.splice(i + 1, 0, { ...t, id, nome: nomeLivre(ts, `${t.nome.slice(0, 32)} cópia`), exercicios: t.exercicios.map((e) => ({ ...e })) }), { id, treinos: r.map((x, k) => ({ ...x, ordem: k })) };
+  }
+  var renomearTreino = (ts, id, nome) => noTreino(ts, id, (t) => ({ ...t, nome: nome.trim().slice(0, 40) || t.nome })), apagarDaFicha = (ts, id) => ts.filter((t) => t.id !== id).map((x, k) => ({ ...x, ordem: k }));
+  function problemaDaFicha(ts) {
+    if (!ts.length) return "A ficha precisa de pelo menos um treino.";
+    let vazio = ts.find((t) => !t.exercicios.length);
+    if (vazio) return `${vazio.nome} está sem exercícios.`;
+    let nomes = ts.map((t) => norm(t.nome)), igual = ts.find((_, i) => nomes.indexOf(nomes[i]) !== i);
+    return igual ? `Há dois treinos com o nome ${igual.nome}.` : null;
+  }
+  function resumoDoExercicio(e) {
+    let d = e.descanso;
+    return `${e.aquecimento ? `${e.aquecimento} aquec. + ` : ""}${e.series} × ${e.reps}${d ? ` · ${Math.floor(d / 60)}:${String(d % 60).padStart(2, "0")}` : ""}`;
+  }
+  var musculoCurto = (m) => m.replace(/\s*\(.*\)$/, "").replace(/ da coxa$/, ""), ORDEM_DO_CORPO = ["peito", "costas", "ombros", "bíceps", "tríceps", "antebraço", "trapézio", "abdômen", "lombar", "quadríceps", "posteriores", "glúteos", "adutores", "panturrilhas"], ordemDo = (m) => {
+    let i = ORDEM_DO_CORPO.indexOf(musculoCurto(m));
+    return i < 0 ? 99 : i;
+  }, PEQUENOS = /* @__PURE__ */ new Set(["antebraço", "trapézio", "abdômen", "lombar", "adutores", "panturrilhas"]), alvoPadrao = (m) => PEQUENOS.has(m) ? [4, 12] : [10, 20];
+  function somar(contas, g, n) {
+    if (!(!g || !n)) {
+      for (let m of g.primarios) contas.set(musculoCurto(m), (contas.get(musculoCurto(m)) ?? 0) + n);
+      for (let m of g.secundarios) contas.set(musculoCurto(m), (contas.get(musculoCurto(m)) ?? 0) + n / 2);
+    }
+  }
+  function comAlvo(contas, mostrar, p) {
+    return [...mostrar].sort((a, b) => ordemDo(a) - ordemDo(b)).map((musculo) => {
+      let series = contas.get(musculo) ?? 0, alvo = p?.alvos[musculo] ?? alvoPadrao(musculo);
+      return { musculo, series, alvo, falta: Math.max(0, alvo[0] - series), estado: series < alvo[0] ? "abaixo" : series > alvo[1] ? "acima" : "na faixa" };
+    });
+  }
+  var doTreino = (ts, copia) => new Set(ts.flatMap((t) => t.exercicios.flatMap((e) => (guiaDe(copia, e.nome)?.primarios ?? []).map(musculoCurto))));
+  function inicioDaSemana(agora) {
+    let d = new Date(agora);
+    return d.setHours(0, 0, 0, 0), d.setDate(d.getDate() - (d.getDay() + 6) % 7), d.getTime();
+  }
+  function seriesDaSemana(copia, agora) {
+    if (!copia) return [];
+    let de = inicioDaSemana(agora), contas = /* @__PURE__ */ new Map(), mostrar = doTreino(copia.treinos, copia);
+    for (let h of copia.historico)
+      if (!(h.inicio < de || h.inicio > agora))
+        for (let e of h.exercicios) {
+          let g = guiaDe(copia, e.nome);
+          somar(contas, g, e.series.filter((s) => s.tipo !== "aquecimento").length), g?.primarios.forEach((m) => mostrar.add(musculoCurto(m)));
+        }
+    return comAlvo(contas, mostrar, copia.preferencias);
+  }
+  function seriesDaFicha(ts, copia) {
+    let contas = /* @__PURE__ */ new Map();
+    for (let e of ts.flatMap((t) => t.exercicios)) somar(contas, guiaDe(copia, e.nome), e.series);
+    return comAlvo(contas, doTreino(ts, copia), copia?.preferencias);
+  }
+  function fraseDoQueFalta(xs) {
+    let f = xs.filter((x) => x.falta > 0).sort((a, b) => b.falta - a.falta);
+    if (!f.length) return xs.length ? "Todos os músculos na faixa" : "";
+    if (f.length > 3) return `Faltam séries em ${f.length} músculos`;
+    let t = f.map((x) => `${String(x.falta).replace(".", ",")} de ${x.musculo}`);
+    return `${f[0].falta === 1 && f.length === 1 ? "Falta" : "Faltam"} ${t.length > 1 ? `${t.slice(0, -1).join(", ")} e ${t.at(-1)}` : t[0]}`;
+  }
+  var VISUAL_DA_ANILHA = {
+    25: ["#C94A45", 104],
+    20: ["#3F72C4", 98],
+    15: ["#D9A93A", 86],
+    10: ["#3E9A67", 74],
+    5: ["#D8D8D8", 58],
+    2.5: ["#5A5F6B", 48],
+    2: ["#5B7DB8", 44],
+    1.25: ["#8C919C", 40],
+    1: ["#5FA57F", 36],
+    0.5: ["#BFC3CC", 32]
+  };
+  function montarAnilhas(peso, barra, placas) {
+    let ps = [...placas].filter((p) => p > 0).sort((a, b) => b - a).map((p) => Math.round(p * 4)), alvo = Math.max(0, (peso - barra) / 2 * 4), teto = Math.ceil(alvo) + (ps[0] ?? 0), n = new Array(teto + 1).fill(1 / 0), veio = new Array(teto + 1).fill(0);
+    n[0] = 0;
+    for (let i = 1; i <= teto; i++) for (let p of ps) p <= i && n[i - p] + 1 < n[i] && (n[i] = n[i - p] + 1, veio[i] = p);
+    let total = (i) => barra + i * 2 / 4, ab = Math.floor(alvo);
+    for (; ab > 0 && !Number.isFinite(n[ab]); ) ab--;
+    let ac = Math.ceil(alvo);
+    for (; ac <= teto && !Number.isFinite(n[ac]); ) ac++;
+    let exato = peso >= barra && ab === alvo, usar = exato || ac > teto || alvo - ab <= ac - alvo ? ab : ac, lado = [];
+    for (let i = usar; i > 0; i -= veio[i]) lado.push(veio[i] / 4);
+    return { lado: lado.sort((a, b) => b - a), total: total(usar), exato, abaixo: exato || peso < barra ? null : total(ab), acima: exato ? null : ac <= teto ? total(ac) : null };
+  }
+  var usaAnilhas = (nome) => !/halter|cabo|polia|corda|esteira|bicicleta|peso do corpo/.test(norm(nome)), barraDe = (p, nome) => p?.barras[nome] ?? (/maquina|leg ?press|hack|sentado|cadeira|mesa|articulad/.test(norm(nome)) ? 0 : 20);
 
   // ../elysium-m/src/lib/numeros.ts
   function lerNumero(t) {

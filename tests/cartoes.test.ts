@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   apagarCartao, cartoesVencidos, comecarRevisao, criarCartao, encerrarRevisao, extrairRevisoes, filtroDeMarcas,
-  guardarRevisoesDoTexto, importarCartoes, julgar, listarCartoes, pedidoDeCartao, proximoEstado, responderRevisao,
+  cartoesDeHoje, guardarRevisoesDoTexto, importarCartoes, julgar, listarCartoes, pedidoDeCartao, responderCartao, responderRevisao,
 } from "../src/services/cartoes";
 import { fastRoute } from "../src/services/fastRoute";
 import { separarRegras } from "../src/services/isso";
@@ -11,14 +11,39 @@ const dia = (s: string) => { const [a, m, d] = s.split("-").map(Number); return 
 describe("cartões de revisão (bloco 209)", () => {
   beforeEach(() => { encerrarRevisao(); for (const c of listarCartoes()) apagarCartao(c.id); });
 
-  it("Leitner: acertou sobe e espera mais; errou volta para amanhã", () => {
-    const hoje = dia("2026-10-09");
-    expect(proximoEstado({ caixa: 1 }, true, hoje)).toEqual({ caixa: 2, proxima: "2026-10-12" });
-    expect(proximoEstado({ caixa: 4 }, true, hoje)).toEqual({ caixa: 5, proxima: "2026-11-08" });
-    expect(proximoEstado({ caixa: 5 }, true, hoje)).toEqual({ caixa: 5, proxima: "2026-11-08" });
-    expect(proximoEstado({ caixa: 4 }, false, hoje)).toEqual({ caixa: 1, proxima: "2026-10-10" });
-    // Virada de mês e de ano, no dia local.
-    expect(proximoEstado({ caixa: 1 }, false, dia("2026-12-31")).proxima).toBe("2027-01-01");
+  it("quatro respostas (e o certo/errado do app antigo): cada uma volta no seu dia", () => {
+    const hoje = dia("2026-12-31"), novo = (n: string) => criarCartao(`Pergunta ${n}`, n, "quiz", dia("2026-12-30"))!.id;
+    const volta = (nota: 1 | 2 | 3 | 4 | boolean, n: string) => responderCartao(novo(n), nota, hoje)!.proxima;
+    expect([volta(1, "a"), volta(2, "b"), volta(3, "c"), volta(4, "d")]).toEqual(["2027-01-01", "2027-01-01", "2027-01-02", "2027-01-08"]);
+    expect([volta(false, "e"), volta(true, "f")]).toEqual(["2027-01-01", "2027-01-02"]);
+    expect(responderCartao("nao-existe", 3)).toBeNull();
+  });
+
+  it("o cartão das cinco caixas entra com o que já sabia, sem perder nada", () => {
+    importarCartoes([{ frente: "Velho", verso: "v", caixa: 4, proxima: "2026-12-21", acertos: 3, erros: 0, criadoEm: 5 }]);
+    const c = listarCartoes()[0]!;
+    const r = responderCartao(c.id, 3, dia("2026-12-21"))!;
+    expect(r).toMatchObject({ id: c.id, frente: "Velho", criadoEm: 5, acertos: 4, erros: 0, ultimo: "2026-12-21" });
+    // Já aguentava 14 dias: agora volta bem depois disso.
+    expect(r.proxima > "2027-01-15").toBe(true);
+    // O backup leva a memória junto.
+    apagarCartao(c.id); importarCartoes([r]);
+    expect(listarCartoes()[0]).toMatchObject({ s: r.s, d: r.d, ultimo: r.ultimo, proxima: r.proxima });
+  });
+
+  it("resposta dada ontem no celular sem internet conta ontem; dia do futuro não vale", () => {
+    const id = criarCartao("Ontem", "x", "manual", dia("2026-12-18"))!.id;
+    expect(responderCartao(id, 1, dia("2026-12-21"), "2026-12-20")!.proxima).toBe("2026-12-21");
+    expect(responderCartao(id, 1, dia("2026-12-21"), "2027-05-01")!.ultimo).toBe("2026-12-21");
+  });
+
+  it("no máximo 20 por dia, contando os já respondidos", () => {
+    for (let i = 0; i < 30; i++) criarCartao(`Pergunta número ${i}`, "x", "quiz", dia("2026-12-18"));
+    const hoje = dia("2026-12-21");
+    expect(cartoesVencidos(hoje)).toHaveLength(30);
+    expect(cartoesDeHoje(hoje)).toHaveLength(20);
+    for (const c of cartoesDeHoje(hoje).slice(0, 5)) responderCartao(c.id, 3, hoje);
+    expect(cartoesDeHoje(hoje)).toHaveLength(15);
   });
 
   it("cria, não duplica a mesma frente e vence no dia certo", () => {

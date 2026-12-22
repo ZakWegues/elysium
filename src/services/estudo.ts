@@ -661,7 +661,7 @@ export function copiaDoEstudo(cartoes: Cartao[], vencidos: number, hoje = new Da
     temas,
     vistas: ler("vistas"),
     erros: ler("erros").map((q) => ({ id: q.id, tema: q.tema, e: q.enunciado, a: q.alternativas, c: q.certa, x: q.explicacao })),
-    cartoes: cartoes.map(({ id, frente, verso, caixa, proxima }) => ({ id, frente, verso, caixa, proxima })),
+    cartoes: cartoes.map(({ origem: _o, criadoEm: _c, ...c }) => c),
     historico: ler("historico"),
     redacoes: ler("redacoes"),
     lidas: PACOTE.obras.filter((o) => lidas.has(chaveDaObra(o.id))).map((o) => o.id),

@@ -45,7 +45,7 @@ import { registrarDesfazer } from "../services/desfazer";
 // "a, b e c" — para a voz não ler a lista como enumeração de vírgulas (texto.ts, fase 20).
 import { emFrase } from "../services/texto";
 import { definirModo, listarModos, modoAtivo, salvarModoMeu } from "../services/modos";
-import { cartoesVencidos, comecarRevisao, criarCartao, listarCartoes } from "../services/cartoes";
+import { cartoesDeHoje, comecarRevisao, criarCartao, listarCartoes } from "../services/cartoes";
 import { montarPlano } from "../services/planoEstudo";
 import { falaDaNota, notaNecessaria } from "../services/notas";
 import { comecarPomodoro, estadoPomodoro, falaDaFase, falaDoEstado, pararPomodoro, pularFase } from "../services/pomodoro";
@@ -268,7 +268,7 @@ function falaDoModo(a: Extract<BrainAction, { action: "mode" }>): string {
 function falaDosCartoes(a: Extract<BrainAction, { action: "cards" }>): string {
   if (a.operacao === "revisar") return comecarRevisao();
   if (a.operacao === "status") {
-    const hoje = cartoesVencidos().length;
+    const hoje = cartoesDeHoje().length;
     const total = listarCartoes().length;
     if (!total) return "Você ainda não tem cartões de revisão.";
     return hoje ? `${hoje} ${hoje === 1 ? "cartão" : "cartões"} para revisar hoje, de ${total}. Diga "revisão" para começar.` : `Nada para hoje; você tem ${total} ${total === 1 ? "cartão" : "cartões"} no total.`;

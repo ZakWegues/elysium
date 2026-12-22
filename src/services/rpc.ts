@@ -77,7 +77,7 @@ import { apagarHabito, apagarMeta, avancarMeta, listarHabitos, listarMetas, marc
 import { fatosDoDia, montarPainelHoje } from "./hoje";
 import { limparAtivo } from "./andamento";
 import type { TreinoAtivo } from "../compartilhado/treinoAtivo";
-import { sessaoAtual, sincronizarAndamento, ajustarDescanso, apagarRegistro, apagarCorrida, apagarTreino, apagarTreinoFeito, cancelarSessao, copiaAcademia, limparTreinoDoCelular, salvarTreinoFeito, editarFichaSalvando, estadoAcademia, importarHistorico, importarTreinos, iniciarSessao, lerPerfil, marcarTreino, montarPainelCorpo, pedidoDeCarga, pedidoDeExercicioFeito, pedidoDeSeries, registrarCorrida, registrarPeso, registrarSeries, salvarPerfil, salvarTreino, terminarSessao, voltarFichaAnterior, type EdicaoDaFicha, type TreinoDoCelular, type PerfilCorpo } from "./corpo";
+import { sessaoAtual, sincronizarAndamento, ajustarDescanso, apagarRegistro, apagarCorrida, apagarTreino, apagarTreinoFeito, cancelarSessao, copiaAcademia, limparTreinoDoCelular, salvarTreinoFeito, editarFichaSalvando, estadoAcademia, importarHistorico, importarTreinos, iniciarSessao, lerPerfil, marcarTreino, montarPainelCorpo, pedidoDeCarga, pedidoDeExercicioFeito, pedidoDeSeries, registrarCorrida, registrarPeso, registrarSeries, salvarPerfil, salvarPreferencias, salvarTreino, terminarSessao, voltarFichaAnterior, type EdicaoDaFicha, type TreinoDoCelular, type PerfilCorpo } from "./corpo";
 import { fraseDoRegistro, fraseDoResumo, lerFicha, salvarFicha, sincronizarDescanso, type TreinoDaFicha } from "./academia";
 import { guardarImagem, lerImagem } from "./imagensExercicios";
 import { dicaDoCorpo, ideiaDoDia, marcarTeste } from "./ideiasDoDia";
@@ -107,7 +107,7 @@ import { listarSugestoes } from "./sugestoes";
 import { bolhasDoChat } from "./perguntas";
 import { montarPlano } from "./planoEstudo";
 import { comecarPomodoro, pararPomodoro, pomodoroParaCliente, pularFase } from "./pomodoro";
-import { apagarCartao, cartoesVencidos, criarCartao, listarCartoes, responderCartao } from "./cartoes";
+import { apagarCartao, cartoesDeHoje, criarCartao, listarCartoes, responderCartao } from "./cartoes";
 import { apagarModoMeu, definirModo, listarModos, modoAtivo, modoParaCliente, salvarModoMeu, type ErroModo } from "./modos";
 import { climaAgora, motivoDaFalha } from "./clima";
 import {
@@ -1854,6 +1854,8 @@ const METHODS: Record<string, MethodDef> = {
     destructive: true,
     handler: async (params) => ({ ok: apagarTreinoFeito(requireString(params, "id")), copia: copiaAcademia() }),
   },
+  // 21/12: barra, anilhas e a faixa de séries por músculo (o mesmo nos dois aparelhos).
+  "academia.preferencias": { handler: async (params) => ({ preferencias: salvarPreferencias(params["preferencias"]) }) },
   "academia.voltarFicha": {
     handler: async () => {
       if (!voltarFichaAnterior()) throw new RpcError(404, "não há ficha anterior guardada");
@@ -2063,14 +2065,16 @@ const METHODS: Record<string, MethodDef> = {
   "pomodoro.skip": { handler: async () => { await pularFase(); return pomodoroParaCliente(); } },
   // Cartões de revisão (fase 20): a tela vira o cartão e marca "acertei"/"errei".
   "cartoes.list": {
-    handler: async () => ({ cartoes: listarCartoes(), vencidos: cartoesVencidos().map(c => c.id) }),
+    handler: async () => ({ cartoes: listarCartoes(), vencidos: cartoesDeHoje().map(c => c.id) }),
   },
   "cartoes.responder": {
     handler: async (params) => {
-      if (typeof params["acertou"] !== "boolean") throw new RpcError(400, "\"acertou\" precisa ser true ou false");
-      const c = responderCartao(requireString(params, "id"), params["acertou"]);
+      // 21/12: "nota" de 1 (Errei) a 4 (Fácil); "acertou" é o do celular antigo.
+      const nota = params["nota"] ?? params["acertou"];
+      if (typeof nota !== "boolean" && nota !== 1 && nota !== 2 && nota !== 3 && nota !== 4) throw new RpcError(400, "\"nota\" precisa ser de 1 a 4 (ou \"acertou\" true ou false)");
+      const c = responderCartao(requireString(params, "id"), nota, new Date(), optionalString(params, "dia"));
       if (!c) throw new RpcError(404, "cartão não encontrado");
-      return { cartao: c, restantes: cartoesVencidos().length };
+      return { cartao: c, restantes: cartoesDeHoje().length };
     },
   },
   "cartoes.criar": {
@@ -2082,7 +2086,7 @@ const METHODS: Record<string, MethodDef> = {
   },
   "cartoes.delete": { destructive: true, handler: async (params) => ({ ok: apagarCartao(requireString(params, "id")) }) },
   // Aba Estudo (20/12): Fuvest, Enem e Provão Paulista no motor do Rumo ao Estágio.
-  "estudo.status": { handler: async () => estadoDoEstudo(cartoesVencidos().length) },
+  "estudo.status": { handler: async () => estadoDoEstudo(cartoesDeHoje().length) },
   "estudo.edital": { handler: async () => ({ materias: editalComDesempenho() }) },
   "estudo.questoes": {
     handler: async (params) => {
@@ -2107,7 +2111,7 @@ const METHODS: Record<string, MethodDef> = {
   "estudo.copia": {
     handler: async () => {
       const semana = diaLocal(new Date(Date.now() + 7 * 86_400_000));
-      return copiaDoEstudo(listarCartoes().filter((c) => c.proxima <= semana).slice(0, 300), cartoesVencidos().length);
+      return copiaDoEstudo(listarCartoes().filter((c) => c.proxima <= semana || c.ultimo === diaLocal()).sort((a, b) => a.proxima.localeCompare(b.proxima)).slice(0, 400), cartoesDeHoje().length);
     },
   },
   "estudo.registrar": {
@@ -2136,7 +2140,7 @@ const METHODS: Record<string, MethodDef> = {
     handler: async (params) => {
       // 20/12: o celular marca sem internet e manda o dia; marcação de outro dia não vale mais.
       if (typeof params["dia"] !== "string" || params["dia"] === diaLocal()) marcarBloco(requireString(params, "bloco"), params["feito"] !== false);
-      return estadoDoEstudo(cartoesVencidos().length);
+      return estadoDoEstudo(cartoesDeHoje().length);
     },
   },
   "estudo.redacao": {
@@ -2152,16 +2156,16 @@ const METHODS: Record<string, MethodDef> = {
   "estudo.leituras": {
     handler: async () => {
       try { await atualizarLeituras(); } catch (e) { throw new RpcError(502, e instanceof Error ? e.message : String(e)); }
-      return estadoDoEstudo(cartoesVencidos().length);
+      return estadoDoEstudo(cartoesDeHoje().length);
     },
   },
   "estudo.marcarLeitura": {
-    handler: async (params) => { marcarLeitura(requireString(params, "id"), params["lida"] !== false); return estadoDoEstudo(cartoesVencidos().length); },
+    handler: async (params) => { marcarLeitura(requireString(params, "id"), params["lida"] !== false); return estadoDoEstudo(cartoesDeHoje().length); },
   },
   "estudo.datas": {
     handler: async () => {
       try { await atualizarDatas(); } catch (e) { throw new RpcError(502, e instanceof Error ? e.message : String(e)); }
-      return estadoDoEstudo(cartoesVencidos().length);
+      return estadoDoEstudo(cartoesDeHoje().length);
     },
   },
   // Modos da Ely (fase 20). `modos.set` com id null sai do modo.

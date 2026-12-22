@@ -11,7 +11,7 @@ import { acharHabito, diaDe } from "./habitos";
  * foto ou texto) e as frases da Ely. Dado pessoal: tudo no corpo.json do userData.
  */
 
-export interface TreinoDaFicha { nome: string; exercicios: Exercicio[] }
+export interface TreinoDaFicha { /** 21/12: o da ficha editada na tela (renomear não perde o histórico). */ id?: string; nome: string; exercicios: Exercicio[] }
 
 const PROMPT_FICHA = `Você lê a ficha de treino de academia de uma pessoa (foto ou texto) e devolve os treinos em JSON.
 Regras:
@@ -36,9 +36,10 @@ export function fichaValida(bruto: unknown): TreinoDaFicha[] {
       const o = e as Record<string, unknown>;
       const n = txt(o.nome, 80);
       const descanso = int(o.descanso, 600);
-      return n ? [exercicioDe(n, { series: int(o.series, 10), reps: txt(o.reps, 12)?.replace(/-/g, "–"), carga: txt(o.carga, 20), obs: txt(o.obs, 120), aquecimento: int(o.aquecimento, 5), descanso: descanso && descanso >= 15 ? descanso : undefined })] : [];
+      return n ? [exercicioDe(n, { tipo: o.tipo === "composto" || o.tipo === "isolador" ? o.tipo : undefined, series: int(o.series, 10), reps: txt(o.reps, 12)?.replace(/-/g, "–"), carga: txt(o.carga, 20), obs: txt(o.obs, 120), aquecimento: int(o.aquecimento, 5), descanso: descanso && descanso >= 15 ? descanso : undefined })] : [];
     });
-    return exercicios.length ? [{ nome, exercicios }] : [];
+    const id = (t as { id?: unknown }).id;
+    return exercicios.length ? [{ ...(typeof id === "string" && /^[a-f0-9]{6,20}$/.test(id) ? { id } : {}), nome, exercicios }] : [];
   });
 }
 
@@ -51,13 +52,14 @@ export async function lerFicha(o: { texto?: string; imagem?: { mime: string; bas
   return treinos;
 }
 
-/** Troca a ficha pela conferida; o treino de mesmo nome mantém o id (e o histórico ligado a ele). */
+/** Troca a ficha; o treino com o id de antes, ou de mesmo nome, mantém o id (e o histórico ligado a ele). */
 export function salvarFicha(treinos: TreinoDaFicha[]): void {
   const antigos = listarTreinos();
   const lista = fichaValida({ treinos });
   if (!lista.length) throw new Error("ficha vazia");
   guardarFichaAnterior();
-  importarTreinos(lista.map((t) => ({ id: antigos.find((a) => a.nome.toLowerCase() === t.nome.toLowerCase())?.id, nome: t.nome, exercicios: t.exercicios })));
+  const usados = new Set(lista.map((t) => t.id).filter(Boolean));
+  importarTreinos(lista.map((t) => ({ id: t.id ?? antigos.find((a) => !usados.has(a.id) && a.nome.toLowerCase() === t.nome.toLowerCase())?.id, nome: t.nome, exercicios: t.exercicios })));
 }
 
 // ── falas ──────────────────────────────────────────────────────────────────

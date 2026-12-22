@@ -18,7 +18,7 @@ import { atividadeDeHoje, type ItemDeAtividade } from "./atividade";
 import { planoEtecId } from "./classroom";
 import { obterPlano, type ItemPlano } from "./planos";
 import { planoDeHoje } from "./estudo";
-import { cartoesVencidos } from "./cartoes";
+import { cartoesDeHoje } from "./cartoes";
 import { estadoAcademia } from "./corpo";
 
 /**
@@ -95,7 +95,7 @@ export function prazosParaHoje(itens: ItemPlano[], agora = new Date()): PrazoPar
 function montarParaHoje(agora: Date): NonNullable<PainelHoje["paraHoje"]> {
   const id = planoEtecId();
   const plano = id ? obterPlano(id) : undefined;
-  const estudo = planoDeHoje(cartoesVencidos(agora).length, agora)
+  const estudo = planoDeHoje(cartoesDeHoje(agora).length, agora)
     .filter((b) => b.essencial)
     .map((b) => ({ id: b.id, titulo: b.titulo, detalhe: b.detalhe, feito: b.feito }));
   const ac = estadoAcademia(agora);

@@ -2,9 +2,10 @@ import Store from "electron-store";
 import * as crypto from "node:crypto";
 import { acharHabito, diaDe } from "./habitos";
 import { semAcento } from "./texto";
-import { exercicioDoCatalogo } from "./catalogoExercicios";
+import { CATALOGO, exercicioDoCatalogo, type ExercicioDoCatalogo } from "./catalogoExercicios";
 import { mapaDosMusculos, NOME_DO_MUSCULO } from "./desenhoExercicio";
 import { juntarAndamento, marcarFalado, type EstadoAndamento } from "./andamento";
+import { limparPreferencias, type ExercicioDaBiblioteca, type PreferenciasAcademia } from "../compartilhado/academiaExtras";
 import { ajustarDescanso as ajustarDescansoDo, ESQUECIDO_MS, marcadas, montarAtivo, paraEnviar, type TreinoAtivo } from "../compartilhado/treinoAtivo";
 
 /**
@@ -117,6 +118,8 @@ interface Dados {
   andamento: TreinoAtivo | null;
   encerrados: string[];
   sessoes: SessaoFeita[];
+  /** 21/12: barra e anilhas da academia dele e a faixa de séries por músculo (null = padrão). */
+  preferencias: PreferenciasAcademia | null;
   /** A ficha antes da última troca ou edição ("volta a ficha de antes"). */
   fichaAnterior: Treino[] | null;
 }
@@ -680,7 +683,7 @@ export function momentoDoDia(hora: number, diaDeTreino: boolean): keyof typeof D
 const PERFIL_PADRAO: PerfilCorpo = { atividade: "ativo", objetivo: "ganhar", ajusteKcal: 0 };
 const store = new Store<Dados>({
   name: "corpo",
-  defaults: { treinos: [], feitos: [], perfil: PERFIL_PADRAO, pesos: [], corridas: [], registros: [], andamento: null, encerrados: [], sessoes: [], fichaAnterior: null },
+  defaults: { treinos: [], feitos: [], perfil: PERFIL_PADRAO, pesos: [], corridas: [], registros: [], andamento: null, encerrados: [], sessoes: [], preferencias: null, fichaAnterior: null },
 });
 
 const novoId = () => crypto.randomBytes(5).toString("hex");
@@ -1053,6 +1056,9 @@ export interface CopiaAcademia {
   exercicios: Record<string, { anterior: SerieDoCelular[]; recorde: number | null; sugestao: number | null; descansoS: number; guia: GuiaDoExercicio | null }>;
   historico: TreinoDoHistorico[];
   em: number;
+  /** 21/12: o catálogo inteiro (adicionar exercício sem o PC) e o que é da academia dele. */
+  biblioteca?: ExercicioDaBiblioteca[];
+  preferencias?: PreferenciasAcademia;
 }
 
 /** Tudo que a Academia do celular precisa para funcionar sem o PC. */
@@ -1078,7 +1084,15 @@ export function copiaAcademia(agora = new Date()): CopiaAcademia {
     treinosNoMes: feitos.filter((f) => f.data.startsWith(hoje.slice(0, 7))).length,
     temFichaAnterior: !!store.get("fichaAnterior", null)?.length,
     exercicios, historico, em: agora.getTime(),
+    biblioteca: CATALOGO.map((c) => ({ ...guiaDo(c), apelidos: c.apelidos })),
+    preferencias: limparPreferencias(store.get("preferencias", null)),
   };
+}
+
+export function salvarPreferencias(x: unknown): PreferenciasAcademia {
+  const p = limparPreferencias(x);
+  store.set("preferencias", p);
+  return p;
 }
 
 // ── a ficha: edição, troca e volta (20/12) ─────────────────────────────────
@@ -1148,9 +1162,9 @@ export interface GuiaDoExercicio { id: string; nome: string; passos: string[]; p
 
 export function guiaDoExercicio(nome: string): GuiaDoExercicio | null {
   const c = exercicioDoCatalogo(nome);
-  if (!c) return null;
-  return { id: c.id, nome: c.nome, passos: c.passos, primarios: c.primarios.map(m => NOME_DO_MUSCULO[m]), secundarios: c.secundarios.map(m => NOME_DO_MUSCULO[m]), mapa: mapaDosMusculos(c.primarios, c.secundarios) };
+  return c ? guiaDo(c) : null;
 }
+const guiaDo = (c: ExercicioDoCatalogo): GuiaDoExercicio => ({ id: c.id, nome: c.nome, passos: c.passos, primarios: c.primarios.map(m => NOME_DO_MUSCULO[m]), secundarios: c.secundarios.map(m => NOME_DO_MUSCULO[m]), mapa: mapaDosMusculos(c.primarios, c.secundarios) });
 
 export function estadoAcademia(agora = new Date()): EstadoAcademia {
   const hoje = diaDe(agora);
@@ -1228,7 +1242,7 @@ export function montarPainelCorpo(agora = new Date()): PainelCorpo {
 
 /** Os dados crus, para o backup. */
 export function exportarCorpo(): Dados {
-  return { treinos: store.get("treinos", []), feitos: store.get("feitos", []), perfil: lerPerfil(), pesos: store.get("pesos", []), corridas: store.get("corridas", []), registros: store.get("registros", []), andamento: store.get("andamento", null), encerrados: store.get("encerrados", []), sessoes: store.get("sessoes", []), fichaAnterior: store.get("fichaAnterior", null) };
+  return { treinos: store.get("treinos", []), feitos: store.get("feitos", []), perfil: lerPerfil(), pesos: store.get("pesos", []), corridas: store.get("corridas", []), registros: store.get("registros", []), andamento: store.get("andamento", null), encerrados: store.get("encerrados", []), sessoes: store.get("sessoes", []), preferencias: store.get("preferencias", null), fichaAnterior: store.get("fichaAnterior", null) };
 }
 export function importarCorpo(d: Partial<Dados>): void {
   if (Array.isArray(d.treinos)) store.set("treinos", d.treinos);
@@ -1238,6 +1252,7 @@ export function importarCorpo(d: Partial<Dados>): void {
   if (Array.isArray(d.corridas)) store.set("corridas", d.corridas);
   if (Array.isArray(d.registros)) store.set("registros", d.registros);
   if (Array.isArray(d.sessoes)) store.set("sessoes", d.sessoes);
+  if (d.preferencias) salvarPreferencias(d.preferencias);
 }
 
 // ── puras: pedidos falados (atalho sem modelo) ──────────────────────────────

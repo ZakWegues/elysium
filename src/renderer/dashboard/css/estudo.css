@@ -49,6 +49,12 @@
 .est-carta { min-height: 210px; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 28px; text-align: center; }
 .est-carta p { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.5; } .est-carta .verso { font-size: 15.5px; font-weight: 400; padding-top: 18px; border-top: 1px solid var(--u-divisor); }
 
+.est-notas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.est-notas button { --cor: var(--u-acao); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 11px 6px; border: 0; border-radius: 13px; background: color-mix(in srgb, var(--cor) 15%, transparent); color: var(--text); font: inherit; cursor: pointer; transition: background 140ms, transform 140ms; }
+.est-notas button:hover { background: color-mix(in srgb, var(--cor) 27%, transparent); } .est-notas button:active { transform: scale(0.98); }
+.est-notas b { font-size: 14.5px; font-weight: 650; color: var(--cor); } .est-notas small { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.est-notas .n1 { --cor: var(--u-erro); } .est-notas .n2 { --cor: var(--u-aviso); } .est-notas .n3 { --cor: var(--u-ok); } .est-notas .n4 { --cor: var(--area-estudo); }
+
 .est-lista { padding: 4px 16px; }
 .est-acerto { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; } .est-acerto + .est-acerto { border-top: 1px solid var(--u-divisor); } .est-acerto .u-mini b { color: var(--text); }
 .est-nome { border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 0; cursor: pointer; } .est-nome:hover b { text-decoration: underline; }

@@ -46,6 +46,8 @@ async function carregarAbaEstudo() {
 async function estReler() {
   try { est.copia = { ...N.COPIA_VAZIA, ...await estRpc("estudo.copia") }; } catch (e) { showToast(`Estudo: ${e.message}`, true); return; }
   // Quem está escrevendo ou respondendo não perde o lugar por causa da releitura.
+  const r = estRota();
+  if (r.nome === "cartoes" && !r.i && !r.virado) { r.lista = null; estDesenhar(); }
   if (!["quiz", "escrever", "cartoes", "correcao"].includes(estRota().nome)) estDesenhar();
 }
 
@@ -250,14 +252,16 @@ function estResultadoHTML({ s, feita }) {
 
 function estCartoesHTML(r) {
   r.lista ??= N.cartoesDeHoje(est.copia);
-  const c = r.lista[r.i], total = r.lista.length;
-  if (!total) return estTopo("Cartões") + `<div class="u-vazio">Nada para revisar hoje. O que você erra nas questões volta aqui no dia certo.</div>`;
-  if (!c) return estTopo(`${r.certos} de ${total}`, { sobre: "Revisão feita" }) + `<div class="est-estreita u-pilha"><p>${r.certos === total ? "Todos de primeira. Eles voltam daqui a alguns dias." : "Os que você errou voltam amanhã."}</p><button class="u-btn acao g largo" data-est="voltar">Concluir</button></div>`;
-  return estTopo("Cartões", { direita: `<span class="u-leg u-num">${r.i + 1} de ${total}</span>` }) + `<div class="est-estreita u-pilha">${uTrilho(r.i / total, "ely")}
+  const c = r.lista[r.i], total = r.lista.length, hoje = N.diaDe(Date.now()), restam = c ? 0 : N.vencidos(est.copia.cartoes, hoje).length;
+  if (!total && !restam) return estTopo("Cartões") + `<div class="u-vazio">Nada para revisar hoje. O que você erra nas questões volta aqui no dia certo.</div>`;
+  if (!c) return estTopo(total ? `${r.certos} de ${total}` : "Meta do dia", { sobre: "Revisão feita" }) + `<div class="est-estreita u-pilha"><p>${r.certos < total ? "Os que você errou voltam amanhã." : "Cada um volta perto do dia em que você começaria a esquecer."}</p>${restam ? `<p class="u-leg">${restam === 1 ? "Ficou 1 cartão atrasado. Ele entra" : `Ficaram ${restam} cartões atrasados. Eles entram`} aos poucos nos próximos dias.</p>` : ""}<div class="u-fila"><button class="u-btn acao g u-cresce" data-est="voltar">Concluir</button>${restam ? `<button class="u-btn g" data-est="mais-cartoes">Revisar mais ${Math.min(10, restam)}</button>` : ""}</div></div>`;
+  const volta = N.voltaEm(c, hoje);
+  return estTopo("Cartões", { direita: `<span class="u-leg u-num">${r.i + 1} de ${total}</span><button class="u-ico" data-est="menu-cartao" aria-label="Opções do cartão">${ico("menu")}</button>` }) + `<div class="est-estreita u-pilha">${uTrilho(r.i / total, "ely")}
     <div class="u-bloco est-carta"><p>${escHtml(c.frente)}</p>${r.virado ? `<p class="verso" aria-live="polite">${escHtml(c.verso)}</p>` : ""}</div>
-    ${r.virado ? `<div class="u-fila"><button class="u-btn g u-cresce" data-est="errei">${ico("x", "ico-sm")}Errei</button><button class="u-btn acao g u-cresce" data-est="acertei">${ico("check", "ico-sm")}Acertei</button></div>` : `<button class="u-btn acao g largo" data-est="virar">Mostrar a resposta</button>`}
-    <p class="u-teclas">${r.virado ? `<span><kbd>1</kbd> errei</span><span><kbd>2</kbd> acertei</span>` : `<span><kbd>Enter</kbd> mostra a resposta</span>`}</p></div>`;
+    ${r.virado ? `<div class="est-notas" role="group" aria-label="Como foi lembrar?">${EST_NOTAS.map((nome, k) => `<button class="n${k + 1}" data-est="nota" data-n="${k + 1}"><b>${nome}</b><small>${N.emQuanto(volta[k + 1])}</small></button>`).join("")}</div>` : `<button class="u-btn acao g largo" data-est="virar">Mostrar a resposta</button>`}
+    <p class="u-teclas">${r.virado ? `<span><kbd>1</kbd> a <kbd>4</kbd> responde</span><span><kbd>Enter</kbd> é Bom</span>` : `<span><kbd>Enter</kbd> mostra a resposta</span>`}</p></div>`;
 }
+const EST_NOTAS = ["Errei", "Difícil", "Bom", "Fácil"];
 
 function estDesempenhoHTML() {
   const c = est.copia, s = N.semana(c.historico), fracos = N.temasFracos(c.temas).slice(0, 3), sims = c.historico.filter((h) => h.tipo === "mini" || h.tipo === "simulado").slice(-8);
@@ -355,12 +359,13 @@ async function estPedir(r, campo, valor, fazer) {
   if (estRota() === r) estDesenhar();
 }
 
-async function estResponderCartao(acertou) {
+/** 1 Errei · 2 Difícil · 3 Bom · 4 Fácil; a conta de quando volta é a do celular (fsrs.ts). */
+async function estResponderCartao(nota) {
   const r = estRota(), c = r.lista[r.i];
-  est.copia = N.copiaComCartao(est.copia, c.id, acertou);
-  r.certos += acertou ? 1 : 0; r.virado = false; r.i++;
+  est.copia = N.copiaComCartao(est.copia, c.id, nota);
+  r.certos += nota > 1 ? 1 : 0; r.virado = false; r.i++;
   estDesenhar();
-  try { await estRpc("cartoes.responder", { id: c.id, acertou }); } catch (e) { showToast(e.message, true); }
+  try { await estRpc("cartoes.responder", { id: c.id, nota }); } catch (e) { showToast(e.message, true); }
 }
 
 async function estCorrigirRedacao(form) {
@@ -389,7 +394,14 @@ const EST_ACOES = {
   misturar: () => { est.mat.tipos = []; estDesenhar(); },
   seguir: estSeguir, anterior: () => estMover(est.sessao.i - 1), entregar: estEntregar,
   virar: () => { estRota().virado = true; estDesenhar(); },
-  errei: () => estResponderCartao(false), acertei: () => estResponderCartao(true),
+  nota: (b) => estResponderCartao(Number(b.dataset.n)),
+  "mais-cartoes": () => estTrocar({ nome: "cartoes", i: 0, certos: 0, lista: N.cartoesDeHoje(est.copia, Date.now(), 10) }),
+  "menu-cartao": (b) => { const r = estRota(), c = r.lista[r.i]; uMenu(b, [{ rotulo: "Apagar este cartão", icone: "trash", perigo: true, fazer: async () => {
+    const x = await window.nx.rpc("cartoes.delete", { id: c.id });
+    if (x?.cancelado) return;
+    if (x?.error) { showToast(typeof x.error === "string" ? x.error : x.error.message, true); return; }
+    est.copia = { ...est.copia, cartoes: est.copia.cartoes.filter((k) => k.id !== c.id) }; r.lista.splice(r.i, 1); r.virado = false; estDesenhar();
+  } }]); },
   explicar: (b) => estPedir(estRota(), "pedindo", "explicar", async () => { const { texto } = await estRpc("estudo.outraExplicacao", { tema: b.dataset.id }); est.copia = { ...est.copia, outras: { ...est.copia.outras, [b.dataset.id]: texto } }; estRota().aba = "resumo"; }),
   novas: (b) => { const r = estRota(); return estPedir(r, "pedindo", "questoes", async () => {
     const s = await estRpc("estudo.questoes", { tipo: "tema", tema: b.dataset.id, prova: est.prova, gerar: true });
@@ -449,7 +461,7 @@ const EST_ACOES = {
       const j = "abcde".indexOf(e.key.toLowerCase()), n = Number(e.key);
       if (e.key.length === 1 && j >= 0) { e.preventDefault(); estEscolher(j); } else if (n >= 1 && n <= 5) { e.preventDefault(); estEscolher(n - 1); } else if (e.key === "Enter" && !outroBotao) { e.preventDefault(); estSeguir(); } else if (est.sessao.fimEm && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); estMover(est.sessao.i + (e.key === "ArrowLeft" ? -1 : 1)); }
     } else if (r.nome === "cartoes" && r.lista?.[r.i]) {
-      if (!r.virado && (e.key === "Enter" || e.key === " ") && !outroBotao) { e.preventDefault(); EST_ACOES.virar(); } else if (r.virado && (e.key === "1" || e.key === "2")) { e.preventDefault(); void estResponderCartao(e.key === "2"); }
+      if (!r.virado && (e.key === "Enter" || e.key === " ") && !outroBotao) { e.preventDefault(); EST_ACOES.virar(); } else if (r.virado && "1234".includes(e.key)) { e.preventDefault(); void estResponderCartao(Number(e.key)); } else if (r.virado && e.key === "Enter" && !outroBotao) { e.preventDefault(); void estResponderCartao(3); }
     }
   }, true);
 })();
