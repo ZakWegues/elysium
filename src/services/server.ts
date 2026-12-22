@@ -1001,10 +1001,10 @@ function handleUpgrade(
     // 22/10: respostas rápidas no próprio reply; com pergunta, sem sugestões de continuação.
     const rapidas = r.musicas ? RAPIDAS_DE_MUSICA : rapidasPara(r.reply, getConfig()) ?? undefined;
     // 22/12: também no pedido falado, que no celular aparece escrito: com ela perguntando menos, são estes
-    // toques que puxam a conversa. "Valeu" e respostas curtinhas ficam sem.
+    // toques que puxam a conversa. No áudio só 2, para não encher a tela; resposta curtinha fica sem.
     if (deveSugerir(r.actions, "texto") && r.reply.length > 90 && !fechado && !rapidas?.pergunta && !r.musicas) {
       sugerirContinuacoes(texto, r.reply)
-        .then(sugestoes => { if (sugestoes.length) sendToClient(client, JSON.stringify({ type: "sugestoes", sugestoes })); })
+        .then(todas => { const sugestoes = canal === "voz" ? todas.slice(0, 2) : todas; if (sugestoes.length) sendToClient(client, JSON.stringify({ type: "sugestoes", sugestoes })); })
         .catch(() => { /* sem chips */ });
     }
     // `conversa` é o critério da tela (só conversa, sem ação no PC) — vale também para a voz,

@@ -25,7 +25,7 @@ describe("a busca escrita com a conversa (22/12)", async () => {
 
   it("dinheiro e regra de loja pesquisam; \"não entendi\" não pesquisa de novo", () => {
     expect(pedeAtualidade("quanto gera de dinheiro esses anúncios?")).toBe(true);
-    expect(pedeAtualidade("consigo publicar meu jogo na Play Store com 16 anos?")).toBe(true);
+    expect(pedeAtualidade("qual a idade mínima para publicar um jogo na Play Store?")).toBe(true);
     expect(pedeAtualidade("Não entendi nada.", "quanto gera de dinheiro esses anúncios?")).toBe(false);
     expect(pedeAtualidade("me conta uma piada")).toBe(false);
   });
