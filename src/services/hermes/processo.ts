@@ -69,8 +69,25 @@ export function mascararTokenMcp(t: string): string {
   return t.replace(/\/mcp\/[^\s"'/]+/g, "/mcp/***");
 }
 
-/** Roda um comando do Hermes e devolve a saída (sem shell: argumentos vão separados). */
-export function rodarHermes(exe: string, args: string[], prazoMs = 60_000): Promise<string> {
+/** Logo depois de uma atualização, o primeiro comando do Hermes ainda baixa as dependências dele. Pura. */
+export function hermesSeAtualizando(erro: string): boolean {
+  return /(completing|preparing)[\w -]* dependencies/i.test(erro);
+}
+
+/**
+ * Roda um comando do Hermes. 22/12: a primeira tarefa depois de uma atualização dele falhava, porque
+ * baixar as dependências passa do prazo; nesse caso tenta mais uma vez, com até 10 min.
+ */
+export async function rodarHermes(exe: string, args: string[], prazoMs = 60_000): Promise<string> {
+  try { return await comandoHermes(exe, args, prazoMs); } catch (e) {
+    if (!hermesSeAtualizando((e as Error).message)) throw e;
+    console.log("[hermes] terminando a própria atualização; esperando");
+    return comandoHermes(exe, args, 10 * 60_000);
+  }
+}
+
+/** Um comando do Hermes, sem shell: os argumentos vão separados. */
+function comandoHermes(exe: string, args: string[], prazoMs: number): Promise<string> {
   return new Promise((ok, erro) => {
     execFile(exe, args, { timeout: prazoMs, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (e, stdout, stderr) => {
       // Segurança (23.2): a mensagem do execFile traz a linha de comando inteira, e o `config set`

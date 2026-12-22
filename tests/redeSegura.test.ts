@@ -28,6 +28,12 @@ describe("cabeçalho Host contra DNS rebinding", () => {
 });
 
 describe("token do MCP fora dos logs", () => {
+  it("Hermes terminando a própria atualização: espera em vez de desistir (22/12)", async () => {
+    const { hermesSeAtualizando } = await import("../src/services/hermes/processo");
+    expect(hermesSeAtualizando("-p x config: hermes: completing source-update dependencies...")).toBe(true);
+    expect(hermesSeAtualizando("hermes: preparing dependencies for this update...")).toBe(true);
+    expect(hermesSeAtualizando("-p x config: profile not found")).toBe(false);
+  });
   it("mascara /mcp/<token> em qualquer texto", async () => {
     const { mascararTokenMcp } = await import("../src/services/hermes/processo");
     expect(mascararTokenMcp('config set mcp_servers.elysium.url http://127.0.0.1:4200/mcp/abcDEF_123-x falhou')).toBe("config set mcp_servers.elysium.url http://127.0.0.1:4200/mcp/*** falhou");
