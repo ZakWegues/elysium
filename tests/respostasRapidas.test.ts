@@ -4,7 +4,7 @@ import { limparProntas, opcoesDaResposta } from "../src/services/respostasRapida
 const r = (t: string) => opcoesDaResposta(t);
 
 /** Resposta com conteúdo (mais de 120 caracteres), sem pergunta no fim. */
-const LONGA = "A fotossíntese transforma luz em energia química: a planta usa água e gás carbônico e libera oxigênio. Acontece nos cloroplastos, com a clorofila.";
+const LONGA = "No fundo, a fotossíntese transforma luz em energia química: a planta usa água e gás carbônico e libera oxigênio. Acontece nos cloroplastos, com a clorofila.";
 
 describe("respostas rápidas (22/10)", () => {
   it("pergunta de sim/não → Sim e Não", () => {
@@ -54,7 +54,7 @@ describe("respostas rápidas (22/10)", () => {
   });
 
   it("pergunta aberta → sem Sim/Não, só a linha", () => {
-    for (const t of ["Achei duas pastas. Qual delas?", "Para onde você vai?", "Como você quer chamar o arquivo?", "Quanto quer gastar?"]) {
+    for (const t of ["Achei duas pastas. Qual delas?", "Para onde você vai?", "Como você quer chamar o arquivo?", "Quanto quer gastar?", "Que estilo de jogo você tá pensando em fazer?", "E você, prefere qual?", "E aí, como foi?"]) {
       const x = r(t);
       expect(x.pergunta, t).toBe(true);
       expect([x.sim, x.nao], t).toEqual([false, false]);
@@ -77,7 +77,16 @@ describe("respostas rápidas (22/10)", () => {
     expect(limparProntas(["  pode   fazer ", "Pode fazer", 3, "", "a", "b", "c", "d", "e", "f"])).toEqual(["pode fazer", "a", "b", "c", "d", "e"]);
     expect(limparProntas("x")).toEqual([]);
     expect(opcoesDaResposta("Pronto.", ["agora não"]).prontas).toEqual([]);
-    expect(opcoesDaResposta(LONGA, ["agora não"]).prontas).toEqual(["agora não"]);
+    expect(opcoesDaResposta(LONGA, ["conta mais"]).prontas).toEqual(["conta mais"]);
+  });
+
+  it("22/12: \"pode fazer\" só quando ela se ofereceu; \"explica melhor\" só com conteúdo", () => {
+    const todas = ["pode fazer", "agora não", "explica melhor", "minha frase"];
+    expect(opcoesDaResposta(LONGA, todas).prontas).toEqual(["explica melhor", "minha frase"]);
+    expect(opcoesDaResposta(`${LONGA} Se quiser, eu monto um resumo.`, todas).prontas).toEqual(todas);
+    expect(opcoesDaResposta("Quer que eu monte um resumo?", todas)).toMatchObject({ sim: true, nao: true, prontas: ["minha frase"] });
+    expect(r("Você tem uma meta de usuários ou de impressões por dia em mente?").opcoes).toEqual([]);
+    expect(r("Que tal a gente começar hoje?").sim).toBe(true);
   });
 });
 
@@ -89,7 +98,7 @@ describe("respostas rápidas no frame reply (22/10)", async () => {
     expect(rapidasPara("Quer que eu abra?", { respostasRapidas: false })).toBeNull();
     expect(rapidasPara("Pronto.", { respostasProntas: [] })).toBeNull();
     expect(rapidasPara("Pronto.", {})).toBeNull();
-    expect(rapidasPara(LONGA, {})?.prontas).toEqual(["pode fazer", "agora não", "explica melhor", "manda no celular"]);
+    expect(rapidasPara(LONGA, {})?.prontas).toEqual(["explica melhor", "manda no celular"]);
     expect(rapidasPara("Quer que eu abra?", { respostasProntas: ["x"] })).toMatchObject({ pergunta: true, sim: true, nao: true, prontas: ["x"] });
   });
 

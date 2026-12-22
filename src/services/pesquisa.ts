@@ -43,6 +43,35 @@ export function consultaDeBusca(pergunta: string): string {
   return `${base || pergunta.split("\n")[0]}${complemento ? ` ${complemento}` : ""}`.replace(/\s+/g, " ").slice(0, 220);
 }
 
+/** A busca que o modelo escreveu, limpa; `null` se não serve. Pura. */
+export function lerConsulta(bruto: string): string | null {
+  const t = (bruto.trim().split("\n").filter(Boolean).pop() ?? "").replace(/^(busca|consulta)\s*:\s*/i, "").replace(/["“”`*]/g, "").replace(/\s+/g, " ").trim();
+  return t.length >= 4 && t.length <= 140 ? t : null;
+}
+
+/**
+ * 22/12: "quanto gera de dinheiro esses anúncios?" ia para a busca sem dizer QUE anúncios, e uma fala
+ * comprida ia inteira. Um modelo leve escreve a busca olhando a conversa (~0,4 s). `null` = vai a fala.
+ */
+export async function consultaDaConversa(fala: string, conversa: string): Promise<string | null> {
+  const { callChat } = await import("./llm");
+  const { correr, elosLivres } = await import("./cadeia");
+  // O modelo leve da Groq primeiro: não gasta a cota por minuto do que vai escrever a resposta.
+  const nuvem = elosLivres("conversa").filter((e) => (e.provider === "groq" && !/120b/.test(e.model)) || e.provider === "gemini");
+  const fila = [...nuvem.filter((e) => e.provider === "groq"), ...nuvem.filter((e) => e.provider !== "groq")].slice(0, 3);
+  if (!fila.length) return null;
+  try {
+    const r = await correr("consulta", fila, async (elo, corrida) => callChat({
+      sinal: corrida.sinal, provider: elo.provider, model: elo.model, temperature: 0, maxTokens: 300, timeoutMs: 4_000, esforco: "low",
+      messages: [
+        { role: "system", content: `Escreva UMA busca de internet, em português, com 3 a 10 palavras, que ache o que a última fala quer saber. Use a conversa para trocar "esse", "isso" e "ele" pelo nome certo. Dúvida de regra, idade ou documento: busque a regra oficial ("idade mínima para abrir conta em banco"). Sem nome nem dado pessoal de quem fala. Hoje é ${new Date().toLocaleDateString("pt-BR")}. Responda só a busca.` },
+        { role: "user", content: `CONVERSA\n${conversa.slice(-2400)}\n\nÚLTIMA FALA: ${fala.slice(0, 600)}` },
+      ],
+    }), 900);
+    return lerConsulta(r.valor);
+  } catch { return null; }
+}
+
 /** Os itens do RSS do Bing Notícias, já com o endereço do jornal (não o redirecionador). Pura. */
 export function noticiasDoRss(xml: string, maximo = 5): Achado[] {
   const itens: Achado[] = [];
@@ -217,6 +246,15 @@ export async function juntarMaterial(pergunta: string, op: { recente?: boolean; 
   });
   console.log(`[pesquisa] ${achados.length} achado(s), ${lidas.filter(Boolean).length} página(s) lida(s)`);
   return { texto: blocos.join("\n\n"), fontes: achados.map((a) => ({ titulo: a.titulo || new URL(a.url).hostname, url: a.url })) };
+}
+
+/**
+ * 22/12: as páginas lidas, direto para a conversa. Antes um modelo resumia e outro contava o resumo: 5 a
+ * 8 s, e a regra se perdia no caminho. `null` = nada achado.
+ */
+export async function materialParaConversa(pergunta: string, consulta: string): Promise<Material | null> {
+  const m = await juntarMaterial(pergunta, { consultas: [consulta], recente: true, paginas: 3, prazoPaginaMs: 2_500 });
+  return m ? { texto: m.texto.slice(0, 7_500), fontes: m.fontes.slice(0, 3) } : null;
 }
 
 /** Separa "FONTES: 1, 3" do fim da resposta e devolve as fontes que o modelo disse ter usado. Pura. */

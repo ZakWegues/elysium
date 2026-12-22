@@ -331,7 +331,8 @@ function anexarExtras(x) {
     // Com pergunta, as sugestões de continuação saem: uma linha só.
     if (r.pergunta) rodape.querySelector(".chat-sugestoes")?.remove();
     for (const p of r.prontas ?? []) botoes.push([p, p, ""]);
-    if (r.pergunta) botoes.push(["Outra resposta…", "", "outra"]);
+    // 22/12: pergunta aberta sem botão nenhum: ele escreve ou fala, sem um "Outra resposta…" sozinho.
+    if (r.pergunta && botoes.length) botoes.push(["Outra resposta…", "", "outra"]);
     if (botoes.length) {
       rodape.insertAdjacentHTML("beforeend", `<div class="chat-rapidas">${botoes.map(([rot, val, tipo], i) =>
         `<button type="button" class="${tipo}" data-rapida="${escHtml(val)}"${tipo === "outra" ? " data-outra=\"1\"" : ""}${i < 4 && tipo === "forte" ? ` title="Alt+${i + 1}"` : ""}>${escHtml(rot)}</button>`).join("")}</div>`);

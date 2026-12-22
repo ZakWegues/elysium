@@ -187,7 +187,7 @@ async function ensureAccessToken(): Promise<string> {
 
 /** 22/12: 403 quer dizer coisas diferentes, e "exige Premium" para todas mandava procurar no lugar errado. Pura. */
 export function motivoDo403(corpo: string): string {
-  if (/scope/i.test(corpo)) return "Falta permissão no Spotify: saia e conecte de novo nos Ajustes do PC";
+  if (/scope/i.test(corpo)) return "Falta permissão no Spotify: toque em Reconectar e aceite na página que abre no PC";
   if (/not registered|developer dashboard|owner of the app/i.test(corpo)) return "O Spotify não liberou esta conexão: ele exige Premium na conta que criou o acesso";
   return "Ação não permitida — o Spotify exige conta Premium";
 }

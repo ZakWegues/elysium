@@ -16,6 +16,8 @@ export interface OpcoesMomento {
   /** Tempo, em ms, desde a conversa anterior a este pedido (0 ou ausente = conversa seguida). */
   ausenciaMs?: number;
   focoAtivo?: boolean;
+  /** 22/12: já estão no meio de uma conversa: a hora não é assunto de novo. */
+  jaConversando?: boolean;
 }
 
 const HORA = 3_600_000;
@@ -41,7 +43,7 @@ export function contextoDoMomento(agora: Date, opcoes: OpcoesMomento = {}): stri
   const periodo = periodoDoDia(agora.getHours());
   const linhas = [`[MOMENTO] Agora é ${data}, ${hora} (${periodo}).`];
 
-  if (periodo === "madrugada") linhas.push("É madrugada: prefira respostas curtas e calmas. Se fizer sentido, pode notar com leveza que ele está acordado tarde — uma vez, sem sermão.");
+  if (periodo === "madrugada") linhas.push(`É madrugada: prefira respostas curtas e calmas.${opcoes.jaConversando ? " Não comente a hora." : " Só comente a hora se ele falar de sono, cansaço ou der boa noite, com leveza e sem sermão."}`);
   const dia = agora.getDay();
   if (dia === 0 || dia === 6) linhas.push("É fim de semana.");
   if ((opcoes.ausenciaMs ?? 0) >= 6 * HORA) {

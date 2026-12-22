@@ -56,6 +56,13 @@ describe("agente — política do laço", () => {
     expect(r?.modo).toBe("chat");
   });
 
+  it("22/12: só pesquisou e ele só queria saber → a conversa responde com o achado, sem outra rodada", async () => {
+    respostas.push({ content: "", toolCalls: [{ id: "1", name: "buscar_na_web", args: { busca: "x" } }] });
+    const r = await agir("então pesquisa sobre ele");
+    expect(r).toMatchObject({ modo: "chat", pesquisa: "Feito." });
+    expect(chamadasAoModelo).toHaveLength(1);
+  });
+
   it("rodada com ação: a fala é o que o executor disse, sem voltar ao modelo", async () => {
     respostas.push({ content: "", toolCalls: [{ id: "1", name: "fechar_programa", args: { nome: "calculadora" } }] });
     const r = await agir("fecha a calculadora");

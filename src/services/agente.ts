@@ -56,6 +56,8 @@ export interface ResultadoAgente {
   reply: string;
   /** Ações equivalentes às ferramentas chamadas — para o rótulo do dashboard e o histórico de uso. */
   acoes: BrainAction[];
+  /** 22/12: só pesquisou e ele só queria saber: o achado vai para a conversa, que responde no jeito dela. */
+  pesquisa?: string;
   /** O que foi chamado, na ordem, para o log. */
   chamadas: { nome: string; args: Record<string, unknown>; resultado: string }[];
 }
@@ -170,6 +172,16 @@ export function pedeMusica(texto: string): boolean {
   const t = texto.toLowerCase();
   return /(?<![\p{L}])(playlist\p{L}*|m[uú]sic\p{L}*|som|spotify|[aá]lbu\p{L}*|lo-?fi)(?![\p{L}])/u.test(t)
     && /(?<![\p{L}])(toca|toque|tocar|coloca|coloque|colocar|bota|bote|botar|p[oõ]e|ponha|p[oô]r|gera|gere|gerar|cria|crie|criar|monta|monte|montar|faz|fa[cç]a|fazer|abre|abra|abrir|solta|manda|mande)(?![\p{L}])/u.test(t);
+}
+
+/**
+ * Ele só quer saber (não pediu para mandar, criar, abrir…)? Então a pesquisa já basta: em vez de mais
+ * uma rodada do agente (22/12: 19 a 23 s, e com a Groq cheia os achados saíam crus, colados), quem
+ * responde é a conversa. Na dúvida, `false` = o caminho de sempre. Pura.
+ */
+export function soQuerSaber(texto: string): boolean {
+  const t = texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return !/\b(mand[ae]|envi[ae]|salv[ae]|cri[ae]|coloc?a|coloque|bot[ae]|poe|abr[ae]|toc?a|toque|adicion[ae]|anot[ae]|guard[ae]|marc?a|marque|agend[ae]|(me )?lembr[ae]|escrev[ae]|digit[ae]|mont[ae]|gera (um|uma)|faz (um|uma|o|a)|faca|fech[ae]|paus[ae]|deslig[ae]|lig[ae]|baix[ae]|copi[ae]|avis[ae]|planej[ae]|compr[ae])\b/.test(t);
 }
 
 /** Ferramentas que só OLHAM. Chamá-las não conta como "ter feito" alguma coisa. */
@@ -357,6 +369,10 @@ export async function agir(
       const externo = FONTES_EXTERNAS.has(c.name);
       if (externo) contaminado = true;
       messages.push({ role: "tool", tool_call_id: c.id, name: c.name, content: externo ? envelopeExterno(c.name, resultado) : resultado });
+    }
+
+    if (soQuerSaber(texto) && chamadas.length && chamadas.every((c) => c.nome === "buscar_na_web")) {
+      return { modo: "chat", reply: "", acoes: [{ action: "chat" }], chamadas, pesquisa: falasDasChamadas(chamadas) };
     }
 
     // 🔴 Rodada com AÇÃO: acabou. A resposta é o que os executores disseram ("Abrindo

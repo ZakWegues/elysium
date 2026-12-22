@@ -73,4 +73,16 @@ describe("ferramentas no Gemini: thought_signature (27/11)", () => {
     ] });
     expect(corpos[1].messages[1].tool_calls?.[0].extra_content).toEqual({ google: { thought_signature: "ASSINA" } });
   });
+
+  it("22/12: a chamada feita por outro modelo vai com o valor que o Gemini aceita", async () => {
+    const corpos: { messages: { tool_calls?: { extra_content?: unknown }[] }[] }[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => { corpos.push(JSON.parse(String(init.body))); return new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] }), { status: 200 }); });
+    const messages = [
+      { role: "user" as const, content: "pesquisa" },
+      { role: "assistant" as const, content: "", tool_calls: [{ id: "c1", name: "buscar_na_web", args: { busca: "x" } }] },
+      { role: "tool" as const, tool_call_id: "c1", name: "buscar_na_web", content: "achado" },
+    ];
+    await callChatComFerramentas({ provider: "gemini", model: "", tools: [], temperature: 0, maxTokens: 10, messages });
+    expect(corpos[0].messages[1].tool_calls?.[0].extra_content).toEqual({ google: { thought_signature: "skip_thought_signature_validator" } });
+  });
 });

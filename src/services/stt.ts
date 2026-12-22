@@ -38,11 +38,11 @@ export async function transcribe(audio: Uint8Array): Promise<string> {
     }
   }
   const g = await peloGemini(audio, mime);
-  if (g !== null) return g;
+  if (g !== null) return acertarNomes(g);
   try {
     const pcm = await decodificar(audio);
     const texto = pcm ? await transcreverPcm(pcm) : "";
-    if (texto) { console.log("[STT] transcrito no PC (Parakeet)"); return texto; }
+    if (texto) { console.log("[STT] transcrito no PC (Parakeet)"); return acertarNomes(texto); }
   } catch (e) { console.warn("[STT] Parakeet:", e instanceof Error ? e.message : e); }
   throw falha;
 }
@@ -137,7 +137,12 @@ async function pelaGroq(audio: Uint8Array, modelo: string, mime: string, ext: st
     console.log("[STT] áudio sem fala; descartado");
     return "";
   }
-  return (data.text || "").trim();
+  return acertarNomes((data.text || "").trim());
+}
+
+/** 22/12: "Claude Opus 5.6" chegava como "Cloud Opus", e ela foi procurar no Google Cloud. Pura. */
+export function acertarNomes(texto: string): string {
+  return texto.replace(/\b(?:cloude?|claud|clode|klaude?|clau)(?=[\s-]+(?:opus|sonnet|sonet|haiku|fable|code|da anthropic)\b)/gi, "Claude");
 }
 
 /** O que o Whisper inventa no silêncio. */

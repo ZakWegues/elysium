@@ -14,6 +14,9 @@ const PAGINAS_AJUSTES = [
       { id: "clima", titulo: "Clima", nos: ["#sec-clima"] },
       { id: "escola", titulo: "Escola (ETEC)", nos: ["#sec-escola"], aoAbrir: () => desenharEscola() },
       { id: "agenda", titulo: "Google Agenda", nos: ["#sec-agenda"], aoAbrir: () => desenharAgenda() },
+      // 22/12: o aviso mandava "conectar de novo nos Ajustes", e aqui não havia onde.
+      { titulo: "Spotify", link: { titulo: "Reconectar o Spotify", detalhe: "Abre a autorização no navegador; é só aceitar", icone: "music",
+        abrir: () => window.nx.spotifyLogin().then(() => showToast("Terminando no navegador…"), () => showToast("Não consegui abrir o login do Spotify.")) } },
     ] },
   { id: "ely", titulo: "Ely", icone: "message-circle", area: "ely",
     resumo: (c) => (c.vozProvedor === "voicestudio" ? "VoiceStudio" : c.vozProvedor === "edge" ? "Voz da Microsoft" : `Voz ${c.vozGemini || "Kore"}`),

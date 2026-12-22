@@ -33,7 +33,16 @@ const MAX_OPCAO = 40;
 export const RAPIDAS_DE_MUSICA: Rapidas = { pergunta: true, sim: false, nao: false, opcoes: ["Toca todas", "Toca a primeira", "Toca todas no PC"], prontas: [] };
 
 /** Pergunta aberta: "qual…", "onde…", "como…" — Sim/Não não responde. */
-const ABERTA = /^(o que|oque|para onde|pra onde|de onde|qual|quais|quando|onde|aonde|como|quanto|quantos|quantas|quem|por que|porque|pra que|para que|de que|em que)\b/;
+const ABERTA = /^(que (?!tal\b|eu\b|a gente\b)|o que|oque|para onde|pra onde|de onde|qual|quais|quando|onde|aonde|como|quanto|quantos|quantas|quem|por que|porque|pra que|para que|de que|em que)\b/;
+/** "E você, prefere qual?", "e aí, foi como?": a palavra da pergunta ficou no fim. */
+const ABERTA_NO_FIM = /\b(qual|quais|quando|onde|como|quanto|quantos|quantas|quem|o que)\?$/;
+/** 22/12: respostas prontas que só fazem sentido quando ela se ofereceu para fazer algo. */
+const DE_OFERTA = /^(pode fazer|agora nao)$/;
+const OFERTA = /\b(se quiser,? (eu|te)|posso|quer que eu|e so (pedir|falar)|me fala que eu)\b/;
+/** "Explica melhor" embaixo de papo ("boa noite!") não ajuda. */
+const DE_EXPLICACAO = /^explica melhor$/;
+/** Alternativa com cara de frase inteira ("Você tem uma meta de usuários") não vira botão. */
+const FRASE_INTEIRA = /^(voce|ce|ja|tem|tinha|esta|ta|e|foi|era|existe) /;
 /** "Qual você prefere", "o que acha": abertura antes da vírgula. */
 const ABERTURA = /^(qual|quais|o que)$|\b(prefere|preferir|escolhe|escolher|acha|quer|sugere)$/
 /** A pergunta pede para escolher de uma lista acima dela. */
@@ -79,7 +88,7 @@ function opcoesDoOu(pergunta: string): string[] {
   // ficou maior que a outra.
   if (esquerda.length === 1 && primeira.length === nPalavras + 1) esquerda[0] = primeira.slice(1).join(" ");
   const todas = [...esquerda, direita].map(limparOpcao);
-  if (todas.length > MAX_OPCOES || todas.some(o => !o || o.length > MAX_OPCAO)) return [];
+  if (todas.length > MAX_OPCOES || todas.some(o => !o || o.length > MAX_OPCAO) || FRASE_INTEIRA.test(norm(todas[0]))) return [];
   return todas;
 }
 
@@ -109,9 +118,29 @@ function opcoesDaFrase(antes: string): string[] {
   return itens.length >= 2 && itens.length <= MAX_OPCOES && itens.every((o) => o && o.length <= MAX_OPCAO) ? itens : [];
 }
 
+/**
+ * 22/12: das prontas, só as que combinam com esta resposta. "pode fazer | agora não" aparecia embaixo
+ * de "Você pode publicar com a conta de um responsável". As que ele mesmo escreveu ficam sempre. Pura.
+ */
+export function prontasQueCabem(reply: string, prontas: string[], simNao: boolean): string[] {
+  const t = norm(reply);
+  const oferta = !simNao && OFERTA.test(t);
+  return prontas.filter((p) => { const n = norm(p); return DE_OFERTA.test(n) ? oferta : DE_EXPLICACAO.test(n) ? t.length >= RESPOSTA_CURTA + 20 : true; });
+}
+
+/** Aberta em qualquer pedaço da última frase: "E aí, como foi?", "E você, prefere qual?". */
+function ehAberta(p: string): boolean {
+  return ABERTA_NO_FIM.test(p) || p.split(/,\s*/).some((x) => ABERTA.test(x.replace(/^(e|mas|entao|ai) /, "")));
+}
+
 /** O que mostrar embaixo da resposta. `prontas` vem dos Ajustes. Pura. */
 export function opcoesDaResposta(reply: string, prontas: string[] = []): Rapidas {
-  const vazio: Rapidas = { pergunta: false, sim: false, nao: false, opcoes: [], prontas: limparProntas(prontas) };
+  const r = lerResposta(reply, limparProntas(prontas));
+  return { ...r, prontas: prontasQueCabem(reply, r.prontas, r.sim) };
+}
+
+function lerResposta(reply: string, prontas: string[]): Rapidas {
+  const vazio: Rapidas = { pergunta: false, sim: false, nao: false, opcoes: [], prontas };
   // 31/10: resposta curta de status ("Volume em 30%.", "Nada para desfazer.") não pede
   // "pode fazer"/"explica melhor" — as prontas ficam para perguntas e respostas com conteúdo.
   if (!pedeResposta(reply)) return reply.trim().length < RESPOSTA_CURTA ? { ...vazio, prontas: [] } : vazio;
@@ -124,7 +153,7 @@ export function opcoesDaResposta(reply: string, prontas: string[] = []): Rapidas
   // 23/11: "foram A, B e C. Qual delas…?" — as escolhas estão na frase anterior.
   if (!opcoes.length && ESCOLHA.test(p)) opcoes = opcoesDaFrase(t.slice(0, t.length - pergunta.length));
   if (opcoes.length) return { ...vazio, pergunta: true, opcoes, prontas: [] };
-  const simNao = !ABERTA.test(p);
+  const simNao = !ehAberta(p);
   return { ...vazio, pergunta: true, sim: simNao, nao: simNao };
 }
 

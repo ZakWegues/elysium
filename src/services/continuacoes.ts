@@ -15,7 +15,7 @@ import type { BrainAction } from "./brain";
 
 const PROMPT = `Você sugere as próximas perguntas que o usuário provavelmente vai querer fazer, em português do Brasil, depois da resposta abaixo.
 Responda SÓ com JSON: {"sugestoes": ["...", "...", "..."]}
-- Exatamente 3, cada uma com no máximo 60 caracteres, escritas como o usuário escreveria (primeira pessoa, sem "você poderia").
+- Exatamente 3, cada uma com no máximo 40 caracteres, do jeito que uma pessoa fala com uma amiga ("e se eu começar pequeno?", "quanto custa a conta?"), sem "você poderia" e sem termo técnico que não apareceu na conversa.
 - Que aprofundem ou mudem de ângulo — nunca repetir a pergunta que já foi feita.
 - Nada de pedir ação no PC (abrir, fechar, tocar).`;
 

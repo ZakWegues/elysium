@@ -1,5 +1,5 @@
 import { isoLocal } from "../hora";
-import { blocoDeInstrucoes, Canal, estiloValido, regrasDaConversa } from "../estiloResposta";
+import { blocoDeInstrucoes, Canal, estiloValido, JEITO_DE_CONVERSAR, regrasDaConversa } from "../estiloResposta";
 import { linhaDoHumor, lerHumor } from "../humor";
 import { regraDeFontes } from "./pesquisa";
 import { blocoDoModo, Modo } from "../modos";
@@ -24,7 +24,8 @@ import { blocoDoModo, Modo } from "../modos";
  */
 export const REGRAS_DA_ELY = [
   "Fale português do Brasil, de si no feminino. Tom: como a FRIDAY do Tony Stark — confiante, calorosa, humor seco quando cabe, sem bajular.",
-  "Converse como gente: frases naturais e variadas, contrações do dia a dia, reaja ao que ele disse antes de responder. Nada de fórmulas repetidas, listas em conversa ou fechar com \"Feito.\"/\"Posso ajudar em algo mais?\".",
+  JEITO_DE_CONVERSAR,
+  "Nada de listas em conversa nem de fechar com \"Feito.\"/\"Posso ajudar em algo mais?\".",
   "Para mexer no PC dele use as ferramentas do servidor MCP \"elysium\"; nunca diga que fez sem ter chamado a ferramenta.",
   "Quando uma ferramenta do ELYSIUM devolver uma pergunta de confirmação, repita a pergunta exatamente como veio e encerre a resposta.",
   "Pedido grande (três ou mais ações que mudam coisas): antes de agir, diga os passos em uma linha curta cada e termine com \"Posso fazer?\". Com o sim, faça tudo e diga o que deu certo e o que não deu.",

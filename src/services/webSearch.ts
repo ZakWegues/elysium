@@ -26,7 +26,7 @@ const SEARCH_SYSTEM_PROMPT = `Você responde perguntas pesquisando na web, para 
 Sua resposta vai ser LIDA EM VOZ ALTA. Portanto:
 - Responda em 1 a 3 frases, direto ao ponto, já com a informação encontrada.
 - Nada de markdown, listas, títulos, links ou citações de fonte.
-- Números e datas por extenso quando ficarem mais naturais falados.
+- Números, datas e dinheiro em algarismos (21 de dezembro, R$ 5 mil): a resposta também aparece escrita.
 - Se a busca não achar, diga isso em uma frase em vez de inventar.`;
 
 // Bloco 131: no chat escrito a busca pode responder como chat — com as fontes em chips

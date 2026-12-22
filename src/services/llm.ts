@@ -465,7 +465,9 @@ function mensagensParaFerramentas(msgs: ChatMessage[], provider: Provider): unkn
           id: c.id, type: "function",
           function: { name: c.name, arguments: provider !== "ollama" ? JSON.stringify(c.args) : c.args },
           // Sem isto o Gemini 3 recusa a 2ª rodada: "missing a thought_signature" (HTTP 400).
-          ...(c.extra ? { extra_content: c.extra } : {}),
+          // 22/12: a chamada feita por OUTRO modelo (a Groq caiu na 2ª rodada) não tem a assinatura; este
+          // valor é o que o Google documenta para histórico de fora. Sem ele o Gemini recusava tudo.
+          ...(c.extra ? { extra_content: c.extra } : provider === "gemini" ? { extra_content: { google: { thought_signature: "skip_thought_signature_validator" } } } : {}),
         })),
       };
     }

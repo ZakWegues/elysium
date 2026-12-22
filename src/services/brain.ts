@@ -4,7 +4,7 @@ import { blocoDoModo, modoAtivo, tocarModo } from "./modos";
 import { filtroDeMarcas, guardarRevisoesDoTexto } from "./cartoes";
 import { marcarReserva } from "./contextoComando";
 import { getApiKey, getConfig, getGeminiKey, AppConfig, nomeDoUsuario } from "../main/config";
-import { blocoDeInstrucoes, Canal, estiloValido, maxTokensDaConversa, personaStark, regrasDaConversa } from "./estiloResposta";
+import { blocoDeInstrucoes, Canal, estiloValido, JEITO_DE_CONVERSAR, lembreteDaFala, maxTokensDaConversa, personaStark, regrasDaConversa } from "./estiloResposta";
 import { apiKeyError } from "./errors";
 import { callChat, ChatMessage, Provider } from "./llm";
 import { cabeNoLimite, Corrida, elosLivres, estimarTokens, naCadeia } from "./cadeia";
@@ -131,8 +131,10 @@ function buildSystemPrompt(pedido = ""): string {
 // Bloco 130: o canal (voz ou texto) e o estilo decidem a forma — ver `estiloResposta.ts`.
 const CHAT_SYSTEM_PROMPT = (canal: Canal = "voz") => `Você é a Ely, a assistente pessoal do ${nomeDoUsuario()} (o app se chama ELYSIUM; seu nome é Ely), falando em português do Brasil. Você fala de si no feminino ("a sua assistente", "pronta", "obrigada").
 
-Fale como um parceiro inteligente e direto — solto, com personalidade, sem tom de robô ou de manual. Fale COM ele, na segunda pessoa ("você"), nunca sobre ele em terceira pessoa.
+Fale COM ele, na segunda pessoa ("você"), nunca sobre ele em terceira pessoa.
 ${personaStark(getConfig().tratamento ?? "chefe")}
+${JEITO_DE_CONVERSAR}
+
 ${regrasDaConversa(canal, estiloValido(getConfig().estiloResposta))}
 - Nunca diga "como modelo de linguagem", "como assistente" ou "eu sou uma IA"; nunca peça desculpas de forma mecânica.
 - ${LINHA_DA_MEMORIA_VELHA}
@@ -567,7 +569,7 @@ function blocoDoMomento(userText: string): string {
   let focoAtivo = false;
   try { focoAtivo = estadoFoco().ativo; } catch { /* sem foco */ }
   const tom = linhaDoHumor(lerHumor(userText));
-  return `\n\n${contextoDoMomento(new Date(), { ausenciaMs: ausenciaAntesDoPedido, focoAtivo })}${tom ? `\n${tom}` : ""}`;
+  return `\n\n${contextoDoMomento(new Date(), { ausenciaMs: ausenciaAntesDoPedido, focoAtivo, jaConversando: history.some((m) => m.role === "assistant") })}${tom ? `\n${tom}` : ""}`;
 }
 
 /**
@@ -615,7 +617,7 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
   if (modo) tocarModo();
   const ultimo = recent[recent.length - 1];
   const messages: ChatMessage[] = [
-    { role: "system", content: CHAT_SYSTEM_PROMPT(canal) + blocoDoModo(modo, canal) + blocoDoMomento(userText) + blocoDeInstrucoes(cfg.instrucoesPessoais) + buildMemoryBlock(userText) + blocoDoAppAgora(userText) + blocoDasConversasAnteriores(userText) + (blocoDoResumo() ? `\n\n[O QUE VEIO ANTES NESTA CONVERSA]\n${blocoDoResumo()}` : "") + blocoDaTela() + blocoSemCensura(semCensura) + pesquisaAgora },
+    { role: "system", content: CHAT_SYSTEM_PROMPT(canal) + blocoDoModo(modo, canal) + blocoDoMomento(userText) + blocoDeInstrucoes(cfg.instrucoesPessoais) + buildMemoryBlock(userText) + blocoDoAppAgora(userText) + blocoDasConversasAnteriores(userText) + (blocoDoResumo() ? `\n\n[O QUE VEIO ANTES NESTA CONVERSA]\n${blocoDoResumo()}` : "") + blocoDaTela() + blocoSemCensura(semCensura) + pesquisaAgora + lembreteDaFala(userText, [...recent].reverse().find((m) => m.role === "assistant")?.content, canal) },
     ...recent.map(m => ({ role: m.role, content: m.content })),
     // Rede de segurança: se alguém chamar a composição sem passar pelo roteador, o
     // pedido não estaria no histórico e o modelo responderia ao turno anterior.
@@ -632,7 +634,7 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
     const model = modelo ?? (provider === "ollama" ? cfg.ollamaChatModel : cfg.brainModel);
     if (!corrida) parcial = "";
     const texto = await callChat({
-      provider, model, messages, soLocal: !!semCensura || (!!modelo && provider === "ollama"), temperature: 0.6, maxTokens: maxTokensDaConversa(canal, estiloValido(cfg.estiloResposta)), timeoutMs: canal === "texto" ? 90_000 : 30_000,
+      provider, model, messages, soLocal: !!semCensura || (!!modelo && provider === "ollama"), temperature: 0.7, esforco: canal === "voz" ? "low" : undefined, maxTokens: maxTokensDaConversa(canal, estiloValido(cfg.estiloResposta)), timeoutMs: canal === "texto" ? 90_000 : 30_000,
       ...(corrida ? { sinal: corrida.sinal } : {}),
       onToken: corrida ? (t) => { if (corrida.ganhar()) { parcial += t; onToken?.(t); } } : onToken ? (t) => { parcial += t; onToken(t); } : undefined,
     });

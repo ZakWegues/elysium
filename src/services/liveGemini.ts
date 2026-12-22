@@ -1,3 +1,4 @@
+import { JEITO_CURTO } from "./estiloResposta";
 import { getConfig, getGeminiKey } from "../main/config";
 import { buildMemoryBlock } from "./memoryStore";
 import type { DefinicaoDeFerramenta } from "./llm";
@@ -100,6 +101,7 @@ export async function instrucoesDoAoVivo(): Promise<{ sistema: string; ferrament
   const { definicoesDeFerramentas } = await import("./ferramentas");
   const sistema = [
     "Você é a Ely, assistente pessoal do dono, em português do Brasil. Conversa por voz ao vivo: frases curtas e naturais, calorosas, sem listas nem markdown.",
+    JEITO_CURTO,
     "Você mexe no PC dele pelas ferramentas: use-as na hora, sem anunciar antes, e só diga que fez depois do resultado. Nunca diga que fez algo sem chamar a ferramenta.",
     "Pediu para digitar ou escrever em algum lugar do PC: digitar_no_pc com o texto exato, na hora, sem perguntar onde — é no campo que já está aberto.",
     "Algo atual (notícia, preço, placar, data recente): buscar_na_web antes de responder. Criar documento, planilha ou site: tarefa_no_hermes.",

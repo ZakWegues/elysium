@@ -11,8 +11,8 @@ describe("estilo de resposta (blocos 130 e 134)", () => {
     expect(regraDoAgente("texto")).toMatch(/markdown funciona/);
   });
 
-  it("tetos de tokens: voz baixo, texto alto", () => {
-    expect(maxTokensDaConversa("voz", "equilibrado")).toBe(300);
+  it("tetos de tokens: a voz tem folga para o raciocínio (22/12), texto alto", () => {
+    expect(maxTokensDaConversa("voz", "equilibrado")).toBe(800);
     expect(maxTokensDaConversa("texto", "equilibrado")).toBeGreaterThanOrEqual(1500);
     expect(maxTokensDaConversa("texto", "direto")).toBeLessThan(maxTokensDaConversa("texto", "detalhado"));
   });
@@ -125,5 +125,26 @@ describe("prosódia do momento e vozes (bloco 189)", async () => {
     expect(vozEfetiva("pt-BR-MacerioMultilingualNeural")).toBe("pt-BR-AntonioNeural");
     expect(vozEfetiva(undefined)).toBe("pt-BR-ThalitaMultilingualNeural");
     expect(vozEfetiva("pt-BR-FranciscaNeural")).toBe("pt-BR-FranciscaNeural");
+  });
+});
+
+describe("o jeito de conversar (22/12)", async () => {
+  const { JEITO_DE_CONVERSAR, lembreteDaFala, regrasDaConversa: regras } = await import("../src/services/estiloResposta");
+
+  it("não manda mais devolver pergunta; tem o tom com exemplos", () => {
+    expect(regras("voz", "equilibrado")).not.toMatch(/devolva uma pergunta|ofereça continuar/);
+    expect(JEITO_DE_CONVERSAR).toMatch(/Pergunta no fim é exceção[\s\S]*Assim não:[\s\S]*Assim sim:/);
+  });
+
+  it("acabou de perguntar → esta fala fecha sem pergunta", () => {
+    expect(lembreteDaFala("vou fazer um jogo", "Que estilo você quer?")).toMatch(/NÃO termine com pergunta/);
+    expect(lembreteDaFala("vou fazer um jogo", "Boa ideia.")).not.toMatch(/NÃO termine/);
+    expect(lembreteDaFala("vou fazer um jogo", undefined, "texto")).toBe("");
+  });
+
+  it("não entendeu → mais simples; agradeceu → frase curta sem ajuda", () => {
+    expect(lembreteDaFala("Não entendi nada.", "Cada mil visualizações…")).toMatch(/A MESMA coisa/);
+    expect(lembreteDaFala("Da hora, valeu.", "Quer mais?")).toMatch(/agradeceu ou se despediu/);
+    expect(lembreteDaFala("Boa ideia, e como eu começo isso sozinho em casa?", "x")).not.toMatch(/agradeceu/);
   });
 });

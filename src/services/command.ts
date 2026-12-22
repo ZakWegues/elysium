@@ -12,9 +12,10 @@ import { buscarNovidades } from "./novidades";
 import { aprenderDaFala, musicasParecidas, pedeParecidas } from "./musicaConversa";
 import { conversaDe, pedeNotificacoes, pedeResponder, responderConversa, resumirNotificacoes, temNotificacoes } from "./notificacoesDoCelular";
 import { semAcento } from "./texto";
-import { actionSummary, composeChatReply, decideBrain, noteFastRouted, pedidoAnterior, recordAssistantReply, registrarTurnoUsuario, BrainAction } from "./brain";
+import { actionSummary, composeChatReply, conversaRecente, decideBrain, noteFastRouted, pedidoAnterior, recordAssistantReply, registrarTurnoUsuario, BrainAction } from "./brain";
 import { blocoDaPesquisa, pedeAtualidade, perguntaParaPesquisa } from "./atualidade";
 import { searchWeb } from "./webSearch";
+import { consultaDaConversa, materialParaConversa } from "./pesquisa";
 import { contaComoAtividade, registrarAtividade } from "./atividade";
 import { fastRoute } from "./fastRoute";
 import { agir } from "./agente";
@@ -302,6 +303,8 @@ async function executarNoContexto(
   if (shortcut) noteFastRouted(text, shortcut);
 
   let actions: BrainAction[] | null = shortcut;
+  /** O que o agente já pesquisou para esta conversa (22/12). */
+  let achadoDoAgente: string | undefined;
   let replyPronta: string | null = null;
 
   // Fase 21: com o cérebro "hermes", tudo que não é atalho vai para o Hermes (perfil `ely`), que
@@ -379,6 +382,7 @@ async function executarNoContexto(
       if (replyPronta) ganchos.onToken?.(replyPronta);
     } else if (r?.modo === "chat") {
       actions = [{ action: "chat" }];
+      achadoDoAgente = r.pesquisa;
     } else {
       marcarCaminho("roteador");
       actions = await decideBrain(text, true);
@@ -392,8 +396,9 @@ async function executarNoContexto(
   // 20/12: pergunta sobre algo recente que ia virar conversa de memória — pesquisa antes (as fontes
   // saem nos chips, pelo `registrarFontes` do `searchWeb`).
   let pesquisaAgora: string | undefined;
-  if (replyPronta === null && actions.length === 1 && actions[0].action === "chat" && pedeAtualidade(text, pedidoAnterior())) {
-    pesquisaAgora = blocoDaPesquisa(await pesquisarAgora(perguntaParaPesquisa(text, pedidoAnterior())));
+  if (achadoDoAgente) pesquisaAgora = blocoDaPesquisa(LIMITE_DA_BUSCA.test(achadoDoAgente) ? null : achadoDoAgente);
+  else if (replyPronta === null && actions.length === 1 && actions[0].action === "chat" && pedeAtualidade(text, pedidoAnterior())) {
+    pesquisaAgora = blocoDaPesquisa(await pesquisarAgora(perguntaParaPesquisa(text, pedidoAnterior()), await consultaDaConversa(text, conversaRecente(6))));
   }
 
   const replies: string[] = [];
@@ -421,11 +426,15 @@ async function executarNoContexto(
   return { actions, reply, atalho: shortcut !== null };
 }
 
+const LIMITE_DA_BUSCA = /atingiu o limite de consultas/i;
+
 /** 20/12: a pesquisa para a conversa sobre algo recente; null se ela falhou ou só disse que bateu o limite. */
-async function pesquisarAgora(pergunta: string): Promise<string | null> {
+async function pesquisarAgora(pergunta: string, consulta: string | null): Promise<string | null> {
   try {
+    const m = consulta ? await materialParaConversa(`${pergunta}\n${consulta}`, consulta).catch(() => null) : null;
+    if (m) { registrarFontes(m.fontes); return m.texto; }
     const r = await searchWeb(pergunta);
-    return r && !/atingiu o limite de consultas/i.test(r) ? r : null;
+    return r && !LIMITE_DA_BUSCA.test(r) ? r : null;
   } catch (e) {
     console.warn("[atualidade] a pesquisa falhou:", e instanceof Error ? e.message : e);
     return null;
