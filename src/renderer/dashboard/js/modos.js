@@ -72,7 +72,7 @@ window.nx.rpc("modos.get").then(r => desenharChipModo(r.result?.ativo ?? null)).
 
 function abrirAjustesModos() {
   switchView("ajustes");
-  setTimeout(() => document.querySelector("[data-secao-id='modos']")?.click(), 60);
+  setTimeout(() => abrirSecao("modos"), 60);
 }
 
 async function desenharModosAjustes() {

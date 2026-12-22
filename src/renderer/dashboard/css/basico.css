@@ -1,0 +1,61 @@
+/* dashboard/css/basico.css — 21/12: o estilo Básico, igual ao do celular: cinzas neutros, chapado,
+   sem vidro, sem manchas, sem brilho. Vem por último de propósito: desliga o que os outros ligam.
+   `theme-claro` é a versão clara dele (as cores vêm de temas-paleta.js, `basico().claro`). */
+body.theme-basico {
+  --radius-3: 6px; --radius-4: 7px; --radius-5: 8px; --radius-6: 9px; --radius-7: 11px; --radius-8: 12px;
+  --radius-9: 14px; --radius-10: 16px; --radius-12: 16px; --radius-14: 20px;
+  --text: #ececec;
+  --muted: #a3a3a3;
+  --border: rgba(var(--tinta), 0.08);
+  --border2: rgba(var(--tinta), 0.08);
+  --glass-blur: none; --blur-barra: none; --blur-gaveta: none; --blur-painel: none;
+  --vidro-card: var(--surface); --vidro-barra: var(--surface2); --vidro-gaveta: var(--surface2); --vidro-painel: #232323;
+  --shadow-card: none;
+  --shadow-float: 0 12px 36px rgba(0,0,0,0.32);
+}
+body.theme-basico.theme-claro {
+  --tinta: 0,0,0;
+  --fosso: 200,197,188;
+  --text: #1f1e1d;
+  --muted: #6b6a66;
+  --red: #c93c3c; --green: #2f8f50; --yellow: #a86500;
+  --veu: rgba(0,0,0,0.28); --veu-forte: rgba(0,0,0,0.32);
+  --vidro-painel: #ffffff;
+  --shadow-float: 0 12px 36px rgba(0,0,0,0.14);
+  --u-ok: #2f8f50; --u-ok-suave: rgba(47,143,80,0.12); --u-erro: #c93c3c; --u-erro-suave: rgba(201,60,60,0.10); --u-aviso: #a86500; --u-aviso-suave: rgba(168,101,0,0.12);
+  color-scheme: light;
+}
+body.theme-basico:not(.fundo-proprio) :is(#lg-blob-bg, #bg-aurora, #ely-shafts, #bg-tracos, #bg-poeira) { display: none; }
+html:has(body.theme-basico:not(.fundo-proprio)) { background: var(--bg); }
+
+/* Superfícies chapadas. */
+body.theme-basico :is(#topbar, #drawer-left, #drawer-right, .modal-box) { box-shadow: none; }
+body.theme-basico :is(.home-card, .hoje-painel, .rotina, .rot-card, .chart-wrap, .aj-azulejo, .u-bloco, .u-grupo, .u-cartao) {
+  background: var(--surface); border-color: var(--border); box-shadow: none; backdrop-filter: none;
+}
+body.theme-basico .bubble.assistant { background: transparent; border-color: transparent; backdrop-filter: none; box-shadow: none; }
+body.theme-basico .bubble.user { background: color-mix(in srgb, var(--text) 9%, var(--bg)); border-color: transparent; color: var(--text); }
+body.theme-basico :is(#paleta, .modal-box, .pop, #preset-pop, .modo-pop, .bolha-menu, .tc-menu, #toast-el) {
+  background-color: var(--vidro-painel) !important; backdrop-filter: none !important;
+  box-shadow: inset 0 0 0 1px var(--border), var(--shadow-float) !important;
+}
+body.theme-basico :is(#input-bar, .chat-switch) { background-color: var(--surface2) !important; }
+body.theme-basico #drawer-right { background: transparent !important; }
+
+/* Barra de abas e botões do topo: sem vidro. */
+body.theme-basico #vtabs-vidro { background: var(--surface); backdrop-filter: none; }
+body.theme-basico #viewtabs { box-shadow: 0 6px 24px rgba(0,0,0,0.24); }
+body.theme-basico #viewtabs::before { background: var(--border); }
+body.theme-basico .vtab:not(.active) { color: var(--muted); }
+body.theme-basico #vtab-thumb { background: rgba(var(--purple-rgb), 0.16); box-shadow: none; }
+body.theme-basico :is(#topbar button, #topbar #status-badge, #conv-btn, .chat-switch, .chat-bolha, .home-chips span, .clima-chips > *, .home-clima-chip, .gp-chips > *, .modo-chip, #preset-btn, .pop-form-acoes button, #home-btn-personalizar, #pc-reler, .hoje-botoes button) {
+  background: var(--surface); border: 1px solid var(--border); backdrop-filter: none; box-shadow: none;
+}
+body.theme-basico :is(#topbar button, #conv-btn, .chat-bolha, .modo-chip, #preset-btn, #home-btn-personalizar, #pc-reler, .hoje-botoes button):hover { background: color-mix(in srgb, var(--text) 8%, var(--surface)); }
+body.theme-claro #viewtabs { box-shadow: 0 4px 18px rgba(0,0,0,0.10); }
+body.theme-basico #topbar :is(#nav-busca, #nav-busca *) { color: var(--muted); }
+body.theme-claro #topbar #status-badge:not(.listening):not(.processing):not(.speaking):not(.error) { color: var(--muted); -webkit-text-fill-color: currentColor; text-shadow: none; opacity: 1; }
+body.theme-claro #topbar #nav-busca kbd { background: rgba(var(--tinta), 0.05); border-color: var(--border); }
+body.theme-claro .bubble code { color: #1f6f43; }
+body.theme-claro .acad-check[aria-checked="true"] { color: #fff; }
+body.theme-claro.fundo-proprio::before { background: rgba(250,249,247,0.62); }

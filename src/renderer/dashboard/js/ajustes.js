@@ -1,4 +1,4 @@
-// dashboard/js/ajustes.js — esquema AJUSTES, hub, gaveta genérica (abrirGaveta/fecharGaveta), cidade do clima, popover de conversas.
+// dashboard/js/ajustes.js — esquema AJUSTES, gaveta genérica (abrirGaveta/fecharGaveta), cidade do clima, popover de conversas.
 //
 // Era um trecho do <script> único do dashboard.html (bloco 76). Scripts clássicos, não
 // módulos: o escopo global é um só, e a ORDEM dos <script> no HTML é a ordem em que o
@@ -201,60 +201,7 @@ function valorLegivel(campo, v) {
   return `${Math.round(v / 60000)} min`;
 }
 
-/**
- * Os azulejos do hub. `nos` são os seletores das seções que a gaveta mostra para aquele
- * assunto — mais de um quando o assunto vive em dois lugares (Aparência = tema estático +
- * "movimento" do esquema). `resumo` lê a config para dizer, no azulejo, o que está valendo.
- */
-const SECOES_AJUSTES = [
-  { id: "aparencia", titulo: "Aparência", icone: "droplet", nos: ["#sec-aparencia", "[data-secao='aparencia']"],
-    resumo: (c) => THEMES[c.theme]?.name ?? "Tema" },
-  { id: "atalho", titulo: "Atalho e conta", icone: "key", nos: ["#sec-atalho"],
-    resumo: (c) => c.shortcut || "Ctrl+Shift+J" },
-  { id: "cerebro", titulo: "Cérebro", icone: "cpu", nos: ["#sec-gemini", "[data-secao='cerebro']", "[data-secao='modelos-da-groq']"],
-    resumo: (c) => (c.cerebro !== "elysium" ? "Hermes · reserva " : "Rápido · ") + (c.routerProvider === "groq" ? "Nuvem" : "Local") + " · " + (c.chatProvider === "groq" ? "responde na nuvem" : c.chatProvider === "auto" ? "híbrido" : "responde local"),
-    aoAbrir: () => desenharEstadoHermes() },
-  { id: "voz", titulo: "Voz", icone: "mic", nos: ["[data-secao='voz']"],
-    resumo: (c) => c.vozProvedor === "voicestudio" ? `VoiceStudio${c.voiceStudioVoz ? ` · ${c.voiceStudioVoz}` : ""}` : c.vozProvedor !== "edge" ? `Gemini · ${c.vozGemini || "Kore"}` : ((String(c.voice || "").match(/pt-BR-([A-Za-z]+?)(Multilingual)?Neural/)?.[1]) || "Francisca"),
-    aoAbrir: () => desenharCota() },
-  { id: "clima", titulo: "Clima", icone: "cloud", nos: ["#sec-clima"],
-    resumo: (c) => c.climaCidade || "Cidade não definida" },
-  { id: "conversa", titulo: "Conversa", icone: "message-circle", nos: ["[data-secao='conversa']"],
-    resumo: (c) => `${c.chatHistoryTurns ?? 8} turnos na memória` },
-  { id: "avisos-ely", titulo: "Ely puxa conversa", icone: "bell", nos: ["#sec-avisos-ely"],
-    resumo: (c) => (c.iniciativasPorDia ?? 4) ? `Até ${c.iniciativasPorDia ?? 4} por dia` : "Só responde",
-    aoAbrir: () => desenharAvisosEly() },
-  // Fase 23: a memória ganha lugar em Ajustes — é o painel de Memória da Central, com nome de gente.
-  { id: "memoria", titulo: "O que a Ely sabe", icone: "bookmark", abrir: () => abrirPainelPc("memoria"),
-    resumo: () => "Fatos e conversas que ela lembra" },
-  { id: "celular", titulo: "Celular", icone: "smartphone", nos: ["#orbe-pop > .pop-corpo"],
-    resumo: () => "QR, token e acesso de fora", aoAbrir: () => loadPairing() },
-  { id: "sistema", titulo: "Sistema", icone: "power", nos: ["[data-secao='sistema']"],
-    resumo: (c) => c.autoLaunch ? "Inicia com o Windows" : "Não inicia com o Windows" },
-  { id: "recentes", titulo: "Comandos recentes", icone: "clock", nos: ["#sec-recentes"],
-    resumo: () => "O que você mais pede" },
-  { id: "dados", titulo: "Dados e diagnóstico", icone: "download", nos: ["#sec-dados"],
-    resumo: () => "Backup, importar, log" },
-  { id: "modos", titulo: "Modos", icone: "layers", nos: ["#sec-modos"],
-    // `modoAtual` mora no modos.js, que carrega depois: o try cobre a leitura antes dele.
-    resumo: () => { try { return modoAtual ? `Ligado: ${modoAtual.nome}` : "Matemática, inglês… e os seus"; } catch { return "Matemática, inglês… e os seus"; } },
-    aoAbrir: () => desenharModosAjustes() },
-  { id: "comandos", titulo: "Comandos de IA", icone: "sparkles", nos: ["#sec-comandos"],
-    resumo: () => "Corrigir, traduzir, resumir… e os seus",
-    aoAbrir: () => desenharComandos() },
-  { id: "sobre", titulo: "Sobre", icone: "info", nos: ["#sec-sobre"],
-    resumo: () => atualizacaoAtual?.desktop?.pronto ? `Versão ${atualizacaoAtual.desktop.versao} pronta para instalar` : "Versão, atualizações e pastas",
-    aoAbrir: () => { desenharSobre(); desenharAtualizacao(); } },
-  { id: "escola", titulo: "Escola (ETEC)", icone: "bookmark", nos: ["#sec-escola"],
-    resumo: () => escolaAtual ? [escolaAtual.classroom?.conectado ? "Classroom ligado" : "Classroom desligado", escolaAtual.nsa?.entrou ? "NSA ligado" : "NSA desligado"].join(" · ") : "Classroom e NSA",
-    aoAbrir: () => desenharEscola() },
-  { id: "agenda", titulo: "Google Agenda", icone: "calendar", nos: ["#sec-agenda"],
-    resumo: () => agendaAtual?.conectado ? "Conectada (só leitura)" : agendaAtual?.configurado ? "Falta conectar a conta" : "Desligada",
-    aoAbrir: () => desenharAgenda() },
-];
-
 let cfgAtual = {};
-let secaoAberta = null;      // { def, movidos: [{ no, pai, proximo }] }
 
 // ── A gaveta genérica ─────────────────────────────
 //
@@ -333,50 +280,13 @@ document.addEventListener("keydown", (e) => {
   }
 }, true);
 
-function desenharHub() {
-  const hub = document.getElementById("aj-hub");
-  if (!hub) return;
-  hub.innerHTML = SECOES_AJUSTES.map(s => `
-    <button class="aj-azulejo" data-secao-id="${s.id}">
-      <span class="aj-azulejo-ico">${ico(s.icone)}</span>
-      <span class="aj-azulejo-txt">
-        <span class="aj-azulejo-nome">${escHtml(s.titulo)}</span>
-        <span class="aj-azulejo-resumo">${escHtml(String(s.resumo(cfgAtual) ?? ""))}</span>
-      </span>
-      ${ico("chevron-right", "ico-sm")}
-    </button>`).join("");
-}
-
-/** Move as seções do assunto para dentro da gaveta e abre. */
-function abrirSecao(id) {
-  const def = SECOES_AJUSTES.find(s => s.id === id);
-  if (!def) return;
-  if (def.abrir) { def.abrir(); return; }
-  secaoAberta = def;
-  abrirGaveta({
-    titulo: def.titulo, icone: def.icone, nos: def.nos, classe: "gaveta-ajustes",
-    aoAbrir: () => def.aoAbrir?.(),
-    // O resumo do azulejo muda com o que foi mexido lá dentro.
-    aoFechar: () => { secaoAberta = null; desenharHub(); },
-  });
-}
-
-function fecharSecao() { if (secaoAberta) fecharGaveta(); }
-
-document.getElementById("aj-hub")?.addEventListener("click", (e) => {
-  const az = e.target.closest("[data-secao-id]");
-  if (az) abrirSecao(az.dataset.secaoId);
-});
-
 /**
- * Fase 21: o chip de estado do Hermes no topo da gaveta Cérebro — se ele está de pé, qual modelo
+ * Fase 21: o estado do Hermes em PC → Cérebro — se ele está de pé, qual modelo
  * e quanto levou a 1ª palavra da última resposta.
  */
 async function desenharEstadoHermes() {
-  const corpo = document.getElementById("gaveta-corpo");
-  if (!corpo) return;
-  let el = document.getElementById("hermes-estado");
-  if (!el) { el = document.createElement("p"); el.id = "hermes-estado"; el.className = "cfg-nota"; corpo.prepend(el); }
+  const el = document.getElementById("hermes-estado");
+  if (!el) return;
   let h = null;
   try { h = (await window.nx.rpc("hermes.status")).result; } catch { /* preload antigo */ }
   if (!h) { el.textContent = ""; return; }
@@ -499,56 +409,6 @@ window.nx.onAtualizacao?.((e) => {
 });
 carregarAtualizacao();
 
-function slugSecao(nome) {
-  // Sem depender do `dobrar` da paleta, declarado bem mais abaixo neste arquivo.
-  return String(nome).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-}
-
-function desenharAjustes(cfg) {
-  cfgAtual = cfg ?? {};
-  desenharHub();
-  const alvo = document.getElementById("cfg-form");
-  if (!alvo) return;
-
-  alvo.innerHTML = AJUSTES.map(g => `
-    <section class="cfg-grupo" data-secao="${slugSecao(g.grupo)}">
-      <h3>${escHtml(g.grupo)}</h3>
-      ${g.nota ? `<p class="cfg-nota">${escHtml(g.nota)}</p>` : ""}
-      ${g.campos.map(c => {
-        const v = cfg[c.chave];
-        let controle;
-        if (c.tipo === "select") {
-          controle = `<select data-cfg="${c.chave}">` + c.opcoes.map(([val, txt]) =>
-            `<option value="${escHtml(val)}"${val === v ? " selected" : ""}>${escHtml(txt)}</option>`).join("") + `</select>`;
-        } else if (c.tipo === "bool") {
-          controle = `<label class="cfg-switch"><input type="checkbox" data-cfg="${c.chave}"${v ? " checked" : ""}><span></span></label>`;
-        } else if (c.tipo === "faixa") {
-          // `Number(v) || min` transformava o 0 legítimo (velocidade normal) no mínimo da faixa.
-          const num = v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? c.min : Number(v);
-          controle = `<div class="cfg-faixa">
-            <input type="range" data-cfg="${c.chave}" min="${c.min}" max="${c.max}" step="${c.passo}" value="${num}">
-            <span class="cfg-faixa-val" data-val-de="${c.chave}">${escHtml(valorLegivel(c, num))}</span>
-          </div>`;
-        } else if (c.tipo === "lista") {
-          const linhas = Array.isArray(v) ? v.join("\n") : "";
-          controle = `<textarea data-cfg="${c.chave}" data-lista="1" rows="4" maxlength="400" spellcheck="false">${escHtml(linhas)}</textarea>`;
-        } else if (c.tipo === "acao") {
-          controle = `<button type="button" class="save-btn" data-acao="${c.acao}">${escHtml(c.botao)}</button>`;
-        } else if (c.tipo === "info") {
-          controle = `<span class="cfg-info" data-info="${c.chave}">…</span>`;
-        } else if (c.tipo === "area") {
-          controle = `<textarea data-cfg="${c.chave}" rows="4" maxlength="1500" placeholder="Como você quer que ele responda…">${escHtml(String(v ?? ""))}</textarea>`;
-        } else {
-          controle = `<input type="text" data-cfg="${c.chave}" value="${escHtml(String(v ?? ""))}" spellcheck="false">`;
-        }
-        return `<div class="cfg-row">
-          <label>${escHtml(c.rotulo)}${c.dica ? `<small>${escHtml(c.dica)}</small>` : ""}</label>
-          <div class="cfg-controle">${controle}</div>
-        </div>`;
-      }).join("")}
-    </section>`).join("");
-}
-
 /** A cota do dia em Ajustes → Voz: uso por modelo (do app e do Hermes), limite quando já se sabe. */
 async function desenharCota() {
   const el = document.querySelector("[data-info='_cota']");
@@ -582,7 +442,7 @@ document.addEventListener("change", async (e) => {
   // aparência é o tipo de coisa que faz parecer que não funcionou.
   if (chave === "movimento") document.documentElement.dataset.movimento = String(valor);
   if (chave === "vidroLiquido") aplicarVidroLiquido(String(valor));
-  try { await window.nx.setConfig({ [chave]: valor }); cfgAtual[chave] = valor; showToast("Salvo."); }
+  try { await window.nx.setConfig({ [chave]: valor }); cfgAtual[chave] = valor; esconderSemUso(); desenharHub(); showToast("Salvo."); }
   catch { showToast("Não consegui salvar."); }
 });
 

@@ -10,7 +10,12 @@
 // ─────────────────────────────────────────────────
 // 12/11: a tabela THEMES mora em temas-paleta.js (a Ely flutuante usa as mesmas cores).
 
-const GRUPOS_DE_TEMA = [["dark", "Dark"], ["glass", "Soft Glass"], ["stark", "Stark"]];
+// 21/12: "Dark" passou a se chamar Noite na tela: o escuro chapado agora é o Básico.
+const NOME_DO_ESTILO = { basico: "Básico", dark: "Noite", glass: "Soft Glass", stark: "Stark" };
+/** Automático, claro ou escuro: só o Básico tem os dois. */
+const pcClaro = window.matchMedia("(prefers-color-scheme: light)");
+let modoDoTema = "auto";
+pcClaro.addEventListener("change", () => { if (modoDoTema === "auto") applyTheme(currentTheme); });
 
 /** Todas as famílias existentes, para limpar a classe anterior sem adivinhação. */
 const THEME_FAMILIES = ["ely"];
@@ -60,7 +65,8 @@ function applyTheme(id) {
   }
 
   const t = THEMES[id] ? id : FALLBACK_THEME;
-  const p = THEMES[t];
+  const claro = !!THEMES[t].claro && (modoDoTema === "claro" || (modoDoTema === "auto" && pcClaro.matches));
+  const p = claro ? THEMES[t].claro : THEMES[t];
   currentTheme = t;
   const root = document.documentElement.style;
   root.setProperty("--purple", p.purple);
@@ -87,6 +93,8 @@ function applyTheme(id) {
   }
   document.body.classList.toggle("theme-stark", !!p.stark);
   document.body.classList.toggle("theme-gl", !!p.gl);
+  document.body.classList.toggle("theme-basico", !!p.basico);
+  document.body.classList.toggle("theme-claro", claro);
   // Classe comum: só o que é movimento — molas, entradas, a camada de manchas.
   document.body.classList.add("theme-rich");
 
@@ -128,35 +136,32 @@ function renderThemeSwatches() {
   const wrap = document.getElementById("theme-swatches");
   if (!wrap) return;
   wrap.innerHTML = "";
-  for (const [grupo, rotulo] of GRUPOS_DE_TEMA) {
-    const bloco = document.createElement("div");
-    bloco.innerHTML = `<div class="theme-familia">${rotulo}</div><div class="theme-grade"></div>`;
-    const grade = bloco.querySelector(".theme-grade");
-    for (const [id, t] of Object.entries(THEMES)) {
-      if (t.grupo !== grupo) continue;
-      const div = document.createElement("div");
-      div.className = "theme-swatch" + (id === currentTheme ? " active" : "");
-      div.title = `${rotulo} — ${t.name}`;
-      div.innerHTML = `
-        <div class="theme-previa" style="--previa-bg:${t.bg};--previa-card:rgba(255,255,255,0.10)">
-          <i style="background:${t.purpleBright}"></i><i style="background:${t.cyan}"></i><b></b>
-        </div>
-        <span class="theme-swatch-name">${escHtml(t.name)}</span>`;
-      div.addEventListener("click", () => {
-        applyTheme(id);
-        cfgAtual.theme = id;
-        window.nx.setConfig({ theme: id }).catch(() => {});
-      });
-      grade.appendChild(div);
-    }
-    wrap.appendChild(bloco);
-  }
+  const atual = THEMES[currentTheme], doGrupo = (g) => Object.keys(THEMES).filter(id => THEMES[id].grupo === g);
+  const escolher = (id) => { applyTheme(id); cfgAtual.theme = id; window.nx.setConfig({ theme: id }).catch(() => {}); desenharHub(); };
+  const bloco = (titulo, html) => { const el = document.createElement("div"); el.className = "theme-bloco"; el.innerHTML = `<h3 class="u-sec theme-familia">${titulo}</h3>${html}`; wrap.appendChild(el); return el; };
+
+  // Estilo: um cartão por família, com uma miniatura dela. Trocar de estilo mantém a posição da cor.
+  const pos = Math.max(0, doGrupo(atual.grupo).indexOf(currentTheme));
+  const estilos = bloco("Estilo", `<div class="theme-estilos">${Object.entries(NOME_DO_ESTILO).map(([g, nome]) => {
+    const t = THEMES[doGrupo(g)[pos]], v = t.claro && document.body.classList.contains("theme-claro") ? t.claro : t;
+    return `<button type="button" class="theme-estilo e-${g}" data-estilo="${g}" aria-pressed="${g === atual.grupo}" style="--p-bg:${v.bg};--p-s:${v.surface};--p-a:${v.purpleBright};--p-b:${v.blobs[0]};--p-c:${v.cyan}"><i></i><span>${nome}</span></button>`;
+  }).join("")}</div>`);
+  estilos.addEventListener("click", (e) => { const b = e.target.closest("[data-estilo]"); if (b) escolher(doGrupo(b.dataset.estilo)[pos]); });
+
+  if (atual.claro) bloco("Claro ou escuro", uSeg("tema-modo", [["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]], modoDoTema)).addEventListener("click", (e) => {
+    const b = e.target.closest("[data-v]"); if (!b) return;
+    modoDoTema = cfgAtual.temaModo = b.dataset.v;
+    window.nx.setConfig({ temaModo: modoDoTema }).catch(() => {});
+    applyTheme(currentTheme);
+  });
+
+  bloco("Cor de destaque", `<div class="theme-cores">${doGrupo(atual.grupo).map(id => {
+    const t = THEMES[id]; return `<button type="button" data-cor="${id}" aria-pressed="${id === currentTheme}"><i style="background:linear-gradient(135deg, ${t.purpleBright} 50%, ${t.basico ? t.claro.purple : t.cyan} 50%)"></i>${escHtml(t.name)}</button>`;
+  }).join("")}</div>`).addEventListener("click", (e) => { const b = e.target.closest("[data-cor]"); if (b) escolher(b.dataset.cor); });
 
   // Fundo: animado, os três papéis e uma imagem do PC.
-  const bloco = document.createElement("div");
-  bloco.innerHTML = `<div class="theme-familia">Fundo</div><div class="theme-grade"></div>`;
-  const grade = bloco.querySelector(".theme-grade");
-  const opcoes = [["animado", "Animado do tema", null], ...Object.entries(PAPEIS).map(([id, nome]) => [id, nome, id])];
+  const grade = bloco("Fundo", `<div class="theme-grade"></div>`).querySelector(".theme-grade");
+  const opcoes = [["animado", atual.basico ? "Liso" : "Animado do tema", null], ...Object.entries(PAPEIS).map(([id, nome]) => [id, nome, id])];
   for (const [chave, nome, papel] of opcoes) {
     const ativo = papel ? fundoAtual.tipo === "papel" && fundoAtual.id === papel : fundoAtual.tipo === "animado";
     const div = document.createElement("div");
@@ -174,7 +179,6 @@ function renderThemeSwatches() {
     if (uri) gravarFundo({ tipo: "imagem", uri });
   });
   grade.appendChild(img);
-  wrap.appendChild(bloco);
 }
 
 // Os insights do sistema e a faixa de estabilidade de 24 h saíram daqui: os primeiros

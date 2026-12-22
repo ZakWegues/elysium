@@ -125,7 +125,7 @@
 /* Anexos não-imagem — ícone + nome, clique abre no visualizador padrão */
 .attachment-file {
   margin-top: 6px; display: inline-flex; align-items: center; gap: 6px;
-  background: rgba(0,0,0,0.2); border: 1px solid var(--border);
+  background: rgba(var(--fosso),0.2); border: 1px solid var(--border);
   border-radius: var(--radius-8); padding: 6px 10px; font-size: 12px; cursor: pointer;
 }
 .attachment-file:hover { border-color: var(--border2); }
@@ -156,8 +156,8 @@
 .bubble li  { margin: 2px 0; }
 .bubble strong { color: #d0bcff; font-weight: 700; }
 .bubble em     { color: #a5f3fc; font-style: italic; }
-.bubble code   { font-family: var(--mono); font-size: 11px; background: rgba(0,0,0,0.35); padding: 1px 5px; border-radius: var(--radius-4); color: #86efac; }
-.bubble pre    { background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: var(--radius-6); padding: 8px 10px; overflow-x: auto; margin: 6px 0; }
+.bubble code   { font-family: var(--mono); font-size: 11px; background: rgba(var(--fosso),0.35); padding: 1px 5px; border-radius: var(--radius-4); color: #86efac; }
+.bubble pre    { background: rgba(var(--fosso),0.4); border: 1px solid rgba(var(--tinta),0.06); border-radius: var(--radius-6); padding: 8px 10px; overflow-x: auto; margin: 6px 0; }
 .bubble pre code { background: none; padding: 0; color: var(--text); }
 .kw  { color: #c792ea; }
 .str { color: #c3e88d; }
@@ -283,7 +283,7 @@
 /* Textarea desde o bloco 84: cresce com o texto até ~8 linhas (o JS mede), Shift+Enter
    quebra linha. `resize: none` porque a altura é do JS, não do usuário. */
 #cmd-input {
-  flex: 1; background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+  flex: 1; background: rgba(var(--tinta),0.04); border: 1px solid var(--border);
   border-radius: var(--radius-8); padding: 8px 12px; color: var(--text); font-size: 13px; outline: none;
   transition: border-color 0.2s;
   resize: none; font-family: inherit; line-height: 1.45; min-height: 34px; max-height: 180px;
@@ -366,16 +366,16 @@
 .bubble blockquote { margin: 4px 0; padding: 2px 0 2px 10px; border-left: 3px solid rgba(var(--purple-rgb),0.45); color: var(--muted); }
 .bubble hr { border: none; border-top: 1px solid var(--border); margin: 8px 0; }
 .bubble a { color: var(--cyan); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; word-break: break-word; }
-.bubble .codigo { margin: 6px 0; border-radius: var(--radius-6); overflow: hidden; border: 1px solid rgba(255,255,255,0.06); }
+.bubble .codigo { margin: 6px 0; border-radius: var(--radius-6); overflow: hidden; border: 1px solid rgba(var(--tinta),0.06); }
 .bubble .codigo pre { margin: 0; border: none; border-radius: 0; }
 .bubble .codigo-topo {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 3px 6px 3px 10px; background: rgba(0,0,0,0.25);
+  padding: 3px 6px 3px 10px; background: rgba(var(--fosso),0.25);
   font-family: var(--mono); font-size: 10.5px; color: var(--muted);
 }
 .bubble .codigo-topo button {
   border: none; border-radius: 5px; padding: 2px 8px; cursor: pointer;
-  background: rgba(255,255,255,0.06); color: var(--text); font-size: 10.5px;
+  background: rgba(var(--tinta),0.06); color: var(--text); font-size: 10.5px;
 }
 .bubble .codigo-topo button:hover { background: rgba(var(--purple-rgb),0.25); }
 
@@ -676,8 +676,8 @@ body.com-esfera #chat-vazio { padding-top: min(40vh, 340px); }
 
 /* 31/10: Salvar e Mandar pro celular, no topo da tela cheia. */
 .tela-cheia-acoes { display: flex; gap: 6px; margin-left: auto; margin-right: 6px; }
-.tela-cheia-acoes button { padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background: rgba(255,255,255,0.04); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
-.tela-cheia-acoes button:hover { background: rgba(255,255,255,0.09); }
+.tela-cheia-acoes button { padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background: rgba(var(--tinta),0.04); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.tela-cheia-acoes button:hover { background: rgba(var(--tinta),0.09); }
 .tela-cheia-acoes button:focus-visible { outline: 2px solid var(--purple-bright); outline-offset: 2px; }
 
 /* 31/10: recados sem nenhuma mensagem — o estado vazio no meio, no tom do "Boa noite" do modo IA. */

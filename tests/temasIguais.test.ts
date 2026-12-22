@@ -13,6 +13,11 @@ function temas(fonte: string): Record<string, { purple: string; bg: string; surf
   for (const m of bloco.matchAll(/^\s*"?([\w-]+)"?:\s*\{[^\n]*?purple: "(#\w+)"[^\n]*?bg: "(#\w+)", surface: "(#\w+)"/gm)) {
     r[m[1]] = { purple: m[2], bg: m[3], surface: m[4] };
   }
+  // 21/12: os do Básico saem da fábrica `basico(nome, destaque escuro, destaque claro)`.
+  const cinza = /bg: "(#\w+)", surface: "(#\w+)"/.exec(fonte.slice(fonte.indexOf("function basico(")));
+  for (const m of bloco.matchAll(/^\s*"([\w-]+)":\s*basico\("[^"]+", "(#\w+)"/gm)) {
+    r[m[1]] = { purple: m[2], bg: cinza![1], surface: cinza![2] };
+  }
   return r;
 }
 
@@ -28,7 +33,7 @@ describe("temas: dashboard e janela de configuração iguais", () => {
 
   it("mesmos temas com as mesmas cores", () => {
     const a = temas(dash), b = temas(cfg);
-    expect(Object.keys(a)).toHaveLength(12);
+    expect(Object.keys(a)).toHaveLength(16);
     expect(b).toEqual(a);
   });
 

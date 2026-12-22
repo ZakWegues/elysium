@@ -182,6 +182,7 @@ async function loadConfig() {
     if (atalhoFlutuanteInput && cfg.atalhoFlutuante) atalhoFlutuanteInput.value = cfg.atalhoFlutuante;
     aplicarFundo(cfg.fundoDash);
     aplicarBarra(cfg);
+    modoDoTema = cfg.temaModo ?? "auto";
     applyTheme(cfg.theme);
   } catch {
     aplicarBarra({});

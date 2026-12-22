@@ -282,6 +282,7 @@ function switchView(view) {
   // leitura forçava o layout da tela do chat inteira bem no meio da mola.
   if (view === "chat") carregarBolhasChat();
   if (view === "hoje") carregarHoje();
+  if (view === "ajustes") { ajEl("aj").classList.remove("dentro"); mostrarPagina(ajAtual.pagina, null, { sozinha: true }); }
   if (view === "estudo") carregarAbaEstudo();
   if (view === "academia") void carregarAcademia();
   // Voltar à Início buscava TODOS os dados de novo e redesenhava a grade inteira meio segundo

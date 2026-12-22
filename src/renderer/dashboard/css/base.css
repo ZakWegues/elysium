@@ -30,6 +30,10 @@
      Quatro degraus, os mesmos já validados no celular:
        card 0,34 · barra 0,52 · gaveta 0,86 · painel 0,92 */
   --glass-ink:    16,20,34;
+  /* O véu claro por cima das superfícies: branco nos escuros, preto no Básico claro. */
+  --tinta:        255,255,255;
+  /* O fundo rebaixado de campos e trechos de código: preto nos escuros, areia no claro. */
+  --fosso:        0,0,0;
   --vidro-card:   rgba(var(--glass-ink), 0.34);
   --vidro-barra:  rgba(var(--glass-ink), 0.52);
   --vidro-gaveta: rgba(var(--glass-ink), 0.86);
@@ -106,12 +110,12 @@ body.theme-ely {
 .theme-ely #shortcut-card,
 .theme-ely #pairing-card,
 .theme-ely .chart-wrap {
-  background: rgba(255,255,255,0.04);
+  background: rgba(var(--tinta),0.04);
   border-color: var(--border);
   box-shadow: var(--shadow-card);
 }
 .theme-ely .bubble.assistant {
-  background: rgba(255,255,255,0.05);
+  background: rgba(var(--tinta),0.05);
   border-color: var(--border2);
   backdrop-filter: var(--glass-blur);
   border-bottom-left-radius: var(--radius-12);
@@ -123,7 +127,7 @@ body.theme-ely {
 .theme-ely #proc-search,
 .theme-ely #apikey-input,
 .theme-ely #shortcut-input {
-  background: rgba(255,255,255,0.05);
+  background: rgba(var(--tinta),0.05);
   border-color: var(--border);
 }
 .theme-ely #drawer-backdrop { background: rgba(6,8,14,0.55); }

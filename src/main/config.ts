@@ -239,6 +239,8 @@ export interface AppConfig {
   chatIdleResetMs: number;
   serverPort: number;
   theme: string;
+  /** 21/12: claro, escuro ou o do Windows. Só o estilo Básico do dashboard tem versão clara. */
+  temaModo: "auto" | "claro" | "escuro";
   /**
    * 30/10: o fundo do dashboard — `{"tipo":"animado"}`, `{"tipo":"papel","id":…}` ou
    * `{"tipo":"imagem","uri":"file:…"}` (cópia na pasta do app, ver `fundo:escolher`). Em JSON.
@@ -379,6 +381,7 @@ export const DEFAULTS: AppConfig = {
   chatIdleResetMs: 1800000,
   serverPort: 4200,
   theme: "dark-elisio",
+  temaModo: "auto",
   fundoDash: '{"tipo":"animado"}',
   barraLado: "topo",
   barraRecolhida: false,
@@ -722,6 +725,7 @@ export function patchDeConfigSeguro(patch: Partial<AppConfig>): Partial<AppConfi
   if ("respostasProntas" in limpo) limpo.respostasProntas = limparProntas(limpo.respostasProntas);
   // 30/10: o fundo só aceita o que o próprio app gravou (imagem copiada para a pasta dele).
   if ("fundoDash" in limpo && !fundoDashValido(limpo.fundoDash)) delete limpo.fundoDash;
+  if ("temaModo" in limpo && !["auto", "claro", "escuro"].includes(String(limpo.temaModo))) delete limpo.temaModo;
   if ("barraLado" in limpo && !["topo", "baixo", "esquerda", "direita"].includes(String(limpo.barraLado))) delete limpo.barraLado;
   if ("barraRecolhida" in limpo) limpo.barraRecolhida = limpo.barraRecolhida === true;
   if ("semCensura" in limpo) limpo.semCensura = limpo.semCensura === true;

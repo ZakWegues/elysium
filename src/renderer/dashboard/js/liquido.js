@@ -21,7 +21,7 @@ const LQ_PAINEIS = [
 ].join(", ");
 // Botões e chips: o mesmo domo, e a mola de apertar (js/mola.js).
 const LQ_BOTOES = [
-  "#topbar button", "#topbar #status-badge", ".save-btn", ".send-btn", ".mic-btn", "#preset-btn",
+  "#topbar button", "#topbar #status-badge", ".save-btn:not(#aj *)", ".send-btn", ".mic-btn", "#preset-btn",
   "#conv-btn", ".pop-form-acoes button", "#home-btn-personalizar", "#pc-reler", ".hoje-botoes button",
   ".home-chips span", ".modo-chip", ".home-clima-chip", ".gp-chips > *", ".clima-chips > *",
 ].join(", ");
@@ -62,7 +62,7 @@ function lqFator() {
   if (lqModo === "desligado") return 0;
   const b = document.body.classList;
   // 05/11: o Dark com 80% (era metade): o dono quer o vidro bem visível.
-  const tema = b.contains("theme-stark") ? 0 : b.contains("theme-gl") ? 1 : 0.8;
+  const tema = b.contains("theme-stark") || b.contains("theme-basico") ? 0 : b.contains("theme-gl") ? 1 : 0.8;
   return tema * (lqModo === "leve" ? 0.45 : 1);
 }
 
@@ -345,7 +345,7 @@ new MutationObserver((registros) => {
 // coisa (foco da janela, estado da voz, redimensionar), e cada troca era uma varredura inteira.
 function lqTemaDoBody() {
   const b = document.body.classList;
-  return b.contains("theme-stark") ? "stark" : b.contains("theme-gl") ? "gl" : "dark";
+  return b.contains("theme-basico") ? "basico" : b.contains("theme-stark") ? "stark" : b.contains("theme-gl") ? "gl" : "dark";
 }
 let lqTemaVisto = lqTemaDoBody();
 new MutationObserver(() => {

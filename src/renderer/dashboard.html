@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="dashboard/css/musica.css">
 <link rel="stylesheet" href="dashboard/css/academia.css">
 <link rel="stylesheet" href="dashboard/css/liquido.css">
+<link rel="stylesheet" href="dashboard/css/basico.css">
 </head>
 <body>
 
@@ -474,32 +475,24 @@
            bandeja, mas o dashboard não depende mais dela. -->
       <div id="tab-config">
 
-        <!-- AJUSTES EM GAVETAS (bloco 65). A página é um hub de azulejos, um por assunto;
-             clicar num azulejo abre a gaveta da direita com AQUELA seção dentro. As seções
-             continuam no DOM o tempo todo, escondidas em #aj-secoes: a gaveta MOVE o nó
-             para dentro dela ao abrir e devolve ao fechar. É o que mantém vivos os ids
-             (#theme-swatches, #shortcut-input, #clima-busca) e os ouvintes delegados em
-             #tab-config, sem duplicar nenhum markup. -->
-        <header class="aj-topo">
-          <div>
-            <h2>Ajustes</h2>
-            <p>Cada assunto abre numa gaveta. Tudo grava sozinho ao mudar.</p>
-          </div>
-        </header>
-        <div id="aj-hub" class="mov-lista"></div>
+        <!-- 21/12: 8 grupos, como no celular: a lista e a busca à esquerda, a página à direita
+             (js/ajustes-paginas.js). As seções abaixo nascem em #aj-secoes e são movidas uma vez
+             para a página delas; os ids e os ouvintes seguem os mesmos. -->
+        <div id="aj" class="u">
+          <nav class="aj-lado" aria-label="Grupos de ajustes">
+            <h2 class="u-t1">Ajustes</h2>
+            <label class="aj-busca"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-search"/></svg>
+              <input id="aj-busca" type="search" placeholder="Buscar um ajuste" autocomplete="off" spellcheck="false" aria-label="Buscar um ajuste"></label>
+            <div id="aj-lista"></div>
+            <div id="aj-achados" hidden></div>
+          </nav>
+          <div id="aj-pagina"></div>
+        </div>
 
         <div id="aj-secoes" hidden>
 
-        <section class="cfg-grupo" id="sec-aparencia">
-          <div class="cfg-row">
-            <label>Tema<small>Dark, Glass ou Stark, cada um em três cores; e o fundo: animado, um papel colorido ou uma imagem sua</small></label>
-            <div class="cfg-controle"><div id="theme-swatches"></div></div>
-          </div>
-          <div class="cfg-row">
-            <label>Barra de abas<small>De que lado ela fica, e se mostra os nomes ou só os ícones</small></label>
-            <div class="cfg-controle"><div id="barra-opcoes" class="barra-opcoes"></div></div>
-          </div>
-        </section>
+        <div id="theme-swatches"></div>
+        <div id="barra-opcoes" class="barra-opcoes"></div>
 
         <section class="cfg-grupo" id="sec-atalho">
           <div class="cfg-row">
@@ -524,19 +517,19 @@
               <div id="atalho-flutuante-hint"></div>
             </div>
           </div>
-          <div class="cfg-row">
-            <label>Groq API Key<small>Usada só quando o provedor for Nuvem</small></label>
-            <div class="cfg-controle cfg-inline">
-              <input id="apikey-input" type="password" placeholder="gsk_…" autocomplete="off">
-              <button class="save-btn" id="apikey-save">Salvar</button>
-            </div>
-          </div>
         </section>
 
+        <div class="cfg-row" id="linha-groq">
+          <label>Groq<small>A conversa mais rápida e a escuta. console.groq.com/keys</small></label>
+          <div class="cfg-controle cfg-inline">
+            <input id="apikey-input" type="password" placeholder="gsk_…" autocomplete="off">
+            <button class="save-btn" id="apikey-save">Salvar</button>
+          </div>
+        </div>
         <!-- 25/10: a chave do Gemini mora no Cérebro (estava em Atalho e conta, onde ninguém procura). -->
         <section class="cfg-grupo" id="sec-gemini">
           <div class="cfg-row">
-            <label>Chave do Gemini<small id="gemini-status">Google AI Studio: o Hermes e as telas passam a usar o Gemini (rápido e econômico)</small></label>
+            <label>Gemini<small id="gemini-status">Google AI Studio: o Hermes e as telas passam a usar o Gemini (rápido e econômico)</small></label>
             <div class="cfg-controle cfg-inline">
               <input id="gemini-input" type="password" placeholder="AIza…" autocomplete="off">
               <button class="save-btn" id="gemini-save">Salvar</button>
@@ -544,27 +537,27 @@
           </div>
           <!-- 10/12: as reservas grátis quando a cota da Groq ou do Gemini estoura. -->
           <div class="cfg-row">
-            <label>Chave do OpenRouter<small id="openrouter-status">Reserva grátis (modelos “:free”): entra quando a Groq ou o Gemini estão sem cota. openrouter.ai/keys</small></label>
+            <label>OpenRouter<small id="openrouter-status">Reserva grátis (modelos “:free”): entra quando a Groq ou o Gemini estão sem cota. openrouter.ai/keys</small></label>
             <div class="cfg-controle cfg-inline">
               <input id="openrouter-input" type="password" placeholder="sk-or-…" autocomplete="off">
               <button class="save-btn" id="openrouter-save">Salvar</button>
             </div>
           </div>
           <div class="cfg-row">
-            <label>Chave da Tavily (opcional)<small id="tavily-status">Deixa a pesquisa na internet mais firme. Sem ela a Ely pesquisa do mesmo jeito. tavily.com</small></label>
+            <label>Tavily (opcional)<small id="tavily-status">Deixa a pesquisa na internet mais firme. Sem ela a Ely pesquisa do mesmo jeito. tavily.com</small></label>
             <div class="cfg-controle cfg-inline">
               <input id="tavily-input" type="password" placeholder="tvly-…" autocomplete="off">
               <button class="save-btn" id="tavily-save">Salvar</button>
             </div>
           </div>
-          <div class="cfg-row">
-            <label>Provedores hoje<small id="provedores-hoje">—</small></label>
-          </div>
-          <div class="cfg-row">
-            <label>Ely no celular sem o PC<small id="chaves-celular-status">Manda as chaves acima ao celular, para ele responder mesmo com o PC desligado. Vale por 10 min: depois toque em “Buscar chaves do PC” nos Ajustes do celular.</small></label>
+        </section>
+
+        <div class="cfg-row larga" id="linha-provedores"><small id="provedores-hoje">—</small></div>
+        <p id="hermes-estado" class="cfg-nota"></p>
+          <div class="cfg-row" id="linha-chaves-celular">
+            <label>Mandar as chaves<small id="chaves-celular-status">Manda as chaves acima ao celular, para ele responder mesmo com o PC desligado. Vale por 10 min: depois toque em “Buscar chaves do PC” nos Ajustes do celular.</small></label>
             <div class="cfg-controle"><button class="save-btn" id="chaves-celular">Mandar chaves ao celular</button></div>
           </div>
-        </section>
 
         <section class="cfg-grupo" id="sec-clima">
           <div class="cfg-row">
@@ -579,8 +572,6 @@
           </div>
         </section>
 
-        <div id="cfg-form"></div>
-
         <section class="cfg-grupo" id="sec-recentes">
           <p class="cfg-nota">O que você mais pede, por texto ou por voz. Clicar reenvia.</p>
           <div id="quick-wrap"></div>
@@ -588,10 +579,9 @@
 
         <!-- Dados e diagnóstico (blocos 96 e 97). -->
         <section class="cfg-grupo" id="sec-dados">
-          <p class="cfg-nota">Leva memória, lembretes, presets, rotinas, conversas e ajustes. Não leva a chave da Groq, o token do celular nem a Caixa (os anexos pesam). Importar soma ao que já existe.</p>
+          <p class="cfg-nota">Leva memória, lembretes, presets, rotinas, conversas e ajustes. Não leva a chave da Groq, o token do celular nem a Caixa (os anexos pesam). </p>
           <div class="home-acoes" style="margin-top:0">
             <button type="button" id="dados-exportar">Exportar tudo…</button>
-            <button type="button" id="dados-importar">Importar um backup…</button>
           </div>
           <p class="cfg-nota" style="margin-top:16px">O diagnóstico junta versão, modelos, Ollama, catálogo da Groq, rotinas e as últimas linhas do log — sem chave nem token. É o que colar numa conversa quando algo der errado.</p>
           <div class="home-acoes" style="margin-top:0">
@@ -623,10 +613,19 @@
           <div id="escola-corpo"></div>
         </section>
 
-        <section class="cfg-grupo" id="sec-sobre">
-          <!-- Atualização automática (bloco 95): desenhada por desenharAtualizacao(). -->
-          <div id="sobre-atualizacao"></div>
-          <div id="sobre-corpo"></div>
+        <!-- Atualização automática (bloco 95): desenhada por desenharAtualizacao(). -->
+        <div id="sobre-atualizacao"></div>
+        <div id="sobre-corpo"></div>
+
+        <section class="cfg-grupo" id="sec-perigo">
+          <div class="cfg-row">
+            <label>Trocar o token do celular<small>Os celulares pareados param de conectar até ler o QR novo.</small></label>
+            <div class="cfg-controle"><button type="button" class="u-btn p perigo" id="perigo-token">Trocar</button></div>
+          </div>
+          <div class="cfg-row">
+            <label>Importar uma cópia<small>Fatos, lembretes e rotinas somam aos que já existem; os ajustes daqui são trocados pelos da cópia.</small></label>
+            <div class="cfg-controle"><button type="button" class="u-btn p perigo" id="dados-importar">Escolher arquivo</button></div>
+          </div>
         </section>
 
         </div><!-- /aj-secoes -->
@@ -744,6 +743,7 @@
 <script src="dashboard/js/cantos.js"></script>
 <script src="dashboard/js/hoje.js"></script>
 <script src="dashboard/js/ui.js"></script>
+<script src="dashboard/js/ajustes-paginas.js"></script>
 <script src="dashboard/js/gerado/treino.js"></script>
 <script src="dashboard/js/academia.js"></script>
 <script src="dashboard/js/tarefas.js"></script>

@@ -35,12 +35,12 @@
 .top-btn {
   -webkit-app-region: no-drag;
   width: 26px; height: 26px; border-radius: var(--radius-7); border: none;
-  background: rgba(255,255,255,0.04); color: var(--muted); cursor: pointer;
+  background: rgba(var(--tinta),0.04); color: var(--muted); cursor: pointer;
   display: flex; align-items: center; justify-content: center; font-size: 14px;
   transition: background 0.2s, color 0.2s;
 }
 .top-btn:hover { background: rgba(224,82,82,0.18); color: var(--red); }
-.top-btn.min:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+.top-btn.min:hover { background: rgba(var(--tinta),0.08); color: var(--text); }
 
 /* ── MAIN LAYOUT ─────────────────────────────────────────── */
 #layout {
@@ -114,7 +114,7 @@ canvas.spark { width: 100%; height: 44px; display: block; border-radius: var(--r
 .bat-label { font-size: 10px; color: var(--muted); flex: 1; }
 #bat-val { font-family: var(--mono); font-size: 12px; font-weight: 700; }
 .bat-bar-track {
-  height: 4px; background: rgba(255,255,255,0.08); border-radius: var(--radius-4); margin-top: 4px;
+  height: 4px; background: rgba(var(--tinta),0.08); border-radius: var(--radius-4); margin-top: 4px;
 }
 .bat-bar-fill { height: 100%; width: 100%; border-radius: var(--radius-4); transform-origin: left center; }
 
@@ -127,7 +127,7 @@ canvas.spark { width: 100%; height: 44px; display: block; border-radius: var(--r
 }
 .disk-letter { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--cyan); min-width: 18px; }
 .disk-info { flex: 1; min-width: 0; }
-.disk-bar-track { height: 3px; background: rgba(255,255,255,0.07); border-radius: var(--radius-3); margin-top: 3px; }
+.disk-bar-track { height: 3px; background: rgba(var(--tinta),0.07); border-radius: var(--radius-3); margin-top: 3px; }
 .disk-bar-fill  { height: 100%; width: 100%; border-radius: var(--radius-3); transform-origin: left center; }
 .disk-nums { font-size: 10px; color: var(--muted); font-family: var(--mono); white-space: nowrap; }
 
@@ -179,7 +179,7 @@ canvas.spark { width: 100%; height: 44px; display: block; border-radius: var(--r
   background: var(--vidro-card);
   backdrop-filter: blur(14px) saturate(150%);
   border: 1px solid var(--border); border-radius: var(--radius-20);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.07);
+  box-shadow: inset 0 1px 0 rgba(var(--tinta),0.07);
 }
 /* O polegar é um irmão posicionado atrás dos dois botões: assim o texto ativo não
    precisa de fundo próprio e a troca é um único translate. */
@@ -191,7 +191,7 @@ canvas.spark { width: 100%; height: 44px; display: block; border-radius: var(--r
   width: calc(50% - 3px);
   border-radius: var(--radius-20);
   background: rgba(var(--purple-rgb),0.30);
-  box-shadow: var(--shadow-card, none), inset 0 1px 0 rgba(255,255,255,0.16);
+  box-shadow: var(--shadow-card, none), inset 0 1px 0 rgba(var(--tinta),0.16);
   transition: transform 320ms cubic-bezier(0.3, 0.9, 0.25, 1);
   pointer-events: none;
 }

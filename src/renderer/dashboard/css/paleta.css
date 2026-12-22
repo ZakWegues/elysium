@@ -206,7 +206,7 @@
 .pop-form { display: flex; flex-direction: column; gap: 9px; }
 #preset-nome {
   padding: 8px 10px; border-radius: var(--radius-7);
-  background: rgba(0,0,0,0.2); border: 1px solid var(--border);
+  background: rgba(var(--fosso),0.2); border: 1px solid var(--border);
   color: var(--text); font-family: inherit; font-size: 12px; outline: none;
 }
 #preset-nome:focus { border-color: var(--purple); }

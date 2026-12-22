@@ -120,14 +120,7 @@ body.tabs .top-btn.drawer-toggle { display: none; }
 
    O conserto é uma coluna com teto e uma grade rótulo/controle: o rótulo tem largura
    previsível, e o controle tem um máximo real. */
-#layout[data-view="ajustes"] #rtab-panels {
-  max-width: 900px; margin: 0 auto; width: 100%;
-}
-
-/* Os controles compostos (amostras de tema, lista de widgets) seguem o mesmo teto dos
-   campos simples — senão só eles esticariam. */
-#layout[data-view="ajustes"] #theme-swatches,
-#layout[data-view="ajustes"] #widget-order-list { max-width: 340px; }
+#layout[data-view="ajustes"] #rtab-panels { width: 100%; }
 
 /* Fase 18 (08/10): foco visível para quem navega por teclado. Vários "outline: none" antigos
    apagavam o anel; :focus-visible só aparece no teclado, não no clique. */
