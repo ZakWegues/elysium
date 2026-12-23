@@ -295,6 +295,12 @@ export async function consertarSaude(item: string): Promise<string> {
   if (item === "tailscale") {
     return (await abrirTailscale()) ? "Abri o Tailscale; entre na conta se ele pedir." : "Não achei o Tailscale instalado neste PC.";
   }
+  if (item === "ponte") {
+    const { estadoDaPonte, ligarPonte } = await import("./ponte");
+    ligarPonte(true);
+    for (let i = 0; i < 20 && !estadoDaPonte().conectada; i++) await new Promise((ok) => setTimeout(ok, 400));
+    return estadoDaPonte().conectada ? "Ponte conectada." : "A ponte ainda não respondeu; ela segue tentando sozinha.";
+  }
   if (item === "inicio") {
     await sincronizarInicioAutomatico(true);
     const r = await inicioAutomaticoConfere();

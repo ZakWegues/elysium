@@ -44,6 +44,8 @@
 #timeline::-webkit-scrollbar, #timeline-self::-webkit-scrollbar { width: 4px; }
 #timeline::-webkit-scrollbar-thumb, #timeline-self::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-4); }
 #timeline-self.hidden, #timeline.hidden { display: none; }
+/* Lugar das alças dos cantos: elas não cobrem a conversa. */
+#timeline:not(.hidden) { padding-left: 44px; padding-right: 44px; }
 /* Cursor no fim da bolha que ainda está sendo escrita — é o que diz "ainda vem mais". */
 .bubble.escrevendo::after {
   content: ""; display: inline-block; width: 2px; height: 0.95em; margin-left: 3px;

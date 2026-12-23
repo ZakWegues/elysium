@@ -85,6 +85,7 @@ import { conferirVigias } from "../services/vigias";
 import { garantirDespertador } from "../services/despertadorApp";
 import { emJogo } from "../services/modoJogo";
 import { problemasParaAvisar, textoDoAviso, verificarSaude } from "../services/saude";
+import { verificarConexoes } from "../services/conexoes";
 import { ligarSegundoPlano } from "../services/segundoPlano";
 import { quemOcupaGpu } from "../services/gpuGuard";
 import { registrarAtividade } from "../services/atividade";
@@ -2105,6 +2106,8 @@ app.on("ready", async () => {
   setTimeout(() => limparInstaladorCopiado(), 60_000).unref?.();
   let saudeSeguidas = new Map<string, number>();
   aCada(10 * 60_000, "saude", () => {
+    // 23/12: é aqui que a tela Conexões descobre desde quando cada coisa parou.
+    void verificarConexoes().catch(() => {});
     void verificarSaude().then((itens) => {
       void import("../services/presenca").then(({ definirProblemasDoPc }) => definirProblemasDoPc(itens)).catch(() => {});
       const r = problemasParaAvisar(itens, saudeSeguidas);

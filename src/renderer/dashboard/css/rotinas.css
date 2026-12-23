@@ -93,9 +93,9 @@
 }
 .rot-form textarea { min-height: 72px; resize: vertical; line-height: 1.5; }
 .rot-form input:focus, .rot-form textarea:focus { border-color: var(--purple); }
-.rot-form input[type="time"] { width: 120px; color-scheme: dark; }
+.rot-form input[type="time"] { width: 120px; }
 /* Fase 20: o dia da prova no plano de estudo — o mesmo campo escuro dos outros. */
-.rot-form input[type="date"] { width: 170px; color-scheme: dark; }
+.rot-form input[type="date"] { width: 170px; }
 .rot-dias { display: flex; gap: 5px; }
 .rot-dias button {
   width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border);

@@ -314,7 +314,7 @@
         <h3>Para hoje</h3>
         <form class="hoje-nova-tarefa" id="hoje-nova-tarefa" autocomplete="off">
           <label class="sr-only" for="hoje-nova-texto">Nova tarefa</label>
-          <input type="text" id="hoje-nova-texto" name="texto" placeholder="Nova tarefa — ex.: prova de cálculo sexta 14h" maxlength="200" required>
+          <input type="text" id="hoje-nova-texto" name="texto" placeholder="Nova tarefa" maxlength="200" required>
           <label class="sr-only" for="hoje-nova-dia">Dia</label>
           <input type="date" id="hoje-nova-dia" name="dia" title="Dia (opcional — sem hora, avisa às 16h; prova e consulta avisam também na véspera)">
           <label class="sr-only" for="hoje-nova-hora">Hora</label>
@@ -347,10 +347,10 @@
       <div id="hoje-fez"></div>
     </section>
     <div class="hoje-rodape">
-      <button id="hoje-btn-tarefas-cheia"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-layers"/></svg><span>Todas as tarefas</span></button>
-      <button data-hoje-rotinas="1"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-repeat"/></svg><span>Automações</span></button>
-      <button id="hoje-academia" data-hoje-academia="1" hidden><svg class="ico ico-sm" aria-hidden="true"><use href="#i-activity"/></svg><span>Academia</span></button>
-      <button id="hoje-revisao" hidden><svg class="ico ico-sm" aria-hidden="true"><use href="#i-calendar"/></svg><span>Sua semana</span></button>
+      <button id="hoje-btn-tarefas-cheia"><i data-desenho="prancheta"></i><span>Todas as tarefas</span></button>
+      <button data-hoje-rotinas="1"><i data-desenho="engrenagem"></i><span>Automações</span></button>
+      <button id="hoje-academia" data-hoje-academia="1" hidden><i data-desenho="haltere"></i><span>Academia</span></button>
+      <button id="hoje-revisao" hidden><i data-desenho="calendario"></i><span>Sua semana</span></button>
     </div>
   </div>
 
@@ -558,6 +558,7 @@
           </div>
         </section>
 
+        <div id="lista-conexoes" aria-live="polite"></div>
         <div class="cfg-row larga" id="linha-provedores"><small id="provedores-hoje">—</small></div>
         <p id="hermes-estado" class="cfg-nota"></p>
           <div class="cfg-row" id="linha-chaves-celular">

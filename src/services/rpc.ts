@@ -57,6 +57,7 @@ import { lerVolume, volumeControl } from "../actions/volumeControl";
 import { controlarJanela, escolherNavegador, focarNavegador, listarJanelas } from "../actions/janelas";
 import { montarDiagnostico } from "./diagnostico";
 import { consertarSaude, verificarSaude } from "./saude";
+import { verificarConexoes } from "./conexoes";
 import { mascarar } from "../main/logArquivo";
 import { aceitarSugestao, listarSugestoesDeFato, recusarSugestao } from "./memoryStore";
 import { agendaFalada, estadoAgenda, eventosDoDia } from "./agenda";
@@ -2297,8 +2298,12 @@ const METHODS: Record<string, MethodDef> = {
   "cerebro.medir": {
     handler: async (params) => ({ medidas: await medirProvedores({ comOpenRouter: params["openrouter"] === true }) }),
   },
+  // 23/12: tudo de fora de que a Ely depende, num lugar só (Ajustes dos dois).
+  "system.conexoes": {
+    handler: async () => ({ itens: await verificarConexoes() }),
+  },
   "system.saude.consertar": {
-    handler: async (params) => ({ message: await consertarSaude(requireEnum(params, "item", ["ollama", "inicio", "tailscale"] as const)) }),
+    handler: async (params) => ({ message: await consertarSaude(requireEnum(params, "item", ["ollama", "inicio", "tailscale", "ponte"] as const)) }),
   },
   // O mesmo "copiar diagnóstico" dos Ajustes do PC, para o Sobre do celular (bloco 97).
   "system.diagnostico": {

@@ -305,7 +305,12 @@ button.hoje-habito-nome:hover, button.hoje-meta-nome:hover { text-decoration: un
 }
 .hoje-plano:hover { border-color: rgba(var(--purple-rgb), 0.5); }
 .hoje-plano:active { transform: scale(0.985); }
-.hoje-plano-emoji { font-size: 24px; }
+.plano-tipos { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.plano-tipos legend { margin-bottom: 8px; padding: 0; }
+.plano-tipos label { display: flex; flex-direction: row; align-items: center; gap: 7px; padding: 7px 13px 7px 9px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+.plano-tipos label:has(:checked) { border-color: var(--purple-bright); background: rgba(var(--purple-rgb), 0.14); }
+.plano-tipos label:has(:focus-visible) { outline: 2px solid var(--purple-bright); outline-offset: 2px; }
+.plano-tipos input { position: absolute; opacity: 0; pointer-events: none; }
 .hoje-plano-meio { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .hoje-plano-topo { display: flex; justify-content: space-between; gap: 8px; }
 .hoje-plano-topo b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

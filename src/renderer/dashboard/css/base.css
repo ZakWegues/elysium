@@ -72,6 +72,10 @@
    As variáveis continuam se chamando `--purple` e `--cyan` mesmo valendo ouro e éter.
    Renomear atingiria centenas de usos em quase 3000 linhas sem ganho funcional nenhum;
    não é descuido, é escolha. */
+/* Calendário, relógio e listas do sistema no tom do tema (o Básico claro troca para light). */
+body { color-scheme: dark; }
+/* Escondido é escondido, mesmo quando a classe do elemento tem display próprio. */
+[hidden] { display: none !important; }
 body.theme-ely {
   --radius-3: 9px;  --radius-4: 11px; --radius-5: 13px; --radius-6: 15px;
   --radius-7: 17px; --radius-8: 19px; --radius-9: 21px; --radius-10: 24px;

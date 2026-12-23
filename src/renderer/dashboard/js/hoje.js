@@ -210,8 +210,8 @@ function desenharHabitosChips(habitos) {
   const hs = habitos.filter(h => h.valeHoje !== false);
   if (!hs.length) return "";
   // O ícone do hábito às vezes é nome de ícone ("check"), não emoji: aí não aparece.
-  const emoji = (i) => (i && !/^[a-z0-9-]+$/i.test(i) ? `${escHtml(i)} ` : "");
-  return hs.map(h => `<button class="hoje-chip${h.feitoHoje ? " feito" : ""}" data-hoje-marcar="${escHtml(h.id)}" data-feito="${h.feitoHoje ? "1" : ""}" aria-pressed="${h.feitoHoje}" title="${h.feitoHoje ? "Desmarcar" : "Marcar como feito"} · segure Shift para editar">${emoji(h.icone)}${escHtml(h.nome)}${h.sequencia > 1 ? ` · ${h.sequencia}🔥` : ""}</button>`).join("")
+  const emoji = (i) => (i && !/^[a-z0-9-]+$/i.test(i) ? desenhoDoEmoji(i, 20) : "");
+  return hs.map(h => `<button class="hoje-chip${h.feitoHoje ? " feito" : ""}" data-hoje-marcar="${escHtml(h.id)}" data-feito="${h.feitoHoje ? "1" : ""}" aria-pressed="${h.feitoHoje}" title="${h.feitoHoje ? "Desmarcar" : "Marcar como feito"} · segure Shift para editar">${emoji(h.icone)}${escHtml(h.nome)}${h.sequencia > 1 ? `${desenhoDoEmoji("🔥", 17)}${h.sequencia}` : ""}</button>`).join("")
     + `<button class="hoje-chip fantasma" data-hoje-gerenciar="1" title="Todos os hábitos e metas">${ico("plus", "ico-sm")}</button>`;
 }
 
@@ -290,11 +290,11 @@ function desenharPlanos() {
     const feitos = p.itens.filter(i => i.feito).length, total = p.itens.length;
     const prox = p.itens.find(i => !i.feito);
     return `<button class="hoje-plano" data-plano-abrir="${escHtml(p.id)}">
-      <span class="hoje-plano-emoji">${escHtml(p.emoji)}</span>
+      ${desenhoDoEmoji(p.emoji, 40)}
       <span class="hoje-plano-meio">
         <span class="hoje-plano-topo"><b>${escHtml(p.titulo)}</b><small>${total ? `${feitos}/${total}` : ""}</small></span>
         <span class="hoje-plano-trilho"><i style="width:${total ? Math.round(feitos / total * 100) : 0}%"></i></span>
-        <small>${p.pendente ? "Fichas a caminho…" : prox ? `Próximo: ${escHtml(prox.titulo)}` : "Completo 🎉"}${p.lembrete ? ` · 🔔 ${escHtml(p.lembrete.hora)}` : ""}</small>
+        <small>${p.pendente ? "Fichas a caminho…" : prox ? `Próximo: ${escHtml(prox.titulo)}` : "Completo"}${p.lembrete ? ` · às ${escHtml(p.lembrete.hora)}` : ""}</small>
       </span>
     </button>`;
   }).join("");
@@ -319,7 +319,7 @@ function abrirPlano(id) {
     </div>`;
   };
   abrirGaveta({
-    titulo: `${p.emoji} ${p.titulo}`, icone: "list", classe: "gaveta-pc",
+    titulo: p.titulo, icone: "list", classe: "gaveta-pc",
     html: `<div class="plano-aberto">
       ${p.descricao ? `<p class="hoje-vazio">${escHtml(p.descricao)}</p>` : ""}
       <div class="plano-lembrete"><label>${ico("bell", "ico-sm")} Lembrete com o próximo item <input type="time" name="hora" value="${escHtml(p.lembrete?.hora ?? "")}"></label><button class="hoje-acao" data-plano-lembrete="1">Salvar</button></div>
@@ -370,12 +370,12 @@ function abrirPlano(id) {
 }
 
 function novoPlano() {
-  const TIPOS = [["filmes", "🎬 Filmes"], ["series", "📺 Séries"], ["livros", "📚 Livros"], ["compras", "🛒 Compras"], ["estudo", "📝 Estudo"], ["trabalho", "💼 Trabalho"], ["geral", "✨ Outro"]];
+  const TIPOS = [["filmes", "🎬", "Filmes"], ["series", "📺", "Séries"], ["livros", "📚", "Livros"], ["compras", "🛒", "Compras"], ["estudo", "📝", "Estudo"], ["trabalho", "💼", "Trabalho"], ["geral", "✨", "Outro"]];
   abrirGaveta({
     titulo: "Novo plano", icone: "plus", classe: "gaveta-pc",
     html: `<form class="rot-form">
       <label>O que você quer?<textarea name="pedido" maxlength="600" required placeholder='Ex.: ver os filmes do Tim Burton, já vi o Edward e a Fantástica Fábrica'></textarea></label>
-      <label>Tipo<select name="tipo">${TIPOS.map(([v, r]) => `<option value="${v}">${r}</option>`).join("")}</select></label>
+      <fieldset class="plano-tipos"><legend>Tipo</legend>${TIPOS.map(([v, e, r], i) => `<label><input type="radio" name="tipo" value="${v}"${i ? "" : " checked"}>${desenhoDoEmoji(e, 26)}<span>${r}</span></label>`).join("")}</fieldset>
       <label>Lembrete todo dia às<small>Opcional — a Ely avisa com o próximo item.</small><input type="time" name="hora"></label>
       <div class="home-acoes"><button type="submit" class="principal">${ico("check", "ico-sm")}<span>Criar</span></button></div>
     </form>`,

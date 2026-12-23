@@ -53,3 +53,6 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) reab
 carregarCards().then(() => {
   if (layoutEl.getAttribute("data-view") === "inicio") atualizarInicio().then(ligarArrasto);
 });
+
+// Os desenhos fixos do HTML (rodapé da Hoje).
+for (const el of document.querySelectorAll("i[data-desenho]")) el.outerHTML = uDesenho(el.dataset.desenho, 24);

@@ -159,21 +159,21 @@ function estInicioHTML() {
   const c = est.copia, s = est.sessao, falta = N.proximaFase(est.prova, c.datas), cartoes = N.cartoesDeHoje(c), tema = N.temaDoDia(c), sem = N.semana(c.historico);
   const red = c.redacoes[c.redacoes.length - 1], vistos = N.TEMAS_ESTUDO.filter((t) => c.temas[t.id]?.n).length;
   const feito = (tipo) => (N.feitoHoje(c, tipo) ? "Feito" : "");
-  const cartao = (area, icone, titulo, detalhe, atrs, selo) => uCartao({ area, icone, titulo, detalhe, atrs, selo, seloTom: "ok" });
+  const cartao = (area, desenho, titulo, detalhe, atrs, selo) => uCartao({ area, desenho, titulo, detalhe, atrs, selo, seloTom: "ok" });
   return estTopo("Estudo", { raiz: true }) + `<div class="est-duas">
     <div class="u-pilha g">
       ${s ? uCartao({ area: "estudo", icone: "play", destaque: true, titulo: `Continuar: ${s.titulo}`, atrs: `data-est="continuar"`, detalhe: `${Object.keys(s.resp).length} de ${s.questoes.length} respondidas${s.fimEm ? ` · ${s.fimEm > Date.now() ? `faltam ${Math.ceil((s.fimEm - Date.now()) / 60_000)} min` : "tempo esgotado"}` : ""}` }) : ""}
       <section class="u-pilha"><h3 class="u-sec">Hoje</h3><div class="est-grade">
-        ${cartoes.length ? cartao("ely", "layers", "Revisar cartões", `${estCom(cartoes.length, "cartão", "cartões")} · ${Math.max(1, Math.round(cartoes.length / 2))} min`, `data-est-ir="cartoes"`) : ""}
-        ${cartao("estudo", "bookmark", tema.nome, `Tema do dia · ${tema.nomeMateria} · 20 min`, `data-est-tema="${tema.id}"`, feito("tema"))}
-        ${cartao("planos", "edit", "Questões", "10 misturadas · 15 min", `data-est-comecar="misturadas"`, feito("materia"))}
-        ${cartao("musica", "sliders", "Matemática", "5 contas de tipos diferentes · 8 min", `data-est-comecar="conta"`, feito("matematica"))}
+        ${cartoes.length ? cartao("ely", "cartas", "Revisar cartões", `${estCom(cartoes.length, "cartão", "cartões")} · ${Math.max(1, Math.round(cartoes.length / 2))} min`, `data-est-ir="cartoes"`) : ""}
+        ${cartao("estudo", "livro", tema.nome, `Tema do dia · ${tema.nomeMateria} · 20 min`, `data-est-tema="${tema.id}"`, feito("tema"))}
+        ${cartao("planos", "caderno", "Questões", "10 misturadas · 15 min", `data-est-comecar="misturadas"`, feito("materia"))}
+        ${cartao("musica", "calculadora", "Matemática", "5 contas de tipos diferentes · 8 min", `data-est-comecar="conta"`, feito("matematica"))}
       </div></section>
       <section class="u-pilha"><h3 class="u-sec">Treinar</h3><div class="est-grade">
-        ${cartao("estudo", "list", "Por tema", "Escolha a matéria", `data-est-ir="materias"`)}
-        ${cartao("academia", "clock", "Simulado", "Com tempo", `data-est="simulado"`)}
-        ${cartao("musica", "sliders", "Contas de matemática", "Tipos e nível", `data-est-ir="matematica"`)}
-        ${cartao("ely", "repeat", "Refazer erros", c.erros.length ? `${c.erros.length} no caderno` : "Nenhum ainda", `data-est-comecar="erros"`)}
+        ${cartao("estudo", "pastas", "Por tema", "Escolha a matéria", `data-est-ir="materias"`)}
+        ${cartao("academia", "cronometro", "Simulado", "Com tempo", `data-est="simulado"`)}
+        ${cartao("musica", "calculadora", "Contas de matemática", "Tipos e nível", `data-est-ir="matematica"`)}
+        ${cartao("ely", "refazer", "Refazer erros", c.erros.length ? `${c.erros.length} no caderno` : "Nenhum ainda", `data-est-comecar="erros"`)}
       </div></section>
     </div>
     <aside class="u-pilha g">
@@ -315,7 +315,7 @@ function estRedacaoHTML(r) {
   return estTopo("Redação", { direita: uSeg("provared", EST_PROVAS_RED, prova) }) + `<div class="est-duas"><div class="u-pilha g">
       <section class="u-pilha"><h3 class="u-sec">Praticar</h3>
         ${propostas.filter((p) => p.prova === prova).map((p) => uCartao({ area: "estudo", icone: "edit", titulo: p.titulo, selo: selo(p.id), detalhe: "Proposta com textos de apoio", atrs: abrir(p.id, p.titulo, p.id) })).join("")}
-        ${uCartao({ area: "planos", icone: "camera", titulo: "Corrigir uma redação minha", selo: selo(`livre-${prova}`), detalhe: "Cole o texto ou mande a foto da folha", atrs: abrir(`livre-${prova}`, "") })}
+        ${uCartao({ area: "planos", desenho: "camera", titulo: "Corrigir uma redação minha", selo: selo(`livre-${prova}`), detalhe: "Cole o texto ou mande a foto da folha", atrs: abrir(`livre-${prova}`, "") })}
         <div class="u-grupo">${uLinha({ icone: "check", area: "estudo", titulo: `Como a ${prova === "enem" ? "banca do Enem" : "Fuvest"} corrige`, atrs: `data-est="criterios" data-prova="${prova}"` })}</div></section>
       ${notas.length ? `<section class="u-pilha"><h3 class="u-sec">Suas notas</h3><div class="u-bloco u-pilha">${notas.length > 1 ? estColunas(notas.map((x) => ({ v: x.nota / x.max, topo: String(x.nota), pe: estDia(x.em), dica: `${x.nota} de ${x.max}` }))) : ""}${notas.slice().reverse().map((x) => `<div><b class="u-num">${x.nota} de ${x.max}</b> <span class="u-leg">· ${estDia(x.em)}</span>${x.resumo ? `<div class="u-leg">${escHtml(x.resumo)}</div>` : ""}</div>`).join("")}</div></section>` : ""}
     </div><aside class="u-pilha"><h3 class="u-sec">Temas que já caíram</h3><div class="u-grupo">${temas.filter((t) => t.prova === prova).map((t) => { const id = `${t.prova}-${t.ano}`; return uLinha({ titulo: `${t.ano}${est.rascunhos[id] ? " · rascunho" : ""}`, detalhe: t.tema, atrs: abrir(id, t.tema) }); }).join("")}</div></aside></div>`;

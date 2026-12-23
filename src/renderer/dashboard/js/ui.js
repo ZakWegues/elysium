@@ -85,8 +85,16 @@ const uDado = (valor, rotulo, g = false) => `<div class="u-dado${g ? " g" : ""}"
 const uSeg = (nome, opcoes, atual) => `<div class="u-seg" role="group" aria-label="${escHtml(nome)}">${opcoes.map(([id, r]) => `<button data-seg="${escHtml(nome)}" data-v="${escHtml(id)}" aria-pressed="${id === atual}">${escHtml(r)}</button>`).join("")}</div>`;
 const uTrilho = (v, area) => `<div class="u-trilho"${area ? ` style="--area:var(--area-${area})"` : ""}><i style="width:${Math.round(Math.min(1, Math.max(0, v)) * 100)}%"></i></div>`;
 /** O cartão que leva a algum lugar. `atrs` = os data-* do clique. */
-const uCartao = ({ area, icone, titulo, detalhe, selo, seloTom = "", destaque, atrs }) => `<button class="u-cartao${destaque ? " destaque" : ""}" style="--area:var(--area-${area})" ${atrs}>
-  <span class="u-area">${ico(icone)}</span><span class="u-cresce"><span class="u-fila" style="gap:8px"><b>${escHtml(titulo)}</b>${selo ? `<span class="u-selo ${seloTom}">${escHtml(selo)}</span>` : ""}</span>${detalhe ? `<small>${escHtml(detalhe)}</small>` : ""}</span><span class="seta">${ico("chevron-right", "ico-sm")}</span></button>`;
+/** 23/12: um desenho com volume da família do celular (DESENHOS e ARTES em gerado/palco.js), pelo nome. */
+const uImagem = (svg, lado) => `<img class="desenho" src="data:image/svg+xml,${encodeURIComponent(svg)}" width="${lado}" height="${lado}" alt="">`;
+const uDesenho = (nome, lado) => uImagem(NxPalco.DESENHOS[nome] ?? NxPalco.ARTES[nome], lado);
+/** O desenho do emoji; o que ele escolheu e não tem desenho continua emoji. */
+function desenhoDoEmoji(emoji, lado) {
+  const svg = NxPalco.desenhoDoEmoji(emoji);
+  return svg ? uImagem(svg, lado) : `<span class="desenho" style="font-size:${Math.round(lado * 0.75)}px">${escHtml(emoji)}</span>`;
+}
+const uCartao = ({ area, icone, desenho, titulo, detalhe, selo, seloTom = "", destaque, atrs }) => `<button class="u-cartao${destaque ? " destaque" : ""}" style="--area:var(--area-${area})" ${atrs}>
+  ${desenho ? uDesenho(desenho, 42) : `<span class="u-area">${ico(icone)}</span>`}<span class="u-cresce"><span class="u-fila" style="gap:8px"><b>${escHtml(titulo)}</b>${selo ? `<span class="u-selo ${seloTom}">${escHtml(selo)}</span>` : ""}</span>${detalhe ? `<small>${escHtml(detalhe)}</small>` : ""}</span><span class="seta">${ico("chevron-right", "ico-sm")}</span></button>`;
 const uLinha = ({ icone, figura = "", area, titulo, detalhe, valor, atrs, extra = "" }) => `<${atrs ? "button" : "div"} class="u-linha" ${atrs ?? ""}>${figura}${icone ? `<span style="color:${area ? `var(--area-${area})` : "var(--muted)"};display:inline-flex">${ico(icone)}</span>` : ""}<span class="u-cresce"><b>${escHtml(titulo)}</b>${detalhe ? `<small>${escHtml(detalhe)}</small>` : ""}</span>${valor ? `<span class="val">${escHtml(valor)}</span>` : ""}${extra}${atrs ? `<span class="seta">${ico("chevron-right", "ico-sm")}</span>` : ""}</${atrs ? "button" : "div"}>`;
 /** O topo de uma tela: voltar (os data-* do clique; vazio = raiz), título, o que fica ao lado. */
 const uTopo = ({ titulo, sobre = "", voltar = "", dica = "Voltar", meio = "", direita = "" }) => `<header class="u-topo">${voltar ? `<button class="u-ico" ${voltar} aria-label="${escHtml(dica)}" title="${escHtml(dica)} (Esc)">${ico("arrow-left")}</button>` : ""}<div class="u-cresce">${sobre ? `<span class="u-leg">${escHtml(sobre)}</span>` : ""}<h2 class="u-t1">${escHtml(titulo)}</h2></div>${meio}${direita}</header>`;

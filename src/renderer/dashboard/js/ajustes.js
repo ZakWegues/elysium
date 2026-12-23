@@ -421,6 +421,40 @@ async function desenharCota() {
   } catch { el.textContent = "não consegui ler"; }
 }
 
+/** Conexões (23/12): o que funciona, o que parou, desde quando, e o botão que resolve. */
+let conexoesVistas = [];
+const desdeQuando = (ms) => {
+  const d = new Date(ms), hoje = new Date().toDateString() === d.toDateString();
+  return hoje ? `desde ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : `desde ${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}`;
+};
+async function desenharConexoes() {
+  const el = document.getElementById("lista-conexoes");
+  if (!el) return;
+  try { conexoesVistas = (await window.nx.rpc("system.conexoes")).result?.itens ?? []; }
+  catch { el.innerHTML = `<p class="u-leg">Não consegui verificar agora.</p>`; return; }
+  const ordem = { parado: 0, ok: 1, desligado: 2 }, nome = { ok: "Funcionando", parado: "Parado", desligado: "Desligado" };
+  el.innerHTML = [...conexoesVistas].sort((a, b) => ordem[a.estado] - ordem[b.estado]).map(c => `<div class="u-linha cnx ${c.estado}">
+    <i class="cnx-luz" aria-hidden="true"></i>
+    <span class="u-cresce"><b>${escHtml(c.titulo)}</b><small>${escHtml(c.detalhe)}</small></span>
+    <span class="val">${nome[c.estado]}${c.estado === "parado" && c.desde ? ` ${desdeQuando(c.desde)}` : ""}</span>
+    ${c.resolver ? `<button type="button" class="u-btn p" data-cnx="${escHtml(c.id)}">${escHtml(c.resolver.rotulo)}</button>` : ""}
+  </div>`).join("");
+  desenharHub();
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-cnx]");
+  if (!b) return;
+  const r = conexoesVistas.find(c => c.id === b.dataset.cnx)?.resolver;
+  if (!r) return;
+  if (r.tipo === "ajuste") { abrirSecao(r.valor); return; }
+  b.disabled = true;
+  try {
+    const x = r.tipo === "rpc" ? await window.nx.rpc(r.valor) : await window.nx.rpc("system.saude.consertar", { item: r.valor });
+    showToast(x?.result?.message ?? "Feito.");
+  } catch (err) { showToast(err?.message || "Não deu certo.", true); }
+  await desenharConexoes();
+});
+
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-acao='voz-amostra']");
   if (b) window.nx.vozAmostra?.();
