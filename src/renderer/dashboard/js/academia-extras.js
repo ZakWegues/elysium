@@ -51,7 +51,7 @@ function acadMusculos(lista) {
   return `<div class="acad-musculos">${lista.map((m) => {
     const max = Math.max(m.alvo[1], m.series);
     return `<button class="acad-musculo ${m.estado === "abaixo" ? "" : m.estado === "acima" ? "acima" : "ok"}" data-ac="faixa" data-m="${escHtml(m.musculo)}" title="${m.falta ? `Faltam ${n(m.falta)}` : m.estado === "acima" ? "Passou da faixa" : "Na faixa"}. Clique para mudar a faixa.">
-      <span>${escHtml(m.musculo)}</span><span class="trilho"><i style="width:${(m.series / max) * 100}%"></i><em style="left:${(m.alvo[0] / max) * 100}%"></em></span><span class="u-num"><b>${n(m.series)}</b> / ${m.alvo[0]}–${m.alvo[1]}</span></button>`;
+      ${acadParte(T.parteDoTexto(m.musculo))}<span class="nome">${escHtml(m.musculo)}</span><span class="trilho"><i style="width:${(m.series / max) * 100}%"></i><em style="left:${(m.alvo[0] / max) * 100}%"></em></span><span class="u-num"><b>${n(m.series)}</b> / ${m.alvo[0]}–${m.alvo[1]}</span></button>`;
   }).join("")}</div>`;
 }
 

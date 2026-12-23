@@ -1,6 +1,7 @@
 import { app, safeStorage } from "electron";
 import Store from "electron-store";
 import { enderecoPermitido } from "../services/redeSegura";
+import { limparLugares, type Lugar } from "../compartilhado/tempo";
 import { limparProntas, RESPOSTAS_PRONTAS_PADRAO } from "../services/respostasRapidas";
 import { perfilValido } from "../services/voiceStudio";
 import * as crypto from "node:crypto";
@@ -269,6 +270,8 @@ export interface AppConfig {
   climaCidade: string;
   climaLat: number | null;
   climaLon: number | null;
+  /** 22/12: outros lugares salvos, para trocar com um toque (o de agora também está aqui). */
+  climaLugares: Lugar[];
   /** Ordem e visibilidade dos cards da tela Início. */
   /**
    * Cards da tela Início.
@@ -391,6 +394,7 @@ export const DEFAULTS: AppConfig = {
   climaCidade: "",
   climaLat: null,
   climaLon: null,
+  climaLugares: [],
   homeCards: { ordem: [], ocultos: [] },
   homeNotas: "",
 };
@@ -722,6 +726,7 @@ export function patchDeConfigSeguro(patch: Partial<AppConfig>): Partial<AppConfi
     if (!Number.isInteger(p) || p < 1024 || p > 65535) delete limpo.serverPort;
   }
   // 22/10: a lista das respostas prontas e o modo das telas chegam do dashboard e do celular.
+  if ("climaLugares" in limpo) limpo.climaLugares = limparLugares(limpo.climaLugares);
   if ("respostasProntas" in limpo) limpo.respostasProntas = limparProntas(limpo.respostasProntas);
   // 30/10: o fundo só aceita o que o próprio app gravou (imagem copiada para a pasta dele).
   if ("fundoDash" in limpo && !fundoDashValido(limpo.fundoDash)) delete limpo.fundoDash;

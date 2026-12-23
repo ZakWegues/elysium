@@ -473,34 +473,53 @@ document.getElementById("clima-busca")?.addEventListener("input", (e) => {
   buscaClimaTimer = setTimeout(async () => {
     try {
       const r = await fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(termo)}&count=5&language=pt`);
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(termo)}&count=8&language=pt`);
       const j = await r.json();
-      const achados = j.results ?? [];
+      // Brasil primeiro: "Boa Viagem" também existe em Portugal e Angola.
+      const achados = (j.results ?? []).sort((a, b) => (a.country !== "Brasil") - (b.country !== "Brasil")).slice(0, 5);
       lista.innerHTML = achados.length
-        ? achados.map(c =>
-            `<button class="clima-op" data-lat="${c.latitude}" data-lon="${c.longitude}" data-nome="${escHtml(c.name)}">
-              ${escHtml(c.name)}<span>${escHtml([c.admin1, c.country].filter(Boolean).join(", "))}</span>
-            </button>`).join("")
+        ? achados.map(c => {
+            const regiao = escHtml([...new Set([c.admin2, c.admin1, c.country])].filter(x => x && x !== c.name).join(", "));
+            return `<button class="clima-op" data-lat="${c.latitude}" data-lon="${c.longitude}" data-nome="${escHtml(c.name)}" data-regiao="${regiao}">
+              ${escHtml(c.name)}<span>${regiao}</span>
+            </button>`;
+          }).join("")
         : `<div class="home-empty">Nada encontrado.</div>`;
     } catch { lista.innerHTML = `<div class="home-empty">Sem conexão para buscar.</div>`; }
   }, 350);
 });
 
+// 22/12: os lugares salvos. Um clique troca (aqui, no celular e no widget); o × tira da lista.
+const mesmoLugarClima = (a, b) => Math.abs(a.lat - b.lat) < 0.005 && Math.abs(a.lon - b.lon) < 0.005;
+const htmlLugaresClima = ({ atual, salvos }, comX) => salvos.map((l) => {
+  const usado = !!atual && mesmoLugarClima(l, atual);
+  return `<span class="clima-lugar"><button class="u-chip" data-lugar="${escHtml(JSON.stringify(l))}" aria-pressed="${usado}" title="${escHtml(l.regiao || l.cidade)}">${escHtml(l.cidade)}</button>${comX && !usado ? `<button class="clima-lugar-x" data-tirar-lugar="${escHtml(JSON.stringify(l))}" aria-label="Tirar ${escHtml(l.cidade)} dos salvos">${ico("x", "ico-sm")}</button>` : ""}</span>`;
+}).join("");
+async function lugaresClima(mudanca) {
+  const r = await window.nx.rpc(mudanca ? "clima.lugares.guardar" : "clima.lugares", mudanca ?? {});
+  if (r.error) throw new Error(r.error);
+  const el = document.getElementById("clima-salvos");
+  if (el) el.innerHTML = htmlLugaresClima(r.result, true);
+  const nome = r.result.atual?.cidade ?? "";
+  document.getElementById("clima-atual").textContent = nome || "não definida";
+  cfgAtual.climaCidade = nome;
+  return r.result;
+}
+async function usarLugarClima(l) {
+  try { await lugaresClima({ atual: l }); showToast(`Clima de ${l.cidade}.`); return true; }
+  catch { showToast("Não consegui trocar o lugar."); return false; }
+}
+
 document.getElementById("clima-resultados")?.addEventListener("click", async (e) => {
   const op = e.target.closest(".clima-op");
-  if (!op) return;
-  try {
-    await window.nx.setConfig({
-      climaCidade: op.dataset.nome,
-      climaLat: Number(op.dataset.lat),
-      climaLon: Number(op.dataset.lon),
-    });
-    document.getElementById("clima-atual").textContent = op.dataset.nome;
-    cfgAtual.climaCidade = op.dataset.nome;
-    document.getElementById("clima-busca").value = "";
-    document.getElementById("clima-resultados").innerHTML = "";
-    showToast(`Clima de ${op.dataset.nome}.`);
-  } catch { showToast("Não consegui salvar a cidade."); }
+  if (!op || !await usarLugarClima({ cidade: op.dataset.nome, regiao: op.dataset.regiao, lat: Number(op.dataset.lat), lon: Number(op.dataset.lon) })) return;
+  document.getElementById("clima-busca").value = "";
+  document.getElementById("clima-resultados").innerHTML = "";
+});
+document.getElementById("clima-salvos")?.addEventListener("click", (e) => {
+  const x = e.target.closest("[data-tirar-lugar]"), l = e.target.closest("[data-lugar]");
+  if (x) void lugaresClima({ tirados: [JSON.parse(x.dataset.tirarLugar)] }).catch(() => showToast("Não consegui tirar o lugar."));
+  else if (l) void usarLugarClima(JSON.parse(l.dataset.lugar));
 });
 
 // ── Conversas salvas, num popover ────────────────

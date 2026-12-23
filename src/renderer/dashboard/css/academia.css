@@ -12,6 +12,10 @@
 .acad-fig svg:not(.ico) { width: 36px; height: 35px; }
 .acad-fig.foto { background: #fff; }
 .acad-fig img { width: 100%; height: 100%; object-fit: contain; }
+/* 22/12: a parte do corpo já vem com o fundo dela. */
+.acad-fig.corpo img { object-fit: cover; }
+.acad-grande .acad-fig { width: 60px; height: 60px; border-radius: 16px; }
+.acad-musculo .acad-fig { width: 32px; height: 32px; border-radius: 9px; }
 
 .acad-treino { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 20px; align-items: start; }
 /* A lista e o descanso ficam à vista enquanto a tabela rola. */
@@ -78,9 +82,9 @@
 .acad-op .acad-fig { width: 52px; height: 52px; }
 
 /* séries por músculo */
-#view-academia .acad-musculo > span:first-child, .acad-chips [data-m], .acad-op small::first-letter { text-transform: capitalize; }
+#view-academia .acad-musculo > .nome, .acad-chips [data-m], .acad-op small::first-letter { text-transform: capitalize; }
 .acad-musculos { display: flex; flex-direction: column; margin: 0 -8px; }
-.acad-musculo { display: grid; grid-template-columns: 88px minmax(40px, 1fr) 74px; align-items: center; gap: 10px; min-height: 32px; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.acad-musculo { display: grid; grid-template-columns: 32px 82px minmax(40px, 1fr) 74px; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .acad-musculo:hover { background: var(--u-s2); }
 .acad-musculo > span:last-child { color: var(--muted); font-size: 12px; text-align: right; } .acad-musculo b { color: var(--text); font-size: 13.5px; }
 .acad-musculo .trilho { position: relative; height: 7px; border-radius: 4px; background: var(--u-s3); }

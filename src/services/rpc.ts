@@ -109,7 +109,7 @@ import { montarPlano } from "./planoEstudo";
 import { comecarPomodoro, pararPomodoro, pomodoroParaCliente, pularFase } from "./pomodoro";
 import { apagarCartao, cartoesDeHoje, criarCartao, listarCartoes, responderCartao } from "./cartoes";
 import { apagarModoMeu, definirModo, listarModos, modoAtivo, modoParaCliente, salvarModoMeu, type ErroModo } from "./modos";
-import { climaAgora, motivoDaFalha } from "./clima";
+import { climaAgora, limparCacheClima, lugaresDoClima, motivoDaFalha, mudarLugares } from "./clima";
 import {
   getAllPresets, getPreset, findPresetKey, savePreset, deletePresetByKey,
 } from "./presetsStore";
@@ -885,6 +885,16 @@ const METHODS: Record<string, MethodDef> = {
       // O motivo vai junto para o card distinguir "você não definiu a cidade" de "a
       // consulta falhou" — duas situações com soluções bem diferentes.
       return clima ?? { erro: motivoDaFalha() ?? "sem-cidade" };
+    },
+  },
+  // 22/12: o lugar de agora e os salvos; trocar num aparelho troca no outro.
+  "clima.lugares": { handler: async () => lugaresDoClima() },
+  "clima.lugares.guardar": {
+    handler: async (params) => {
+      const patch = mudarLugares(params);
+      if (aplicadorDeConfig) await aplicadorDeConfig(patch);
+      else { setOverride(patchDeConfigSeguro(patch)); limparCacheClima(); }
+      return lugaresDoClima();
     },
   },
 

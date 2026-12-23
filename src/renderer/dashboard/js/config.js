@@ -176,7 +176,7 @@ async function loadConfig() {
     document.documentElement.dataset.movimento = cfg.movimento ?? "auto";
     desenharAjustes(cfg);
     const cidade = document.getElementById("clima-atual");
-    if (cidade) cidade.textContent = cfg.climaCidade || "não definida";
+    if (cidade) { cidade.textContent = cfg.climaCidade || "não definida"; void lugaresClima().catch(() => {}); }
     if (cfg.shortcut) shortcutInput.value = cfg.shortcut;
     if (atalhoSelecaoInput && cfg.atalhoSelecao) atalhoSelecaoInput.value = cfg.atalhoSelecao;
     if (atalhoFlutuanteInput && cfg.atalhoFlutuante) atalhoFlutuanteInput.value = cfg.atalhoFlutuante;

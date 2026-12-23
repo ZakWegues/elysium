@@ -284,6 +284,14 @@
 }
 .clima-op:hover { background: rgba(var(--purple-rgb),0.18); }
 .clima-op span { font-size: 10.5px; color: var(--muted); }
+.clima-salvos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.clima-salvos:empty { display: none; }
+.clima-salvos .clima-salvos { margin: 0; }
+.clima-salvos .u-chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.clima-salvos.na-gaveta { margin: 14px 0 4px; }
+.clima-lugar { display: inline-flex; align-items: center; }
+.clima-lugar-x { width: 28px; height: 32px; border: 0; background: none; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; }
+.clima-lugar-x:hover { color: var(--text); }
 
 #shortcut-input { max-width: 200px; text-align: center; font-family: var(--mono); }
 #apikey-input { font-family: var(--mono); font-size: 11px; }

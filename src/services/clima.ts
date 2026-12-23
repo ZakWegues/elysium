@@ -20,53 +20,11 @@
  * primeira coisa que aparece quando a janela abre.
  */
 
-import { getConfig } from "../main/config";
+import { getConfig, type AppConfig } from "../main/config";
+import { climaGuardado, comLugar, juntarLugares, lerPrevisao, limparLugar, limparLugares, urlDaPrevisao, type Clima, type Lugar, type RespostaTempo } from "../compartilhado/tempo";
 import { buscarEstacoes, correcaoEm, medir } from "./estacoes";
 
-export interface Clima {
-  cidade: string;
-  temperatura: number;
-  max: number;
-  min: number;
-  descricao: string;
-  /** Nome de ícone do sprite do dashboard, já resolvido aqui. */
-  icone: string;
-  chuvaHoje: boolean;
-  /** Sensação térmica, umidade e vento — o card da Início ganhou espaço para eles (bloco 67). */
-  sensacao?: number;
-  umidade?: number;
-  ventoKmh?: number;
-  /** 09/12 (PC 2.75.0+): índice UV de agora e de onde vem o vento (graus, 0 = norte), para os cartões da página de clima. */
-  uv?: number;
-  ventoDir?: number;
-  /** As próximas 6 horas cheias: hora local (0–23), temperatura e ícone. */
-  horas?: { hora: number; temp: number; icone: string; chuva: boolean }[];
-  /** Amanhã, só o resumo: máxima, mínima e ícone do dia. */
-  amanha?: { max: number; min: number; icone: string };
-  /** Os próximos dias depois de hoje (até 6), para a gaveta do clima: data local "AAAA-MM-DD". */
-  dias?: { data: string; max: number; min: number; icone: string; chuvaProb?: number }[];
-  /** 02/12: as próximas 24 horas com a chance de chuva (%), para o gráfico da página de clima do celular. */
-  dia24?: { hora: number; temp: number; icone: string; chuva: boolean; chuvaProb?: number }[];
-  /** Nascer e pôr do sol de hoje, "HH:MM" na hora local da cidade. */
-  nascer?: string;
-  porDoSol?: string;
-}
-
-/**
- * Tabela WMO reduzida ao que muda a decisão de quem lê. "Nuvens quebradas" e "nublado"
- * viram a mesma coisa de propósito: ninguém muda de plano por causa dessa diferença.
- */
-function descreverWmo(codigo: number): { descricao: string; icone: string; chuva: boolean } {
-  if (codigo === 0) return { descricao: "céu limpo", icone: "sun", chuva: false };
-  if (codigo <= 3) return { descricao: "nublado", icone: "cloud", chuva: false };
-  if (codigo <= 48) return { descricao: "neblina", icone: "cloud", chuva: false };
-  if (codigo <= 57) return { descricao: "garoa", icone: "droplet", chuva: true };
-  if (codigo <= 67) return { descricao: "chuva", icone: "droplet", chuva: true };
-  if (codigo <= 77) return { descricao: "neve", icone: "cloud", chuva: true };
-  if (codigo <= 82) return { descricao: "pancadas de chuva", icone: "droplet", chuva: true };
-  if (codigo <= 86) return { descricao: "pancadas de neve", icone: "cloud", chuva: true };
-  return { descricao: "tempestade", icone: "zap", chuva: true };
-}
+export type { Clima };
 
 /** 23/11: a medição das estações muda no meio da hora (uma tempestade derruba 6° em 20 minutos). */
 const VALIDADE_MS = 15 * 60 * 1000;
@@ -76,6 +34,22 @@ const VALIDADE_MS = 15 * 60 * 1000;
  */
 const VALIDADE_FALHA_MS = 60 * 1000;
 let cache: { em: number; dado: Clima | null } | null = null;
+/** 22/12: a última leitura boa. A consulta falhou? Ela vale por até 3 horas, em vez de sumir com o clima. */
+let ultimoBom: Clima | null = null;
+const HORAS_DO_ULTIMO_BOM = 3;
+
+/**
+ * A previsão, com prazo só dela (o texto da resposta entra na conta) e uma segunda chance. Antes o
+ * prazo corria junto com o das estações: estação lenta cortava a previsão que já tinha chegado.
+ */
+async function buscarPrevisao(url: string): Promise<RespostaTempo> {
+  const pedir = async () => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.json() as RespostaTempo;
+  };
+  return pedir().catch(pedir);
+}
 
 /**
  * O clima em uma frase, para a ação `weather` (fastRoute e roteador). Antes disto o modelo
@@ -100,6 +74,24 @@ export async function climaFalado(): Promise<string> {
   return partes.join(". ") + ".";
 }
 
+/** 22/12: o lugar do clima e os salvos, os mesmos no PC e no celular. */
+export function lugaresDoClima(): { atual: Lugar | null; salvos: Lugar[] } {
+  const { climaCidade: cidade, climaLat: lat, climaLon: lon, climaLugares } = getConfig();
+  const salvos = limparLugares(climaLugares);
+  const atual = lat === null || lon === null ? null : limparLugar({ cidade, lat, lon });
+  return { atual, salvos: atual ? comLugar(salvos, atual) : salvos };
+}
+
+/** O que muda na configuração com a troca que chegou. Junta com o que já havia: o outro aparelho pode não conhecer todos. */
+export function mudarLugares(x: Record<string, unknown>): Pick<AppConfig, "climaLugares"> & Partial<AppConfig> {
+  const antes = lugaresDoClima(), atual = limparLugar(x["atual"]) ?? antes.atual;
+  const salvos = juntarLugares(antes.salvos, limparLugares(x["salvos"]), limparLugares(x["tirados"]));
+  return {
+    climaLugares: atual ? comLugar(salvos, atual) : salvos,
+    ...(atual ? { climaCidade: atual.cidade, climaLat: atual.lat, climaLon: atual.lon } : {}),
+  };
+}
+
 /** Último motivo de falha, para o card dizer "sem conexão" em vez de "defina a cidade". */
 let ultimaFalha: string | null = null;
 
@@ -117,93 +109,27 @@ export async function climaAgora(): Promise<Clima | null> {
     return null;
   }
 
-  const url =
-    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-    `&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,uv_index` +
-    `&hourly=temperature_2m,weather_code,precipitation_probability` +
-    `&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,precipitation_probability_max` +
-    `&timezone=auto&forecast_days=7`;
-
   try {
-    // Timeout curto e explícito: o `fetch` do Node espera indefinidamente por padrão, e
-    // uma rede que aceita a conexão mas não responde travaria a Início.
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 6000);
-    const [r, estacoes] = await Promise.all([fetch(url, { signal: ctrl.signal }), buscarEstacoes(lat, lon)]);
-    clearTimeout(t);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-
-    const j = await r.json() as {
-      current?: { temperature_2m?: number; weather_code?: number; apparent_temperature?: number; relative_humidity_2m?: number; wind_speed_10m?: number; wind_direction_10m?: number; uv_index?: number };
-      hourly?: { time?: string[]; temperature_2m?: number[]; weather_code?: number[]; precipitation_probability?: (number | null)[] };
-      daily?: { time?: string[]; temperature_2m_max?: number[]; temperature_2m_min?: number[]; weather_code?: number[]; sunrise?: string[]; sunset?: string[]; precipitation_probability_max?: (number | null)[] };
-    };
-
-    const temp = j.current?.temperature_2m;
-    if (typeof temp !== "number") throw new Error("resposta sem temperatura");
-
-    const { descricao, icone, chuva } = descreverWmo(j.current?.weather_code ?? 3);
-    const dado: Clima = {
-      cidade,
-      temperatura: temp,
-      max: j.daily?.temperature_2m_max?.[0] ?? temp,
-      min: j.daily?.temperature_2m_min?.[0] ?? temp,
-      descricao,
-      icone,
-      chuvaHoje: chuva,
-      sensacao: j.current?.apparent_temperature,
-      umidade: j.current?.relative_humidity_2m,
-      ventoKmh: j.current?.wind_speed_10m,
-      uv: typeof j.current?.uv_index === "number" ? Math.round(j.current.uv_index * 10) / 10 : undefined,
-      ventoDir: typeof j.current?.wind_direction_10m === "number" ? Math.round(j.current.wind_direction_10m) : undefined,
-    };
-
-    // As próximas 6 horas a partir da hora cheia atual. A API devolve 48 entradas em hora
-    // local ("2026-09-18T14:00"); a comparação é por string, sem fuso para errar.
+    const [j, estacoes] = await Promise.all([buscarPrevisao(urlDaPrevisao(lat, lon)), buscarEstacoes(lat, lon)]);
+    // Trocou de lugar enquanto a consulta viajava: esta resposta é do lugar antigo.
+    if (getConfig().climaLat !== lat || getConfig().climaLon !== lon) return climaAgora();
     const agora = new Date();
-    const chaveAgora = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(agora.getDate()).padStart(2, "0")}T${String(agora.getHours()).padStart(2, "0")}:00`;
-    const tempos = j.hourly?.time ?? [];
-    const ini = Math.max(0, tempos.indexOf(chaveAgora));
-    dado.horas = tempos.slice(ini + 1, ini + 7).map((t, k) => {
-      const i = ini + 1 + k;
-      const w = descreverWmo(j.hourly?.weather_code?.[i] ?? 3);
-      return { hora: Number(t.slice(11, 13)), temp: j.hourly?.temperature_2m?.[i] ?? temp, icone: w.icone, chuva: w.chuva };
-    });
-    dado.dia24 = tempos.slice(ini + 1, ini + 25).map((t, k) => {
-      const i = ini + 1 + k;
-      const w = descreverWmo(j.hourly?.weather_code?.[i] ?? 3);
-      return { hora: Number(t.slice(11, 13)), temp: j.hourly?.temperature_2m?.[i] ?? temp, icone: w.icone, chuva: w.chuva, chuvaProb: j.hourly?.precipitation_probability?.[i] ?? undefined };
-    });
-    if (j.daily?.temperature_2m_max?.[1] !== undefined) {
-      dado.amanha = {
-        max: j.daily.temperature_2m_max[1],
-        min: j.daily.temperature_2m_min?.[1] ?? j.daily.temperature_2m_max[1],
-        icone: descreverWmo(j.daily.weather_code?.[1] ?? 3).icone,
-      };
-    }
-    const d = j.daily;
-    if (d?.time && d.temperature_2m_max) {
-      dado.dias = d.time.slice(1).map((data, k) => ({
-        data,
-        max: d.temperature_2m_max![k + 1],
-        min: d.temperature_2m_min?.[k + 1] ?? d.temperature_2m_max![k + 1],
-        icone: descreverWmo(d.weather_code?.[k + 1] ?? 3).icone,
-        chuvaProb: d.precipitation_probability_max?.[k + 1] ?? undefined,
-      })).filter(x => typeof x.max === "number");
-    }
-    if (d?.sunrise?.[0]) dado.nascer = d.sunrise[0].slice(11, 16);
-    if (d?.sunset?.[0]) dado.porDoSol = d.sunset[0].slice(11, 16);
+    // A posição da cidade vai junto: com ela o celular consulta sozinho quando o PC está fechado.
+    const dado: Clima = { ...lerPrevisao(j, cidade, agora), lat, lon };
     aplicarMedido(dado, estacoes, j.hourly, agora);
     ultimaFalha = null;
+    ultimoBom = dado;
     cache = { em: Date.now(), dado };
     return dado;
   } catch (e) {
     console.warn("[clima] não consegui consultar a Open-Meteo:", (e as Error).message);
     // Guarda a falha no cache também: sem rede, isto seria uma tentativa a cada
     // atualização da Início, cada uma esperando o timeout inteiro — mas por um minuto só.
-    ultimaFalha = "sem-rede";
-    cache = { em: Date.now(), dado: null };
-    return null;
+    const guardado = climaGuardado(ultimoBom, new Date(), HORAS_DO_ULTIMO_BOM);
+    ultimaFalha = guardado ? null : "sem-rede";
+    // A leitura guardada também só vale um minuto no cache: logo tenta de novo.
+    cache = { em: guardado ? Date.now() - VALIDADE_MS + VALIDADE_FALHA_MS : Date.now(), dado: guardado };
+    return guardado;
   }
 }
 
@@ -250,5 +176,6 @@ function aplicarMedido(
  */
 export function limparCacheClima(): void {
   cache = null;
+  ultimoBom = null;
   ultimaFalha = null;
 }

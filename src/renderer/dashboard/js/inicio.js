@@ -228,7 +228,8 @@ const CARDS = {
     titulo: "Lá fora", icone: "cloud", span: 2, precisa: ["clima"],
     render: (d) => {
       const c = d.clima;
-      if (!c) return vazio("Defina a cidade em Ajustes → Clima para ver o tempo.");
+      // Sem leitura, o PC manda só o motivo: antes disto a tela mostrava "NaN°".
+      if (typeof c?.temperatura !== "number") return vazio(c?.erro === "sem-rede" ? "Não consegui o tempo agora. Tento de novo em um minuto." : "Escolha o lugar em Ajustes → Clima para ver o tempo.");
       const chips = [
         `<span>máx <b>${Math.round(c.max)}°</b> · mín <b>${Math.round(c.min)}°</b></span>`,
         typeof c.umidade === "number" ? `<span>${ico("droplet", "ico-sm")} <b>${Math.round(c.umidade)}%</b></span>` : "",
@@ -695,7 +696,7 @@ function atualizarChipClima() {
   const chip = document.getElementById("home-clima-chip");
   if (!chip) return;
   const c = dadosInicio.clima;
-  if (!c) { chip.hidden = true; return; }
+  if (typeof c?.temperatura !== "number") { chip.hidden = true; return; }
   chip.hidden = false;
   chip.innerHTML = `${ico(c.icone ?? "cloud", "ico-sm")}<b>${Math.round(c.temperatura)}°</b><span>${escHtml(c.descricao)}</span>`;
 }
@@ -1245,11 +1246,24 @@ document.getElementById("view-inicio")?.addEventListener("click", async (e) => {
   if (chip) {
     abrirGaveta({
       titulo: "Lá fora", icone: "cloud", classe: "gaveta-clima",
-      html: `<div class="home-card-corpo">${CARDS.clima.render(dadosInicio)}</div>${climaDaGaveta(dadosInicio.clima)}
-        <div class="home-quick" style="margin-top:14px"><button data-gaveta-clima-cidade>${ico("globe", "ico-sm")}<span>Trocar cidade</span></button></div>`,
-      aoAbrir: (corpo, signal) => corpo.addEventListener("click", (ev) => {
-        if (ev.target.closest("[data-gaveta-clima-cidade]")) abrirSecao("clima");
-      }, { signal }),
+      html: `<div class="home-card-corpo">${CARDS.clima.render(dadosInicio)}</div>
+        <div class="clima-salvos na-gaveta"><span class="clima-salvos" data-gaveta-lugares></span><button class="u-chip" data-gaveta-clima-cidade>${ico("plus", "ico-sm")} Outro lugar</button></div>
+        ${climaDaGaveta(dadosInicio.clima)}`,
+      aoAbrir: (corpo, signal) => {
+        const lugares = corpo.querySelector("[data-gaveta-lugares]");
+        void lugaresClima().then((r) => { lugares.innerHTML = htmlLugaresClima(r, false); }).catch(() => {});
+        corpo.addEventListener("click", async (ev) => {
+          if (ev.target.closest("[data-gaveta-clima-cidade]")) { fecharGaveta(); switchView("ajustes"); setTimeout(() => abrirSecao("clima"), 80); return; }
+          const l = ev.target.closest("[data-lugar]");
+          if (!l || l.getAttribute("aria-pressed") === "true") return;
+          // Marca na hora; o número novo leva uns segundos (previsão + estações).
+          lugares.querySelectorAll("[data-lugar]").forEach((b) => b.setAttribute("aria-pressed", String(b === l)));
+          corpo.querySelector(".home-card-corpo").style.opacity = "0.4";
+          if (await usarLugarClima(JSON.parse(l.dataset.lugar))) dadosInicio.clima = (await window.nx.rpc("weather.now")).result ?? null;
+          void atualizarInicio();
+          if (!signal.aborted) document.getElementById("home-clima-chip")?.click();
+        }, { signal });
+      },
     });
     return;
   }

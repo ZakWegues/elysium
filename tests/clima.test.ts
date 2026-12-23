@@ -107,3 +107,47 @@ describe("clima — a frase falada (ação weather)", () => {
     expect(await (await carregar()).climaFalado()).toMatch(/sem internet/);
   });
 });
+
+describe("22/12: consulta que falha não some com o clima", () => {
+  it("tenta de novo quando a primeira falha e conta a posição para o celular", async () => {
+    let n = 0;
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      if (u.includes("metar")) return { ok: true, status: 204 };
+      if (++n === 1) throw new Error("aborted");
+      return { ok: true, json: async () => resposta };
+    }));
+    const c = await (await carregar()).climaAgora();
+    expect(c).toMatchObject({ temperatura: 21.6, lat: -8.05, lon: -34.88, em: Date.now() });
+    expect(n).toBe(2);
+  });
+
+  it("sem rede, vale a última leitura boa por até 3 horas", async () => {
+    const m = await carregar();
+    await m.climaAgora();
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    vi.setSystemTime(new Date(2026, 8, 18, 15, 10, 0));
+    const c = await m.climaAgora();
+    expect(Math.round(c!.temperatura)).toBe(22);
+    expect(c!.horas![0].hora).toBe(16);
+    expect(m.motivoDaFalha()).toBeNull();
+    // Um minuto depois tenta de novo, em vez de esperar os 15.
+    const antes = vi.mocked(fetch).mock.calls.length;
+    vi.setSystemTime(new Date(2026, 8, 18, 15, 12, 0));
+    await m.climaAgora();
+    expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(antes);
+    vi.setSystemTime(new Date(2026, 8, 18, 17, 0, 0));
+    expect(await m.climaAgora()).toBeNull();
+    expect(m.motivoDaFalha()).toBe("sem-rede");
+  });
+
+  it("lugares salvos: trocar guarda os dois, tirar some, e o celular não apaga o que não conhece", async () => {
+    const m = await carregar();
+    const { atual, salvos } = m.lugaresDoClima();
+    expect(salvos).toEqual([atual]);
+    const olinda = { cidade: "Olinda", regiao: "Pernambuco, Brasil", lat: -8.01, lon: -34.85 };
+    expect(m.mudarLugares({ atual: olinda, salvos: [olinda] })).toEqual({ climaCidade: "Olinda", climaLat: -8.01, climaLon: -34.85, climaLugares: [atual, olinda] });
+    expect(m.mudarLugares({ salvos: [olinda], tirados: [olinda] }).climaLugares).toEqual([atual]);
+    // Lixo não troca nada.
+    expect(m.mudarLugares({ atual: { cidade: "", lat: 900 }, salvos: "x" })).toMatchObject({ climaCidade: atual!.cidade, climaLugares: [atual] });
+  });
+});

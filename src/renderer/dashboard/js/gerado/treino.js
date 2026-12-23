@@ -21,6 +21,7 @@ var NxTreino = (() => {
     DESCANSOS: () => DESCANSOS,
     ESQUECIDO_MS: () => ESQUECIDO_MS,
     FAIXAS_DE_REPS: () => FAIXAS_DE_REPS,
+    PARTES: () => PARTES,
     PLACAS: () => PLACAS,
     PREFERENCIAS_PADRAO: () => PREFERENCIAS_PADRAO,
     VISUAL_DA_ANILHA: () => VISUAL_DA_ANILHA,
@@ -66,6 +67,9 @@ var NxTreino = (() => {
     novoIdTreino: () => novoIdTreino,
     opcoesDeExercicio: () => opcoesDeExercicio,
     paraEnviar: () => paraEnviar,
+    parteDoExercicio: () => parteDoExercicio,
+    parteDoTexto: () => parteDoTexto,
+    parteDoTreino: () => parteDoTreino,
     passar: () => passar,
     porNaFicha: () => porNaFicha,
     problemaDaFicha: () => problemaDaFicha,
@@ -457,6 +461,73 @@ var NxTreino = (() => {
   function passar(atual, passo, min = 0, max = 9999) {
     let n = lerNumero(atual) ?? 0;
     return mostrarNumero(Math.min(max, Math.max(min, Math.round((n + passo) * 100) / 100)));
+  }
+
+  // ../elysium-m/src/lib/partesDoCorpo.ts
+  var PARTES = [
+    "peito",
+    "costas",
+    "trapezio",
+    "ombros",
+    "biceps",
+    "triceps",
+    "abdomen",
+    "gluteos",
+    "quadriceps",
+    "posteriores",
+    "adutores",
+    "panturrilhas",
+    "cardio"
+  ], MUSCULO = [
+    [/\bpeito(?:ral|rais)?\b/, "peito"],
+    [/\b(?:costas?|dorsa(?:l|is)|lombar)\b/, "costas"],
+    [/\btrapezios?\b/, "trapezio"],
+    [/\b(?:ombros?|deltoides?)\b/, "ombros"],
+    [/\btriceps\b/, "triceps"],
+    [/\b(?:biceps|bracos?|antebracos?)\b/, "biceps"],
+    [/\b(?:abdomen|abdomina(?:l|is)|abs|core)\b/, "abdomen"],
+    [/\b(?:gluteos?|bumbum)\b/, "gluteos"],
+    [/\b(?:posterior(?:es)?(?! d[eo] ombro)|isquiotibiais)\b/, "posteriores"],
+    [/\b(?:quadriceps|pernas?|coxas?|inferior(?:es)?|legs?)\b/, "quadriceps"],
+    [/\badutor(?:es|a)?\b/, "adutores"],
+    [/\b(?:panturrilhas?|gemeos)\b/, "panturrilhas"],
+    [/\b(?:cardio|aerobicos?|corrida|esteira|bicicleta|bike|eliptico)\b/, "cardio"]
+  ], EXERCICIO = [
+    [/\b(?:esteira|corrida|correr|caminhada|bicicleta|bike|eliptico|transport|escada|pular corda)\b/, "cardio"],
+    [/crucifixo inverso|voador inverso|face ?pull|remada alta|elevacao (?:lateral|frontal)|desenvolvimento|arnold/, "ombros"],
+    [/encolhimento/, "trapezio"],
+    [/gluteo|elevacao pelvica|hip thrust|abdutora|abducao/, "gluteos"],
+    [/triceps|\btesta\b|frances|\bcoice\b|mergulho|paralelas?|supino fechado/, "triceps"],
+    [/supino|crucifixo|\bvoador\b|peck|cross ?over|flex(?:ao|oes)(?: de braco)?$/, "peito"],
+    [/\bstiff\b|flexora|terra romeno|bom dia/, "posteriores"],
+    [/puxada|puxador|remada|barra fixa|pull ?down|pull ?over|serrote|levantamento terra|\bterra\b|hiperextensao/, "costas"],
+    [/rosca/, "biceps"],
+    [/panturrilha|gemeos/, "panturrilhas"],
+    [/adutora|aducao/, "adutores"],
+    [/agachamento|leg ?press|extensora|\bhack\b|afundo|passada|avanco|bulgaro|sissy/, "quadriceps"],
+    [/prancha|abdominal|crunch|infra|obliquo/, "abdomen"]
+  ];
+  function parteDoTexto(texto) {
+    let t = norm(texto), melhor = null;
+    for (let [re, parte] of MUSCULO) {
+      let em = t.search(re);
+      em >= 0 && (!melhor || em < melhor.em) && (melhor = { em, parte });
+    }
+    return melhor?.parte ?? null;
+  }
+  function parteDoExercicio(nome, primario) {
+    let t = norm(nome);
+    return EXERCICIO[0][0].test(t) ? "cardio" : (primario ? parteDoTexto(primario) : null) ?? EXERCICIO.find(([re]) => re.test(t))?.[1] ?? parteDoTexto(nome);
+  }
+  function parteDoTreino(t, copia) {
+    let doNome = parteDoTexto(t.nome);
+    if (doNome) return doNome;
+    let soma = /* @__PURE__ */ new Map();
+    for (let e of t.exercicios) {
+      let p = parteDoExercicio(e.nome, guiaDe(copia, e.nome)?.primarios[0]);
+      p && soma.set(p, (soma.get(p) ?? 0) + (typeof e.series == "number" ? e.series : e.series.length));
+    }
+    return [...soma].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   }
   return __toCommonJS(stdin_exports);
 })();

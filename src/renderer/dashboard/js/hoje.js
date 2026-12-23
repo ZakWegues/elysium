@@ -253,10 +253,11 @@ function desenharEstudoDoDia(blocos) {
 // 20/12 (Fase 4): o treino da vez — marcar feito aqui; o nome abre a Academia.
 function desenharTreinoDoDia(t) {
   if (!t) return "";
+  const daFicha = acad.copia?.treinos.find((x) => x.id === t.id);
   return `<div class="hoje-sub">Academia</div>
     <div class="hoje-tarefa${t.feito ? " feita" : ""}">
       <button class="hoje-check" data-treino-check="${escHtml(t.id)}" data-feito="${t.feito ? "1" : ""}" title="${t.feito ? "Desmarcar" : "Treinei"}" aria-pressed="${t.feito}">${ico("check", "ico-sm")}</button>
-      <button class="hoje-tarefa-meio hoje-ir-estudo" data-hoje-academia="1" title="Abrir a academia"><div class="hoje-tarefa-texto">${escHtml(t.nome)}</div></button>
+      <button class="hoje-tarefa-meio hoje-ir-estudo" data-hoje-academia="1" title="Abrir a academia">${daFicha ? acadParteDoTreino(daFicha) : acadParte(T.parteDoTexto(t.nome))}<div class="hoje-tarefa-texto">${escHtml(t.nome)}</div></button>
       <span class="hoje-tarefa-quando">${t.sessao ? `treinando desde ${new Date(t.sessao.inicio).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : `${t.exercicios} exercício${t.exercicios === 1 ? "" : "s"}`}</span>
     </div>`;
 }

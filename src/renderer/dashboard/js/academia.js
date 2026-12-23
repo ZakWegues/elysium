@@ -203,19 +203,23 @@ async function acadSalvarEdicao(botao) {
 // ── imagens ─────────────────────────────────────────────────────────────────
 
 const acadGuia = (nome) => T.guiaDe(acad.copia, nome);
-/** A imagem do exercício, o mapa dos músculos ou o ícone, nesta ordem. */
+/** 22/12: a parte do corpo com o músculo aceso (img/corpo); sem parte reconhecida, o ícone da Academia. */
+const acadParte = (parte) => parte ? `<span class="acad-fig corpo"><img src="dashboard/img/corpo/${parte}.webp" alt=""></span>` : `<span class="acad-fig">${ico("activity")}</span>`;
+const acadParteDoTreino = (t) => acadParte(T.parteDoTreino(t, acad.copia));
+/** A imagem do exercício ou, sem ela, a parte do corpo que ele trabalha. */
 function acadFig(nome, g = acadGuia(nome)) {
-  if (!g) return `<span class="acad-fig">${ico("activity")}</span>`;
+  const parte = T.parteDoExercicio(nome, g?.primarios[0]);
+  if (!g) return acadParte(parte);
   const img = acad.imagens[g.id];
   if (img === undefined) void acadBuscarImagem(g.id);
-  return `<span class="acad-fig${img ? " foto" : ""}" data-fig="${escHtml(g.id)}">${img ? `<img src="${img}" alt="">` : g.mapa}</span>`;
+  return img ? `<span class="acad-fig foto"><img src="${img}" alt=""></span>` : acadParte(parte).replace("<span ", `<span data-fig="${escHtml(g.id)}" `);
 }
 async function acadBuscarImagem(id) {
   acad.imagens[id] = null;
   const r = await acadRpc("academia.imagem", { id }).catch(() => null);
   if (!r) return;
   acad.imagens[id] = `data:${r.mime};base64,${r.base64}`;
-  document.querySelectorAll(`[data-fig="${CSS.escape(id)}"]`).forEach((el) => { el.classList.add("foto"); el.innerHTML = `<img src="${acad.imagens[id]}" alt="">`; });
+  document.querySelectorAll(`[data-fig="${CSS.escape(id)}"]`).forEach((el) => { el.classList.remove("corpo"); el.classList.add("foto"); el.innerHTML = `<img src="${acad.imagens[id]}" alt="">`; });
 }
 
 // ── desenho ─────────────────────────────────────────────────────────────────
@@ -234,21 +238,21 @@ function acadHtmlInicio() {
     return s ? `<span class="val">${escHtml(`${s.kg !== undefined ? `${T.mostrarNumero(s.kg)} kg × ` : ""}${s.reps}`)}</span>` : "";
   };
   const principal = `<section class="u-bloco acad-vez">
-      <div class="u-fila"><div class="u-cresce"><span class="u-selo">Hoje</span><h3 class="u-t2" style="margin-top:8px">${escHtml(vez.nome)}</h3></div>
+      <div class="u-fila"><span class="acad-grande">${acadParteDoTreino(vez)}</span><div class="u-cresce"><span class="u-selo">Hoje</span><h3 class="u-t2" style="margin-top:8px">${escHtml(vez.nome)}</h3></div>
         <button class="u-btn g" data-ac="ficha-editar" data-id="${escHtml(vez.id)}">Editar</button><button class="u-btn acao g" data-ac="${a ? "continuar" : "comecar"}" data-id="${escHtml(vez.id)}">${ico("play", "ico-sm")}${a ? "Continuar o treino" : "Começar"}</button></div>
       <div class="acad-previa">${vez.exercicios.map((e) => `<button class="u-linha" data-ac="guia" data-nome="${escHtml(e.nome)}">${acadFig(e.nome)}<span class="u-cresce"><b>${escHtml(e.nome)}</b><small class="u-num">${escHtml(T.resumoDoExercicio(e))}</small></span>${melhor(e.nome)}</button>`).join("")}</div>
     </section>`;
   return acadTopo("Academia", "Voltar ao Hoje", menu) + `
     <div class="acad-duas">
       <div class="u-pilha g">
-        ${a ? `<button class="u-cartao destaque" data-ac="continuar" style="--area:var(--area-academia)"><span class="u-area">${ico("play")}</span><span class="u-cresce"><b>${escHtml(a.nome)}</b><small>Em andamento · <span class="u-num" data-acad-tempo>${T.relogio(Date.now() - a.inicio)}</span></small></span><span class="seta">${ico("chevron-right", "ico-sm")}</span></button>` : ""}
+        ${a ? `<button class="u-cartao destaque" data-ac="continuar" style="--area:var(--area-academia)">${acadParteDoTreino(a)}<span class="u-cresce"><b>${escHtml(a.nome)}</b><small>Em andamento · <span class="u-num" data-acad-tempo>${T.relogio(Date.now() - a.inicio)}</span></small></span><span class="seta">${ico("chevron-right", "ico-sm")}</span></button>` : ""}
         ${principal}
-        ${outros.length ? `<section class="u-pilha"><h3 class="u-sec">Outros treinos</h3><div class="u-grupo">${outros.map((t) => `<button class="u-linha" data-ac="previa" data-id="${escHtml(t.id)}"><span class="u-cresce"><b>${escHtml(t.nome)}</b><small>${escHtml(t.exercicios.map((e) => e.nome).join(" · "))}</small></span><span class="seta">${ico("chevron-right", "ico-sm")}</span></button>`).join("")}</div></section>` : ""}
+        ${outros.length ? `<section class="u-pilha"><h3 class="u-sec">Outros treinos</h3><div class="u-grupo">${outros.map((t) => `<button class="u-linha" data-ac="previa" data-id="${escHtml(t.id)}">${acadParteDoTreino(t)}<span class="u-cresce"><b>${escHtml(t.nome)}</b><small>${escHtml(t.exercicios.map((e) => e.nome).join(" · "))}</small></span><span class="seta">${ico("chevron-right", "ico-sm")}</span></button>`).join("")}</div></section>` : ""}
       </div>
       <aside class="u-pilha g">
         <div class="u-bloco u-dados">${uDado(String(c.treinosNoMes), c.treinosNoMes === 1 ? "treino este mês" : "treinos este mês", true)}${uDado(c.historico[0] ? acadDias(c.historico[0].inicio) : "–", "último treino", true)}</div>
         ${semana.length ? `<section class="u-pilha"><h3 class="u-sec">Séries na semana</h3><div class="u-bloco"><h4 class="u-t2" style="margin-bottom:12px">${escHtml(T.fraseDoQueFalta(semana))}</h4>${acadMusculos(semana)}</div></section>` : ""}
-        ${c.historico.length ? `<section class="u-pilha"><h3 class="u-sec">Histórico</h3><div class="u-grupo">${c.historico.slice(0, 12).map((h) => uLinha({ titulo: h.nome, detalhe: `${acadData(h.inicio)} · ${acadMin(h)} min · ${acadSeries(h.series)}`, valor: h.volume ? acadVol(h.volume) : "", atrs: `data-ac="historico" data-id="${escHtml(h.id)}"` })).join("")}</div></section>` : ""}
+        ${c.historico.length ? `<section class="u-pilha"><h3 class="u-sec">Histórico</h3><div class="u-grupo">${c.historico.slice(0, 12).map((h) => uLinha({ figura: acadParteDoTreino(h), titulo: h.nome, detalhe: `${acadData(h.inicio)} · ${acadMin(h)} min · ${acadSeries(h.series)}`, valor: h.volume ? acadVol(h.volume) : "", atrs: `data-ac="historico" data-id="${escHtml(h.id)}"` })).join("")}</div></section>` : ""}
       </aside>
     </div>`;
 }

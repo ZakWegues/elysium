@@ -14,12 +14,15 @@ import { buildSync } from "esbuild";
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const CELULAR = path.resolve(RAIZ, "..", "elysium-m", "src", "lib");
 const AVISO = "// GERADO por scripts/copiar-do-celular.mjs a partir de elysium-m/src/lib. Não editar aqui.\n";
-const PACOTES = { treino: ["NxTreino", ["treinoAtivo", "academiaExtras", "numeros"]], estudo: ["NxEstudo", ["estudoSessao", "fsrs", "geradorMatematica"]] };
+const PACOTES = { treino: ["NxTreino", ["treinoAtivo", "academiaExtras", "numeros", "partesDoCorpo"]], estudo: ["NxEstudo", ["estudoSessao", "fsrs", "geradorMatematica"]] };
+
+/** 22/12: as imagens das partes do corpo, as mesmas nos dois. */
+export const CORPO = { de: path.resolve(CELULAR, "..", "..", "assets", "corpo"), para: path.join(RAIZ, "src", "renderer", "dashboard", "img", "corpo") };
 
 /** Os arquivos que deveriam existir: caminho relativo → conteúdo (com \n). */
 export function gerar() {
   const saida = {};
-  for (const m of ["treinoAtivo", "academiaExtras", "fsrs", "numeros"]) {
+  for (const m of ["treinoAtivo", "academiaExtras", "fsrs", "numeros", "tempo", "partesDoCorpo"]) {
     const t = fs.readFileSync(path.join(CELULAR, `${m}.ts`), "utf8").replace(/\r\n/g, "\n").replace("from './rpc'", "from './tiposAcademia'");
     saida[`src/compartilhado/${m}.ts`] = AVISO + t;
   }
@@ -44,4 +47,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     fs.writeFileSync(destino, texto);
     console.log(`${arq} (${Math.round(texto.length / 1024)} KB)`);
   }
+  fs.cpSync(CORPO.de, CORPO.para, { recursive: true });
 }
