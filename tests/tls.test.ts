@@ -12,7 +12,8 @@ import * as path from "node:path";
  */
 
 const TOKEN = "token-de-teste";
-const PORTA = 49_000 + Math.floor(Math.random() * 2000);
+// Abaixo de 49152: dali para cima o Windows reserva faixas inteiras, e o CI caía numa delas.
+const PORTA = 21_000 + Math.floor(Math.random() * 20_000);
 const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "ely-tls-"));
 
 const { assinarImpressao, certificadoDoServidor, impressaoDoCertificado } = await import("../src/services/tlsCert");
