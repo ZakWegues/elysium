@@ -37,6 +37,7 @@ import { getConfig, patchDeConfigSeguro, setOverride, type AppConfig } from "../
 import { aplicarConfigHermes, estadoHermes } from "./hermes/cerebro";
 import { resumoDosProvedores } from "./cotaProvedores";
 import { rankingAtual } from "./cadeia";
+import { rodarBancada } from "./bancada";
 import { medirProvedores } from "./medirProvedores";
 import { sendFileToMobile } from "../actions/sendToMobile";
 import { pararTarefa, responderTarefa, tarefaDeFundo, tarefasDeFundo } from "./segundoPlano";
@@ -2294,6 +2295,10 @@ const METHODS: Record<string, MethodDef> = {
   },
   "aoVivo.resposta": {
     handler: async (params) => ({ resultado: await (await import("./liveGemini")).responderAoVivo(requireString(params, "ouvido").slice(0, 500)) }),
+  },
+  // 23/12: 20 conversas fixas com nota de jeito e de velocidade (`scripts/bancada.mjs`).
+  "cerebro.bancada": {
+    handler: async () => rodarBancada(),
   },
   "cerebro.medir": {
     handler: async (params) => ({ medidas: await medirProvedores({ comOpenRouter: params["openrouter"] === true }) }),

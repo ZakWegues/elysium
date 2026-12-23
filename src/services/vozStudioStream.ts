@@ -34,11 +34,11 @@ let ultimoSomEm = 0;
 export function somRecente(): boolean { return Date.now() - ultimoSomEm < 1500; }
 export function registrarTocador(t: Tocador): void { tocador = t; }
 
-/** Studio caiu (fechado, erro): 60 s sem tentar, a fala vai pelo Gemini/Edge. */
+/** Studio caiu (fechado, erro): a fala vai pelo Gemini/Edge enquanto ele descansa. */
 let ruimAte = 0;
 let falhas = 0;
-/** 1, 2, 4… até 30 min. Pura. */
-export function pausaDoStudio(n: number): number { return Math.min(30 * 60_000, 60_000 * 2 ** Math.max(0, n - 1)); }
+/** Caiu uma vez, 1 min; duas seguidas, 30 min (23/12: insistir só atrasava cada fala). Pura. */
+export function pausaDoStudio(n: number): number { return n < 2 ? 60_000 : 30 * 60_000; }
 
 /** O motor escolhido é o VoiceStudio e ele não falhou há pouco. */
 export function usaStudio(): boolean {
@@ -86,8 +86,8 @@ let perfil: { em: number; id: string | null } | null = null;
 
 
 function falhar(motivo: string): void {
-  // 25/11: fechado, cada fala tentava e falhava. A pausa dobra a cada falha (até 30 min) e só a
-  // primeira vai para o log; abriu de novo, volta ao normal.
+  // 25/11: fechado, cada fala tentava e falhava. Só a primeira queda vai para o log. A conta zera
+  // numa frase falada até o fim, não ao abrir: ele abria, caía no meio e recomeçava do 1.
   if (falhas === 0) console.warn(`[TTS] VoiceStudio: ${motivo} — a fala vai pela outra voz`);
   ruimAte = Date.now() + pausaDoStudio(++falhas);
   for (const p of [atual, ...filaEnvio]) if (p) { p.falhou = true; avisarFluxo(p); pedidos.delete(p.texto); }
@@ -118,7 +118,7 @@ function abrir(): Promise<boolean> {
     try { s = new WebSocket(`${VOICESTUDIO_URL.replace(/^http/, "ws")}/ws/tts`); } catch { falhar("não abriu"); ok(false); return; }
     s.binaryType = "arraybuffer";
     const t = setTimeout(() => { falhar("não respondeu ao abrir"); ok(false); }, 5000);
-    s.onopen = () => { clearTimeout(t); ws = s; falhas = 0; ok(true); bombear(); };
+    s.onopen = () => { clearTimeout(t); ws = s; ok(true); bombear(); };
     s.onerror = () => { clearTimeout(t); if (ws === s || !ws) { falhar("conexão caiu"); ok(false); } };
     s.onclose = () => { clearTimeout(t); if (ws === s) { ws = null; if (atual) falhar("fechou no meio"); } };
     s.onmessage = (e) => {
@@ -128,7 +128,7 @@ function abrir(): Promise<boolean> {
         let m: { type?: string; sample_rate?: number; detail?: string };
         try { m = JSON.parse(e.data); } catch { return; }
         if (m.type === "start") { p.taxa = Number(m.sample_rate) || 24000; sobra = null; }
-        else if (m.type === "done") { desarmar(); p.pronto = true; avisarFluxo(p); atual = null; bombear(); }
+        else if (m.type === "done") { desarmar(); falhas = 0; p.pronto = true; avisarFluxo(p); atual = null; bombear(); }
         else if (m.type === "error") falhar(`erro: ${String(m.detail ?? "").slice(0, 120)}`);
         return;
       }

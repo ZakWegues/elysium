@@ -142,6 +142,9 @@ ${regrasDaConversa(canal, estiloValido(getConfig().estiloResposta))}
 - Se não souber, diga que não sabe em uma frase.
 - Aqui você só conversa: nunca diga que vai fazer, abrir, tocar, gerar ou mandar algo ("vou gerar", "já mando", "abrindo"). Se ele pediu uma ação, diga em uma frase que não consegui fazer agora e peça para repetir.`;
 
+/** O prompt da conversa sem memória nem histórico: a bancada mede por ele. */
+export const promptDeConversa = (canal: Canal): string => CHAT_SYSTEM_PROMPT(canal);
+
 let history: Message[] = [];
 let lastActivity = Date.now();
 /**

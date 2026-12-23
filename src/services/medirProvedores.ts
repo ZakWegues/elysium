@@ -26,7 +26,7 @@ const HORA_EM = {
   parameters: { type: "object", properties: { lugar: { type: "string", description: "Cidade ou país" } }, required: ["lugar"] },
 };
 
-const nomeDoElo = (e: Elo) => `${e.provider}/${e.model}`;
+export const nomeDoElo = (e: Elo) => `${e.provider}/${e.model}`;
 
 async function medirUm(e: Elo): Promise<Medida> {
   const t0 = Date.now();

@@ -12,7 +12,7 @@ import { app } from "electron";
 
 export type Categoria = "voz" | "texto" | "escuta";
 type Modelo = { usos: number; limite?: number; esgotado?: boolean; pausaAte?: number; /** 25/11: quantos 429 seguidos. */ seguidos?: number; categoria: Categoria };
-type Estado = { dia: string; modelos: Record<string, Modelo>; avisado: Record<string, boolean> };
+type Estado = { dia: string; modelos: Record<string, Modelo>; avisado: Record<string, boolean>; /** 23/12: até quando nem se tenta a busca do Google. */ buscaNegadaAte?: number };
 
 /** O dia do Google para a cota: a data no fuso do Pacífico. Pura. */
 export function diaDaCota(agora = new Date()): string {
@@ -73,7 +73,7 @@ function carregar(): Estado {
   // Dia novo: zera os usos, mas os limites aprendidos ficam (são da conta, não do dia).
   const modelos: Record<string, Modelo> = {};
   for (const [m, v] of Object.entries(salvo?.modelos ?? {})) modelos[m] = salvo?.dia === dia ? v : { usos: 0, limite: v.limite, categoria: v.categoria };
-  estado = { dia, modelos, avisado: salvo?.dia === dia ? salvo.avisado : {} };
+  estado = { dia, modelos, avisado: salvo?.dia === dia ? salvo.avisado : {}, buscaNegadaAte: salvo?.buscaNegadaAte };
   return estado;
 }
 
@@ -130,14 +130,15 @@ export function horaDaVirada(agora = new Date()): string {
 }
 
 /**
- * 21/12: a busca do Google saiu do plano grátis (44 recusas em 44 numa semana). Recusou uma vez, não
- * se tenta de novo até a virada do dia: uma pergunta não pode gastar três tentativas à toa.
+ * 21/12: a busca do Google saiu do plano grátis (44 recusas em 44 numa semana). 23/12: recusou uma
+ * vez, fica 14 dias fora, e não só até a virada do dia: a pesquisa do app já responde.
  */
+const BUSCA_FORA_MS = 14 * 24 * 60 * 60_000;
 export function buscaDoGoogleNegada(): boolean {
-  try { return carregar().avisado["busca:negada"] === true; } catch { return false; }
+  try { return (carregar().buscaNegadaAte ?? 0) > Date.now(); } catch { return false; }
 }
 export function negarBuscaDoGoogle(): void {
-  try { carregar().avisado["busca:negada"] = true; salvar(); } catch { /* sem disco */ }
+  try { carregar().buscaNegadaAte = Date.now() + BUSCA_FORA_MS; salvar(); } catch { /* sem disco */ }
 }
 
 /** Quantos usos ainda cabem hoje, pelo limite que o Google já informou (sem limite conhecido = muitos). */

@@ -265,7 +265,7 @@ export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave =
         // continua valendo para conversa, e a pesquisa vai na hora para a do próprio app.
         if (comBusca && r.status === 429) {
           negarBuscaDoGoogle();
-          console.warn(`[gemini] busca do Google recusada (${modelo}); hoje a pesquisa é a do app`);
+          console.warn(`[gemini] busca do Google recusada (${modelo}); por 14 dias a pesquisa é a do app`);
           return null;
         }
         registrarUsoGemini("texto", modelo, r.status, await r.text().catch(() => ""));
