@@ -16,7 +16,8 @@
  * 21/12 (o dono: "a cota excede e demora para trocar de modelo"):
  *  - a Groq diz em cada resposta quanto sobra (`x-ratelimit-*`): o modelo sai da fila ANTES do 429;
  *  - a cota grátis do OpenRouter é da conta, não do modelo: um 429 dela tira todos;
- *  - duas demoras seguidas (tempo esgotado) tiram o modelo por 10 min;
+ *  - duas demoras seguidas (tempo esgotado) tiram o modelo por 10 min; 23/12: os grátis do OpenRouter,
+ *    até o dia virar, e a demora entra na velocidade dele (72 esperas à toa em 4 dias, dos mesmos dois);
  *  - tudo fica em disco: reiniciar o app não esquece quem está sem cota (`ligarCotasNoDisco`).
  */
 import * as fs from "node:fs";
@@ -147,6 +148,13 @@ export function registrarSucesso(provedor: string, modelo: string, agora = Date.
   if (agora - gravadoEm > 60_000) gravar();
 }
 
+/** O tempo que uma resposta que não veio conta na velocidade do modelo. */
+const DEMORA_MS = 30_000;
+function ateMeiaNoite(agora: number): number {
+  const d = new Date(agora);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - agora;
+}
+
 /** Anota a falha e devolve quanto tempo o modelo fica fora (0 = não sai da fila). */
 export function registrarFalha(provedor: string, modelo: string, f: Falha, agora = Date.now()): number {
   let { ms, motivo } = pausaPorFalha(f, agora);
@@ -155,7 +163,8 @@ export function registrarFalha(provedor: string, modelo: string, f: Falha, agora
   if (f.tempo) {
     const n = (demoras.get(alvo) ?? 0) + 1;
     demoras.set(alvo, n);
-    if (n >= 2) ms = 10 * 60_000;
+    aprenderLatencia(provedor, modelo, DEMORA_MS);
+    if (n >= 2) ms = provedor === "openrouter" ? ateMeiaNoite(agora) : 10 * 60_000;
   }
   // A cota grátis do OpenRouter é da conta: trocar de modelo lá dentro não adianta.
   if (provedor === "openrouter" && f.status === 429 && /free-models-per-(day|min)/i.test(f.corpo ?? "")) {

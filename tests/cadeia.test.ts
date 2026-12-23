@@ -8,7 +8,7 @@ import { correr, GROQ_FERRAMENTAS, GROQ_LEVE, montarCadeia, ordenarPelaMedicao, 
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { anotarLimites, anotarSaldoDoOpenRouter, cabeAgora, duracaoMs, ligarCotasNoDisco, modeloBloqueado, pausaPorFalha, registrarFalha, registrarSucesso, resumoDosProvedores, zerarCotas } from "../src/services/cotaProvedores";
+import { anotarLimites, anotarSaldoDoOpenRouter, cabeAgora, duracaoMs, latenciasAprendidas, ligarCotasNoDisco, modeloBloqueado, pausaPorFalha, registrarFalha, registrarSucesso, resumoDosProvedores, zerarCotas } from "../src/services/cotaProvedores";
 import { ferramentasDoPedido, nomesDoPedido, SEMPRE } from "../src/services/ferramentasDoPedido";
 import { migrarCerebroRapido } from "../src/main/config";
 
@@ -112,6 +112,14 @@ describe("cota que se antecipa (21/12)", () => {
     expect(modeloBloqueado("openrouter", "outro:free", 3001)).toBe(false);
     expect(saldoDoOpenRouter({ data: { free_model_daily_requests: { limit: 50, used: 50 } } })).toBe(0);
     expect(saldoDoOpenRouter({ data: {} })).toBeNull();
+  });
+
+  it("23/12: grátis do OpenRouter que demora duas vezes sai até o dia virar, e a demora o manda para o fim da fila", () => {
+    const meioDia = new Date(2026, 11, 23, 12).getTime();
+    expect(registrarFalha("openrouter", "lerdo:free", { tempo: true }, meioDia)).toBe(30_000);
+    expect(registrarFalha("openrouter", "lerdo:free", { tempo: true }, meioDia + 60_000)).toBe(12 * 3_600_000 - 60_000);
+    expect(latenciasAprendidas()["openrouter/lerdo:free"]).toBe(30_000);
+    expect(ordenarPelaMedicao(["lerdo", "novo", "bom"], { lerdo: { ms: 30_000 }, bom: { ms: 900 } })).toEqual(["bom", "novo", "lerdo"]);
   });
 
   it("duas demoras seguidas tiram por 10 min; o retry-after manda no prazo", () => {

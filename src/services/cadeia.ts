@@ -53,12 +53,16 @@ const guardado = new Store<{ ranking: Record<string, { ms: number; quando: numbe
   defaults: { ranking: {}, openrouterLivres: { ids: [], quando: 0 } },
 });
 
-/** Ordena pela medição (mais rápido primeiro); quem não foi medido fica na ordem dada, depois. Pura. */
+/** Acima disso o modelo é lento de verdade: vale mais tentar um que ainda não foi medido. */
+const LENTO_MS = 8000;
+
+/** Ordena pela medição (mais rápido primeiro); depois quem não foi medido, na ordem dada; os lentos no fim. Pura. */
 export function ordenarPelaMedicao(ids: string[], ranking: Record<string, { ms: number; ferramentas?: boolean }>, precisaFerramentas = false): string[] {
-  const medidos = ids.filter((i) => ranking[i] && (!precisaFerramentas || ranking[i].ferramentas !== false)).sort((a, b) => ranking[a].ms - ranking[b].ms);
+  const servem = ids.filter((i) => ranking[i] && (!precisaFerramentas || ranking[i].ferramentas !== false)).sort((a, b) => ranking[a].ms - ranking[b].ms);
+  const medidos = servem.filter((i) => ranking[i].ms < LENTO_MS), lentos = servem.filter((i) => ranking[i].ms >= LENTO_MS);
   const resto = ids.filter((i) => !ranking[i]);
   const ruins = precisaFerramentas ? ids.filter((i) => ranking[i]?.ferramentas === false) : [];
-  return [...medidos, ...resto, ...ruins];
+  return [...medidos, ...resto, ...lentos, ...ruins];
 }
 
 /**
