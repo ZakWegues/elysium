@@ -69,7 +69,10 @@ contextBridge.exposeInMainWorld("nx", {
   setConfig:       (p: Record<string, unknown>) => ipcRenderer.invoke("config:set-all", p),
   escolherFundo:   ()                           => ipcRenderer.invoke("fundo:escolher"),
   resetConfig:     ()                           => ipcRenderer.invoke("config:reset-defaults"),
-  openConfigWindow: ()                          => ipcRenderer.send("config:open-window"),
+  /** Pergunta à Groq se a chave vale, sem guardar. */
+  testarChave:     (k: string)                  => ipcRenderer.invoke("config:testar-chave", k),
+  onPrimeiraVez:   (cb: () => void)             => { ipcRenderer.on("dash:primeira-vez", () => cb()); },
+  onAbrirAjustes:  (cb: (id: string) => void)   => { ipcRenderer.on("dash:ajustes", (_e, id) => cb(id)); },
   versao:          ()                           => ipcRenderer.invoke("app:version"),
 
   // ── Telemetry ──────────────────────────────────────────────────────────────

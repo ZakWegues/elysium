@@ -64,7 +64,7 @@ import { notify } from "./notify";
 import { createTray, refreshTray, updateLastCommand, buildIcon as iconePadrao, aoInterromperFala, marcarFalaNaBandeja } from "./tray";
 import { registrarDecodificador, transcribe } from "../services/stt";
 import { conversaRecente, clearHistory, desfazerUltimoTurno, registrarEstadoDaTela, registrarFalaDaEly, ultimaConversaEm, registrarTelaMostrada, telaMostrada } from "../services/brain";
-import { modelosDaGroq } from "../services/catalogoGroq";
+import { modelosDaGroq, testarChaveGroq } from "../services/catalogoGroq";
 import { desligarPalavraDeAtivacao, escutarDuranteFala, ligarPalavraDeAtivacao, Ouvido, podeInterromper } from "../services/palavraAtivacao";
 
 // O log em arquivo entra antes de tudo que escreve no console (bloco 97).
@@ -104,7 +104,6 @@ import { definirUrlDoMcp, iniciarHermes, tarefaNoHermes, interromperHermes, para
 import { buscarNovidades } from "../services/novidades";
 import { emitirEvento, MARCOS_OCIOSO } from "../services/eventos";
 import { getRunningApps } from "../actions/systemInfo";
-import { ollamaDisponivel } from "../services/llm";
 import { registerRpcBridge } from "./rpcBridge";
 import { vigiarDisco } from "../actions/armazenamento";
 import { comecarFoco, estadoFoco, iniciarFoco, pararFoco } from "../services/foco";
@@ -159,7 +158,6 @@ import {
 // ── windows ───────────────────────────────────────────────────────────────────
 
 let recorderWin: BrowserWindow | null = null;
-let configWin:   BrowserWindow | null = null;
 let dashWin:     BrowserWindow | null = null;
 
 /**
@@ -317,27 +315,15 @@ function avisarEncerramento(motivo: MotivoEncerramento): Promise<void> {
   ]);
 }
 
-function openConfigWindow(): void {
-  if (configWin && !configWin.isDestroyed()) {
-    if (configWin.isMinimized()) configWin.restore();
-    configWin.show(); configWin.focus(); return;
-  }
-  configWin = new BrowserWindow({
-    width: 480, height: 580, resizable: false,
-    title: "Configurar ELYSIUM", skipTaskbar: false,
-    icon: iconePadrao(),
-    webPreferences: {
-      preload: path.join(__dirname, "../renderer/preload-config.js"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      devTools: !app.isPackaged,
-    },
-  });
-  configWin.setMenu(null);
-  configWin.loadFile(path.join(__dirname, "../renderer/config.html"));
-  configWin.on("closed", () => { configWin = null; });
+/** Abre a janela e manda um aviso para ela, esperando carregar se acabou de nascer. */
+function abrirCom(canal: "dash:primeira-vez" | "dash:ajustes", valor?: string): void {
+  openDashboard();
+  const wc = dashWin?.webContents;
+  if (wc?.isLoading()) wc.once("did-finish-load", () => enviarAoDash(canal, valor));
+  else enviarAoDash(canal, valor);
 }
+/** 23/12: sem a chave, a primeira abertura (js/primeira-vez.js) no lugar da janela antiga. */
+const pedirChave = (): void => abrirCom("dash:primeira-vez");
 
 let appQuitting = false;
 
@@ -769,7 +755,7 @@ function terminarFala(): void {
 
 /** Abre a bolota ao lado do cursor (sem ouvir ainda). */
 function abrirBolota(): boolean {
-  if (!hasApiKey()) { openConfigWindow(); return false; }
+  if (!hasApiKey()) { pedirChave(); return false; }
   if (!state.is("idle")) { interruptAll(); interromperHermes(); state.set("idle"); }
   abrirFlutuante(getConfig().theme, getConfig().movimento ?? "");
   uiaHost.aquecer();
@@ -1237,7 +1223,7 @@ async function enviarTexto(text: string, opcoes?: { refazer?: boolean }): Promis
   else if (!state.is("idle")) { enviarAoDash("chat:busy"); return; }
   if (!hasApiKey()) {
     enviarAoDash("chat:error", "API key não configurada.");
-    openConfigWindow();
+    pedirChave();
     return;
   }
   // O token é o que impede o handler interrompido de devolver o estado a "ocioso" no
@@ -1497,8 +1483,7 @@ ipcMain.handle("config:set-api-key", (_e, key: string) => {
   setApiKey(key);
   notify("ELYSIUM", "API key configurada! Pronto para usar.");
 });
-ipcMain.on("config:close", () => configWin?.close());
-ipcMain.on("config:open-window", () => openConfigWindow());
+ipcMain.handle("config:testar-chave", (_e, chave: unknown) => testarChaveGroq(String(chave ?? "")));
 
 /**
  * Minimizar tem que minimizar.
@@ -1518,10 +1503,6 @@ ipcMain.handle("config:get-all", () => getConfig());
 // não bate com o handoff.
 ipcMain.handle("app:version", () => app.getVersion());
 
-ipcMain.handle("brain:ollama-status", async (_e, modelo?: string) => {
-  const cfg = getConfig();
-  return ollamaDisponivel(modelo || cfg.ollamaRouterModel);
-});
 /**
  * 30/10: imagem de fundo do dashboard. O dono escolhe no seletor do Windows; a cópia vai para
  * a pasta do app (`fundo/fundo-<hora>.<ext>`) e as anteriores são apagadas. Devolve o
@@ -1918,7 +1899,7 @@ function acordarPorVoz(o: Ouvido): void {
 }
 
 function handleShortcut(): void {
-  if (!hasApiKey()) { openConfigWindow(); return; }
+  if (!hasApiKey()) { pedirChave(); return; }
   if (!state.is("idle")) {
     interruptAll();
     interromperHermes();
@@ -2019,7 +2000,7 @@ app.on("ready", async () => {
 
   createTray(
     quit,
-    openConfigWindow,
+    () => abrirCom("dash:ajustes"),
     openDashboard,
     () => { openDashboard(); startListening().catch((e) => console.error("[bandeja] não consegui começar a ouvir:", e)); },
     (text) => { openDashboard(); void enviarTexto(text); },
@@ -2349,7 +2330,7 @@ app.on("ready", async () => {
   await removerEntradaLegada().catch((e) => console.warn("[inicio] entrada antiga:", e));
   await sincronizarInicioAutomatico(cfg.autoLaunch).catch((e) => console.warn("[inicio] início automático:", e));
 
-  if (!hasApiKey()) openConfigWindow();
+  if (!hasApiKey()) pedirChave();
   if (!ok) notify("Atalho ocupado", `O ${cfg.shortcut} já é usado por outro programa. Escolha outro em Ajustes.`);
 
   // 08/12: aberto pelo celular (o despertador passa `--pelo-celular`), sobe quieto na bandeja: sem

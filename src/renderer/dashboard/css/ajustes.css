@@ -392,3 +392,16 @@
 .gosto > [data-gosto="0"][aria-pressed="true"] { color: var(--red); }
 .gosto-bloquear { min-height: 30px; margin-left: 4px; padding: 0 12px; border: 1px solid var(--border2); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
 .gosto-bloquear:hover { color: var(--red); }
+
+/* Primeira abertura (js/primeira-vez.js): um assunto por vez, um botão grande. */
+#pvez { background: var(--bg); }
+.pvez { width: min(420px, 100%); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px; text-align: center; }
+.pvez-corpo { width: 100%; display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.pvez-corpo .u-leg { margin: 0; }
+.pvez-pontos { display: flex; gap: 6px; }
+.pvez-pontos i { width: 26px; height: 5px; border-radius: 3px; background: var(--u-s3); }
+.pvez-pontos i.feito { background: var(--u-acao); }
+.pvez-aviso { min-height: 18px; margin: 0; font-size: 13px; color: var(--u-erro); }
+.pvez-qr { align-self: center; min-height: 200px; display: grid; place-items: center; }
+.pvez-qr img { border-radius: 14px; background: #fff; padding: 10px; }
+.pvez-corpo .clima-op { width: 100%; }

@@ -31,6 +31,20 @@ export async function modelosDaGroq(forcar = false): Promise<string[]> {
   return ids;
 }
 
+/** A chave vale? Pergunta à Groq sem guardar nem gastar cota (primeira abertura). */
+export async function testarChaveGroq(chave: string, busca: typeof fetch = fetch): Promise<{ ok: boolean; motivo: string }> {
+  const k = chave.trim();
+  if (!/^gsk_\w{20,}$/.test(k)) return { ok: false, motivo: "Essa não parece uma chave da Groq. Ela começa com gsk_." };
+  try {
+    const r = await busca(URL_MODELOS, { headers: { Authorization: `Bearer ${k}` }, signal: AbortSignal.timeout(10_000) });
+    if (r.ok) return { ok: true, motivo: "" };
+    if (r.status === 401 || r.status === 403) return { ok: false, motivo: "A Groq recusou a chave. Confira se copiou inteira." };
+    return { ok: false, motivo: "A Groq não respondeu direito agora. Tente em um minuto." };
+  } catch {
+    return { ok: false, motivo: "Sem internet para testar a chave." };
+  }
+}
+
 /**
  * Modelos que aceitam imagem, na ordem de preferência. Padrões por nome porque a API não
  * diz quem enxerga: famílias de visão conhecidas primeiro, depois qualquer id com "vision"

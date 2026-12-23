@@ -25,7 +25,7 @@ let escolaAtual = null;
 // entrada na lista abaixo, e a persistência usa o `nx.getConfig`/`nx.setConfig` que o
 // preload do dashboard já expunha.
 //
-// `config.html` continua existindo como janela avulsa da bandeja.
+// 23/12: a janela avulsa saiu; a primeira abertura é js/primeira-vez.js.
 
 // 26/10: as vozes prontas do Gemini (a mesma lista de src/services/vozGemini.ts).
 const VOZES_GEMINI = [["Kore", "firme"], ["Aoede", "leve"], ["Leda", "jovem"], ["Sulafat", "calorosa"], ["Despina", "suave"],
@@ -496,6 +496,26 @@ document.addEventListener("input", (e) => {
 // sem chave. O que fica gravado é o nome escolhido mais latitude e longitude; não há
 // geolocalização do sistema nem descoberta por IP em lugar nenhum.
 
+/** Procura a cidade e devolve os botões prontos (Ajustes e a primeira abertura). */
+async function buscarCidades(termo) {
+  try {
+    const r = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(termo)}&count=8&language=pt`);
+    const j = await r.json();
+    // Brasil primeiro: "Boa Viagem" também existe em Portugal e Angola.
+    const achados = (j.results ?? []).sort((a, b) => (a.country !== "Brasil") - (b.country !== "Brasil")).slice(0, 5);
+    return achados.length
+      ? achados.map(c => {
+          const regiao = escHtml([...new Set([c.admin2, c.admin1, c.country])].filter(x => x && x !== c.name).join(", "));
+          return `<button type="button" class="clima-op" data-lat="${c.latitude}" data-lon="${c.longitude}" data-nome="${escHtml(c.name)}" data-regiao="${regiao}">
+            ${escHtml(c.name)}<span>${regiao}</span>
+          </button>`;
+        }).join("")
+      : `<div class="home-empty">Nada encontrado.</div>`;
+  } catch { return `<div class="home-empty">Sem conexão para buscar.</div>`; }
+}
+const lugarDaOpcao = (op) => ({ cidade: op.dataset.nome, regiao: op.dataset.regiao, lat: Number(op.dataset.lat), lon: Number(op.dataset.lon) });
+
 let buscaClimaTimer = 0;
 
 document.getElementById("clima-busca")?.addEventListener("input", (e) => {
@@ -504,23 +524,7 @@ document.getElementById("clima-busca")?.addEventListener("input", (e) => {
   clearTimeout(buscaClimaTimer);
   if (termo.length < 3) { lista.innerHTML = ""; return; }
   // Debounce: sem ele seria uma requisição por tecla digitada.
-  buscaClimaTimer = setTimeout(async () => {
-    try {
-      const r = await fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(termo)}&count=8&language=pt`);
-      const j = await r.json();
-      // Brasil primeiro: "Boa Viagem" também existe em Portugal e Angola.
-      const achados = (j.results ?? []).sort((a, b) => (a.country !== "Brasil") - (b.country !== "Brasil")).slice(0, 5);
-      lista.innerHTML = achados.length
-        ? achados.map(c => {
-            const regiao = escHtml([...new Set([c.admin2, c.admin1, c.country])].filter(x => x && x !== c.name).join(", "));
-            return `<button class="clima-op" data-lat="${c.latitude}" data-lon="${c.longitude}" data-nome="${escHtml(c.name)}" data-regiao="${regiao}">
-              ${escHtml(c.name)}<span>${regiao}</span>
-            </button>`;
-          }).join("")
-        : `<div class="home-empty">Nada encontrado.</div>`;
-    } catch { lista.innerHTML = `<div class="home-empty">Sem conexão para buscar.</div>`; }
-  }, 350);
+  buscaClimaTimer = setTimeout(async () => { lista.innerHTML = await buscarCidades(termo); }, 350);
 });
 
 // 22/12: os lugares salvos. Um clique troca (aqui, no celular e no widget); o × tira da lista.
@@ -546,7 +550,7 @@ async function usarLugarClima(l) {
 
 document.getElementById("clima-resultados")?.addEventListener("click", async (e) => {
   const op = e.target.closest(".clima-op");
-  if (!op || !await usarLugarClima({ cidade: op.dataset.nome, regiao: op.dataset.regiao, lat: Number(op.dataset.lat), lon: Number(op.dataset.lon) })) return;
+  if (!op || !await usarLugarClima(lugarDaOpcao(op))) return;
   document.getElementById("clima-busca").value = "";
   document.getElementById("clima-resultados").innerHTML = "";
 });

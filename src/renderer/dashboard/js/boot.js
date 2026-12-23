@@ -14,6 +14,8 @@
   // Non-blocking telemetry history + insights
   // Refresh every 30 s
   mostrarChatVazio();
+  // Sem a chave da Groq a Ely não responde: a primeira abertura leva em quatro passos.
+  if (!(await window.nx.getApiKey().catch(() => "?"))) abrirPrimeiraVez();
 })();
 
 // Recado novo acende o ponto no lado "Celular" do switch — e também na aba Chat, para
