@@ -5,7 +5,7 @@
 O contrato entre os dois repositórios agora vive lá, dividido em duas seções:
 
 - **§9 — Superfície RPC**: os 52 métodos com parâmetros, retorno e marcação de destrutivo,
-  a tabela de códigos de erro, e o mecanismo de confirmação `X-Neuroaxis-Confirm`.
+  a tabela de códigos de erro, e o mecanismo de confirmação `X-Elysium-Confirm`.
 - **§11 — Contratos entre os dois lados**: QR de pareamento v2, resolução de endereço ativo,
   sincronização de conversas, mailbox e push.
 
