@@ -59,13 +59,18 @@ body.theme-claro #home-palco { box-shadow: 0 1px 2px rgba(50,40,20,0.1), 0 12px 
 .palco-cartas blockquote { box-sizing: border-box; display: grid; place-items: center; overflow: hidden; padding: 16px; background: linear-gradient(160deg, #fff, #ddd4fa); transform: rotate(-4deg); color: #34246f; font-size: 16.5px; font-weight: 600; line-height: 1.32; text-align: center; text-wrap: balance; }
 
 /* Trocar de destaque: uma barra com o desenho de cada um; o aberto fica aceso. */
-.palco-depois { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 3; display: flex; gap: 4px; padding: 5px; border-radius: 19px; background: rgba(6,10,18,0.34); }
-.palco-depois button { flex: 1; min-width: 0; height: 46px; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 8px; border: 0; border-radius: 14px; background: none; color: rgba(255,255,255,0.78); font: 600 14.5px/1 inherit; font-family: inherit; cursor: pointer; transition: background 160ms, color 160ms; }
+.palco-depois { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 3; display: flex; padding: 5px; border-radius: 19px; background: rgba(6,10,18,0.34); }
+/* A pílula clara desliza até o aberto e pode ser arrastada. */
+.palco-depois { --i: 0; touch-action: pan-y; user-select: none; }
+.palco-depois u { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / var(--n)); border-radius: 14px; background: rgba(255,255,255,0.22); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 8px rgba(0,0,0,0.18); transform: translateX(calc(var(--i) * 100%)); transition: transform 280ms cubic-bezier(0.3, 1.25, 0.5, 1); }
+.palco-depois.arrastando u { transition: none; }
+.palco-depois.arrastando, .palco-depois.arrastando button { cursor: grabbing; }
+.palco-depois button { position: relative; flex: 1; min-width: 0; height: 46px; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 8px; border: 0; border-radius: 14px; background: none; color: rgba(255,255,255,0.78); font: 600 14.5px/1 inherit; font-family: inherit; cursor: pointer; transition: background 160ms, color 160ms; }
 .palco-depois i { flex: none; width: 30px; height: 30px; display: block; }
 .palco-depois i svg { width: 100%; height: 100%; display: block; }
 .palco-depois i img { width: 100%; height: 100%; border-radius: 9px; object-fit: cover; display: block; }
 .palco-depois button:hover { background: rgba(255,255,255,0.1); color: #fff; }
-.palco-depois button[aria-pressed="true"] { background: rgba(255,255,255,0.22); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 8px rgba(0,0,0,0.18); }
+.palco-depois button[aria-pressed="true"] { background: none; color: #fff; }
 
 /* O treino inteiro no palco */
 .palco-cena.treinando .palco-corpo { right: -17%; }

@@ -113,7 +113,7 @@ function palcoPintar() {
         <div class="palco-topo"><span class="palco-porque"></span><button data-pal="menu" aria-label="Mais opções deste destaque" title="Mais opções">${ico("mais", "ico-sm")}</button></div>
         ${treinando ? `<div class="tr"></div>` : `<div class="palco-txt"><strong></strong><h2></h2><p></p></div>
         <div class="palco-acoes"></div>`}${o.trecho ? `<div class="palco-cartas" aria-hidden="true"><i></i><i></i><blockquote></blockquote></div>` : ""}</article>`;
-    }).join("") + (palco.opcoes.length > 1 ? `<div class="palco-depois" role="group" aria-label="Destaques">${palco.opcoes.map((o, i) => `<button data-pal="vai:${i}"><i aria-hidden="true">${o.parte ? `<img src="dashboard/img/corpo/solto/${escHtml(o.parte)}.webp" alt="">` : NxPalco.arteDoPalco(o)}</i>${NxPalco.NOME_DO_PALCO[o.tipo]}</button>`).join("")}</div>` : "");
+    }).join("") + (palco.opcoes.length > 1 ? `<div class="palco-depois" role="group" aria-label="Destaques" style="--n:${palco.opcoes.length}"><u aria-hidden="true"></u>${palco.opcoes.map((o, i) => `<button data-pal="vai:${i}"><i aria-hidden="true">${o.parte ? `<img src="dashboard/img/corpo/solto/${escHtml(o.parte)}.webp" alt="">` : NxPalco.arteDoPalco(o)}</i>${NxPalco.NOME_DO_PALCO[o.tipo]}</button>`).join("")}</div>` : "");
   }
   const troca = (n, texto) => { if (n.textContent !== texto) n.textContent = texto; };
   el.querySelectorAll(".palco-cena").forEach((cena, i) => {
@@ -144,6 +144,47 @@ function palcoIr(i) {
   palco.i = ((i % n) + n) % n;
   el.querySelectorAll(".palco-cena").forEach((c, k) => { c.classList.toggle("ativa", k === palco.i); c.inert = k !== palco.i; });
   el.querySelectorAll(".palco-depois button").forEach((p, k) => p.setAttribute("aria-pressed", String(k === palco.i)));
+  // Arrastando, a pílula é do ponteiro (o relógio do descanso redesenha a cada segundo).
+  el.querySelector(".palco-depois:not(.arrastando)")?.style.setProperty("--i", palco.i);
+}
+
+/**
+ * A pílula da barra se arrasta: ela segue o ponteiro, o destaque troca quando passa do meio e, ao
+ * soltar, encaixa. Um clique sem arrastar continua trocando pelo botão.
+ */
+function palcoArrastar(el) {
+  let pega = null;
+  el.addEventListener("pointerdown", (e) => {
+    const barra = e.button === 0 && e.target.closest(".palco-depois");
+    if (barra) pega = { barra, id: e.pointerId, x: e.clientX, i: palco.i, andou: false };
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!pega || e.pointerId !== pega.id) return;
+    const dx = e.clientX - pega.x, n = palco.opcoes.length;
+    if (!pega.andou) {
+      if (Math.abs(dx) < 5) return;
+      pega.andou = palco.tocou = true;
+      pega.barra.setPointerCapture(e.pointerId);
+      pega.barra.classList.add("arrastando");
+    }
+    const i = Math.min(n - 1, Math.max(0, pega.i + dx / ((pega.barra.clientWidth - 10) / n)));
+    if (Math.round(i) !== palco.i) palcoIr(Math.round(i));
+    pega.barra.style.setProperty("--i", i);
+  });
+  const soltar = (e) => {
+    if (!pega || e.pointerId !== pega.id) return;
+    const { barra, andou } = pega;
+    pega = null;
+    if (!andou) return;
+    barra.classList.remove("arrastando");
+    palcoIr(palco.i);
+    // O clique que vem depois de arrastar não conta como toque no botão.
+    const engole = (c) => { c.stopPropagation(); c.preventDefault(); };
+    window.addEventListener("click", engole, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", engole, true), 0);
+  };
+  el.addEventListener("pointerup", soltar);
+  el.addEventListener("pointercancel", soltar);
 }
 
 function palcoMenu(botao) {
@@ -235,7 +276,9 @@ document.getElementById("view-inicio")?.addEventListener("keydown", (e) => {
 // Dois dedos para o lado no touchpad passam os destaques, um por gesto.
 {
   let soma = 0, parado = 0, livre = true;
-  document.getElementById("home-palco")?.addEventListener("wheel", (e) => {
+  const caixa = document.getElementById("home-palco");
+  if (caixa) palcoArrastar(caixa);
+  caixa?.addEventListener("wheel", (e) => {
     if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || palco.opcoes.length < 2) return;
     e.preventDefault();
     clearTimeout(parado);
