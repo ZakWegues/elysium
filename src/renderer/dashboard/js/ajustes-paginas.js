@@ -115,6 +115,7 @@ const EXTRAS_DA_BUSCA = [
   ["ely", "comandos", "Comandos de IA", "corrigir traduzir resumir"],
   ["conexao", null, "Tudo que a Ely usa", "conexoes funcionando parado groq gemini openrouter spotify clima ponte classroom nsa status"],
   ["conexao", null, "Parear o celular", "qr codigo token conectar telefone"],
+  ["sobre", null, "Conheça o ELYSIUM", "tutorial tour ajuda como usar funcionalidades o que faz"],
   ["sobre", null, "Versão", "atualizar atualizacao"],
   ["sobre", null, "Copiar diagnóstico", "log problema erro"],
   ["sobre", null, "Exportar tudo", "backup copia de seguranca"],
@@ -227,7 +228,11 @@ function desenharHub() {
     <button type="button" class="aj-item${p.id === "perigo" ? " perigo" : ""}" data-secao-id="${p.id}"${p.id === ajAtual.pagina ? ' aria-current="page"' : ""}>
       <span class="u-area" ${p.area ? `style="--area:var(--area-${p.area})"` : ""}>${ico(p.icone)}</span>
       <span class="u-cresce"><b>${escHtml(p.titulo)}</b><small>${escHtml(String(p.resumo(cfgAtual) ?? ""))}</small></span>
-    </button>`).join("");
+    </button>`).join("") + `
+    <button type="button" class="aj-item" data-conheca>
+      <span class="u-area" style="--area:var(--area-ely)">${ico("sparkles")}</span>
+      <span class="u-cresce"><b>Conheça o ELYSIUM</b><small>${escHtml(resumoDoConheca())}</small></span>
+    </button>`;
 }
 
 /** Mostra uma página (e a aba dela). `sozinha` = redesenho, sem entrar na página na janela estreita. */
@@ -298,6 +303,7 @@ function pintarBusca() {
 }
 
 function irParaAjusteAchado(a) {
+  if (a.nome === "Conheça o ELYSIUM") { abrirConheca(); return; }
   mostrarPagina(a.pagina, a.aba);
   const linha = a.campo ? document.querySelector(`#aj-pagina [data-campo="${a.campo}"]`)
     : [...document.querySelectorAll(`#aj-pagina [data-pag="${a.pagina}"] :is(.u-sec, .cfg-row > label, .u-linha b, .theme-familia)`)].find(e => ajNormal(e.textContent).startsWith(ajNormal(a.nome)))?.closest(".cfg-row, .aj-bloco, .theme-bloco");
@@ -317,7 +323,8 @@ ajEl("aj-busca")?.addEventListener("keydown", (e) => {
 });
 ajEl("aj")?.addEventListener("click", (e) => {
   const item = e.target.closest("[data-secao-id]"), achado = e.target.closest("[data-achado]"), aba = e.target.closest("[data-aj-aba]"), mais = e.target.closest(".aj-mais");
-  if (item) mostrarPagina(item.dataset.secaoId);
+  if (e.target.closest("[data-conheca]")) abrirConheca();
+  else if (item) mostrarPagina(item.dataset.secaoId);
   else if (achado) irParaAjusteAchado(ajEl("aj-achados")._achados[Number(achado.dataset.achado)]);
   else if (aba) mostrarPagina(ajAtual.pagina, aba.dataset.ajAba);
   else if (e.target.closest(".aj-voltar")) ajEl("aj").classList.remove("dentro");

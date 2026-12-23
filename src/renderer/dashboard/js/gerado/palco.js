@@ -26,6 +26,7 @@ var NxPalco = (() => {
     CORES_DA_CENA: () => CORES_DA_CENA,
     COR_DA_MATERIA: () => COR_DA_MATERIA,
     DESENHOS: () => DESENHOS2,
+    DESTAQUES: () => DESTAQUES,
     LUZ_DA_CENA: () => LUZ_DA_CENA,
     MEMORIA_VAZIA: () => MEMORIA_VAZIA,
     NOME_DO_PALCO: () => NOME_DO_PALCO,
@@ -64,6 +65,7 @@ var NxPalco = (() => {
     posicaoDoSol: () => posicaoDoSol,
     relogioArte: () => relogioArte,
     resumoDaInicio: () => resumoDaInicio,
+    resumoDoTour: () => resumoDoTour,
     tempoDaInicio: () => tempoDaInicio,
     toqueDoPalco: () => toqueDoPalco,
     usouPalco: () => usouPalco,
@@ -656,6 +658,35 @@ var NxPalco = (() => {
     engrenagem: svg3(
       g2("deJ1", 0.4, 1, "#C5CEE4", "#7B87A8", "#3B4460") + g2("deJ2", 0.3, 1, "#FFE08A", "#F0932B"),
       `${chao(46, 146)}<g fill="url(#deJ1)">${[0, 45, 90, 135].map((a) => `<rect x="66" y="12" width="28" height="132" rx="10" transform="rotate(${a} 80 78)"/>`).join("")}<circle cx="80" cy="78" r="50"/></g><circle cx="80" cy="78" r="30" fill="#2B3148"/><path d="M86 52L64 82h14l-6 24 24-32H82z" fill="url(#deJ2)" stroke="url(#deJ2)" stroke-width="3" stroke-linejoin="round"/>${brilho("M42 64a42 42 0 0 1 22-24", 5)}`
+    ),
+    // 23/12: os do tour (`destaques.ts`).
+    microfone: svg3(
+      g2("deMi1", 0.3, 1, "#FFB199", "#E0533A", "#8E2416") + g2("deMi2", 0.3, 1, "#EEF1F8", "#8089A3"),
+      `${chao(38, 146)}<path d="M44 74a36 36 0 0 0 72 0" fill="none" stroke="url(#deMi2)" stroke-width="10" stroke-linecap="round"/><path d="M80 110v24" stroke="#8089A3" stroke-width="10" stroke-linecap="round"/><rect x="50" y="128" width="60" height="13" rx="6.5" fill="url(#deMi2)"/><rect x="54" y="14" width="52" height="86" rx="26" fill="url(#deMi1)"/><path d="M72 40h16M72 56h16M72 72h16" stroke="#5E1409" stroke-width="6" stroke-linecap="round" opacity="0.45"/><path d="M22 58q-8 16 0 32M138 58q8 16 0 32" fill="none" stroke="#FFD0C2" stroke-width="7" stroke-linecap="round"/>${brilho("M65 38a16 16 0 0 1 8-11", 5)}`
+    ),
+    celular: svg3(
+      g2("deCe1", 0.4, 1, "#6B7696", "#1B2038") + g2("deCe2", 0.6, 1, "#8FE3FF", "#3A6BE0", "#5B2FB0") + g2("deCe3", 0.4, 1, "#FFFFFF", "#C9D3EE"),
+      `${chao(44, 146)}<g transform="rotate(-7 80 80)"><rect x="40" y="10" width="78" height="130" rx="18" fill="url(#deCe1)"/><rect x="48" y="20" width="62" height="110" rx="11" fill="url(#deCe2)"/><rect x="68" y="24" width="22" height="6" rx="3" fill="#0E1226" opacity="0.6"/><path d="M48 56l62-28v-0a11 11 0 0 0-8-8H59a11 11 0 0 0-11 11z" fill="#fff" opacity="0.16"/></g><path d="M86 74l46 26-20 5 10 20-13 6-10-20-15 14z" fill="url(#deCe3)" stroke="#2A3354" stroke-width="5" stroke-linejoin="round"/>`
+    ),
+    aparelhos: svg3(
+      g2("deAp1", 0.3, 1, "#7D89AB", "#262D49") + g2("deAp2", 0.6, 1, "#A8F0D0", "#1E8A7A", "#14506B") + g2("deAp3", 0.6, 1, "#FFD98A", "#F0832B"),
+      `${chao(58, 142)}<rect x="10" y="26" width="112" height="80" rx="12" fill="url(#deAp1)"/><rect x="18" y="34" width="96" height="62" rx="6" fill="url(#deAp2)"/><path d="M54 106h24l5 20H49z" fill="#4A5474"/><rect x="38" y="122" width="56" height="10" rx="5" fill="#7D89AB"/><rect x="98" y="58" width="50" height="82" rx="12" fill="#1B2038"/><rect x="104" y="66" width="38" height="66" rx="7" fill="url(#deAp3)"/><path d="M114 90h18l-6-7M132 106h-18l6 7" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>${brilho("M28 44h40", 4)}`
+    ),
+    balao: svg3(
+      g2("deBa1", 0.3, 1, "#FFD0E6", "#E0559A", "#8C2566") + g2("deBa2", 0.3, 1, "#FFFFFF", "#E6D6F4"),
+      `${chao(48)}<path d="M36 22h84a22 22 0 0 1 22 22v40a22 22 0 0 1-22 22H76l-30 26v-26H36a22 22 0 0 1-22-22V44a22 22 0 0 1 22-22z" fill="url(#deBa1)"/><path d="M78 92C52 74 50 62 50 54a14 14 0 0 1 28-5 14 14 0 0 1 28 5c0 8-2 20-28 38z" fill="url(#deBa2)"/>${brilho("M30 48a14 14 0 0 1 12-13", 5)}`
+    ),
+    cadeado: svg3(
+      g2("deCa1", 0.3, 1, "#FFE79A", "#F0A52B", "#A85E10") + g2("deCa2", 0.4, 1, "#F2F4FA", "#7F889F"),
+      `${chao(48)}<path d="M50 74V52a30 30 0 0 1 60 0v22" fill="none" stroke="url(#deCa2)" stroke-width="15" stroke-linecap="round"/><rect x="28" y="66" width="104" height="74" rx="20" fill="url(#deCa1)"/><circle cx="80" cy="98" r="11" fill="#5A300A"/><path d="M80 100v18" stroke="#5A300A" stroke-width="9" stroke-linecap="round"/>${brilho("M42 82h48", 5)}`
+    ),
+    tela: svg3(
+      g2("deTe1", 0.3, 1, "#FFFFFF", "#D3DBF2") + g2("deTe2", 0.3, 1, "#A58BFF", "#5A35C4") + g2("deTe3", 0.2, 1, "#FFC27A", "#EE6F3A") + g2("deTe4", 0.2, 1, "#7FE8C0", "#1E9A74"),
+      `${chao(56)}<rect x="14" y="26" width="132" height="110" rx="18" fill="url(#deTe1)"/><path d="M14 44a18 18 0 0 1 18-18h96a18 18 0 0 1 18 18v10H14z" fill="url(#deTe2)"/><g fill="#fff" opacity="0.85"><circle cx="32" cy="40" r="4.5"/><circle cx="46" cy="40" r="4.5"/></g><rect x="28" y="90" width="18" height="32" rx="6" fill="url(#deTe4)"/><rect x="52" y="74" width="18" height="48" rx="6" fill="url(#deTe3)"/><rect x="76" y="98" width="18" height="24" rx="6" fill="url(#deTe2)"/><circle cx="121" cy="84" r="15" fill="url(#deTe4)"/><path d="M114 84l5 5 9-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M106 114h28" stroke="#A9B6D6" stroke-width="7" stroke-linecap="round"/>`
+    ),
+    paleta: svg3(
+      g2("dePa1", 0.3, 1, "#F3C48F", "#B4703A") + g2("dePa2", 1, 0.3, "#FFE3A6", "#E89A2C"),
+      `${chao(52)}<path d="M80 24c-36 0-62 24-62 54s26 54 54 54c12 0 15-8 11-16-5-10 1-20 13-20h20c16 0 26-10 26-24 0-28-28-48-62-48z" fill="url(#dePa1)"/><circle cx="50" cy="62" r="11" fill="#4D8DF6"/><circle cx="78" cy="48" r="11" fill="#E0559A"/><circle cx="108" cy="58" r="11" fill="#2FB889"/><circle cx="44" cy="92" r="11" fill="#FFC23D"/><g fill="#fff" opacity="0.55"><circle cx="46" cy="58" r="3.5"/><circle cx="74" cy="44" r="3.5"/><circle cx="104" cy="54" r="3.5"/><circle cx="40" cy="88" r="3.5"/></g>${brilho("M34 56a46 46 0 0 1 24-22", 4)}`
     )
   }, DO_EMOJI = {
     "🎬": DESENHOS2.claquete,
@@ -685,6 +716,111 @@ var NxPalco = (() => {
     "🌙": ARTES.lua,
     "☀": ARTES.sol
   }, desenhoDoEmoji = (emoji) => DO_EMOJI[(emoji ?? "").replace(/\uFE0F/g, "").trim()] ?? null;
+
+  // ../elysium-m/src/lib/destaques.ts
+  var DESTAQUES = [
+    {
+      id: "fazer",
+      desenho: "pc",
+      cores: ["#2C5BB8", "#1A2F6E"],
+      titulo: "Você fala, ela faz",
+      texto: "Abre programas, mexe nas janelas, escreve onde está o cursor e procura no navegador. Sem decorar comando.",
+      fala: "Abre o Chrome no YouTube e procura lo-fi"
+    },
+    {
+      id: "aovivo",
+      desenho: "microfone",
+      cores: ["#A83E2A", "#5E1C22"],
+      titulo: "Conversa ao vivo",
+      texto: "Fale por cima, mude de ideia no meio. Ela responde na hora e mexe no PC enquanto vocês conversam.",
+      tela: { celular: "chat", pc: "chat" },
+      precisa: "Precisa da chave do Gemini, que é gratuita."
+    },
+    {
+      id: "telas",
+      desenho: "tela",
+      cores: ["#6140C0", "#321D73"],
+      titulo: "A resposta vira tela",
+      texto: "Quiz, gráfico, tabela ou simulador para mexer, criado na hora dentro da conversa.",
+      fala: "Monta um quiz de 5 perguntas sobre a Revolução Francesa"
+    },
+    {
+      id: "controle",
+      desenho: "celular",
+      cores: ["#17697F", "#0E3550"],
+      titulo: "O PC na palma da mão",
+      texto: "Veja a tela do computador no celular e use mouse, teclado, programas e energia, em casa ou na rua.",
+      tela: { celular: "pc", pc: "ajustes/conexao" }
+    },
+    {
+      id: "trabalhos",
+      desenho: "maleta",
+      cores: ["#8A4B1C", "#472411"],
+      titulo: "Ela adianta o trabalho",
+      texto: "Documento, planilha, apresentação ou pesquisa longa em segundo plano. Ela avisa quando fica pronto.",
+      fala: "Faz um documento com o resumo da Revolução Francesa",
+      precisa: "Precisa do Hermes instalado no PC."
+    },
+    {
+      id: "aparelhos",
+      desenho: "aparelhos",
+      cores: ["#1B7360", "#0E3D3F"],
+      titulo: "A mesma Ely nos dois",
+      texto: "Conversa, planos, estudo e treino começam num e continuam no outro. Com o PC desligado, o celular segue sozinho.",
+      tela: { celular: "conversas", pc: "chat" }
+    },
+    {
+      id: "memoria",
+      desenho: "balao",
+      cores: ["#A83873", "#571B4C"],
+      titulo: "Ela lembra de você",
+      texto: "Guarda o que você conta e às vezes puxa assunto. Você vê, corrige e apaga tudo o que ela sabe.",
+      tela: { celular: "ajustes/memoria", pc: "ajustes/voce" }
+    },
+    {
+      id: "hoje",
+      desenho: "calendario",
+      cores: ["#A34A1A", "#5C2415"],
+      titulo: "Seu dia já montado",
+      texto: "Planos, hábitos, listas e lembretes num lugar só, criados numa frase.",
+      fala: "Cria um plano para eu ler 12 livros este ano"
+    },
+    {
+      id: "academia",
+      desenho: "haltere",
+      cores: ["#23754A", "#113F2C"],
+      titulo: "Academia completa",
+      texto: "Mande a foto da ficha e treine com descanso, recordes e séries por músculo.",
+      tela: { celular: "academia", pc: "academia" }
+    },
+    {
+      id: "estudo",
+      desenho: "livro",
+      cores: ["#3E4FB8", "#1F2768"],
+      titulo: "Vestibular no app",
+      texto: "Fuvest, Enem e Provão Paulista com questões, simulado, redação e cartões que voltam no dia certo.",
+      tela: { celular: "estudo", pc: "estudo" }
+    },
+    {
+      id: "jeito",
+      desenho: "paleta",
+      cores: ["#87502A", "#44254B"],
+      titulo: "Com a sua cara",
+      texto: "Uma Início que muda com o seu dia, widgets que mudam de tamanho e temas claros e escuros.",
+      tela: { celular: "ajustes/aparencia", pc: "ajustes/aparencia" }
+    },
+    {
+      id: "privacidade",
+      desenho: "cadeado",
+      cores: ["#4A5678", "#232A42"],
+      titulo: "Seus dados com você",
+      texto: "Sem conta do ELYSIUM: memória e conversas moram nos seus aparelhos, as chaves de IA são suas e o código é aberto.",
+      tela: { celular: "ajustes/pareamento", pc: "ajustes/conexao" }
+    }
+  ], resumoDoTour = (vistos) => {
+    let n = DESTAQUES.filter((d) => vistos.includes(d.id)).length;
+    return n === 0 ? `${DESTAQUES.length} coisas que ele faz` : n === DESTAQUES.length ? "Você já viu tudo" : `${n} de ${DESTAQUES.length} vistos`;
+  };
 
   // ../elysium-m/src/lib/layoutInicio.ts
   var CARDS_PADRAO_V2 = ["sugestoes", "hoje", "computador", "musica", "atalhos"], CARDS_PADRAO_V3 = ["clima", "musica", "dia", "academia", "rapida", "computador"], TROCADOS = ["sugestoes", "hoje"];

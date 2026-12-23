@@ -55,7 +55,7 @@ function desenharPv() {
 }
 
 function avancarPv() {
-  if (pvPasso === PASSOS_PV.length - 1) { document.getElementById("pvez")?.remove(); return; }
+  if (pvPasso === PASSOS_PV.length - 1) { document.getElementById("pvez")?.remove(); abrirConheca(true); return; }
   pvPasso++;
   desenharPv();
 }

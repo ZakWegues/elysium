@@ -405,3 +405,35 @@
 .pvez-qr { align-self: center; min-height: 200px; display: grid; place-items: center; }
 .pvez-qr img { border-radius: 14px; background: #fff; padding: 10px; }
 .pvez-corpo .clima-op { width: 100%; }
+
+/* 23/12: "Conheça o ELYSIUM" (js/conheca.js). As cores vêm de cada destaque; o texto é sempre branco. */
+#cnh { background: var(--bg); padding: 0; }
+.cnh-dentro { width: min(940px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 16px; padding: 24px; }
+.cnh-topo { display: flex; align-items: center; gap: 12px; }
+.cnh-topo .u-t1, .cnh-topo .u-leg { margin: 0; }
+.cnh-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; overflow-y: auto; min-height: 0; padding: 4px; scrollbar-width: thin; }
+.cnh-azulejo { position: relative; min-height: 148px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 14px; border: 0; border-radius: 22px; background: linear-gradient(var(--c1), var(--c2)); color: #fff; cursor: pointer; transition: transform 160ms ease-out; }
+.cnh-azulejo:hover { transform: translateY(-3px); }
+.cnh-azulejo b { font-size: 14px; font-weight: 650; line-height: 1.3; }
+.cnh-visto { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, 0.24); }
+.cnh-comecar { align-self: center; min-width: 260px; flex: none; }
+.cnh-slide { width: 100%; height: 100%; display: flex; flex-direction: column; padding: 24px; overflow-y: auto; background: linear-gradient(var(--c1), var(--c2)); color: #fff; }
+.cnh-slide header { display: flex; align-items: center; gap: 14px; width: min(940px, 100%); margin: 0 auto; }
+.cnh-slide header .u-ico { color: #fff; background: rgba(255, 255, 255, 0.16); }
+.cnh-tracos { flex: 1; display: flex; gap: 5px; }
+.cnh-tracos i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.32); }
+.cnh-tracos i.feito { background: #fff; }
+.cnh-meio { flex: 1; display: flex; align-items: center; justify-content: center; gap: 56px; padding: 24px 0; }
+.cnh-texto { max-width: 440px; display: flex; flex-direction: column; gap: 16px; }
+.cnh-texto h2 { margin: 0; font-size: 34px; font-weight: 700; line-height: 1.15; }
+.cnh-texto p { margin: 0; font-size: 17px; line-height: 1.5; }
+.cnh-texto small { font-size: 13px; }
+.cnh-texto .cnh-fala { align-self: flex-start; padding: 12px 18px; border-radius: 18px; background: rgba(0, 0, 0, 0.22); }
+.cnh-acoes { display: flex; gap: 12px; margin-top: 8px; }
+.cnh-acoes button { flex: 1; min-height: 52px; padding: 0 24px; border: 0; border-radius: 26px; font: inherit; font-size: 16px; font-weight: 650; cursor: pointer; }
+.cnh-principal { background: #fff; color: var(--c2); }
+.cnh-segundo { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.cnh-acoes button:hover { filter: brightness(1.08); }
+#cnh .cnh-slide :focus-visible { outline-color: #fff; }
+@media (max-width: 760px) { .cnh-meio { flex-direction: column; gap: 24px; text-align: center; } .cnh-texto .cnh-fala { align-self: center; } }
+@media (prefers-reduced-motion: reduce) { .cnh-azulejo { transition: none; } .cnh-azulejo:hover { transform: none; } }
