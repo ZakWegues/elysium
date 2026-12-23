@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({ app: { getPath: () => ".", getVersion: () => "0" }, shell: {}, BrowserWindow: class {}, session: {}, safeStorage: {}, ipcMain: { on() {}, handle() {} } }));
 vi.mock("electron-store", () => ({ default: class { store: Record<string, unknown>; constructor(o?: { defaults?: Record<string, unknown> }) { this.store = { ...(o?.defaults ?? {}) }; } get(k: string) { return this.store[k]; } set(k: string, v: unknown) { this.store[k] = v; } } }));
 
-import { avaliarConexoes, marcarDesde, type FatosConexoes } from "../src/services/conexoes";
+import { avaliarConexoes, LUGAR_NO_PC, marcarDesde, type FatosConexoes } from "../src/services/conexoes";
 
 const bem: FatosConexoes = {
   servidor: { ouvindo: true, erro: null }, celulares: 1,
@@ -37,6 +37,13 @@ describe("conexões", () => {
     expect(linha({ ponte: { configurada: true, ligada: true, conectada: false } }, "ponte")).toMatchObject({ estado: "parado", resolver: { valor: "ponte" } });
     expect(linha({ clima: "sem-cidade" }, "clima").estado).toBe("desligado");
     expect(linha({ clima: "sem-rede" }, "clima").estado).toBe("parado");
+  });
+
+  it("23/12: o Classroom diz se falta entrar ou configurar, e o que se resolve no PC tem lugar", () => {
+    expect(linha({ classroom: { conectado: false, configurado: true, lido: "" } }, "classroom")).toMatchObject({ detalhe: "Falta entrar na conta", resolver: { rotulo: "Entrar" } });
+    expect(linha({ classroom: { conectado: false, configurado: false, lido: "" } }, "classroom")).toMatchObject({ detalhe: "Falta configurar", resolver: { rotulo: "Configurar" } });
+    // Spotify e clima têm tela própria; todo o resto precisa de um lugar nos Ajustes.
+    expect(Object.keys(LUGAR_NO_PC).sort()).toEqual(avaliarConexoes(bem).map((c) => c.id).filter((id) => id !== "spotify" && id !== "clima").sort());
   });
 
   it("o desde só aparece depois de uma mudança vista", () => {

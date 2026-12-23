@@ -133,7 +133,7 @@ import { desenharRapido, pediuDesenho } from "../services/desenhoRapido";
 import { listarJanelas } from "../actions/janelas";
 import { janelaDaFrente } from "../services/isso";
 import { contextoRecente, recordAssistantReply, registrarJanelaDaFrente, registrarTurnoUsuario } from "../services/brain";
-import { definirAplicadorDeConfig } from "../services/rpc";
+import { definirAbridorDeAjustes, definirAplicadorDeConfig } from "../services/rpc";
 import { comecarEscuta, garantirModelo, receberPcm, textoFinal } from "../services/parakeet";
 import { aoMudarEstadoAoVivo, avisarEstadoAoVivo } from "../services/estadoAoVivo";
 import { atalhoDeTela, pediuNaTela, pedirGuia, vksDe, type Acao } from "../services/guiaDeTela";
@@ -1531,6 +1531,7 @@ ipcMain.handle("fundo:escolher", async () => {
 ipcMain.handle("config:set-all", async (_e, patchBruto: Partial<AppConfig>) => aplicarConfig(patchBruto));
 // 12/11: os Ajustes do PC mudados pelo celular passam por aqui também (rpc.ts, `pc.ajustes.set`).
 definirAplicadorDeConfig(aplicarConfig);
+definirAbridorDeAjustes((secao) => abrirCom("dash:ajustes", secao));
 // 14/11: o celular pede para marcar na tela do PC ("circula o YouTube no PC").
 definirMarcadorNaTela(async (texto) => {
   const p = pedidoDeMarca(texto.replace(/\s+(no|do) (pc|computador)\b/i, ""));

@@ -33,6 +33,9 @@
 .aj-bloco { display: flex; flex-direction: column; gap: 9px; scroll-margin-top: 12px; }
 .aj-bloco[hidden] { display: none; }
 /* Conexões: a luz diz o estado; o texto à direita diz a mesma coisa para quem não vê a cor. */
+.cnx { cursor: pointer; }
+.cnx:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.cnx-seta { opacity: .45; flex: none; }
 .cnx-luz { width: 10px; height: 10px; border-radius: 50%; flex: none; background: color-mix(in srgb, var(--text) 28%, transparent); }
 .cnx.ok .cnx-luz { background: var(--u-ok); }
 .cnx.parado .cnx-luz { background: var(--u-erro); }

@@ -58,11 +58,11 @@ import { lerVolume, volumeControl } from "../actions/volumeControl";
 import { controlarJanela, escolherNavegador, focarNavegador, listarJanelas } from "../actions/janelas";
 import { montarDiagnostico } from "./diagnostico";
 import { consertarSaude, verificarSaude } from "./saude";
-import { verificarConexoes } from "./conexoes";
+import { LUGAR_NO_PC, verificarConexoes } from "./conexoes";
 import { mascarar } from "../main/logArquivo";
 import { aceitarSugestao, listarSugestoesDeFato, recusarSugestao } from "./memoryStore";
 import { agendaFalada, estadoAgenda, eventosDoDia } from "./agenda";
-import { atualizarClassroom, classroomGuardado, estadoClassroom, quando } from "./classroom";
+import { atualizarClassroom, classroomGuardado, conectarClassroom, estadoClassroom, quando } from "./classroom";
 import { apostila, atualizarDatas, atualizarLeituras, buscaNoYoutube, corrigirRedacao, editalComDesempenho, copiaDoEstudo, estadoDoEstudo, outraExplicacao, registrarSessao, marcarBloco, marcarLeitura, montarSessao, responderSessao, videosDoTema, type TipoSessao } from "./estudo";
 import { diaLocal } from "./hora";
 import { definirEnderecoNsa, entrarNoNsa, estadoNsa, faltasQueCabem, lerNsa, nsaGuardado, sairDoNsa } from "./nsa";
@@ -326,6 +326,9 @@ function perfilDoCelular(c: AppConfig) {
 
 /** 12/11: quem aplica um patch de config com os efeitos (o main, o mesmo dos Ajustes do PC). */
 let aplicadorDeConfig: ((patch: Partial<AppConfig>) => Promise<void>) | null = null;
+/** 23/12: abre os Ajustes do PC num assunto (só o main tem a janela). */
+let abridorDeAjustes: ((secao: string) => void) | null = null;
+export function definirAbridorDeAjustes(fn: (secao: string) => void): void { abridorDeAjustes = fn; }
 export function definirAplicadorDeConfig(fn: (patch: Partial<AppConfig>) => Promise<void>): void { aplicadorDeConfig = fn; }
 
 
@@ -2306,6 +2309,22 @@ const METHODS: Record<string, MethodDef> = {
   // 23/12: tudo de fora de que a Ely depende, num lugar só (Ajustes dos dois).
   "system.conexoes": {
     handler: async () => ({ itens: await verificarConexoes() }),
+  },
+  // 23/12: tocou numa linha de Conexões no celular. O login do Google e o do NSA já abrem no ponto
+  // certo; o resto abre o assunto nos Ajustes.
+  "system.conexoes.abrir": {
+    handler: async (params) => {
+      const id = requireEnum(params, "id", ["celular", "ponte", "groq", "gemini", "openrouter", "classroom", "nsa"] as const);
+      const c = estadoClassroom();
+      if (id === "classroom" && c.configurado && !c.conectado) {
+        void conectarClassroom().catch((e) => console.error("[classroom] login:", e instanceof Error ? e.message : e));
+        return { message: "Abri o login do Google no navegador do PC. Escolha a conta e aceite." };
+      }
+      if (id === "nsa" && !estadoNsa().entrou) return { message: entrarNoNsa().mensagem };
+      if (!abridorDeAjustes) throw new RpcError(503, "a janela do ELYSIUM ainda não está pronta");
+      abridorDeAjustes(LUGAR_NO_PC[id].secao);
+      return { message: `Abri Ajustes › ${LUGAR_NO_PC[id].nome} no PC.` };
+    },
   },
   "system.saude.consertar": {
     handler: async (params) => ({ message: await consertarSaude(requireEnum(params, "item", ["ollama", "inicio", "tailscale", "ponte"] as const)) }),

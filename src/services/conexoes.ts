@@ -42,7 +42,7 @@ export interface FatosConexoes {
   openrouter: FatoIA;
   spotify: boolean;
   clima: string | null;
-  classroom: { conectado: boolean; lido: string };
+  classroom: { conectado: boolean; lido: string; /** já tem o cliente do Google guardado: falta só entrar */ configurado?: boolean };
   nsa: { entrou: boolean; lido: string };
 }
 
@@ -76,12 +76,19 @@ export function avaliarConexoes(f: FatosConexoes): Conexao[] {
     : { id: "clima", titulo: "Clima", estado: "ok", detalhe: "Atualizado" });
   c.push(f.classroom.conectado
     ? { id: "classroom", titulo: "Google Classroom", estado: "ok", detalhe: f.classroom.lido || "Conta ligada" }
-    : { id: "classroom", titulo: "Google Classroom", estado: "desligado", detalhe: "Sem conta", resolver: { rotulo: "Ligar", tipo: "ajuste", valor: "escola" } });
+    : { id: "classroom", titulo: "Google Classroom", estado: "desligado", detalhe: f.classroom.configurado ? "Falta entrar na conta" : "Falta configurar", resolver: { rotulo: f.classroom.configurado ? "Entrar" : "Configurar", tipo: "ajuste", valor: "escola" } });
   c.push(f.nsa.entrou
     ? { id: "nsa", titulo: "NSA", estado: "ok", detalhe: f.nsa.lido || "Conta ligada" }
     : { id: "nsa", titulo: "NSA", estado: "desligado", detalhe: "Sem conta", resolver: { rotulo: "Entrar", tipo: "ajuste", valor: "escola" } });
   return c;
 }
+
+/** 23/12: o lugar dos Ajustes do PC onde cada linha se resolve (tocada no celular ou aqui). */
+export const LUGAR_NO_PC = {
+  celular: { secao: "celular", nome: "Parear o celular" }, ponte: { secao: "conexao", nome: "Conexão e aparelhos" },
+  groq: { secao: "chaves", nome: "Chaves" }, gemini: { secao: "chaves", nome: "Chaves" }, openrouter: { secao: "chaves", nome: "Chaves" },
+  classroom: { secao: "escola", nome: "Escola" }, nsa: { secao: "escola", nome: "Escola" },
+} as const;
 
 type Vistos = Record<string, { estado: EstadoConexao; desde?: number }>;
 
@@ -136,7 +143,7 @@ export async function verificarConexoes(): Promise<Conexao[]> {
     openrouter: fatoDaCadeia("openrouter", !!getOpenRouterKey()),
     spotify: isConnected(),
     clima: motivoDaFalha(),
-    classroom: { conectado: estadoClassroom().conectado, lido: lidoEm(classroomGuardado().lidoEm) },
+    classroom: { conectado: estadoClassroom().conectado, configurado: estadoClassroom().configurado, lido: lidoEm(classroomGuardado().lidoEm) },
     nsa: { entrou: estadoNsa().entrou, lido: lidoEm(estadoNsa().lidoEm) },
   });
   const r = marcarDesde(itens, guardado.get("vistos"), Date.now());

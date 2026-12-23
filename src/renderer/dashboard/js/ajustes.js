@@ -433,14 +433,30 @@ async function desenharConexoes() {
   try { conexoesVistas = (await window.nx.rpc("system.conexoes")).result?.itens ?? []; }
   catch { el.innerHTML = `<p class="u-leg">Não consegui verificar agora.</p>`; return; }
   const ordem = { parado: 0, ok: 1, desligado: 2 }, nome = { ok: "Funcionando", parado: "Parado", desligado: "Desligado" };
-  el.innerHTML = [...conexoesVistas].sort((a, b) => ordem[a.estado] - ordem[b.estado]).map(c => `<div class="u-linha cnx ${c.estado}">
+  el.innerHTML = [...conexoesVistas].sort((a, b) => ordem[a.estado] - ordem[b.estado]).map(c => `<div class="u-linha cnx ${c.estado}" data-cnx-ir="${escHtml(c.id)}" role="button" tabindex="0">
     <i class="cnx-luz" aria-hidden="true"></i>
     <span class="u-cresce"><b>${escHtml(c.titulo)}</b><small>${escHtml(c.detalhe)}</small></span>
     <span class="val">${nome[c.estado]}${c.estado === "parado" && c.desde ? ` ${desdeQuando(c.desde)}` : ""}</span>
-    ${c.resolver ? `<button type="button" class="u-btn p" data-cnx="${escHtml(c.id)}">${escHtml(c.resolver.rotulo)}</button>` : ""}
+    ${c.resolver ? `<button type="button" class="u-btn p" data-cnx="${escHtml(c.id)}">${escHtml(c.resolver.rotulo)}</button>` : ico("chevron-right", "ico-sm cnx-seta")}
   </div>`).join("");
   desenharHub();
 }
+/** 23/12: a linha inteira leva para o que ela fala; quando tem botão, faz o mesmo que ele. */
+const CNX_IR = {
+  celular: () => abrirSecao("celular"), ponte: () => abrirSecao("celular"), spotify: () => abrirMusica(), clima: () => abrirSecao("clima"),
+  groq: () => abrirSecao("chaves"), gemini: () => abrirSecao("chaves"), openrouter: () => abrirSecao("chaves"),
+  classroom: () => abrirSecao("escola"), nsa: () => abrirSecao("escola"),
+};
+const irDaConexao = (e) => {
+  if (e.target.closest("[data-cnx]")) return;
+  const l = e.target.closest("[data-cnx-ir]");
+  if (!l) return;
+  e.preventDefault();
+  const botao = l.querySelector("[data-cnx]");
+  if (botao) botao.click(); else CNX_IR[l.dataset.cnxIr]?.();
+};
+document.addEventListener("click", irDaConexao);
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") irDaConexao(e); });
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-cnx]");
   if (!b) return;
