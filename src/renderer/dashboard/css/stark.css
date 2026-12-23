@@ -82,7 +82,7 @@ body.theme-stark .hoje-reator::before {
 }
 
 /* ── detalhes ── */
-body.theme-stark #status-badge { border-radius: 4px; font-size: 10.5px; }
+body.theme-stark #status-badge { border-radius: 4px; font-size: 11px; }
 body.theme-stark .hoje-check,
 body.theme-stark .hoje-cont { font-family: var(--stark-font); }
 body.theme-stark #stop-btn { font-family: var(--stark-font); text-transform: uppercase; letter-spacing: 0.1em; border-radius: 6px; }

@@ -63,7 +63,7 @@
 }
 #paleta-input::placeholder { color: var(--muted); }
 #paleta-campo kbd {
-  font-family: var(--mono); font-size: 10.5px; padding: 2px 6px; border-radius: 5px;
+  font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 5px;
   background: rgba(var(--purple-rgb),0.12); border: 1px solid var(--border); color: var(--muted);
 }
 #paleta-lista {
@@ -73,7 +73,7 @@
 #paleta-lista::-webkit-scrollbar { width: 4px; }
 #paleta-lista::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-4); }
 .paleta-grupo {
-  font-size: 10.5px; font-weight: 600; color: var(--muted);
+  font-size: 11px; font-weight: 600; color: var(--muted);
   padding: 8px 12px 4px;
 }
 .paleta-item {
@@ -91,7 +91,7 @@
 #paleta-vazio { padding: 22px; text-align: center; color: var(--muted); font-size: 12.5px; }
 #paleta-rodape {
   display: flex; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--border);
-  font-size: 10.5px; color: var(--muted);
+  font-size: 11px; color: var(--muted);
 }
 #paleta-rodape kbd {
   font-family: var(--mono); padding: 1px 5px; border-radius: 4px; margin-right: 4px;
@@ -186,7 +186,7 @@
 .pop-rodar:hover { background: rgba(var(--purple-rgb),0.18); }
 .pop-rodar .ico { color: var(--purple-bright); }
 .pop-nome { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pop-qtd { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.pop-qtd { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .pop-apagar {
   width: 30px; border-radius: var(--radius-7);
   background: none; border: 1px solid transparent; color: var(--muted); cursor: pointer;
@@ -274,13 +274,13 @@
 #nav-busca .ico { flex-shrink: 0; color: var(--purple-bright); }
 .nav-busca-texto { flex: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #nav-busca kbd {
-  font-family: var(--mono); font-size: 9.5px; padding: 1px 5px; border-radius: 4px;
+  font-family: var(--mono); font-size: 11px; padding: 1px 5px; border-radius: 4px;
   background: rgba(var(--purple-rgb),0.10); border: 1px solid var(--border); color: var(--muted);
 }
 @media (max-width: 880px) { .nav-busca-texto, #nav-busca kbd { display: none; } #nav-busca { width: 34px; padding: 0; justify-content: center; } }
 /* O --muted da noite (#5a5d7a) some sobre o vidro escuro da barra. */
 .theme-ely #nav-busca { color: rgba(232,234,240,0.55); }
-.theme-ely #nav-busca kbd { color: rgba(232,234,240,0.45); }
+.theme-ely #nav-busca kbd { color: rgba(232,234,240,0.62); }
 /* Mesma coisa nas abas e no "nublado" do chip do clima: sobre a parte dourada do fundo
    (canto direito) o #5a5d7a sumia — "Ajustes" ficava ilegível (bloco 126). */
 .theme-ely .vtab:not(.active) { color: rgba(232,234,240,0.62); }

@@ -19,7 +19,7 @@
 .hoje-anel-num { position: absolute; inset: 0; display: flex; align-items: baseline; justify-content: center; padding-top: 28px; font-variant-numeric: tabular-nums; }
 .hoje-anel-num b { font-size: 22px; color: var(--text); }
 .hoje-anel-num span { font-size: 12px; color: var(--muted); }
-.hoje-rotulo { font-size: 10.5px; letter-spacing: 0.14em; color: var(--purple-bright); text-transform: uppercase; font-weight: 600; }
+.hoje-rotulo { font-size: 11px; letter-spacing: 0.14em; color: var(--purple-bright); text-transform: uppercase; font-weight: 600; }
 .hoje-cabeca h2 { font-size: 26px; margin: 2px 0 4px; color: var(--text); font-weight: 700; }
 .hoje-cabeca p { margin: 0; color: var(--muted); font-size: 13px; }
 .hoje-botoes { display: flex; gap: 8px; }
@@ -72,7 +72,7 @@
 .hoje-mapa i.nao { background: transparent; border: 1px dashed rgba(var(--purple-rgb), 0.12); }
 .hoje-seq { text-align: center; line-height: 1; }
 .hoje-seq b { display: block; font-size: 20px; color: var(--cyan); font-variant-numeric: tabular-nums; }
-.hoje-seq span { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.hoje-seq span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 
 /* metas */
 .hoje-meta { padding: 8px 0; border-top: 1px solid var(--border); }
@@ -217,7 +217,7 @@
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Fase 18: força do hábito e dia congelado, embaixo da sequência. */
-.hoje-forca { display: block; font-size: 10px; color: var(--muted); white-space: nowrap; margin-top: 2px; }
+.hoje-forca { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; margin-top: 2px; }
 
 /* Fase 18: seções ocultáveis, rodapé para mostrar de novo, revisão. */
 .hoje-painel.oculta { display: none; }

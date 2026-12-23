@@ -33,7 +33,7 @@
 .vital-rotulo { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--muted); }
 .vital-valor { font-size: 24px; font-weight: 700; color: var(--text); margin-top: 4px; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .vital-valor small { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 4px; }
-.vital-sub { font-size: 10.5px; color: var(--muted); margin-top: 4px; }
+.vital-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
 .vital-faisca { position: absolute; right: 0; bottom: 0; width: 55%; height: 44px; opacity: 0.9; pointer-events: none; }
 .vital-faisca path.area { fill: rgba(var(--purple-rgb),0.16); }
 .vital-faisca path.linha { fill: none; stroke: var(--purple-bright); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
@@ -50,11 +50,11 @@
 .pc-midia-agora { flex: 1; min-width: 160px; display: flex; align-items: center; gap: 10px; min-height: 34px; }
 .pc-midia-agora img { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; }
 .pc-midia-agora .faixa { font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pc-midia-agora .artista { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-midia-agora .artista { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc-midia-agora .vazio { font-size: 11.5px; color: var(--muted); }
 .pc-vol { display: flex; align-items: center; gap: 8px; min-width: 200px; color: var(--muted); }
 .pc-vol input[type="range"] { flex: 1; min-width: 0; }
-.pc-vol span { font-size: 10.5px; min-width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+.pc-vol span { font-size: 11px; min-width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
 .pc-vol button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .pc-vol button:hover { background: rgba(var(--purple-rgb),0.16); color: var(--text); }
 
@@ -84,7 +84,7 @@
 .gp-linha:hover { border-color: var(--border); }
 .gp-linha .ico { color: var(--muted); flex-shrink: 0; }
 .gp-linha .gp-nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gp-linha .gp-meta { font-size: 10.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gp-linha .gp-meta { font-size: 11px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gp-linha .gp-num { font-size: 11.5px; font-weight: 600; color: var(--purple-bright); min-width: 54px; text-align: right; font-variant-numeric: tabular-nums; }
 .gp-linha button {
   width: 26px; height: 26px; border-radius: 50%; border: none; flex-shrink: 0;
@@ -120,7 +120,7 @@
 .gp-grade-botoes button.danger { background: rgba(224,82,82,0.10); }
 .gp-grade-botoes button.danger .ico { color: var(--red); }
 .gp-grade-botoes button.danger:hover { background: rgba(224,82,82,0.2); }
-.gp-grade-botoes button small { display: block; font-weight: 400; color: var(--muted); font-size: 10.5px; margin-top: 1px; }
+.gp-grade-botoes button small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; margin-top: 1px; }
 .gp-nota { font-size: 11px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
 .gp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
 .gp-chips button { padding: 5px 10px; border-radius: var(--radius-20); border: 1px solid var(--border); background: rgba(var(--purple-rgb),0.08); color: var(--text); font-family: inherit; font-size: 11px; cursor: pointer; }
@@ -137,7 +137,7 @@
 .pc-vol.mudo button[data-volume] { color: #f08080; border-color: rgba(224,82,82,0.4); background: rgba(224,82,82,0.1); }
 .pc-vol.mudo input[type="range"] { opacity: 0.45; }
 /* Painel Janelas (bloco 87): título em cima, processo embaixo; a janela em foco acesa. */
-.gp-janelas .gp-nome small { display: block; font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.gp-janelas .gp-nome small { display: block; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .gp-janelas .gp-linha.em-foco { border-color: rgba(var(--purple-rgb),0.45); background: rgba(var(--purple-rgb),0.08); }
 .gp-janelas .gp-linha.minimizada .gp-nome { opacity: 0.7; }
 .gp-janelas .gp-linha button:hover { background: rgba(var(--purple-rgb),0.2); color: var(--purple-bright); }
@@ -153,11 +153,11 @@
 .arm-disco.critico .arm-barra span { background: #d9534f; }
 .arm-disco.critico .arm-disco-topo span { color: #d9534f; }
 .arm-tam { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.gp-arm .gp-nome small { display: block; font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.gp-arm .gp-nome small { display: block; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .gp-arm .gp-linha button.texto { width: auto; height: 26px; padding: 0 12px; border-radius: var(--radius-20); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 11.5px; }
 .gp-arm .gp-linha button.texto:disabled { opacity: 0.4; cursor: default; }
 
 /* Fase 18: painel de memória com busca, data e edição. */
 .gp-busca { width: 100%; margin: 4px 0 8px; padding: 7px 10px; border-radius: var(--radius-8); border: 1px solid var(--border); background: rgba(var(--fosso),0.2); color: var(--text); font-family: inherit; font-size: 12.5px; }
-.gp-quando { display: block; color: var(--muted); font-size: 10.5px; margin-top: 2px; }
+.gp-quando { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
 .gp-edicao { width: 100%; padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(var(--purple-rgb), 0.6); background: rgba(var(--fosso),0.25); color: var(--text); font-family: inherit; font-size: 12.5px; }

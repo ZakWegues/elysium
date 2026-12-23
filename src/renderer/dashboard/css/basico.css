@@ -59,3 +59,10 @@ body.theme-claro #topbar #nav-busca kbd { background: rgba(var(--tinta), 0.05); 
 body.theme-claro .bubble code { color: #1f6f43; }
 body.theme-claro .acad-check[aria-checked="true"] { color: #fff; }
 body.theme-claro.fundo-proprio::before { background: rgba(250,249,247,0.62); }
+
+/* 23/12: no claro, texto pequeno sobre fundo tingido chega a 4,5:1. */
+body.theme-claro .u-selo.aviso { color: color-mix(in srgb, var(--u-aviso) 78%, #000); }
+body.theme-claro .hoje-acao:not(.principal) span { color: color-mix(in srgb, var(--purple-bright) 80%, #000); }
+body.theme-claro .aj-item[aria-current] small { color: color-mix(in srgb, var(--muted) 82%, #000); }
+
+body.theme-claro #toast-el.error { color: #a82e2e; }
