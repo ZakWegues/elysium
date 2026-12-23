@@ -98,6 +98,8 @@ function ligarTickMusica() {
     n.progressMs = Math.min(n.durationMs, (n.progressMs ?? 0) + 1000);
     const fill = document.getElementById("mus-seek-fill");
     const dec = document.getElementById("mus-decorrido");
+    const linha = document.querySelector(".home-card.musica .foi");
+    if (linha) linha.style.strokeDashoffset = linhaFalta(n.progressMs / n.durationMs);
     if (fill) fill.style.transform = `scaleX(${(n.progressMs / n.durationMs).toFixed(4)})`;
     if (dec) dec.textContent = msParaTempo(n.progressMs);
   }, 1000);
@@ -133,7 +135,7 @@ function climaDaGaveta(c) {
 
 const CARDS = {
   sugestoes: {
-    titulo: "Para agora", icone: "zap", span: 2, precisa: ["sugestoes"],
+    titulo: "Para agora", icone: "zap", span: 2, precisa: ["sugestoes"], vazio: (d) => !d.sugestoes?.length,
     render: (d) => {
       const lista = d.sugestoes ?? [];
       if (!lista.length) return vazio("Nada de urgente por aqui.");
@@ -144,7 +146,7 @@ const CARDS = {
   },
 
   computador: {
-    titulo: "Este computador", icone: "activity", span: 1, precisa: ["telemetria"],
+    titulo: "Computador", icone: "monitor", span: 1, precisa: ["telemetria"],
     render: (d) => {
       const t = d.telemetria;
       if (!t) return vazio("Não consegui ler o estado do PC.");
@@ -164,7 +166,13 @@ const CARDS = {
   },
 
   musica: {
-    titulo: "Tocando", icone: "music", span: 2, precisa: ["spotify"],
+    titulo: "Tocando", icone: "music", span: 1, precisa: ["spotify"],
+    classe: (d) => (d.spotify?.isPlaying ? "musica tocando" : "musica"), 
+    janela: (d) => {
+      const n = d.spotify, cor = /^#[0-9a-f]{6}$/i.test(n?.cor ?? "") ? n.cor : "#8d7f78";
+      return { estilo: `--mus-cor:${cor};--luz:color-mix(in oklab, ${cor} 55%, #fff)`, medida: n?.durationMs ? n.progressMs / n.durationMs : undefined,
+        fundo: `${n?.albumArt ? `<img class="jan-borrao" src="${escHtml(n.albumArt)}" alt="">` : ""}` };
+    },
     render: (d) => {
       const n = d.spotify;
       if (!n) {
@@ -176,7 +184,7 @@ const CARDS = {
           <button data-media="play" class="principal" title="Play/Pause">${ico("play")}</button>
           <button data-media="skip" title="Próxima">${ico("skip-forward", "ico-sm")}</button>
         </div>
-        <div class="home-acoes"><button data-spotify="login">${ico("music", "ico-sm")}<span>Conectar o Spotify</span></button></div>${mgHtml(3)}`;
+        <div class="home-acoes"><button data-spotify="login">${ico("music", "ico-sm")}<span>Conectar o Spotify</span></button></div>`;
       }
 
       const capa = n.albumArt
@@ -189,7 +197,7 @@ const CARDS = {
       // 01/12: o card na cor da capa, com a luz andando devagar enquanto toca (css: .mus-viva).
       const cor = /^#[0-9a-f]{6}$/i.test(n.cor ?? "") ? n.cor : "";
       return `<div class="mus-viva${n.isPlaying ? " tocando" : ""}"${cor ? ` style="--mus-cor:${cor}"` : ""}><span class="mus-luz" aria-hidden="true"></span><div class="mus-topo">
-        ${capa}
+        <span class="mus-disco">${capa}</span>
         <div class="mus-txt">
           <div class="mus-faixa" title="${escHtml(n.track ?? "")}">${escHtml(n.track ?? "—")}</div>
           <div class="mus-artista" title="${escHtml(n.artist ?? "")}">${escHtml(n.artist ?? "")}</div>
@@ -220,13 +228,17 @@ const CARDS = {
         ${ico(icoVol, "ico-sm")}
         <input type="range" id="mus-vol" min="0" max="100" value="${vol}" title="Volume">
         <span id="mus-vol-val">${vol}</span>
-      </div>`}</div>${mgHtml(3)}`;
+      </div>`}</div>`;
     },
   },
 
+  // 22/12: as sugestões saíram do "Tocando", que ficou compacto.
+  ouvir: { titulo: "Para ouvir", icone: "music", span: 2, precisa: [], render: () => mgHtml(3) },
+
   clima: {
-    titulo: "Lá fora", icone: "cloud", span: 2, precisa: ["clima"],
-    render: (d) => {
+    titulo: "Lá fora", icone: "cloud", span: 1, precisa: ["clima"],
+    classe: "ceu", janela: (d) => palcoCeu(d.clima), direita: (d) => d.clima?.cidade ?? "",
+    render: (d, naTela) => {
       const c = d.clima;
       // Sem leitura, o PC manda só o motivo: antes disto a tela mostrava "NaN°".
       if (typeof c?.temperatura !== "number") return vazio(c?.erro === "sem-rede" ? "Não consegui o tempo agora. Tento de novo em um minuto." : "Escolha o lugar em Ajustes → Clima para ver o tempo.");
@@ -241,15 +253,15 @@ const CARDS = {
         ? `<div class="clima-horas">` + c.horas.map(h =>
             `<div class="clima-hora${h.chuva ? " chuva" : ""}"><span>${String(h.hora).padStart(2, "0")}h</span>${ico(h.icone, "ico-sm")}<b>${Math.round(h.temp)}°</b></div>`).join("") + `</div>`
         : "";
-      return `<div class="clima-grande">
-        ${ico(c.icone ?? "cloud", "ico-xl")}
+      return `<div class="clima-grande"${naTela ? ` data-pal="abrir:clima" role="button" tabindex="0" aria-label="Ver a previsão"` : ""}>
+        <span class="clima-arte" aria-hidden="true">${palcoCeu(c).arte}</span>
         <span class="clima-temp">${Math.round(c.temperatura)}°</span>
         <div class="clima-detalhes">
           <span class="clima-desc">${escHtml(c.descricao)}</span>
-          <span class="clima-sub">${escHtml(c.cidade)}${typeof c.sensacao === "number" ? ` · sensação de ${Math.round(c.sensacao)}°` : ""}</span>
+          <span class="clima-sub">${naTela ? `máx ${Math.round(c.max)}° · mín ${Math.round(c.min)}°` : `${escHtml(c.cidade)}${typeof c.sensacao === "number" ? ` · sensação de ${Math.round(c.sensacao)}°` : ""}`}</span>
         </div>
       </div>
-      <div class="clima-chips">${chips}</div>${horas}`;
+      ${naTela ? `<div class="clima-prox">${palcoHoras(c)}</div>` : `<div class="clima-chips">${chips}</div>${horas}`}`;
     },
   },
 
@@ -264,7 +276,7 @@ const CARDS = {
   },
 
   conversas: {
-    titulo: "Conversas recentes", icone: "message-circle", span: 1, precisa: ["conversas"],
+    titulo: "Conversas recentes", icone: "message-circle", span: 2, precisa: ["conversas"], vazio: (d) => !d.conversas?.length,
     render: (d) => {
       const l = (d.conversas ?? []).slice(0, 5);
       if (!l.length) return vazio("Nenhuma conversa ainda. Converse com a Ely no Chat.") + `<button class="home-ver-tudo" data-ir="chat">Abrir o chat →</button>`;
@@ -275,7 +287,7 @@ const CARDS = {
   },
 
   caixa: {
-    titulo: "Recados do celular", icone: "smartphone", span: 1, precisa: ["caixa"],
+    titulo: "Recados do celular", icone: "smartphone", span: 1, precisa: ["caixa"], vazio: (d) => !d.caixa?.length,
     render: (d) => {
       const l = (d.caixa ?? []).slice(0, 4);
       if (!l.length) return vazio("Nada na caixa. Compartilhe algo do celular para cair aqui.") + `<button class="home-ver-tudo" data-ir="caixa">Abrir a caixa →</button>`;
@@ -286,7 +298,7 @@ const CARDS = {
   },
 
   memoria: {
-    titulo: "O que a Ely sabe", icone: "bookmark", span: 1, precisa: ["memoria"],
+    titulo: "O que a Ely sabe", icone: "bookmark", span: 1, precisa: ["memoria"], vazio: (d) => !d.memoria?.length,
     render: (d) => {
       const l = (d.memoria ?? []).slice(0, 6);
       if (!l.length) return vazio("Nada guardado. Diga \"lembre que…\" no chat.");
@@ -329,7 +341,7 @@ const CARDS = {
 
   // Listas que o celular também vê (bloco 135): "põe leite na lista" pela voz cai aqui.
   listas: {
-    titulo: "Listas", icone: "list", span: 1, precisa: ["listas"],
+    titulo: "Listas", icone: "list", span: 1, precisa: ["listas"], vazio: (d) => !d.listas?.length,
     render: (d) => {
       const listas = d.listas ?? [];
       const form = (nome) => `<form class="lista-nova" data-lista-nome="${escHtml(nome)}"><input name="texto" placeholder="Pôr em ${escHtml(nome)}…" autocomplete="off" spellcheck="false"><button type="submit">${ico("plus", "ico-sm")}</button></form>`;
@@ -348,7 +360,7 @@ const CARDS = {
   },
 
   rotinas: {
-    titulo: "Próximas rotinas", icone: "calendar", span: 1, precisa: ["rotinas"],
+    titulo: "Próximas rotinas", icone: "calendar", span: 1, precisa: ["rotinas"], vazio: (d) => !d.rotinas?.some((r) => r.ativa && r.proxima),
     render: (d) => {
       const l = (d.rotinas ?? []).filter(r => r.ativa && r.proxima).sort((a, b) => a.proxima - b.proxima).slice(0, 4);
       if (!l.length) return vazio("Nenhuma rotina ativa.") + `<button class="home-ver-tudo" data-ir="rotinas">Criar uma rotina →</button>`;
@@ -360,13 +372,13 @@ const CARDS = {
   // O resumo do dia (bloco 126): o mesmo texto do "bom dia", sem modelo — clima, agenda,
   // lembretes, rotinas, recados e o que o card Saúde acusa, numa leitura só.
   hoje: {
-    titulo: "Hoje", icone: "sun", span: 2, precisa: ["hoje"],
+    titulo: "Resumo do dia", icone: "volume", span: 2, precisa: ["hoje"], vazio: (d) => !d.hoje,
     render: (d) => d.hoje ? `<p class="home-hoje">${escHtml(d.hoje)}</p>` : vazio("Não consegui montar o resumo agora."),
   },
 
   // Google Agenda de hoje (fase 13, bloco 120).
   agenda: {
-    titulo: "Agenda de hoje", icone: "calendar", span: 1, precisa: ["agenda"],
+    titulo: "Agenda de hoje", icone: "calendar", span: 1, precisa: ["agenda"], vazio: (d) => !d.agenda?.eventos.length,
     render: (d) => {
       const a = d.agenda;
       if (!a) return vazio("A agenda do Google não está ligada.") + `<button class="home-ver-tudo" data-ir-ajustes="agenda">Ligar em Ajustes →</button>`;
@@ -379,7 +391,7 @@ const CARDS = {
 
   // Memória que aprende (fase 13): o que o cérebro percebeu numa conversa, para o dono decidir.
   aprendi: {
-    titulo: "Aprendi isto", icone: "bookmark", span: 1, precisa: ["aprendi"],
+    titulo: "Aprendi isto", icone: "bookmark", span: 1, precisa: ["aprendi"], vazio: (d) => !d.aprendi?.length,
     render: (d) => {
       const l = d.aprendi ?? [];
       if (!l.length) return vazio("Nada novo. Quando você contar algo sobre você numa conversa, aparece aqui para guardar.");
@@ -416,7 +428,7 @@ const CARDS = {
 
   // Fase 12: o que está quebrado antes de o dono descobrir falando com o assistente.
   saude: {
-    titulo: "Saúde do ELYSIUM", icone: "activity", span: 1, precisa: ["saude"],
+    titulo: "Saúde do ELYSIUM", icone: "activity", span: 1, precisa: ["saude"], vazio: (d) => !d.saude?.some((i) => i.nivel !== "ok"),
     render: (d) => {
       const itens = d.saude;
       if (!itens) return vazio("Não consegui conferir agora.");
@@ -452,7 +464,7 @@ const CARDS = {
   },
 
   lembretes: {
-    titulo: "Próximos lembretes", icone: "clock", span: 1, precisa: ["lembretes"],
+    titulo: "Próximos lembretes", icone: "clock", span: 1, precisa: ["lembretes"], vazio: (d) => !d.lembretes?.length,
     render: (d) => {
       const l = (d.lembretes ?? []).slice(0, 4);
       const lista = l.length
@@ -471,7 +483,7 @@ const CARDS = {
   },
 
   insights: {
-    titulo: "O que reparei no sistema", icone: "bulb", span: 2, precisa: ["insights"],
+    titulo: "O que reparei no sistema", icone: "bulb", span: 2, precisa: ["insights"], vazio: (d) => !d.insights?.length,
     render: (d) => {
       const l = d.insights ?? [];
       if (!l.length) return vazio("Nada fora do comum até agora.");
@@ -515,7 +527,7 @@ const CARDS = {
   },
 
   atalhos: {
-    titulo: "Atalhos", icone: "zap", span: 1, precisa: [],
+    titulo: "Atalhos", icone: "zap", span: 2, precisa: [],
     render: () => `<div class="home-quick seis">
       <button data-quick="print">${ico("camera", "ico-sm")}<span>Print</span></button>
       <button data-quick="lock">${ico("lock", "ico-sm")}<span>Bloquear</span></button>
@@ -528,13 +540,21 @@ const CARDS = {
 };
 
 /** Ordem de fábrica. Cards fora desta lista existem mas nascem desligados. */
-const CARDS_PADRAO = ["sugestoes", "hoje", "clima", "computador", "saude", "aprendi", "musica", "lembretes", "listas", "rotinas", "atalhos", "conversas", "timer", "notas", "caixa", "memoria", "discos"];
+const CARDS_VIVOS = ["dia", "clima", "musica", "academia", "rapida", "computador"];
+const CARDS_PADRAO = [...CARDS_VIVOS, "atalhos", "conversas"];
+/** 22/12: o que virou parte do palco, do "Seu dia" ou do "Computador". Continuam em Personalizar. */
+const CARDS_JUNTADOS = ["sugestoes", "hoje", "agenda", "lembretes", "rotinas", "saude", "discos", "processos"];
 
 /**
  * `fixos` são desenhados antes de todos os outros e não saem do lugar quando você arrasta
  * o resto. Serve para o que você quer sempre no mesmo canto — clima, no caso.
  */
-let estadoCards = { ordem: CARDS_PADRAO.slice(), ocultos: [], fixos: ["clima"], tamanhos: {} };
+let estadoCards = { ordem: CARDS_PADRAO.slice(), ocultos: [], fixos: [], tamanhos: {}, versao: 3 };
+/** O arranjo de fábrica: os vivos em volta do palco; o resto espera em Personalizar. */
+const estadoDeFabrica = () => ({
+  ordem: [...CARDS_PADRAO, ...Object.keys(CARDS).filter(id => !CARDS_PADRAO.includes(id))],
+  ocultos: Object.keys(CARDS).filter(id => !CARDS_PADRAO.includes(id)), fixos: [], tamanhos: {}, versao: 3,
+});
 let dadosInicio = {};
 
 function cardsVisiveis() {
@@ -556,7 +576,8 @@ function ehFixo(id) { return (estadoCards.fixos ?? []).includes(id); }
  * que cada uma vai num `catch` separado em vez de um `Promise.all` cru.
  */
 async function carregarDadosInicio() {
-  const precisa = new Set(cardsVisiveis().flatMap(id => CARDS[id].precisa));
+  // O palco usa o clima e as sugestões mesmo com os cards deles desligados.
+  const precisa = new Set([...cardsVisiveis().flatMap(id => CARDS[id].precisa), "clima", "sugestoes"]);
   const d = {};
   const jobs = [];
 
@@ -651,33 +672,55 @@ function desenharInicio() {
   // Redesenhar agora arrancaria do DOM o elemento que está recebendo o gesto. Quem
   // chamou volta a desenhar no próximo ciclo; nenhum dos chamadores é a única chance de
   // atualizar a tela.
-  if (redimensionandoAgora) return;
+  if (redimensionandoAgora || cardArrastado) return;
   // Digitando nas notas: o redesenho periódico (tique do Spotify, volta do foco) trocaria a
   // textarea por outra e a frase pararia no meio. Quem chamou redesenha no próximo ciclo.
-  if (document.activeElement?.id === "notas-caixa" && grade.children.length) return;
-  const visiveis = cardsVisiveis();
+  if (document.activeElement?.id === "notas-caixa") return;
+  const todos = cardsVisiveis(), quietos = palcoQuietos(todos);
+  const visiveis = todos.filter(id => !quietos.includes(id));
 
-  grade.innerHTML = visiveis.map(id => {
+  // 22/12: card que não mudou fica como está (não pisca, não perde o que está sendo digitado).
+  const antes = new Map([...grade.querySelectorAll(".home-card")].map(el => [el.dataset.card, el]));
+  grade.querySelector(".home-empty.solta")?.remove();
+  let anterior = document.getElementById("home-palco");
+  for (const id of visiveis) {
     const c = CARDS[id];
     const fixo = ehFixo(id);
     // Tamanho escolhido pelo usuário vence o do catálogo; sem escolha, vale o do catálogo.
     const t = (estadoCards.tamanhos ?? {})[id] ?? {};
     const span = t.span ?? c.span;
-    const estilo = t.alt ? ` style="--alt:${t.alt}px"` : "";
-    return `<section class="home-card${fixo ? " fixo" : ""}" data-card="${id}" data-span="${span}" draggable="${!fixo}"${estilo}>
+    const corpo = c.render(dadosInicio, true), direita = c.direita?.(dadosInicio);
+    const jan = c.janela?.(dadosInicio) ?? null;
+    const estilos = [t.alt ? `--alt:${t.alt}px` : "", jan?.estilo ?? "", c.estilo?.() ?? ""].filter(Boolean).join(";");
+    const estilo = estilos ? ` style="${estilos}"` : "";
+    const classe = typeof c.classe === "function" ? c.classe(dadosInicio) : c.classe ?? "";
+    const html = `<section class="home-card${fixo ? " fixo" : ""}${jan ? " janelada" : ""}${classe ? ` ${classe}` : ""}" data-card="${id}" data-span="${span}" draggable="${!fixo}"${estilo}>${jan ? janelaHtml(jan) : ""}
       <header class="home-card-head">
         <span class="home-card-title">${ico(c.icone, "ico-sm")}<span>${escHtml(c.titulo)}</span></span>
+        ${direita ? `<span class="home-card-dir">${escHtml(direita)}</span>` : ""}
         <button class="home-card-pin" data-fixar="${id}" title="${fixo ? "Soltar" : "Fixar no topo"}" aria-pressed="${fixo}">${ico("pin", "ico-sm")}</button>
         ${fixo ? "" : `<span class="home-card-grip" title="Arraste para reordenar">${ico("grip", "ico-sm")}</span>`}
       </header>
-      <div class="home-card-corpo">${c.render(dadosInicio)}</div>
+      <div class="home-card-corpo">${corpo}</div>
       <span class="home-card-resize" data-resize="${id}" title="Arraste para redimensionar. Duplo clique volta ao tamanho automático."></span>
     </section>`;
-  }).join("");
-
-  if (!visiveis.length) {
-    grade.innerHTML = `<div class="home-empty">Todos os cards estão desligados. Use “Personalizar”.</div>`;
+    let el = antes.get(id);
+    if (!el || el.desenho !== html) {
+      const molde = document.createElement("template");
+      molde.innerHTML = html;
+      const novo = molde.content.firstElementChild;
+      novo.desenho = html;
+      if (el) { novo.style.animation = "none"; el.replaceWith(novo); }
+      el = novo;
+    }
+    antes.delete(id);
+    if (anterior.nextElementSibling !== el) anterior.after(el);
+    anterior = el;
   }
+  antes.forEach(el => el.remove());
+
+  if (!todos.length) grade.insertAdjacentHTML("beforeend", `<div class="home-empty solta">Todos os cards estão desligados. Use “Personalizar”.</div>`);
+  palcoLinhaQuieta(quietos);
 }
 
 /** "quinta-feira, 18 de setembro" — a data por extenso vai na linha de baixo da saudação. */
@@ -697,7 +740,8 @@ function atualizarChipClima() {
   if (!chip) return;
   const c = dadosInicio.clima;
   if (typeof c?.temperatura !== "number") { chip.hidden = true; return; }
-  chip.hidden = false;
+  // Com o card "Lá fora" na tela, o chip seria a mesma coisa duas vezes.
+  chip.hidden = cardsVisiveis().includes("clima");
   chip.innerHTML = `${ico(c.icone ?? "cloud", "ico-sm")}<b>${Math.round(c.temperatura)}°</b><span>${escHtml(c.descricao)}</span>`;
 }
 
@@ -772,12 +816,14 @@ async function atualizarInicio() {
     saud.textContent = quem ? `${saudacao()}, ${quem}.` : `${saudacao()}.`;
   }
   const sub = document.getElementById("home-sub");
-  if (sub) sub.textContent = dataPorExtenso();
+  if (sub && !palco.frase) sub.textContent = dataPorExtenso();
   atualizarRelogio();
   // Desenha antes de buscar: as chamadas RPC levam algumas centenas de ms, e sem isto a
   // tela ficava totalmente em branco nesse intervalo — inclusive na abertura do app.
-  if (!gradeInicio()?.children.length) desenharInicio();
-  dadosInicio = await carregarDadosInicio();
+  if (!gradeInicio()?.querySelector(".home-card")) desenharInicio();
+  const [dados] = await Promise.all([carregarDadosInicio(), palcoCarregar()]);
+  dadosInicio = dados;
+  palcoMostrar();
   desenharInicio();
   atualizarChipClima();
   ligarTickMusica();
@@ -994,8 +1040,10 @@ function ligarRedimensionamento() {
 async function carregarCards() {
   try {
     const cfg = await window.nx.getConfig();
-    const salvo = cfg?.homeCards;
-    if (salvo && Array.isArray(salvo.ordem)) {
+    const gravado = cfg?.homeCards;
+    // 22/12: o arranjo de antes passa uma vez para a Início nova, com o que ele tinha ligado.
+    const salvo = gravado?.ordem?.length ? NxPalco.layoutV3({ ...gravado, ocultos: gravado.ocultos ?? [] }, CARDS_VIVOS, CARDS_JUNTADOS) : null;
+    if (salvo) {
       // Um card removido numa versão futura não pode sobrar na ordem gravada, e um card
       // novo tem que aparecer para quem já tinha configuração salva — senão ele nasce
       // invisível e ninguém descobre que existe.
@@ -1023,15 +1071,10 @@ async function carregarCards() {
         tamanhos: Object.fromEntries(
           Object.entries(salvo.tamanhos ?? {}).filter(([id]) => CARDS[id])
         ),
+        versao: 3,
       };
-    } else {
-      estadoCards = {
-        ordem: [...CARDS_PADRAO, ...Object.keys(CARDS).filter(id => !CARDS_PADRAO.includes(id))],
-        ocultos: Object.keys(CARDS).filter(id => !CARDS_PADRAO.includes(id)),
-        fixos: ["clima"],
-        tamanhos: {},
-      };
-    }
+      if (gravado.versao !== 3) void salvarCards();
+    } else estadoCards = estadoDeFabrica();
   } catch { /* fica com o padrão */ }
 }
 
@@ -1043,6 +1086,7 @@ function abrirPersonalizar() {
   const cx = document.getElementById("home-personalizar");
   if (!cx) return;
   const aberto = cx.classList.toggle("aberto");
+  desenharInicio();   // arrumando, os cards sem novidade também aparecem
   if (!aberto) return;
   // Uma linha por card, com tudo à mão: ligar, fixar e mover. O arrasto continua
   // valendo, mas botão funciona sem mira — e sem mira é o caso de quem tem pressa.
@@ -1118,14 +1162,8 @@ document.getElementById("view-inicio")?.addEventListener("click", async (e) => {
 
   const padrao = alvo("button[data-padrao]");
   if (padrao) {
-    estadoCards = {
-      ordem: [...CARDS_PADRAO, ...Object.keys(CARDS).filter(id => !CARDS_PADRAO.includes(id))],
-      ocultos: Object.keys(CARDS).filter(id => !CARDS_PADRAO.includes(id)),
-      fixos: ["clima"],
-      // Voltar ao padrão tem que desfazer os tamanhos tambem, senao um card esticado
-      // continuaria esticado depois de "restaurar" e o botao pareceria meio quebrado.
-      tamanhos: {},
-    };
+    // Desfaz os tamanhos também: um card esticado depois de "restaurar" pareceria defeito.
+    estadoCards = estadoDeFabrica();
     await salvarCards();
     await atualizarInicio();
     ligarArrasto();

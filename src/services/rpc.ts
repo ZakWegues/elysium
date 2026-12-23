@@ -104,6 +104,7 @@ import { getPushPrefs, registerToken, setPushPrefs, unregisterToken, PushCategor
 import { askAboutImage, askAboutScreen } from "./vision";
 import { searchWeb } from "./webSearch";
 import { listarSugestoes } from "./sugestoes";
+import { jogandoDesde } from "./modoJogo";
 import { bolhasDoChat } from "./perguntas";
 import { montarPlano } from "./planoEstudo";
 import { comecarPomodoro, pararPomodoro, pomodoroParaCliente, pularFase } from "./pomodoro";
@@ -867,6 +868,10 @@ const METHODS: Record<string, MethodDef> = {
   // duas heurísticas para manter em par.
   "suggestions.list": {
     handler: async () => ({ suggestions: await listarSugestoes() }),
+  },
+  // 22/12: o que só o PC sabe para o palco da Início do celular (o resto o celular já tem).
+  "inicio.agora": {
+    handler: async () => ({ telaCheiaDesde: await jogandoDesde() }),
   },
 
   // — perguntas de partida do chat —

@@ -1,4 +1,13 @@
 import { spawn } from "node:child_process";
+import { semAcento } from "../services/texto";
+import { uiaHost } from "../services/uiaHost";
+
+/** O último programa que ele mandou abrir: o "ele" de "bota ele na frente". */
+let ultimoPrograma: { nome: string; em: number } | null = null;
+export function lembrarPrograma(nome: string): void { ultimoPrograma = { nome, em: Date.now() }; }
+export function programaDeAgora(): string | null {
+  return ultimoPrograma && Date.now() - ultimoPrograma.em < 15 * 60_000 ? ultimoPrograma.nome : null;
+}
 
 /**
  * As janelas abertas no PC, uma por uma (bloco 87).
@@ -146,6 +155,26 @@ export async function controlarJanela(hwnd: string, operacao: OperacaoJanela): P
       return outras.length ? `Minimizei ${outras.length} ${outras.length === 1 ? "janela" : "janelas"}.` : "Já era a única.";
     }
   }
+}
+
+const soLetras = (t: string) => semAcento(t).toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** A janela do programa dito: pelo processo, senão pelo título; a de cima primeiro. Pura. */
+export function escolherJanela(lista: readonly Janela[], processo: string, nome: string): Janela | null {
+  const p = soLetras(processo), n = soLetras(nome);
+  if (p.length < 2) return null;
+  return lista.find((j) => soLetras(j.processo).includes(p)) ?? lista.find((j) => soLetras(j.titulo).includes(n)) ?? null;
+}
+
+/**
+ * Traz a janela do programa para a frente e CONFERE (o Windows recusa em silêncio quem pede do
+ * segundo plano). `null` = não há janela dele.
+ */
+export async function trazerParaFrente(processo: string, nome: string, maximizar = false): Promise<boolean | null> {
+  const alvo = escolherJanela(await listarJanelas(), processo, nome);
+  if (!alvo) return null;
+  if (maximizar) await controlarJanela(alvo.hwnd, "maximizar");
+  return uiaHost.frente(alvo.hwnd);
 }
 
 const NAVEGADORES = /^(chrome|msedge|brave|firefox|opera|vivaldi)$/i;

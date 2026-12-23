@@ -27,7 +27,8 @@ function norm(t: string): string {
 /** Pedido explícito de tela ("monta uma tela", "me mostra num gráfico", "faz uma calculadora"). Puro. */
 export function pediuTela(texto: string): boolean {
   const t = norm(texto);
-  if (/\b(como|numa|em|uma) tela\b|\btela interativa\b|\binterativ[oa]\b|\bfaz(er)? (isso )?visual\b/.test(t)) return true;
+  // 22/12: "bota ele em tela de foco" é a janela do PC, não uma tela para montar.
+  if (/\b(como|numa|em|uma) tela\b(?! (de (foco|inicio|bloqueio)|chei|inteir|toda\b|dividid|inicial|principal|azul|preta))|\btela interativa\b|\binterativ[oa]\b|\bfaz(er)? (isso )?visual\b/.test(t)) return true;
   return /\b(monta|monte|montar|faz|faca|fazer|cria|crie|criar|gera|gere|gerar|mostra|mostre|me mostra|quero|desenha|desenhe|me da|me de|manda)\b.{0,80}\b(grafico|mapa|tabela|calculadora|simulador|flashcards?|quiz|planilha|dashboard|painel|cronograma|checklist|comparativo|roteiro|itinerario)\b/.test(t);
 }
 

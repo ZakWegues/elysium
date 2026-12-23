@@ -14,7 +14,8 @@ import { screenshot } from "./screenshot";
 import { systemInfo } from "./systemInfo";
 import { runPreset } from "./runPreset";
 import { smartMediaControl } from "./spotifyControl";
-import { windowManagement } from "./windowManagement";
+import { processoAlvo, windowManagement } from "./windowManagement";
+import { trazerParaFrente, lembrarPrograma } from "./janelas";
 import { createPreset } from "./createPreset";
 import { sendToMobile } from "./sendToMobile";
 import { powerControl } from "./powerControl";
@@ -52,11 +53,25 @@ import { comecarPomodoro, estadoPomodoro, falaDaFase, falaDoEstado, pararPomodor
 import { aplicarLayout, organizarJanelas, salvarLayout } from "./organizarJanelas";
 import type { ModoOrganizar } from "../services/layoutJanelas";
 
+/** Abre e, quando a janela aparece, traz para a frente (pedido do celular abria atrás de tudo). */
+async function abrirNaFrente(nome: string): Promise<string> {
+  const fala = await openApp(nome);
+  if (!/^Abrindo/.test(fala)) return fala;
+  lembrarPrograma(nome);
+  void (async () => {
+    for (let i = 0; i < 5; i++) {
+      await new Promise((r) => setTimeout(r, 1200));
+      if (await trazerParaFrente(processoAlvo(nome), nome).catch(() => null) !== null) return;
+    }
+  })();
+  return fala;
+}
+
 export async function routeAction(action: BrainAction): Promise<string> {
   switch (action.action) {
     case "play_music":        return playMusic(action.query);
     case "open_url":          return openUrl(action.url_or_query);
-    case "open_app":          return openApp(action.app_name);
+    case "open_app":          return abrirNaFrente(action.app_name);
     case "close_app":         return fecharComDesfazer(action.app_name);
     case "volume_control":    return volumeComDesfazer(action.level);
     case "media_control":     return smartMediaControl(action.operation);

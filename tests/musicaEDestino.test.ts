@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { alvoDoApp, lerPedido, refDoAlvo, tirarAparelho } from "../src/services/destino";
+import { alvoDoApp, lerPedido, pedidoDeJanela, refDoAlvo, tirarAparelho } from "../src/services/destino";
+import { escolherJanela } from "../src/actions/janelas";
+import { pediuTela } from "../src/services/telaInteligente";
 import { leituraDaFaixa, motivoDe, pesoNoMomento, sementes, sorteio, temGostoBastante, votar, type Gostos } from "../src/services/gostos";
 import { urlDaDeezer, lerMusica } from "../src/services/deezer";
 import { ESTILOS } from "../src/services/catalogoMusical";
@@ -107,5 +109,43 @@ describe("gostos e sugestões (23/11)", () => {
     expect(urlDaDeezer("https://cdn-images.dzcdn.net/x.jpg")).toBe("https://cdn-images.dzcdn.net/x.jpg");
     expect(urlDaDeezer("https://mal.com/dzcdn.net/x.jpg")).toBe(null);
     expect(lerMusica({ id: 1, title: "x", artist: { name: "y", id: 2 }, readable: false })).toBe(null);
+  });
+});
+
+describe("navegador já na pesquisa e janela na frente (22/12)", () => {
+  it("lê a pesquisa junto do navegador", () => {
+    const alvo = { tipo: "pesquisar", busca: "melhores aplicativos open source para Android", site: "youtube", navegador: "chrome" };
+    for (const t of [
+      "Abre no meu PC o Chrome no YouTube com a pesquisa melhores aplicativos open source para Android.",
+      "abre o Chrome no PC e pesquisa melhores aplicativos open source para Android no YouTube",
+      "abre o Chrome, abre o YouTube e pesquisa por melhores aplicativos open source para Android",
+      "bota o Chrome no YouTube pesquisando melhores aplicativos open source para Android",
+    ]) expect(lerPedido(t)?.pedido, t).toEqual(alvo);
+    expect(lerPedido("abre o YouTube pesquisado com lofi")?.pedido).toEqual({ tipo: "pesquisar", busca: "lofi", site: "youtube" });
+    expect(lerPedido("abre o Chrome e pesquisa preço do dólar")?.pedido).toEqual({ tipo: "pesquisar", busca: "preço do dólar", site: "google", navegador: "chrome" });
+    expect(lerPedido("abre o Chrome no YouTube")?.pedido).toEqual({ tipo: "abrir", nome: "YouTube" });
+    expect(lerPedido("abre o Chrome")?.pedido).toEqual({ tipo: "abrir", nome: "Chrome" });
+  });
+
+  it("lê o pedido de janela", () => {
+    expect(pedidoDeJanela("Bota ele em tela de foco, bota ele focado.")).toEqual({ programa: null, operacao: "focus" });
+    expect(pedidoDeJanela("Não, bota o Chrome na primeira tela na frente dos aplicativos.")).toEqual({ programa: "chrome", operacao: "focus" });
+    expect(pedidoDeJanela("traz o VS Code pra frente")).toEqual({ programa: "vs code", operacao: "focus" });
+    expect(pedidoDeJanela("foca no Discord")).toEqual({ programa: "discord", operacao: "focus" });
+    expect(pedidoDeJanela("bota o Chrome em tela cheia no PC")).toEqual({ programa: "chrome", operacao: "maximize" });
+    for (const t of ["modo foco", "bota uma música", "coloca leite na lista", "bota o volume em 40", "me ajuda a ter foco", "monta uma tela disso", "abre o Chrome", "deixa a janela do quarto aberta"]) expect(pedidoDeJanela(t), t).toBe(null);
+  });
+
+  it("falar da janela não monta tela", () => {
+    for (const t of ["Bota ele em tela de foco, bota ele focado.", "bota o Chrome em tela cheia", "deu uma tela azul no PC"]) expect(pediuTela(t), t).toBe(false);
+    for (const t of ["monta isso em tela", "me mostra como tela"]) expect(pediuTela(t), t).toBe(true);
+  });
+
+  it("acha a janela pelo programa, e só depois pelo título", () => {
+    const j = (hwnd: string, processo: string, titulo: string) => ({ hwnd, pid: 1, processo, titulo, minimizada: false, maximizada: false, emFoco: false });
+    const lista = [j("1", "Code", "chrome.py - VS Code"), j("2", "chrome", "YouTube"), j("3", "ApplicationFrameHost", "Calculadora")];
+    expect(escolherJanela(lista, "chrome", "chrome")?.hwnd).toBe("2");
+    expect(escolherJanela(lista, "calculatorapp", "calculadora")?.hwnd).toBe("3");
+    expect(escolherJanela(lista, "spotify", "spotify")).toBe(null);
   });
 });

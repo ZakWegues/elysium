@@ -30,15 +30,22 @@ async function estRpc(metodo, params) {
   return r?.result;
 }
 
+/** Abre o conteúdo uma vez só. A Início também usa (o palco e a "Uma rápida"). */
+let estAbrindo = null;
+function estCarregar() {
+  estAbrindo ??= new Promise((ok, falha) => {
+    const s = document.createElement("script");
+    s.src = "dashboard/js/gerado/estudo.js"; s.onload = ok; s.onerror = () => falha(new Error("não abri o conteúdo"));
+    document.head.appendChild(s);
+  }).then(() => { N = window.NxEstudo ?? NxEstudo; est.copia ??= N.COPIA_VAZIA; }, (e) => { estAbrindo = null; throw e; });
+  return estAbrindo;
+}
+
 async function carregarAbaEstudo() {
   if (!N) {
     estEl().innerHTML = `<div class="u-vazio">Abrindo…</div>`;
-    try {
-      await new Promise((ok, falha) => { const s = document.createElement("script"); s.src = "dashboard/js/gerado/estudo.js"; s.onload = ok; s.onerror = () => falha(new Error("não abri o conteúdo")); document.head.appendChild(s); });
-      N = window.NxEstudo ?? NxEstudo;
-    } catch (e) { estEl().innerHTML = `<div class="u-vazio">${escHtml(e.message)}</div>`; return; }
+    try { await estCarregar(); } catch (e) { estEl().innerHTML = `<div class="u-vazio">${escHtml(e.message)}</div>`; return; }
   }
-  est.copia ??= N.COPIA_VAZIA;
   estDesenhar();
   await estReler();
 }

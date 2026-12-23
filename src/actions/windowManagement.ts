@@ -1,3 +1,4 @@
+import { trazerParaFrente } from "./janelas";
 import { nomeDeProcessoValido, rodarPs } from "./ps";
 
 export type WinOperation = "maximize" | "minimize" | "focus" | "close";
@@ -36,8 +37,6 @@ const PROCESS_MAP: Record<string, string> = {
 
 // SW_ constants passed to ShowWindowAsync
 const SW_MINIMIZE  = 6;
-const SW_MAXIMIZE  = 3;
-const SW_RESTORE   = 9;
 
 /** O nome do processo que o filtro usa. Pura. */
 export function processoAlvo(targetApp: string): string {
@@ -49,7 +48,7 @@ export function processoAlvo(targetApp: string): string {
  * O script NÃO leva o nome: ele vem em `$env:NX_PROC` (bloco 198). Antes o nome entrava cru no
  * `-like '*…*'` — sem escape nenhum —, e um nome com aspas vindo do modelo virava comando.
  */
-export function buildScript(operation: WinOperation): string {
+export function buildScript(operation: "minimize" | "close"): string {
 
   const type_defs = `
 Add-Type -TypeDefinition @"
@@ -65,34 +64,12 @@ public class NxWindow {
 `;
 
   switch (operation) {
-    case "maximize":
-      return `${type_defs}
-$procs = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like ('*' + $env:NX_PROC + '*') -and $_.MainWindowHandle -ne 0 }
-$proc = $procs | Select-Object -First 1
-if ($proc) {
-    [NxWindow]::ShowWindowAsync($proc.MainWindowHandle, ${SW_MAXIMIZE}) | Out-Null
-    [NxWindow]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
-    Write-Output "ok"
-} else { Write-Output "notfound" }
-`;
-
     case "minimize":
       return `${type_defs}
 $procs = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like ('*' + $env:NX_PROC + '*') -and $_.MainWindowHandle -ne 0 }
 $proc = $procs | Select-Object -First 1
 if ($proc) {
     [NxWindow]::ShowWindowAsync($proc.MainWindowHandle, ${SW_MINIMIZE}) | Out-Null
-    Write-Output "ok"
-} else { Write-Output "notfound" }
-`;
-
-    case "focus":
-      return `${type_defs}
-$procs = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like ('*' + $env:NX_PROC + '*') -and $_.MainWindowHandle -ne 0 }
-$proc = $procs | Select-Object -First 1
-if ($proc) {
-    [NxWindow]::ShowWindowAsync($proc.MainWindowHandle, ${SW_RESTORE}) | Out-Null
-    [NxWindow]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
     Write-Output "ok"
 } else { Write-Output "notfound" }
 `;
@@ -114,16 +91,20 @@ async function runScript(script: string, procName: string): Promise<string> {
   return r.codigo === 0 ? r.saida : "error";
 }
 
-const OP_LABELS: Record<WinOperation, [string, string]> = {
-  maximize: ["maximizei", "maximizada"],
+const OP_LABELS: Record<"minimize" | "close", [string, string]> = {
   minimize: ["minimizei", "minimizada"],
-  focus:    ["trouxe para frente", "em foco"],
   close:    ["fechei", "fechada"],
 };
 
 export async function windowManagement(targetApp: string, operation: WinOperation): Promise<string> {
   const procName = processoAlvo(targetApp);
   if (!nomeDeProcessoValido(procName)) return `Não reconheci "${targetApp}" como programa.`;
+  if (operation === "focus" || operation === "maximize") {
+    const foi = await trazerParaFrente(procName, targetApp, operation === "maximize").catch(() => false);
+    if (foi === null) return `Não encontrei nenhuma janela aberta do ${targetApp}.`;
+    if (!foi) return `Achei a janela do ${targetApp}, mas o Windows não deixou trazer para a frente.`;
+    return operation === "maximize" ? `Pronto, ${targetApp} em tela cheia.` : `Pronto, ${targetApp} na frente.`;
+  }
   const result = await runScript(buildScript(operation), procName);
 
   if (result === "ok") {

@@ -20,6 +20,12 @@ export function jogoNaFrente(quns: number, cobreMonitor: boolean, processo: stri
   return OCUPADO.has(quns) || cobreMonitor;
 }
 
+/** 22/12: navegador e player em tela cheia não são jogo, e ficam abertos o dia todo: sem "jogando há". Pura. */
+const DE_VIDEO = /^(chrome|msedge|firefox|brave|opera|vivaldi|vlc|mpv|mpc-hc64|wmplayer|video\.ui|netflix|spotify|stremio|powerpnt)$/i;
+export function desdeQuando(jogo: boolean, processo: string, inicio: number): number | null {
+  return jogo && inicio > 0 && !DE_VIDEO.test(processo.trim()) ? inicio : null;
+}
+
 const SCRIPT = [
   "Add-Type -TypeDefinition @'",
   "using System; using System.Runtime.InteropServices;",
@@ -46,20 +52,24 @@ const SCRIPT = [
   // maximizado com a barra de tarefas escondida também cobre o monitor e não é jogo).
   "$semTitulo = (([ElyJogo]::GetWindowLong($h, -16)) -band 0x00C00000) -ne 0x00C00000",
   "$cobre = ($r.l -le $m.mon.l) -and ($r.t -le $m.mon.t) -and ($r.r -ge $m.mon.r) -and ($r.b -ge $m.mon.b) -and $semTitulo -and -not [ElyJogo]::IsZoomed($h)",
-  "$nome = ''; try { $nome = (Get-Process -Id $p -ErrorAction Stop).ProcessName } catch {}",
-  "Write-Output \"$s`t$cobre`t$nome\"",
+  "$nome = ''; $ini = 0; try { $pr = Get-Process -Id $p -ErrorAction Stop; $nome = $pr.ProcessName; $ini = ([DateTimeOffset]$pr.StartTime).ToUnixTimeMilliseconds() } catch {}",
+  "Write-Output \"$s`t$cobre`t$nome`t$ini\"",
 ].join("\n");
 
 let cache: { em: number; v: boolean } | null = null;
 let lendo: Promise<boolean> | null = null;
+/** Desde quando o jogo da frente está aberto (na última leitura). */
+let desde: number | null = null;
 let ultimoLog: boolean | null = null;
 
 function ler(): Promise<boolean> {
   return new Promise((resolve) => {
     execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT], { windowsHide: true, timeout: 8000 }, (erro, saida) => {
       if (erro) { resolve(false); return; }
-      const [s, cobre, nome] = String(saida).trim().split("\t");
-      resolve(jogoNaFrente(Number(s) || 0, /true/i.test(cobre ?? ""), nome ?? ""));
+      const [s, cobre, nome, ini] = String(saida).trim().split("\t");
+      const jogo = jogoNaFrente(Number(s) || 0, /true/i.test(cobre ?? ""), nome ?? "");
+      desde = desdeQuando(jogo, nome ?? "", Number(ini) || 0);
+      resolve(jogo);
     });
   });
 }
@@ -75,6 +85,11 @@ export function emJogo(): Promise<boolean> {
     return v;
   }).finally(() => { lendo = null; });
   return lendo;
+}
+
+/** Para o "Jogando há…" da Início do celular. */
+export async function jogandoDesde(): Promise<number | null> {
+  return (await emJogo()) ? desde : null;
 }
 
 const esperando: (() => void)[] = [];

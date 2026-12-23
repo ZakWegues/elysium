@@ -87,6 +87,7 @@ Regras de decisão:
 Exemplos — cobrem os casos AMBÍGUOS. Para o resto, siga as regras acima.
 "toca Bruno Mars" → {"actions":[{"action":"play_music","query":"Bruno Mars"}]}
 "abre o YouTube" → {"actions":[{"action":"open_url","url_or_query":"https://youtube.com"}]}
+"abre o Chrome no YouTube com a pesquisa lofi" → {"actions":[{"action":"open_url","url_or_query":"https://www.youtube.com/results?search_query=lofi"}]}
 "abre o Discord" → {"actions":[{"action":"open_app","app_name":"discord"}]}
 "fecha o Chrome" → {"actions":[{"action":"close_app","app_name":"chrome"}]}
 "fecha a janela do Notepad" → {"actions":[{"action":"window_management","target_app":"notepad","operation":"close"}]}

@@ -39,7 +39,7 @@ export interface Redacao { em: number; prova: ProvaId; nota: number; max: number
 export interface Leituras { ano: string; lista: { id: string; titulo: string; autor: string }[]; fontes: string[]; em: number }
 export interface Datas { lista: { prova: string; fase: string; data: string; previsao?: boolean }[]; fontes: string[]; em: number }
 
-export type TipoSessao = "tema" | "materia" | "mini" | "simulado" | "erros" | "matematica" | "leitura";
+export type TipoSessao = "tema" | "materia" | "mini" | "simulado" | "erros" | "matematica" | "leitura" | "rapida";
 
 interface Dados {
   temas: Record<string, Desempenho>;
@@ -413,7 +413,7 @@ function somarSessao(s: { tipo: TipoSessao; prova: ProvaId; itens: ItemCorrigido
   return { ok, n, porMateria: [...porMat].map(([materia, v]) => ({ materia, ...v })), errados };
 }
 
-const TIPOS_SESSAO: TipoSessao[] = ["tema", "materia", "mini", "simulado", "erros", "matematica", "leitura"];
+const TIPOS_SESSAO: TipoSessao[] = ["tema", "materia", "mini", "simulado", "erros", "matematica", "leitura", "rapida"];
 const texto = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 /**

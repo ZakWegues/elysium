@@ -1,4 +1,6 @@
 import { shell } from "electron";
+import { focarNavegador } from "./janelas";
+import { rodarPs } from "./ps";
 
 const SITE_MAP: Record<string, string> = {
   youtube: "https://youtube.com",
@@ -46,4 +48,19 @@ export async function openUrl(urlOrQuery: string): Promise<string> {
   }
   await shell.openExternal(url);
   return busca ? `Pesquisando "${urlOrQuery}" no Google.` : `Abrindo ${urlOrQuery}.`;
+}
+
+const EXE_DO_NAVEGADOR: Record<string, string> = {
+  chrome: "chrome", "google chrome": "chrome", edge: "msedge", "microsoft edge": "msedge", brave: "brave", firefox: "firefox", opera: "opera",
+};
+
+/**
+ * Abre a página no navegador DESTE PC e traz a janela para a frente: aberta a pedido do celular, ela
+ * ficava atrás do que estava na tela (22/12). Sem o navegador dito, ou sem ele instalado, o padrão.
+ */
+export async function abrirNoNavegador(url: string, navegador?: string, titulo?: RegExp): Promise<void> {
+  const exe = navegador ? EXE_DO_NAVEGADOR[navegador] : undefined;
+  const r = exe ? await rodarPs("Start-Process -FilePath $env:NX_EXE -ArgumentList $env:NX_URL -ErrorAction Stop", { NX_EXE: `${exe}.exe`, NX_URL: url }, { timeoutMs: 10_000 }).catch(() => null) : null;
+  if (r?.codigo !== 0) await shell.openExternal(url);
+  void focarNavegador(titulo).catch(() => {});
 }

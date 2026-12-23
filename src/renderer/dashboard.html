@@ -32,6 +32,7 @@
 <link rel="stylesheet" href="dashboard/css/academia.css">
 <link rel="stylesheet" href="dashboard/css/liquido.css">
 <link rel="stylesheet" href="dashboard/css/basico.css">
+<link rel="stylesheet" href="dashboard/css/palco.css">
 </head>
 <body>
 
@@ -47,6 +48,7 @@
   <symbol id="i-smartphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="2.5" width="13" height="19" rx="2.5"/><path d="M11.5 18.5h1"/></symbol>
   <symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9.5 1.5V5M14.5 1.5V5M9.5 19v3.5M14.5 19v3.5M19 9.5h3.5M19 14.5h3.5M1.5 9.5H5M1.5 14.5H5"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6.8V12l3.4 2"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/></symbol>
   <symbol id="i-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
   <symbol id="i-droplet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7 6.7 8a7.5 7.5 0 1 0 10.6 0z"/></symbol>
@@ -239,7 +241,11 @@
     <!-- "Novidades da x.y.z" (fase 12): uma vez, na primeira abertura depois de atualizar. -->
     <section id="home-novidades" hidden></section>
     <div id="home-personalizar"></div>
-    <div class="home-grid mov-lista" id="home-grid"></div>
+    <div class="home-grid mov-lista" id="home-grid">
+      <!-- 22/12: o palco, o único lugar que se mexe (js/palco.js). -->
+      <section id="home-palco" aria-label="O que importa agora"></section>
+    </div>
+    <div id="home-quietos" hidden></div>
   </div>
 
   <button id="preset-btn" title="Presets" aria-haspopup="dialog" aria-expanded="false">
@@ -754,6 +760,8 @@
 <script src="dashboard/js/modos.js"></script>
 <script src="dashboard/js/estudo.js"></script>
 <script src="dashboard/js/vestibular.js"></script>
+<script src="dashboard/js/gerado/palco.js"></script>
+<script src="dashboard/js/palco.js"></script>
 <script src="dashboard/js/paleta.js"></script>
 <script src="dashboard/js/liquido.js"></script>
 <script src="dashboard/js/mola.js"></script>

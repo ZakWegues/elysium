@@ -991,7 +991,7 @@ async function agirDireto(texto: string, meuToken: number): Promise<boolean> {
   let pedido = texto;
   // 23/11: música, e o que é para o celular, não são ação na tela do PC (command.ts cuida).
   const comDestino = lerPedido(texto);
-  if (comDestino && (comDestino.dito === "celular" || comDestino.pedido.tipo === "tocar" || comDestino.pedido.tipo === "passar")) return false;
+  if (comDestino && (comDestino.dito === "celular" || comDestino.pedido.tipo !== "abrir")) return false;
   if (pendente && Date.now() - pendente.em < 3 * 60_000 && insistiu(texto)) { pedido = `${pendente.pedido} (ele insistiu: faça)`; pendente = null; }
   // 14/11: circular / apontar / sublinhar / "onde está X" — marca na tela, sem modelo e sem licença.
   const marca = pedidoDeMarca(pedido);

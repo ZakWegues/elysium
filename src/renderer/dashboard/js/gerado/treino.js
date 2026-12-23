@@ -29,8 +29,10 @@ var NxTreino = (() => {
     adicionarExercicio: () => adicionarExercicio,
     adicionarSerie: () => adicionarSerie,
     ajustarDescanso: () => ajustarDescanso,
+    ajustarSerie: () => ajustarSerie,
     alternarFeita: () => alternarFeita,
     alvoPadrao: () => alvoPadrao,
+    andamentoDoPalco: () => andamentoDoPalco,
     anteriorDe: () => anteriorDe,
     anteriorDoExercicio: () => anteriorDoExercicio,
     apagarDaFicha: () => apagarDaFicha,
@@ -49,6 +51,7 @@ var NxTreino = (() => {
     lerNumero: () => lerNumero,
     limparPreferencias: () => limparPreferencias,
     marcadas: () => marcadas,
+    marcarNaInicio: () => marcarNaInicio,
     marcarTodas: () => marcarTodas,
     montarAnilhas: () => montarAnilhas,
     montarAtivo: () => montarAtivo,
@@ -66,6 +69,7 @@ var NxTreino = (() => {
     norm: () => norm,
     novoIdTreino: () => novoIdTreino,
     opcoesDeExercicio: () => opcoesDeExercicio,
+    painelDoTreino: () => painelDoTreino,
     paraEnviar: () => paraEnviar,
     parteDoExercicio: () => parteDoExercicio,
     parteDoTexto: () => parteDoTexto,
@@ -73,6 +77,7 @@ var NxTreino = (() => {
     passar: () => passar,
     porNaFicha: () => porNaFicha,
     problemaDaFicha: () => problemaDaFicha,
+    proximaSerie: () => proximaSerie,
     proximoTipo: () => proximoTipo,
     relogio: () => relogio,
     removerExercicio: () => removerExercicio,
@@ -133,6 +138,46 @@ var NxTreino = (() => {
     return anteriorDoExercicio(copia, nome)[i] ?? null;
   }
   var mudarEx = (a, ex, f) => ({ ...a, exercicios: a.exercicios.map((e, k) => k === ex ? f(e) : e) }), mudarSerie = (a, ex, i, f) => mudarEx(a, ex, (e) => ({ ...e, series: e.series.map((s, k) => k === i ? f(s) : s) }));
+  function proximaSerie(a) {
+    for (let ex = 0; ex < a.exercicios.length; ex++) {
+      let i = a.exercicios[ex].series.findIndex((s) => !s.feita);
+      if (i >= 0) return { ex, i };
+    }
+    return null;
+  }
+  function andamentoDoPalco(a, copia) {
+    let p = proximaSerie(a);
+    if (!p) return null;
+    let e = a.exercicios[p.ex], ant = anteriorDe(copia, e.nome, p.i), kg = ant?.kg === void 0 || ant.kg === null ? "" : `${String(ant.kg).replace(".", ",")} kg × `;
+    return { nome: a.nome, exercicio: e.nome, serie: p.i + 1, series: e.series.length, descansoAte: a.descansoAte ?? null, descansoTotal: a.descansoTotal, anterior: ant ? `${kg}${ant.reps}` : null };
+  }
+  function marcarNaInicio(a, copia, ex, i, agora) {
+    let s = painelDoTreino(a, copia, ex)?.series[i];
+    return alternarFeita(a, ex, i, s?.reps ? { tipo: s.tipo, kg: s.kg ?? void 0, reps: s.reps } : null, agora);
+  }
+  function painelDoTreino(a, copia, ex) {
+    if (!a.exercicios.length) return null;
+    let k = Math.min(a.exercicios.length - 1, Math.max(0, ex ?? proximaSerie(a)?.ex ?? a.exercicios.length - 1)), e = a.exercicios[k], vez = e.series.findIndex((s) => !s.feita), i = vez < 0 ? null : vez, series = e.series.map((s, j) => {
+      let ant = s.feita ? null : anteriorDe(copia, e.nome, j) ?? e.series.slice(0, j).reverse().find((x) => x.feita && x.tipo !== "aquecimento");
+      return { tipo: s.tipo, kg: s.kg ?? ant?.kg ?? null, reps: s.reps ?? ant?.reps ?? null, feita: s.feita, atual: j === i };
+    }), depois = a.exercicios.find((x, j) => j > k && x.series.some((s) => !s.feita));
+    return {
+      ex: k,
+      i,
+      exercicio: e.nome,
+      nExercicios: a.exercicios.length,
+      series,
+      kg: i === null ? null : series[i].kg,
+      reps: i === null ? null : series[i].reps,
+      feitas: marcadas(a),
+      total: marcadas(a) + naoMarcadas(a),
+      proximo: depois?.nome ?? null
+    };
+  }
+  function ajustarSerie(a, copia, ex, campo, dir) {
+    let p = painelDoTreino(a, copia, ex);
+    return !p || p.i === null ? a : editarSerie(a, p.ex, p.i, campo, campo === "kg" ? (p.kg ?? 0) + dir * 2.5 : Math.max(1, (p.reps ?? (dir > 0 ? 9 : 11)) + dir));
+  }
   function editarSerie(a, ex, i, campo, valor) {
     return mudarSerie(a, ex, i, (s) => ({ ...s, [campo]: valor === null ? null : campo === "kg" ? Math.min(500, Math.max(0, valor)) : Math.min(100, Math.max(0, Math.round(valor))) }));
   }

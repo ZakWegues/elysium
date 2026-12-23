@@ -1,7 +1,10 @@
 import { shell } from "electron";
+import { abrirNoNavegador } from "../actions/openUrl";
 import { playMusic } from "../actions/playMusic";
+import { lembrarPrograma, programaDeAgora } from "../actions/janelas";
+import { windowManagement } from "../actions/windowManagement";
 import { abrirNoCelularAtual, aparelhoDoPedido } from "./contextoComando";
-import { alvoDoApp, lerPedido, urlDaBusca, type AlvoNoCelular, type Aparelho, type Pedido } from "./destino";
+import { alvoDoApp, lerPedido, pedidoDeJanela, urlDaBusca, type AlvoNoCelular, type Aparelho, type Pedido } from "./destino";
 import { corrigeMusica, type MusicaDita } from "./qualMusica";
 import { musicasParecidas, resolverPelaConversa } from "./musicaConversa";
 import * as spotify from "./spotify";
@@ -199,6 +202,14 @@ export async function cuidarDoDestino(texto: string): Promise<{ fala: string } |
     const certas = await resolverPelaConversa(texto, texto, u.nome);
     if (certas.length) { ultimaTocada = null; return { fala: await tocarVarias(certas, u.app, u.aparelho) }; }
   }
+  // "Bota ele na frente", "traz o Chrome pra frente" (22/12): a janela é do PC, venha de onde vier.
+  const janela = p ? null : pedidoDeJanela(texto);
+  const programa = janela ? janela.programa ?? programaDeAgora() : null;
+  if (janela && programa) {
+    const fala = await windowManagement(programa, janela.operacao);
+    // Sem janela com esse nome, pode nem ser um programa: o cérebro decide.
+    if (!/^Não (encontrei|reconheci)/.test(fala)) { lembrarPrograma(programa); return { fala }; }
+  }
   if (!p) return null;
   const origem = aparelhoDoPedido();
   const destino = p.dito ?? origem;
@@ -209,6 +220,13 @@ export async function cuidarDoDestino(texto: string): Promise<{ fala: string } |
     const quais = await resolverPelaConversa(texto, pedido.busca);
     // Não deu para saber qual é: a conversa segue e ela pergunta.
     return quais.length ? { fala: await tocarVarias(quais, pedido.app, destino) } : null;
+  }
+  // No PC, a pesquisa abre já pronta: o cérebro abria só o navegador e perdia o resto (22/12).
+  if (destino === "pc" && pedido.tipo === "pesquisar" && (pedido.navegador || pedido.site === "youtube" || pedido.site === "maps")) {
+    const lugar = { youtube: "YouTube", maps: "Google Maps", spotify: "Spotify", google: "Google" }[pedido.site];
+    await abrirNoNavegador(urlDaBusca(pedido.site, pedido.busca), pedido.navegador, pedido.site === "youtube" ? /youtube/i : undefined);
+    lembrarPrograma(pedido.navegador ?? "chrome");
+    return { fala: `Abri a busca por ${pedido.busca} no ${lugar}, no PC.` };
   }
   if (destino === "pc") return p.dito ? { seguir: p.semAparelho } : null;
 

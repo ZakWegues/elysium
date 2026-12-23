@@ -1,0 +1,248 @@
+/* dashboard/css/palco.css — 22/12: a Início nova.
+   Cor cheia até a borda, letra grossa e um desenho com volume em cada destaque; o fundo de cada um
+   tem o seu desenho (ginásio, caderno, mostrador, serra…). A linha colorida é a própria borda do card
+   e MEDE algo: quanto falta, o descanso, a música, as séries, o dia. O resto da tela é liso. */
+
+/* No máximo 4 colunas: o palco ocupa metade e os vizinhos fecham a linha certinho. */
+#home-grid { grid-template-columns: repeat(auto-fill, minmax(max(270px, (100% - 42px) / 4), 1fr)); }
+
+/* ── A linha que mede: a borda do card ── */
+.jan-linha { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.jan-linha rect { x: 1.5px; y: 1.5px; width: calc(100% - 3px); height: calc(100% - 3px); rx: 22.5px; fill: none; stroke: #fff; stroke-width: 1px; stroke-opacity: 0.14; }
+.jan-linha .foi { stroke: var(--luz); stroke-width: 3px; stroke-opacity: 1; stroke-linecap: round; stroke-dasharray: 100 100; transition: stroke-dashoffset 900ms linear; }
+
+/* ── O palco ── */
+#home-palco {
+  position: relative; grid-column: span 2; grid-row: span 2; min-height: 352px; box-sizing: border-box; border-radius: 24px; overflow: hidden; isolation: isolate; background: #16181d;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.2), 0 14px 30px rgba(0,0,0,0.2);
+}
+#home-palco[hidden] { display: none; }
+@media (max-width: 720px) { #home-palco { grid-column: span 1; grid-row: auto; } }
+body.theme-claro #home-palco { box-shadow: 0 1px 2px rgba(50,40,20,0.1), 0 12px 26px rgba(50,40,20,0.12); }
+.palco-cena { cursor: pointer; position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 16px 26px 86px; color: #fff; opacity: 0; visibility: hidden; transition: opacity 260ms ease, visibility 0s 260ms; }
+.palco-cena.ativa { opacity: 1; visibility: visible; transition-delay: 0s; }
+.palco-luz { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(in oklab 145deg, var(--c1), var(--c2) 52%, var(--c3)); }
+.palco-luz > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Escurece embaixo e atrás do texto: tudo se lê, e o desenho continua aceso. */
+.palco-luz::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, color-mix(in oklab, var(--c3) 88%, transparent), transparent 38%); }
+.palco-arte { position: absolute; right: 9%; top: calc(50% - 25px); translate: 0 -50%; width: min(28%, 168px); aspect-ratio: 1; z-index: 1; }
+.palco-arte svg { width: 100%; height: 100%; display: block; }
+.palco-corpo { position: absolute; right: -1%; top: 0; height: 104%; aspect-ratio: 1; object-fit: cover; }
+.palco-topo { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.palco-porque { font-size: 14px; font-weight: 600; color: rgba(255,255,255,0.86); }
+.palco-topo button { width: 32px; height: 32px; margin-right: -8px; flex: none; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: rgba(255,255,255,0.85); cursor: pointer; }
+.palco-topo button:hover { background: rgba(255,255,255,0.16); color: #fff; }
+/* Texto e botão são um bloco só, no meio da altura: o botão fica logo abaixo do que ele faz. */
+.palco-txt { margin-top: auto; display: flex; flex-direction: column; max-width: 56%; }
+.palco-txt strong { font-size: clamp(46px, 4.6vw, 66px); line-height: 1; font-weight: 700; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+.palco-txt strong:empty { display: none; }
+.palco-txt h2 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.palco-txt strong:empty + h2 { font-size: clamp(26px, 2.5vw, 34px); line-height: 1.12; letter-spacing: -0.02em; -webkit-line-clamp: 3; }
+.palco-txt p:empty { display: none; }
+.palco-txt h2::first-letter { text-transform: uppercase; }
+.palco-txt p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,0.86); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.palco-acoes, .tr-acao { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.palco-acoes { margin: 20px 0 auto; }
+.palco-cena .cheio, .palco-acoes button { min-width: 168px; min-height: 54px; padding: 0 26px; border: 0; border-radius: 17px; font: 700 16px/1 inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,0.15); cursor: pointer; transition: background 140ms, scale 120ms; }
+.palco-cena .cheio { background: var(--luz); color: color-mix(in oklab, var(--c3) 85%, #000); }
+.palco-acoes button:not(.cheio):hover { background: rgba(255,255,255,0.24); }
+.palco-cena .cheio:hover { background: color-mix(in oklab, var(--luz) 82%, #fff); }
+.palco-cena button:active { scale: 0.97; }
+.palco-cena button:disabled { opacity: 0.4; cursor: default; }
+#home-palco :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* A pilha de cartões mostra a primeira pergunta de verdade. */
+.palco-cartas { position: absolute; right: 9%; top: calc(50% - 25px); translate: 0 -50%; width: 25%; aspect-ratio: 0.86; }
+.palco-cartas > * { position: absolute; inset: 0; margin: 0; border-radius: 20px; box-shadow: 0 10px 22px rgba(20,10,60,0.32); }
+.palco-cartas i:nth-child(1) { background: linear-gradient(160deg, #8f79db, #5b46ad); transform: rotate(13deg) translate(9%, -2%); }
+.palco-cartas i:nth-child(2) { background: linear-gradient(160deg, #c3b4f7, #8f79db); transform: rotate(5deg) translate(4%, -1%); }
+.palco-cartas blockquote { box-sizing: border-box; display: grid; place-items: center; overflow: hidden; padding: 16px; background: linear-gradient(160deg, #fff, #ddd4fa); transform: rotate(-4deg); color: #34246f; font-size: 16.5px; font-weight: 600; line-height: 1.32; text-align: center; text-wrap: balance; }
+
+/* Trocar de destaque: uma barra com o desenho de cada um; o aberto fica aceso. */
+.palco-depois { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 3; display: flex; gap: 4px; padding: 5px; border-radius: 19px; background: rgba(6,10,18,0.34); }
+.palco-depois button { flex: 1; min-width: 0; height: 46px; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 8px; border: 0; border-radius: 14px; background: none; color: rgba(255,255,255,0.78); font: 600 14.5px/1 inherit; font-family: inherit; cursor: pointer; transition: background 160ms, color 160ms; }
+.palco-depois i { flex: none; width: 30px; height: 30px; display: block; }
+.palco-depois i svg { width: 100%; height: 100%; display: block; }
+.palco-depois i img { width: 100%; height: 100%; border-radius: 9px; object-fit: cover; display: block; }
+.palco-depois button:hover { background: rgba(255,255,255,0.1); color: #fff; }
+.palco-depois button[aria-pressed="true"] { background: rgba(255,255,255,0.22); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 8px rgba(0,0,0,0.18); }
+
+/* O treino inteiro no palco */
+.palco-cena.treinando .palco-corpo { right: -17%; }
+.palco-cena.treinando .palco-luz::after { background: linear-gradient(90deg, color-mix(in oklab, var(--c2) 72%, transparent) 30%, transparent 72%), linear-gradient(0deg, color-mix(in oklab, var(--c3) 92%, transparent), transparent 52%); }
+.tr { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+.tr-tempo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
+.tr-tempo strong { font-size: clamp(44px, 4.2vw, 60px); line-height: 1; font-weight: 700; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+.tr-tempo span { display: flex; gap: 6px; }
+.tr-tempo button, .tr-ex button, .tr-passo button { border: 0; border-radius: 10px; min-height: 42px; padding: 0 16px; background: rgba(255,255,255,0.16); color: #fff; font: 600 14px/1 inherit; font-family: inherit; cursor: pointer; }
+.tr :is(.tr-tempo, .tr-ex, .tr-passo) button:not(:disabled):hover { background: rgba(255,255,255,0.24); }
+.tr-meio { display: flex; flex-direction: column; gap: 12px; }
+.tr-ex { display: flex; align-items: center; gap: 6px; max-width: 72%; }
+.tr-ex h2 + button { margin-left: 10px; }
+.tr-ex button, .tr-passo button { width: 42px; padding: 0; display: grid; place-items: center; flex: none; }
+.tr-ex h2 { margin: 0; font-size: 21px; line-height: 1.2; font-weight: 700; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* Um traço por série: cheio é feita. Clicar marca ou desmarca. */
+.tr-series { display: flex; gap: 7px; max-width: 52%; }
+.tr-series button { flex: 1; max-width: 54px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.tr-series button::before { content: ""; display: block; height: 7px; border-radius: 4px; background: rgba(255,255,255,0.22); transition: background 140ms; }
+.tr-series .atual::before { background: rgba(255,255,255,0.55); }
+.tr-series .feita::before { background: var(--luz); }
+.tr-series button:hover::before { background: #fff; }
+.tr-passo { display: flex; align-items: center; gap: 3px; padding: 6px; border-radius: 17px; background: color-mix(in oklab, var(--c3) 62%, transparent); }
+.tr-passo button { background: none; }
+.tr-acao .cheio { min-width: 0; }
+.tr-passo b { min-width: 58px; text-align: center; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tr-passo small { margin-left: 4px; font-size: 11.5px; font-weight: 600; opacity: 0.8; }
+
+/* ── Os cards ── */
+#home-grid .home-card {
+  border-radius: 24px; padding: 16px 18px 18px; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.16); backdrop-filter: none;
+}
+body.theme-claro #home-grid .home-card { box-shadow: 0 1px 2px rgba(50,40,20,0.07); }
+#home-grid .home-card-corpo { flex: 1; min-width: 0; }
+#home-grid .home-card-title { font-size: 13px; font-weight: 600; }
+/* Os cards vivos já se explicam pelo que mostram: sem ícone na frente do nome. */
+#home-grid :is(.vivo, .janelada, [data-card="computador"]) .home-card-title .ico { display: none; }
+.home-card-dir { margin-left: auto; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-card-dir + .home-card-pin { margin-left: 0; }
+/* Alfinete e alça só ocupam lugar com o mouse em cima: o texto da direita encosta na borda. */
+#home-grid .home-card:not(.fixo) :is(.home-card-pin, .home-card-grip) { display: none; }
+#home-grid .home-card:not(.fixo):is(:hover, :focus-within) .home-card-pin { display: flex; opacity: 0.55; }
+#home-grid .home-card:not(.fixo):is(:hover, :focus-within) .home-card-grip { display: block; opacity: 0.55; }
+#home-grid .home-card-head { min-height: 26px; margin-bottom: 8px; gap: 8px; }
+#home-grid .vivo .home-card-corpo { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+#home-grid [data-pal][role="button"] { cursor: pointer; border-radius: 12px; }
+#home-grid .home-card :focus-visible { outline: 2px solid var(--purple-bright); outline-offset: 3px; }
+.vivo-pe { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vivo-bt { border: 0; border-radius: 10px; min-height: 34px; padding: 0 15px; font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; background: var(--luz); color: #10151c; }
+.vivo-bt:hover { background: color-mix(in oklab, var(--luz) 86%, #fff); }
+
+/* Academia, música e clima: cor cheia até a borda, nos dois temas. */
+#home-grid .home-card.janelada { position: relative; isolation: isolate; overflow: hidden; border-color: transparent; background: none; --text: #fff; --muted: rgba(255,255,255,0.84); color: var(--text); }
+.janelada > .jan { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; background: linear-gradient(in oklab 150deg, var(--c1), var(--c2) 55%, var(--c3)); }
+#home-grid .janelada :is(.home-card-title, .home-card-dir, .home-card-pin, .home-card-grip) { color: var(--muted); }
+
+/* Seu dia */
+.dia-corpo { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.dia-livre { margin: 0; font-size: 14px; color: var(--muted); }
+.dia-linha { position: relative; height: 66px; margin: 26px 4px 0; }
+.dia-linha > u { position: absolute; left: 0; right: 0; top: 8px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 13%, transparent); }
+.dia-linha > u.foi { right: auto; background: var(--area-hoje); }
+.dia-linha > em { position: absolute; top: 1px; width: 3px; height: 18px; margin-left: -1px; border-radius: 2px; background: var(--text); }
+.dia-linha > em span { position: absolute; bottom: 21px; left: 50%; translate: -50% 0; padding: 3px 9px; border-radius: 9px; background: var(--area-hoje); color: #1d1605; font: 700 11.5px/1.3 inherit; font-family: inherit; font-style: normal; }
+body.theme-claro .dia-linha > em span { color: #fff; }
+/* A bolinha é sólida: a linha não aparece por baixo. Quem já passou só perde cor. */
+.dia-ponto.passou i { background: color-mix(in oklab, var(--area) 48%, var(--surface)); }
+.dia-ponto.passou span { opacity: 0.6; }
+.dia-ponto i { position: absolute; top: 1px; width: 18px; height: 18px; margin-left: -9px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--surface); background: var(--area); }
+.dia-ponto span { position: absolute; top: 26px; display: block; }
+.dia-ponto b, .dia-ponto small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dia-ponto b { font-size: 13px; font-weight: 600; color: var(--text); }
+.dia-ponto small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Academia */
+#home-grid .academia .palco-corpo { right: -14%; top: -2%; height: 104%; }
+.academia > .jan::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in oklab, var(--c2) 80%, transparent) 35%, transparent 80%); }
+.acad-mini { flex: 1; display: flex; align-items: center; max-width: 54%; }
+.acad-mini > span { min-width: 0; }
+.acad-mini b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 18px; line-height: 1.2; font-weight: 700; color: var(--text); }
+.acad-mini small { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
+/* A semana: um traço por dia, cheio quando treinou. */
+.acad-semana { display: flex; gap: 6px; max-width: 54%; }
+.acad-semana i { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.22); }
+.acad-semana i.hoje { background: rgba(255,255,255,0.55); }
+.acad-semana i.foi { background: var(--luz); }
+
+/* Uma rápida: na cor da matéria */
+#home-grid .home-card.rapida { --mat: var(--mat-e); }
+body.theme-claro #home-grid .home-card.rapida { --mat: var(--mat-c); }
+#home-grid .home-card.rapida { position: relative; background: linear-gradient(in oklab 150deg, color-mix(in oklab, var(--mat) 26%, var(--surface)), color-mix(in oklab, var(--mat) 10%, var(--surface))); border-color: color-mix(in oklab, var(--mat) 26%, var(--border)); }
+#home-grid .rapida .home-card-dir { color: var(--mat); font-weight: 700; }
+.rapida-q { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--text); text-wrap: pretty; }
+.rapida-ops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rapida-op { position: relative; min-height: 46px; padding: 8px 14px; border: 1px solid transparent; border-radius: 12px; font: 500 13.5px/1.3 inherit; font-family: inherit; text-align: left; color: var(--text); background: color-mix(in oklab, var(--mat) 26%, var(--surface)); cursor: pointer; transition: border-color 140ms, background 140ms, scale 120ms; }
+.rapida-op:not(:disabled):hover { border-color: var(--mat); background: color-mix(in srgb, var(--mat) 10%, transparent); }
+.rapida-op:not(:disabled):active { scale: 0.98; }
+.rapida-op:disabled { cursor: default; }
+.rapida-op.fora { opacity: 0.5; }
+.rapida-op:is(.certa, .errada) { padding-right: 32px; font-weight: 600; }
+.rapida-op.certa { border-color: var(--area-academia); background: color-mix(in srgb, var(--area-academia) 16%, transparent); }
+.rapida-op.errada { border-color: var(--red); background: color-mix(in srgb, var(--red) 13%, transparent); }
+.rapida-op .ico { position: absolute; top: 50%; right: 11px; width: 15px; height: 15px; translate: 0 -50%; }
+.rapida-op.certa .ico { color: var(--area-academia); }
+.rapida-op.errada .ico { color: var(--red); }
+.rapida-x { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text); opacity: 0.88; }
+#home-grid .rapida .home-card-dir { margin-right: 26px; }
+.rapida-troca { position: absolute; top: 13px; right: 12px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 9px; background: none; color: var(--muted); cursor: pointer; }
+.rapida-troca:hover { color: var(--text); background: color-mix(in oklab, var(--mat) 20%, transparent); }
+.rapida-pe { display: flex; gap: 18px; }
+.rapida-pe button { border: 0; background: none; padding: 0; min-height: 24px; font: 600 13px/1 inherit; font-family: inherit; color: var(--mat); cursor: pointer; }
+.rapida-pe button + button { color: var(--muted); }
+.rapida-pe button:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Lá fora: o tempo desenhado, com o céu dele atrás */
+.ceu > .jan svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#home-grid .ceu .clima-grande { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.clima-arte { position: absolute; right: -8px; top: -30px; width: 104px; height: 104px; }
+.clima-arte svg, .clima-prox svg { width: 100%; height: 100%; display: block; }
+#home-grid .ceu .clima-temp { font-size: 46px; line-height: 1; font-weight: 700; letter-spacing: -0.025em; color: #fff; }
+#home-grid .ceu .clima-detalhes { margin-top: 5px; }
+#home-grid .ceu .clima-desc { font-size: 14px; font-weight: 600; color: #fff; text-transform: none; }
+#home-grid .ceu .clima-desc::first-letter { text-transform: uppercase; }
+#home-grid .ceu .clima-sub { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#home-grid .ceu .home-card-dir { order: -1; margin: 0; display: none; }
+#home-grid .ceu .home-card-corpo { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+.clima-prox { display: flex; justify-content: space-between; }
+.clima-prox span { display: flex; flex-direction: column; align-items: center; gap: 1px; color: #fff; }
+.clima-prox small { font-size: 11.5px; color: var(--muted); }
+.clima-prox i { width: 26px; height: 26px; }
+.clima-prox b { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Tocando: a capa bem desfocada é o fundo; a borda é o tempo da música. */
+#home-grid .musica > .jan { background: linear-gradient(in oklab 150deg, color-mix(in oklab, var(--mus-cor) 88%, #fff), var(--mus-cor) 45%, color-mix(in oklab, var(--mus-cor) 45%, #000)); }
+.jan-borrao { position: absolute; inset: -35%; width: 170%; height: 170%; object-fit: cover; filter: blur(34px) saturate(1.5); }
+#home-grid .musica > .jan::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(10,8,16,0.12), rgba(10,8,16,0.42)); }
+#home-grid .musica .mus-viva { --mus-cor: inherit; }
+#home-grid .musica .mus-luz { display: none; }
+#home-grid .musica .mus-capa { animation: none; box-shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 18px rgba(0,0,0,0.28); }
+#home-grid .musica .mus-capa.vazia { background: rgba(255,255,255,0.12); }
+#home-grid .musica .mus-faixa { font-size: 16px; }
+#home-grid .musica .mus-artista { font-size: 13px; }
+#home-grid .musica .mus-ctrl button { background: none; border-color: transparent; color: #fff; }
+#home-grid .musica .mus-ctrl button:hover { background: rgba(255,255,255,0.14); }
+#home-grid .musica .mus-ctrl button.principal { background: var(--luz); color: #10151c; }
+#home-grid .musica[data-span="1"] :is(.mus-album, .mus-device, .mus-vol, .mus-ctrl .secundario, .mus-seek, .mus-tempos) { display: none; }
+/* No tamanho de uma coluna: a capa com o disco saindo dela e os botões grandes embaixo. */
+#home-grid .musica[data-span="1"] .home-card-corpo { display: flex; flex-direction: column; }
+#home-grid .musica[data-span="1"] .mus-viva { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+#home-grid .musica[data-span="1"] .mus-topo { margin: 0; gap: 14px; }
+#home-grid .musica[data-span="1"] .mus-capa { position: relative; width: 92px; height: 92px; border-radius: 9px; }
+#home-grid .musica[data-span="1"] .mus-disco { position: relative; flex: none; width: 126px; height: 92px; }
+#home-grid .musica[data-span="1"] .mus-disco::before { content: ""; position: absolute; top: 4px; left: 12px; width: 84px; height: 84px; border-radius: 50%;
+  background: radial-gradient(circle, #17131a 0 5%, var(--luz) 5.5% 17%, transparent 17.5%), conic-gradient(from 20deg, #1b181f, #4b4652 8%, #1b181f 18% 50%, #4b4652 58%, #1b181f 68%); box-shadow: 0 6px 14px rgba(0,0,0,0.35); }
+#home-grid .musica.tocando[data-span="1"] .mus-disco::before { left: 42px; }
+#home-grid .musica[data-span="1"] .mus-faixa { font-size: 17px; line-height: 21px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#home-grid .musica[data-span="1"] .mus-artista { margin-top: 3px; }
+#home-grid .musica[data-span="1"] .mus-ctrl { margin: 0; gap: 14px; }
+#home-grid .musica[data-span="1"] .mus-ctrl button { width: 48px; height: 48px; }
+#home-grid .musica[data-span="1"] .mus-ctrl button svg { width: 24px; height: 24px; }
+#home-grid .musica[data-span="1"] .mus-ctrl button.principal { width: 60px; height: 60px; }
+
+/* Computador */
+#home-grid [data-card="computador"] .home-bar { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 11%, transparent); }
+#home-grid [data-card="computador"] .home-bar > i { border-radius: 3px; background: var(--area-pc); }
+#home-grid [data-card="computador"] .home-metric-val { color: var(--text); }
+
+/* Atalhos: no card estreito, dois por linha; o nome cabe inteiro. */
+#home-grid [data-span="1"] .home-quick.seis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#home-grid .home-quick.seis button, #home-grid [data-card="conversas"] .home-row { min-width: 0; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); border-color: transparent; color: var(--text); box-shadow: none; }
+#home-grid .home-quick.seis button { min-height: 44px; justify-content: flex-start; padding: 0 14px; font-weight: 500; font-size: 13px; }
+#home-grid .home-quick.seis button .ico { color: var(--muted); }
+#home-grid .home-quick.seis button:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+
+/* Sem novidade: uma linha só */
+#home-quietos { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 14px 6px 0; font-size: 13px; color: var(--muted); }
+#home-quietos[hidden] { display: none; }
+#home-quietos button { border: 0; background: none; font: 600 13px/1 inherit; font-family: inherit; color: var(--text); cursor: pointer; padding: 6px 4px; }
+#home-quietos button:hover { text-decoration: underline; }

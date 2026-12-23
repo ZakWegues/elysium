@@ -287,6 +287,8 @@ export interface AppConfig {
     ocultos: string[];
     fixos?: string[];
     tamanhos?: Record<string, { span?: number; alt?: number }>;
+    /** 3 = Início nova (22/12); sem isto, o arranjo antigo passa por `layoutV3` uma vez. */
+    versao?: number;
   };
   /** O card "Notas rápidas" da Início (bloco 67). Texto livre, grava a cada pausa de digitação. */
   homeNotas: string;

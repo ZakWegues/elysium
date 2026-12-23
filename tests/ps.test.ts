@@ -21,7 +21,7 @@ describe("PowerShell sem valor dentro do script (bloco 198)", () => {
   });
 
   it("o script das janelas lê o nome do ambiente", () => {
-    for (const op of ["maximize", "minimize", "focus", "close"] as const) {
+    for (const op of ["minimize", "close"] as const) {
       const s = buildScript(op);
       expect(s).toContain("$env:NX_PROC");
       expect(s).not.toMatch(/-like '\*[^$]/);

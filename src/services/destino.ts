@@ -8,9 +8,12 @@ import { semAcento } from "./texto";
  */
 export type Aparelho = "pc" | "celular";
 
+export type SiteDeBusca = "youtube" | "google" | "spotify" | "maps";
+
 export type Pedido =
   | { tipo: "abrir"; nome: string }
-  | { tipo: "pesquisar"; busca: string; site: "youtube" | "google" | "spotify" | "maps" }
+  /** `navegador`: ele disse em qual ("abre o Chrome no YouTube com a pesquisa X"). */
+  | { tipo: "pesquisar"; busca: string; site: SiteDeBusca; navegador?: string }
   /** `referencia`: "ela", "a segunda", "a mais parecida" — quem sabe o nome é a conversa. */
   | { tipo: "tocar"; busca: string; app: "spotify" | "youtube" | null; referencia?: boolean }
   | { tipo: "passar" };
@@ -39,12 +42,57 @@ export function tirarAparelho(texto: string): { dito: Aparelho | null; sem: stri
 const ENFEITE = /^(?:(?:oi|ei|ely|elysium|por favor|por gentileza|agora|a[íi]|ent[aã]o)[,\s]+|(?:voc[eê] )?(?:pode|poderia|consegue)\s+|(?:eu )?(?:quero|queria|preciso) que (?:voc[eê] )?)+/i;
 const OUTRO_PEDIDO = /\s(?:e|depois|a[íi])\s+(?:depois\s+|tamb[eé]m\s+)?(?:abre|abra|abrir|fecha|fechar|toca|tocar|liga|desliga|aumenta|diminui|me |manda|coloca|bota|p[oõ]e|pesquisa|procura|cria|anota|lembra)/i;
 
+const NAVEGADOR = "google chrome|chrome|microsoft edge|edge|brave|firefox|opera|navegador";
+const ABRE = "abre|abra|abrir|abri|inicia|bota|bote|coloca|coloque|p[oõ]e|ponha|entra";
+const PESQUISA = "(?:(?:e|j[aá])\\s+)*(?:(?:com\\s+)?(?:a\\s+|uma\\s+)?(?:pesquisa|busca)|pesquisad[oa]|pesquisando|pesquis(?:a|e|ar)|busc(?:a|ando|ar)|procur(?:a|ando|ar))(?:\\s+(?:por|com|de|sobre))?";
+const NO_SITE = new RegExp(`^(?:${ABRE})\\s+(?:(?:o|a|no|na)\\s+)?(?:(${NAVEGADOR})[,\\s]+(?:e\\s+)?(?:(?:${ABRE}|vai)\\s+)?)?(?:(?:o|no|com o|pro)\\s+)?(youtube|google maps|maps|google)[,\\s]+${PESQUISA}\\s+(.+)$`, "i");
+const SITE_NO_FIM = new RegExp(`^(?:${ABRE})\\s+(?:(?:o|no)\\s+)?(${NAVEGADOR})[,\\s]+${PESQUISA}\\s+(.+?)(?:\\s+n[oa]\\s+(youtube|google maps|maps|google))?$`, "i");
+const qualSite = (nome: string | undefined): SiteDeBusca => (!nome ? "google" : /maps/i.test(nome) ? "maps" : /youtube/i.test(nome) ? "youtube" : "google");
+
+/** "abre o Chrome no YouTube com a pesquisa X", "abre o YouTube pesquisando X". Pura. */
+function pesquisaAberta(t: string): Pedido | null {
+  const a = NO_SITE.exec(t), b = a ? null : SITE_NO_FIM.exec(t);
+  const nav = a?.[1] ?? b?.[1], site = a?.[2] ?? b?.[3], busca = (a?.[3] ?? b?.[2] ?? "").replace(/["'“”]/g, "").trim();
+  if (busca.length < 2) return null;
+  return { tipo: "pesquisar", busca, site: qualSite(site), ...(nav && !/^navegador$/i.test(nav) ? { navegador: nav.toLowerCase() } : {}) };
+}
+
+export interface PedidoDeJanela { /** null = "ele": o último programa aberto. */ programa: string | null; operacao: "focus" | "maximize" }
+
+const LUGAR = "(?:(?:em|na|no|pra|para a|pro)\\s+)?(?:(?:a\\s+)?(?:primeira tela|primeiro plano|tela de foco|frente|foco)|focad[oa])(?:\\s+(?:de tudo|de todos|de todas|d[oae]s?\\s+(?:outr[oa]s\\s+)?(?:aplicativos|apps|programas|janelas)))?";
+const CHEIA = "(?:em|na|no|pra|para)\\s+(?:a\\s+)?tela (?:cheia|inteira|toda)";
+const POR_NA_FRENTE = new RegExp(`^(?:bota|bote|coloca|coloque|poe|ponha|deixa|deixe|traz|traga|joga|passa|puxa)\\s+(?:(?:o|a)\\s+)?(.+?)\\s+(?:aqui\\s+)?((?:${LUGAR})(?:\\s+${LUGAR})*|${CHEIA})$`);
+const FOCA = /^(?:foca|foque|focar)\s+(?:n?[oa]\s+)?(.+)$/;
+
+/**
+ * "bota ele em tela de foco", "traz o Chrome pra frente", "bota o Chrome em tela cheia". Só quando
+ * a frase inteira é isso; quem não acha a janela devolve o pedido ao cérebro. Pura.
+ */
+export function pedidoDeJanela(texto: string): PedidoDeJanela | null {
+  let achado: PedidoDeJanela | null = null;
+  for (const parte of semAcento(tirarAparelho(texto).sem).toLowerCase().split(/[.,;!?]+/)) {
+    const p = parte.replace(/^\s*(?:(?:nao|ely|elysium|agora|e|entao|por favor|mas)(?=\s|$)\s*)+/, "").replace(/\s+(?:por favor|pra mim|ai|agora)$/, "").trim();
+    if (!p) continue;
+    const m = POR_NA_FRENTE.exec(p), f = m ? null : FOCA.exec(p);
+    const alvo = (m?.[1] ?? f?.[1] ?? "").trim();
+    if (!alvo || alvo.split(/\s+/).length > 3) return null;
+    const programa = /^(?:n?el[ea]|iss[oa]|ess[ea]|ess[ea] janela|a janela|janela)$/.test(alvo) ? null : alvo;
+    const operacao = m && /tela (?:cheia|inteira|toda)$/.test(m[2]) ? "maximize" as const : "focus" as const;
+    achado = achado ? { programa: achado.programa ?? programa, operacao: achado.operacao } : { programa, operacao };
+  }
+  return achado;
+}
+
 /** O pedido é de abrir, tocar, pesquisar num app ou passar a música? Só a frase inteira e simples. Pura. */
 export function lerPedido(texto: string): PedidoComDestino | null {
   const { dito, sem } = tirarAparelho(texto);
   const t = sem.replace(ENFEITE, "").replace(/[.!?\s]+$/, "").replace(/(?:[,\s]+(?:por favor|por gentileza|(?:fazendo |faz )?(?:um )?favor|pra mim|para mim|a[íi]|agora))+$/i, "").trim();
-  if (!t || t.length > 140 || OUTRO_PEDIDO.test(t)) return null;
+  if (!t || t.length > 140) return null;
   const feito = (pedido: Pedido): PedidoComDestino => ({ pedido, dito, semAparelho: sem });
+  // Antes do "outro pedido": em "abre o Chrome e pesquisa X", a segunda parte é o que abrir.
+  const aberta = pesquisaAberta(t);
+  if (aberta) return feito(aberta);
+  if (OUTRO_PEDIDO.test(t)) return null;
 
   // "continua no celular", "passa a música pro PC" — só com o aparelho dito.
   if (dito && (/^(?:continua|continuar|segue)(?:\s+(?:a tocar|tocando|a m[uú]sica|o som|o spotify|essa m[uú]sica))?$/i.test(t)
@@ -73,6 +121,9 @@ export function lerPedido(texto: string): PedidoComDestino | null {
     return feito({ tipo: "pesquisar", busca: pesq[1].trim(), site: s.includes("maps") ? "maps" : s as "youtube" | "google" | "spotify" });
   }
 
+  // "abre o Chrome no YouTube": o que ele quer ver é o site.
+  const nav = new RegExp(`^(?:${ABRE})\\s+(?:o\\s+)?(?:${NAVEGADOR})\\s+(?:no|com o)\\s+(youtube)$`, "i").exec(t);
+  if (nav) return feito({ tipo: "abrir", nome: nav[1] });
   const abre = /^(?:abre|abra|abrir|abri|inicia|inicie|entra n[oa]|executa)\s+(?:(?:o|a|os|as|meu|minha)\s+)?(?:(?:app|aplicativo|site)\s+(?:d[oae]\s+)?)?(.+)$/i.exec(t);
   if (abre) return feito({ tipo: "abrir", nome: abre[1].trim() });
   return null;
@@ -162,7 +213,7 @@ export function alvoDoApp(nome: string): AlvoNoCelular | null {
 }
 
 /** A busca dentro do app, como endereço (o Android abre no app, se ele existir). Pura. */
-export function urlDaBusca(siteDaBusca: "youtube" | "google" | "spotify" | "maps", busca: string): string {
+export function urlDaBusca(siteDaBusca: SiteDeBusca, busca: string): string {
   const q = encodeURIComponent(busca);
   if (siteDaBusca === "youtube") return `https://www.youtube.com/results?search_query=${q}`;
   if (siteDaBusca === "spotify") return `https://open.spotify.com/search/${q}`;

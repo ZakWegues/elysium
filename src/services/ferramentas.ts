@@ -434,7 +434,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "abrir_site",
-    description: "Abre um site ou faz uma busca no navegador. Aceita URL ou termo de busca.",
+    description: "Abre um site ou faz uma busca no navegador. Aceita URL ou termo de busca (Google). Busca dentro do YouTube: https://www.youtube.com/results?search_query=… . Serve também para 'abre o Chrome no site X'.",
     parameters: obj({ url_ou_busca: s("URL completa ou o que buscar") }, ["url_ou_busca"]),
     executar: a => acao({ action: "open_url", url_or_query: str(a, "url_ou_busca") }),
     acao: a => ({ action: "open_url", url_or_query: str(a, "url_ou_busca") }),
