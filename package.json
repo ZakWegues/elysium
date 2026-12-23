@@ -1,7 +1,7 @@
 {
   "name": "elysium",
   "version": "2.100.1",
-  "description": "ELYSIUM — assistente de voz desktop para Windows (Electron + Groq)",
+  "description": "ELYSIUM — assistente pessoal para Windows, por voz e texto",
   "author": "Zak",
   "license": "MIT",
   "main": "dist/main/entrada.js",

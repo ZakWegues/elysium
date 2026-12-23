@@ -1,25 +1,45 @@
 # ELYSIUM
 
-Assistente pessoal para Windows, com a Ely: voz, chat, painel do dia e controle do PC. Vive na bandeja do sistema e conversa com o app do celular (ELYSIUM-M) pela rede de casa ou pela ponte do Cloudflare.
+Assistente pessoal para Windows, em português. A Ely conversa por voz e texto, organiza o dia, ajuda no estudo e no treino, e mexe no computador quando você pede. Funciona junto com o [ELYSIUM-M](https://github.com/ZakWegues/elysium-m), o app para Android.
 
-> Este README cobre rodar, gerar, publicar e resolver problemas. O estado completo do projeto,
-> fase por fase, está no `ULTRA_HANDOFF.md`. Para relatar uma falha de segurança, veja o
-> [`SECURITY.md`](SECURITY.md).
+![Início do ELYSIUM no tema escuro, com um treino em andamento](docs/inicio-escuro.png)
 
-## O que tem
+<details>
+<summary>Ver no tema claro</summary>
 
-- **Ely por voz e por texto** — fala em português, abre programas, controla mídia e volume, pesquisa, lembra, monta planos e mexe nos apps da tela. Responde com voz neural.
-- **Painel** — Início (cards personalizáveis), Chat, Hoje (tarefas, hábitos, planos, lembretes), Ajustes, Central de controle (o estado do PC) e Rotinas.
-- **Celular** — o app ELYSIUM-M pareia por QR, com token por aparelho, https com certificado fixado e confirmação por biometria para o que é destrutivo. O Hoje do celular funciona sem internet e sincroniza quando o PC volta.
-- **Atualização** — a versão nova baixa sozinha e instala assim que termina de baixar (espera o jogo acabar e a Ely ficar livre). Para desligar: Ajustes → Sistema.
+![Início do ELYSIUM no tema claro, com o próximo compromisso](docs/inicio-claro.png)
 
-## Pré-requisitos
+</details>
 
-- Windows 10/11 64-bit
-- [Node.js 20+](https://nodejs.org)
-- Uma chave de IA (Groq, Gemini ou OpenRouter), colada em Ajustes → Cérebro. Fica só no PC, nunca no código.
+## O que faz
 
-## Comandos
+- **Conversa**: por voz ou texto, com voz natural. Pesquisa na internet, lembra do que você conta e responde no seu ritmo.
+- **Mexe no PC**: abre programas e pesquisas, controla música, volume e janelas, escreve nos aplicativos.
+- **Início que muda com o dia**: o próximo compromisso, o treino da vez, os cartões para rever, o clima e a música.
+- **Hoje**: tarefas, hábitos, lembretes e planos num lugar só.
+- **Estudo e Academia**: cartões de revisão, questões, ficha de treino, cronômetro de descanso e histórico.
+- **Celular**: pareamento por QR, controle do PC e boa parte do app funcionando sem internet.
+
+## Instalar
+
+1. Baixe o `ELYSIUM-Setup` da [última versão](https://github.com/ZakWegues/elysium/releases/latest) e abra. Precisa de Windows 10 ou 11 de 64 bits.
+2. Crie uma chave de IA no [Groq](https://console.groq.com/keys), no [Google AI Studio](https://aistudio.google.com/apikey) ou no [OpenRouter](https://openrouter.ai/keys) e cole em **Ajustes → Cérebro**.
+3. Para usar o celular, instale o [ELYSIUM-M](https://github.com/ZakWegues/elysium-m/releases/latest) e leia o QR em **Ajustes → Celular**.
+
+O instalador não tem certificado reconhecido pela Microsoft, então o Windows pode mostrar o aviso "O Windows protegeu o computador". Baixe só desta página.
+
+As versões novas chegam sozinhas. Para desligar: **Ajustes → Sistema**.
+
+## Bom saber
+
+- Sem uma chave de IA sua, a Ely não conversa. Cada serviço tem os próprios limites e preços.
+- É um projeto pessoal, só em português, feito para uma pessoa por computador.
+- Spotify e contas do Google são opcionais e dependem dos limites que cada empresa dá a aplicativos pequenos.
+- O que sai do computador está explicado em [PRIVACY.md](PRIVACY.md).
+
+## Desenvolver
+
+Precisa do [Node.js 24](https://nodejs.org).
 
 ```bash
 npm install
@@ -62,3 +82,12 @@ Os atalhos mudam em Ajustes → Atalho e conta.
 
 ### Não aparece na bandeja
 - Procure na área de ícones ocultos (seta `^` da barra de tarefas).
+
+## Contribuir e relatar problemas
+
+- Problema ou ideia: abra uma [issue](https://github.com/ZakWegues/elysium/issues/new/choose).
+- Falha de segurança: siga o [SECURITY.md](SECURITY.md), sem abrir issue pública.
+
+## Licença
+
+[MIT](LICENSE). Os componentes de terceiros estão em [LICENCAS-DE-TERCEIROS.md](LICENCAS-DE-TERCEIROS.md).
