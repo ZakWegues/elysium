@@ -325,43 +325,44 @@
 .cc-favs { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .cc-app {
   display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 6px 10px;
-  border-radius: var(--radius-10); border: 1px solid var(--border); background: var(--surface);
+  border-radius: var(--radius-10); border: 0; background: none;
   color: var(--text); font: inherit; cursor: pointer; min-width: 0;
-  transition: transform var(--mov-micro) var(--mov-curva), border-color var(--mov-micro) var(--mov-curva);
+  transition: transform var(--mov-micro) var(--mov-curva);
 }
-.cc-app:hover { transform: translateY(-2px); border-color: var(--border2); }
+.cc-app:hover { transform: translateY(-2px); }
 .cc-app:active { transform: scale(0.96); }
 .cc-app-letra {
-  width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center;
-  background: rgba(var(--purple-rgb), 0.16); color: var(--purple-bright); font-weight: 700; font-size: 16px;
+  width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center;
+  background: linear-gradient(180deg, var(--t1), var(--t2)); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.34), inset 0 -4px 0 rgba(0,0,0,0.26); color: #fff; font-weight: 800; font-size: 22px;
 }
-.cc-app.aberto .cc-app-letra { box-shadow: 0 0 0 2px var(--green, #4caf7a); }
+.cc-app.aberto .cc-app-nome::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--green, #4caf7a); vertical-align: 1px; }
 .cc-app-nome { font-size: 11.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
 .cc-favs-edit { display: flex; flex-wrap: wrap; gap: 6px; }
 .cc-favs-edit .pilula.aceso { background: rgba(var(--purple-rgb), 0.22); color: var(--purple-bright); border-color: var(--border2); }
 .cc-azulejos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.cc-azulejo {
-  display: flex; align-items: center; gap: 9px; padding: 12px; min-height: 52px; text-align: left;
-  border-radius: var(--radius-10); border: 1px solid var(--border); background: var(--surface);
-  color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer;
-  transition: background var(--mov-micro) var(--mov-curva), transform var(--mov-micro) var(--mov-curva);
+.cc-tecla {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  min-height: 84px; padding: 10px 8px 12px; border: 0; border-radius: 18px; color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  background: linear-gradient(180deg, var(--t1), var(--t2)); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.34), inset 0 -5px 0 rgba(0,0,0,0.26);
+  transition: transform var(--mov-micro) var(--mov-curva), filter var(--mov-micro) var(--mov-curva), box-shadow var(--mov-micro) var(--mov-curva);
 }
-.cc-azulejo .ico { color: var(--purple-bright); flex-shrink: 0; }
-.cc-azulejo:hover { background: rgba(var(--purple-rgb), 0.12); }
-.cc-azulejo:active { transform: scale(0.97); }
-.cc-azulejo.aceso { background: rgba(var(--purple-rgb), 0.24); border-color: var(--border2); }
-.cc-azulejo:disabled { opacity: 0.6; cursor: progress; }
+.cc-tecla:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.cc-tecla:active { transform: translateY(3px); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.34), inset 0 -2px 0 rgba(0,0,0,0.26); }
+.cc-tecla:focus-visible, .cc-app:focus-visible { outline: 2px solid var(--purple-bright); outline-offset: 2px; }
+.cc-tecla.com-luz::after { content: ""; position: absolute; right: 11px; top: 11px; width: 8px; height: 8px; border-radius: 50%; background: rgba(0,0,0,0.35); }
+.cc-tecla.com-luz.aceso::after { background: #D8FFB0; box-shadow: 0 0 9px 2px rgba(200,255,138,0.8); }
+.cc-tecla:disabled { opacity: 0.6; cursor: progress; }
 @media (max-width: 560px) { .cc-azulejos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Fase 23.2 ("mais fluidez"): o conteúdo da Central entra escalonado, como os cards da Início —
    antes aparecia tudo de uma vez quando a gaveta abria. */
 @keyframes cc-entra { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
-.gaveta-central .cc-app, .gaveta-central .cc-azulejo { animation: cc-entra var(--mov-base) var(--mov-suave) both; }
-.gaveta-central .cc-app:nth-child(2), .gaveta-central .cc-azulejo:nth-child(2) { animation-delay: 30ms; }
-.gaveta-central .cc-app:nth-child(3), .gaveta-central .cc-azulejo:nth-child(3) { animation-delay: 60ms; }
-.gaveta-central .cc-app:nth-child(4), .gaveta-central .cc-azulejo:nth-child(4) { animation-delay: 90ms; }
-.gaveta-central .cc-app:nth-child(5), .gaveta-central .cc-azulejo:nth-child(5) { animation-delay: 120ms; }
-.gaveta-central .cc-app:nth-child(6), .gaveta-central .cc-azulejo:nth-child(6) { animation-delay: 150ms; }
+.gaveta-central .cc-app, .gaveta-central .cc-tecla { animation: cc-entra var(--mov-base) var(--mov-suave) both; }
+.gaveta-central .cc-app:nth-child(2), .gaveta-central .cc-tecla:nth-child(2) { animation-delay: 30ms; }
+.gaveta-central .cc-app:nth-child(3), .gaveta-central .cc-tecla:nth-child(3) { animation-delay: 60ms; }
+.gaveta-central .cc-app:nth-child(4), .gaveta-central .cc-tecla:nth-child(4) { animation-delay: 90ms; }
+.gaveta-central .cc-app:nth-child(5), .gaveta-central .cc-tecla:nth-child(5) { animation-delay: 120ms; }
+.gaveta-central .cc-app:nth-child(6), .gaveta-central .cc-tecla:nth-child(6) { animation-delay: 150ms; }
 .gaveta-central .cc-app:nth-child(n+7) { animation-delay: 180ms; }
-@media (prefers-reduced-motion: reduce) { :root:not([data-movimento="sempre"]) .gaveta-central .cc-app, :root:not([data-movimento="sempre"]) .gaveta-central .cc-azulejo { animation: none; } }
-:root[data-movimento="nunca"] .gaveta-central .cc-app, :root[data-movimento="nunca"] .gaveta-central .cc-azulejo { animation: none; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-movimento="sempre"]) .gaveta-central .cc-app, :root:not([data-movimento="sempre"]) .gaveta-central .cc-tecla { animation: none; } }
+:root[data-movimento="nunca"] .gaveta-central .cc-app, :root[data-movimento="nunca"] .gaveta-central .cc-tecla { animation: none; }

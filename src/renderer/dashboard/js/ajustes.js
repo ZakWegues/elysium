@@ -89,9 +89,9 @@ const AJUSTES = [
       { chave: "vidroLiquido", rotulo: "Vidro líquido", tipo: "select", opcoes: [
         ["ligado", "Ligado"], ["leve", "Leve"], ["desligado", "Desligado"]],
         dica: "As barras e painéis entortam o fundo nas bordas, como vidro grosso. No tema Glass é inteiro, no Dark é metade, no Stark não tem. Se o PC sofrer, use Leve ou Desligado." },
-      // Fase 21: a esfera 3D no fundo do Chat.
-      { chave: "esferaChat", rotulo: "Esfera no Chat", tipo: "bool",
-        dica: "Uma esfera 3D no fundo da conversa: gira e respira parada; quando você fala (ciano) ou a Ely fala (roxo, a cada palavra), ela ondula e se mexe. Âmbar enquanto ela pensa." },
+      // Fase 21: o planeta no fundo do Chat.
+      { chave: "esferaChat", rotulo: "Planeta no Chat", tipo: "bool",
+        dica: "O planeta no fundo da conversa: gira e respira parado; quando você fala, a poeira do anel fica ciano; quando a Ely fala, roxa, a cada palavra. Âmbar enquanto ela pensa." },
     ],
   },
   {

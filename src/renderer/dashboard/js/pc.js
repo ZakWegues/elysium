@@ -653,6 +653,8 @@ const ORDEM_PAINEIS_PC = ["programas", "janelas", "processos", "armazenamento", 
 let pcArmazenamentoForcar = false;
 /** A última leitura do `window.list` — só para o resumo do azulejo. */
 let pcJanelas = null;
+/** 23/12: o desenho e a cor de cada painel, do mesmo mapa das teclas (NxPalco.teclaDe). */
+const TECLA_DO_PAINEL = { programas: "grid", janelas: "layers", processos: "cpu", armazenamento: "hard-drive", energia: "battery-charging", transferencia: "clipboard", lembretes: "bell", memoria: "book", presets: "zap", rede: "send" };
 let painelPcAberto = null;   // id do painel que está na gaveta
 
 /** Ações rápidas de energia/print, compartilhadas pela gaveta e pelos cards da Início. */
@@ -678,9 +680,9 @@ function desenharGradePc() {
   const alvo = document.getElementById("pc-grade");
   if (!alvo) return;
   alvo.innerHTML = ORDEM_PAINEIS_PC.map(id => {
-    const p = PAINEIS_PC[id];
+    const p = PAINEIS_PC[id], t = NxPalco.teclaDe(TECLA_DO_PAINEL[id]);
     return `<button class="aj-azulejo" data-painel-pc="${id}">
-      <span class="aj-azulejo-ico">${ico(p.icone)}</span>
+      <span class="aj-azulejo-ico" style="--t1:${t.cores[0]};--t2:${t.cores[1]}">${uImagem(t.xml, 28)}</span>
       <span class="aj-azulejo-txt"><span class="aj-azulejo-nome">${escHtml(p.titulo)}</span><span class="aj-azulejo-resumo">${escHtml(String(p.resumo() ?? ""))}</span></span>
       ${ico("chevron-right", "ico-sm")}</button>`;
   }).join("");

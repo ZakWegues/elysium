@@ -1,11 +1,9 @@
-// dashboard/js/esfera.js — a esfera 3D no fundo do Chat (fase 21, pedido do dono em 12/10).
+// dashboard/js/esfera.js — o planeta no fundo do Chat (fase 21, pedido do dono em 12/10).
 //
-// Fica PARADA no fundo da conversa, girando e respirando. Quando alguém fala, ela se mexe:
-// a superfície ondula e se deforma com a voz — ciano com a voz dele (o nível do microfone que
-// o gravador já manda), roxo com a da Ely (o tempo de cada palavra, `ely:fala`), âmbar enquanto
-// ela pensa. É uma nuvem de ~700 pontos numa esfera de Fibonacci, girada e projetada em
-// perspectiva num <canvas> 2D: os pontos da frente maiores e mais fortes, os de trás apagados —
-// é o que dá o volume, sem WebGL nem biblioteca. Só desenha com o Chat à vista.
+// Fica no fundo da conversa, girando e respirando. Quando alguém fala, ele se mexe com a voz: a
+// poeira do anel fica ciano com a voz dele (o nível do microfone que o gravador já manda), roxa com
+// a da Ely (o tempo de cada palavra, `ely:fala`), âmbar enquanto ela pensa. 23/12: era uma nuvem de
+// 700 pontos; agora é o planeta do ícone (planeta-tela.js). Só desenha com o Chat à vista.
 
 (() => {
   const centro = document.getElementById("center");
@@ -18,22 +16,8 @@
   centro.prepend(canvas);
   const ctx = canvas.getContext("2d");
 
-  // Esfera de Fibonacci: pontos espalhados por igual, sem polos amontoados.
-  const N = 700;
-  const pontos = [];
-  const ouro = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < N; i++) {
-    const y = 1 - (i / (N - 1)) * 2;
-    const r = Math.sqrt(1 - y * y);
-    const th = ouro * i;
-    pontos.push({ x: Math.cos(th) * r, y, z: Math.sin(th) * r });
-  }
-  const proj = pontos.map(() => ({ x: 0, y: 0, z: 0, s: 0, b: 0 }));
-  // Fase 22: de onde cada ponto parte quando a esfera "nasce" (espalhados ao acaso).
-  // 22.1: partem de perto (eram 2,4 raios) — o nascer é um assentar, não uma explosão.
-  const espalhado = pontos.map(() => ({ x: (Math.random() * 2 - 1) * 1.4, y: (Math.random() * 2 - 1) * 1.4, z: (Math.random() * 2 - 1) * 0.9 }));
+  const planeta = window.PlanetaTela.criar({ n: 230 });
   const L = window.EsferaLogica;
-  const ordem = pontos.map((_, i) => i);
 
   const CORES = {
     parado:   [150, 120, 225],
@@ -49,21 +33,19 @@
   let ligada = true;
   let vazio = true;
   let opac = 0.9;
-  let rotY = 0;
+  let claro = false;
   let t = 0;
   let ultimo = performance.now();
   let rodando = false;
   let corDoTema = null, corDoTemaEm = 0;
 
   // ── mouse (fase 23) ───────────────────────────────────────────────────────
-  // A esfera NÃO segue nem inclina para o cursor. O que ele faz é mexer nos pontos, um a um, como
-  // num fluido: devagar, os pontos perto do cursor se afastam (abre um "buraco" que fecha quando
-  // ele sai); rápido, os do caminho são jogados na direção do movimento; clique espalha todos e
-  // eles voltam a formar a esfera. Cada ponto tem deslocamento e velocidade próprios, presos ao
-  // lugar por uma mola. O canvas continua sem pegar clique; quem ouve é o #center.
+  // O planeta NÃO segue nem inclina para o cursor. O que ele faz é mexer na poeira, grão a grão, como
+  // num fluido: devagar, os de perto se afastam; rápido, os do caminho são jogados na direção do
+  // movimento; clique espalha todos e eles voltam para o anel. O canvas continua sem pegar clique;
+  // quem ouve é o #center.
   const mouse = { x: 0, y: 0, dentro: false, vx: 0, vy: 0, t: 0, dx: 0, dy: 0 };
-  const fox = new Float32Array(N), foy = new Float32Array(N), fvx = new Float32Array(N), fvy = new Float32Array(N);
-  let fluidoAte = 0, explodir = false, fisicaViva = false;
+  let fluidoAte = 0, explodir = false;
   let geom = { cx: 0, cy: 0, R: 1, dpr: 1 }; // do último quadro, em px do canvas
   const pulsos = []; // ondas: { t0, dentro } — clique sai de R a 2R; arquivo solto entra de 2R a R
 
@@ -215,7 +197,7 @@
     const dt = Math.min(0.05, (agora - ultimo) / 1000);
     ultimo = agora;
     const lento = movimentoReduzido();
-    // Primeiro quadro visível (app aberto, ou voltou para o Chat): a esfera nasce.
+    // Primeiro quadro visível (app aberto, ou voltou para o Chat): o planeta nasce.
     if (pedirNascer) { pedirNascer = false; nascerEm = lento ? 0 : agora; }
     const kNascer = nascerEm ? (agora - nascerEm) / L.NASCER_MS : 1;
     if (kNascer >= 1) nascerEm = 0;
@@ -242,13 +224,16 @@
       const v = getComputedStyle(document.documentElement).getPropertyValue("--purple-rgb").split(",").map(Number);
       if (v.length === 3 && v.every(Number.isFinite)) corDoTema = v.map(x => Math.min(255, x + 25));
       noite = L.fatorNoturno(new Date().getHours());
+      claro = document.body.classList.contains("theme-claro");
     }
     const alvoCor = m === "parado" && corDoTema ? corDoTema : CORES[m];
     for (let k = 0; k < 3; k++) cor[k] += (alvoCor[k] - cor[k]) * 0.08;
-    const [cr, cg, cb] = cor.map(Math.round);
+    const tom = cor.map(Math.round), [cr, cg, cb] = tom;
 
-    const alvoOpac = (vazio ? 0.95 : 0.3) * noite.brilho;
+    // A tela inteira apaga junto: apagar camada por camada deixaria ver uma através da outra.
+    const alvoOpac = vazio ? (claro ? 1 : 1 - (1 - noite.brilho) * 0.5) : 0.16;
     opac += (alvoOpac - opac) * 0.06;
+    canvas.style.opacity = opac.toFixed(3);
 
     const dpr = ajustarTamanho();
     const W = canvas.width, H = canvas.height;
@@ -259,119 +244,17 @@
     const R = base * (1 + 0.03 * Math.sin(t * 1.4 * noite.respira) + n * 0.14);
     geom = { cx, cy, R, dpr };
 
-    // Gira mais rápido quando há voz; inclina devagar.
-    rotY += dt * (lento ? 0.12 : 0.28 + n * 1.6) * noite.giro;
-    const rotX = 0.42 + Math.sin(t * 0.23) * 0.12;
-    const sy = Math.sin(rotY), cyR = Math.cos(rotY), sx = Math.sin(rotX), cxR = Math.cos(rotX);
-
-    // Física dos pontos (fase 23). Mola firme normalmente; mole por ~1,3 s depois do clique.
-    const fluido = agora < fluidoAte;
-    const kMola = fluido ? 14 : 55, cMola = fluido ? 3.2 : 11;
-    const dtF = Math.min(dt, 1 / 30);
     const comMouse = mouse.dentro && vazio && !lento;
-    const curX = mouse.x * dpr, curY = mouse.y * dpr;
-    const velX = mouse.vx * dpr, velY = mouse.vy * dpr;
     const rapido = Math.hypot(mouse.vx, mouse.vy) > L.VEL_RAPIDA && (Math.abs(mouse.dx) + Math.abs(mouse.dy) > 0);
     mouse.dx = 0; mouse.dy = 0;
     if (!comMouse) { mouse.vx *= 0.8; mouse.vy *= 0.8; }
-    const explodirAgora = explodir && !lento; explodir = false;
-    const fisica = !lento && (comMouse || fluido || explodirAgora || fisicaViva);
-    let energia = 0;
-
-    // Núcleo e halo: a luz de dentro cresce com a voz.
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.25);
-    g.addColorStop(0, `rgba(${cr},${cg},${cb},${Math.min(1, (0.22 + n * 0.4 + flash) * opac)})`);
-    g.addColorStop(0.55, `rgba(${cr},${cg},${cb},${(0.07 + n * 0.12) * opac})`);
-    g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(cx, cy, R * 1.25, 0, Math.PI * 2); ctx.fill();
-
-    for (let i = 0; i < N; i++) {
-      const p = pontos[i];
-      // A superfície: respiração lenta parada; ondas que correm por ela com a voz.
-      const onda = 0.012 * Math.sin(4 * p.y * noite.respira + t * 1.8 * noite.respira)
-        + n * (0.16 * Math.sin(3.1 * p.x + t * 5.3) * Math.sin(2.7 * p.y - t * 4.1) + 0.1 * Math.sin(5.3 * p.z + t * 7.2))
-        + (teclaAmp > 0.01 && p.y < 0 ? teclaAmp * 0.02 * p.y * p.y * Math.sin(9 * p.x + t * 12) : 0);
-      const r = 1 + onda;
-      let x = p.x * r, y = p.y * r, z = p.z * r;
-      if (eNascer < 1) {
-        const s = espalhado[i];
-        x = s.x + (x - s.x) * eNascer; y = s.y + (y - s.y) * eNascer; z = s.z + (z - s.z) * eNascer;
-      }
-      const x1 = x * cyR + z * sy, z1 = -x * sy + z * cyR;
-      const y2 = y * cxR - z1 * sx, z2 = y * sx + z1 * cxR;
-      const f = 2.8 / (2.8 - Math.min(2.2, z2)); // preso: no "nascer" os pontos partem de longe
-      const q = proj[i];
-      q.x = cx + x1 * R * f;
-      q.y = cy + y2 * R * f;
-      q.z = z2;
-      q.s = f;
-      q.b = 0;
-      if (fisica) {
-        const bx = q.x, by = q.y;
-        let axp = 0, ayp = 0;
-        if (explodirAgora) {
-          // Para fora do centro, com um redemoinho e um pouco de acaso por ponto.
-          const rx = bx - cx, ry = by - cy, rd = Math.hypot(rx, ry) || 1;
-          const forca = R * (2.2 + ((i * 7919) % 100) / 100 * 2.4);
-          const giro = R * 1.4 * Math.sin(i * 2.399);
-          fvx[i] += (rx / rd) * forca - (ry / rd) * giro;
-          fvy[i] += (ry / rd) * forca + (rx / rd) * giro;
-        }
-        if (comMouse) {
-          const px = bx + fox[i], py = by + foy[i];
-          const dx = px - curX, dy = py - curY, d = Math.hypot(dx, dy) || 0.001;
-          if (rapido) {
-            // Rápido: quem está no caminho é jogado na direção do movimento.
-            const kq = L.quedaSuave(d, R * 0.38);
-            if (kq > 0) { fvx[i] += velX * 0.55 * kq; fvy[i] += velY * 0.55 * kq; }
-          } else {
-            const a = L.aceleracaoRepulsao(d, R, kMola);
-            axp = (dx / d) * a; ayp = (dy / d) * a;
-            q.b = Math.max(q.b, L.quedaSuave(d, R * 0.32) * 0.6);
-          }
-        }
-        const [nox, nvx] = L.passoMola(fox[i], fvx[i], kMola, cMola, axp, dtF);
-        const [noy, nvy] = L.passoMola(foy[i], fvy[i], kMola, cMola, ayp, dtF);
-        // Teto: ninguém foge mais que 1,3R do lugar.
-        const lim = R * 1.3, m = Math.hypot(nox, noy);
-        const esc = m > lim ? lim / m : 1;
-        fox[i] = nox * esc; foy[i] = noy * esc; fvx[i] = nvx; fvy[i] = nvy;
-        q.x += fox[i]; q.y += foy[i];
-        const afast = Math.min(1, m / (R * 0.5));
-        if (afast > q.b) q.b = afast * 0.5;
-      }
-      // Arquivo por cima: os pontos mais perto dele se inclinam de leve na direção dele.
-      if (arrastando) {
-        const ax = arrasto.x * dpr, ay = arrasto.y * dpr;
-        const dx = ax - q.x, dy = ay - q.y, d = Math.hypot(dx, dy), alcance = R * 0.8;
-        if (d < alcance && d > 0.001) {
-          const k = 1 - d / alcance, suave = k * k * (3 - 2 * k);
-          q.x += (dx / d) * suave * R * 0.05;
-          q.y += (dy / d) * suave * R * 0.05;
-          q.b = suave * 0.3;
-        }
-      }
-    }
-    // Enquanto algum ponto estiver fora do lugar, a física continua mesmo sem mouse.
-    if (fisica) { for (let i = 0; i < N; i += 7) energia += Math.abs(fox[i]) + Math.abs(foy[i]) + Math.abs(fvx[i]) * 0.02; fisicaViva = energia > 0.5; }
-    else if (lento && fisicaViva) { fox.fill(0); foy.fill(0); fvx.fill(0); fvy.fill(0); fisicaViva = false; }
-    ordem.sort((a, b) => proj[a].z - proj[b].z);
-    for (const i of ordem) {
-      const q = proj[i];
-      const prof = Math.max(0, Math.min(1, (q.z + 1) / 2)); // 0 atrás … 1 na frente
-      const tam = Math.max(0.2, 0.45 + prof * 1.25) * q.s * dpr * (1 + n * 0.35) * (1 + q.b * 0.4);
-      const a = Math.min(1, (0.08 + prof * prof * 0.85) * opac * (1 + q.b * 0.5));
-      ctx.fillStyle = `rgba(${Math.min(255, cr + prof * 50)},${Math.min(255, cg + prof * 40)},${Math.min(255, cb + prof * 30)},${a})`;
-      ctx.beginPath();
-      ctx.arc(q.x, q.y, tam, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Anel fino em volta, como o reator — mais vivo com a voz.
-    ctx.strokeStyle = `rgba(${cr},${cg},${cb},${(0.12 + n * 0.3) * opac})`;
-    ctx.lineWidth = 1.2 * dpr;
-    ctx.beginPath(); ctx.arc(cx, cy, R * (1.32 + n * 0.08), 0, Math.PI * 2); ctx.stroke();
+    planeta.desenhar(ctx, {
+      cx, cy, R: R * 0.62, dpr, t, dt, nivel: Math.min(1, n + flash), cor: tom, nascer: eNascer, tecla: teclaAmp, lento, claro, giro: noite.giro,
+      mouse: comMouse ? { x: mouse.x * dpr, y: mouse.y * dpr, rapido, vx: mouse.vx * dpr, vy: mouse.vy * dpr } : null,
+      explodir: explodir && !lento, fluido: agora < fluidoAte,
+      arrasto: arrastando ? { x: arrasto.x * dpr, y: arrasto.y * dpr } : null,
+    });
+    explodir = false;
 
     // Ondas: o clique sai de R até 1,4R; o arquivo solto entra de 1,4R até R. Finas e apagadas.
     for (let i = pulsos.length - 1; i >= 0; i--) {
@@ -379,7 +262,7 @@
       if (k >= 1) { pulsos.splice(i, 1); continue; }
       const e = L.easeOutCubic(k);
       const raio = pulsos[i].dentro ? R * (1.4 - 0.4 * e) : R * (1 + 0.4 * e);
-      ctx.strokeStyle = `rgba(${cr},${cg},${cb},${(1 - k) * 0.3 * opac})`;
+      ctx.strokeStyle = `rgba(${cr},${cg},${cb},${(1 - k) * 0.3})`;
       ctx.lineWidth = 1.2 * dpr;
       ctx.beginPath(); ctx.arc(cx, cy, raio, 0, Math.PI * 2); ctx.stroke();
     }

@@ -49,9 +49,9 @@ function htmlFavoritos() {
   }
   if (!favs.length) return progCatalogo.length ? `<div class="home-empty">Nenhum favorito. Toque em Editar.</div>` : `<div class="home-empty">Carregando os programas…</div>`;
   return `<div class="cc-favs">${favs.map(n => {
-    const aberto = (progAbertos ?? []).includes(n);
+    const aberto = (progAbertos ?? []).includes(n), t = teclaDoApp(n);
     return `<button class="cc-app${aberto ? " aberto" : ""}" data-cc-abrir="${escHtml(n)}" title="Abrir ${escHtml(n)}">
-      <span class="cc-app-letra">${escHtml(n.charAt(0).toUpperCase())}</span><span class="cc-app-nome">${escHtml(n)}</span></button>`;
+      <span class="cc-app-letra" ${corDaTecla(t.cores)}>${t.dentro}</span><span class="cc-app-nome">${escHtml(n)}</span></button>`;
   }).join("")}</div>`;
 }
 
@@ -63,14 +63,29 @@ function desenharFavoritos() {
 }
 
 // ── Azulejos rápidos ──────────────────────────────
+// 23/12: teclas coloridas com desenho, as mesmas do Modo Mesa do celular (NxPalco.teclaDe). As duas
+// primeiras têm a lâmpada do canto: acesa quando aquilo está ligado.
 const AZULEJOS_CC = [
-  { id: "mudo", icone: "volume-x", nome: "Mudo" },
-  { id: "foco", icone: "moon", nome: "Foco 25 min" },
+  { id: "mudo", icone: "volume-x", nome: "Mudo", luz: true },
+  { id: "foco", icone: "target", nome: "Foco 25 min", luz: true },
   { id: "clip", icone: "clipboard", nome: "Copiado → celular" },
   { id: "print", icone: "camera", nome: "Print → celular" },
   { id: "lock", icone: "lock", nome: "Bloquear" },
   { id: "sleep", icone: "power", nome: "Suspender" },
 ];
+
+/** Apps conhecidos ganham desenho; os outros, a inicial numa cor que é sempre a mesma para aquele nome. */
+const DESENHO_DO_APP = [[/spotify|music|deezer/i, "music"], [/chrome|edge|firefox|opera|brave|navegador/i, "chrome"], [/code|studio|cursor/i, "code"],
+  [/terminal|powershell|prompt|cmd/i, "terminal"], [/discord|whatsapp|telegram|teams|slack/i, "message-circle"], [/explor|arquivos|pasta/i, "folder"], [/youtube/i, "youtube"],
+  [/vlc|netflix|filme|video/i, "film"], [/outlook|mail/i, "mail"], [/calculadora|bloco de notas|notepad|word|excel/i, "clipboard"], [/config/i, "command"]];
+function teclaDoApp(nome) {
+  const icone = DESENHO_DO_APP.find(([re]) => re.test(nome))?.[1];
+  if (icone) { const t = NxPalco.teclaDe(icone); return { cores: t.cores, dentro: uImagem(t.xml, 34) }; }
+  const cores = Object.values(NxPalco.CORES_TECLA);
+  let h = 0; for (const c of nome) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  return { cores: cores[h % cores.length], dentro: escHtml(nome.charAt(0).toUpperCase()) };
+}
+const corDaTecla = ([a, b]) => `style="--t1:${a};--t2:${b}"`;
 
 async function acaoCentral(id, botao) {
   botao.disabled = true;
@@ -102,6 +117,8 @@ async function acaoCentral(id, botao) {
   finally { botao.disabled = false; }
 }
 
+function acenderTecla(id, sim) { document.querySelector(`[data-cc-acao="${id}"]`)?.classList.toggle("aceso", sim); }
+
 function abrirCentral() {
   voltarPara = null;
   abrirGaveta({
@@ -111,8 +128,10 @@ function abrirCentral() {
         <div class="cc-cab"><h4>Apps favoritos</h4><button class="cc-mini" data-cc="editar-favs">${ico("edit", "ico-sm")}<span>Editar</span></button></div>
         <div id="cc-favs">${htmlFavoritos()}</div>
       </section>
-      <section class="cc-secao"><div class="cc-azulejos">${AZULEJOS_CC.map(a =>
-        `<button class="cc-azulejo${a.id === "mudo" && pcVolume?.mudo ? " aceso" : ""}" data-cc-acao="${a.id}">${ico(a.icone)}<span>${escHtml(a.nome)}</span></button>`).join("")}</div></section>
+      <section class="cc-secao"><div class="cc-azulejos">${AZULEJOS_CC.map(a => {
+        const t = NxPalco.teclaDe(a.icone);
+        return `<button class="cc-tecla${a.luz ? " com-luz" : ""}${a.id === "mudo" && pcVolume?.mudo ? " aceso" : ""}" ${corDaTecla(t.cores)} data-cc-acao="${a.id}">${uImagem(t.xml, 34)}<span>${escHtml(a.nome)}</span></button>`;
+      }).join("")}</div></section>
 `,
     // Vitais, mídia e os azulejos dos painéis (Programas, Processos…) são a #view-pc.
     nos: ["#view-pc"],
@@ -145,7 +164,8 @@ function abrirCentral() {
         if (ac) acaoCentral(ac.dataset.ccAcao, ac);
       }, { signal });
       // O catálogo pode chegar depois (carregarPc já em andamento volta na hora): redesenha quando ele vier.
-      carregarPc().then(desenharFavoritos);
+      carregarPc().then(() => { desenharFavoritos(); acenderTecla("mudo", !!pcVolume?.mudo); });
+      window.nx.rpc("foco.status").then(r => acenderTecla("foco", !!r?.result?.ativo)).catch(() => {});
       garantirCatalogo().then(() => lerAbertos()).then(desenharFavoritos).catch(() => {});
     },
     aoFechar: () => { editandoFavoritos = false; },

@@ -4,6 +4,7 @@
 //   src/renderer/dashboard/js/gerado/treino.js   as mesmas regras para a tela da Academia (NxTreino)
 //   src/renderer/dashboard/js/gerado/estudo.js   conteúdo, sessões e gerador de contas (NxEstudo)
 //   src/renderer/dashboard/js/gerado/palco.js    o palco da Início: escolha, desenhos, céu e arranjo (NxPalco)
+//   src/renderer/dashboard/js/gerado/planeta.js  o planeta do ícone, em camadas (NxPlaneta)
 //   src/renderer/dashboard/css/gerado/areas.css  a cor de cada área (academia, estudo, música…)
 // Mudou uma regra? Muda no celular e roda `node scripts/copiar-do-celular.mjs`. O teste
 // compartilhado.test.ts acusa cópia velha quando o repo do celular está ao lado.
@@ -15,7 +16,7 @@ import { buildSync } from "esbuild";
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const CELULAR = path.resolve(RAIZ, "..", "elysium-m", "src", "lib");
 const AVISO = "// GERADO por scripts/copiar-do-celular.mjs a partir de elysium-m/src/lib. Não editar aqui.\n";
-const PACOTES = { treino: ["NxTreino", ["treinoAtivo", "academiaExtras", "numeros", "partesDoCorpo"]], estudo: ["NxEstudo", ["estudoSessao", "fsrs", "geradorMatematica", "entradaPalco"]], palco: ["NxPalco", ["palco", "palcoArte", "desenhos", "destaques", "layoutInicio", "ceu", "semanaDeTreino", "../widgets/icones"]] };
+const PACOTES = { treino: ["NxTreino", ["treinoAtivo", "academiaExtras", "numeros", "partesDoCorpo"]], estudo: ["NxEstudo", ["estudoSessao", "fsrs", "geradorMatematica", "entradaPalco"]], palco: ["NxPalco", ["palco", "palcoArte", "desenhos", "destaques", "layoutInicio", "ceu", "semanaDeTreino", "teclas", "../widgets/icones"]], planeta: ["NxPlaneta", ["planetaArte"]] };
 
 /** 22/12: as imagens das partes do corpo, as mesmas nos dois. */
 export const CORPO = { de: path.resolve(CELULAR, "..", "..", "assets", "corpo"), para: path.join(RAIZ, "src", "renderer", "dashboard", "img", "corpo") };

@@ -29,7 +29,7 @@
   .bola canvas { position: absolute; left: -35px; top: -35px; width: 120px; height: 120px; pointer-events: none; }
   /* 14/11 (o dono: "igual ao Roamies"): sem botões; o texto colado na bolota. O lado não pega o
      mouse (escondido ele ficava por cima das telas e roubava o clique) — só o campo e o balão visíveis. */
-  .lado { position: absolute; left: 29px; top: -15px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: 340px; pointer-events: none; }
+  .lado { position: absolute; left: 38px; top: -15px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: 340px; pointer-events: none; }
   .lado .campo.ve, .lado .balao.ve, .lado .pilula.ve { pointer-events: auto; }
   /* A pergunta séria (apagar, pagar…): Sim / Não grandes, colados na bolota. */
   .pilula { display: none; align-items: center; gap: 8px; max-width: 360px; padding: 6px 6px 6px 14px; border-radius: 999px;
@@ -41,7 +41,7 @@
     background: rgba(255,255,255,.07); color: var(--texto); font: 600 13px/1 inherit; cursor: pointer; transition: filter .15s, transform .15s; }
   .pilula .ps.sim { background: color-mix(in srgb, var(--coral) 42%, transparent); border-color: color-mix(in srgb, var(--coral) 70%, transparent); }
   .pilula .ps:hover { filter: brightness(1.25); transform: scale(1.04); }
-  #ely.esq .lado { left: auto; right: 29px; align-items: flex-end; }
+  #ely.esq .lado { left: auto; right: 38px; align-items: flex-end; }
   #ely.cima .lado { top: auto; bottom: -15px; flex-direction: column-reverse; }
   .linha1 { display: flex; align-items: center; gap: 8px; }
   /* Sem estado nem nível: a linha não ocupa espaço (o texto fica rente à bolota). */
@@ -275,6 +275,8 @@
 </div>
 <script src="dashboard/js/temas-paleta.js"></script>
 <script src="dashboard/js/esfera-logica.js"></script>
+<script src="dashboard/js/gerado/planeta.js"></script>
+<script src="dashboard/js/planeta-tela.js"></script>
 <script src="dashboard/js/flutuante.js"></script>
 </body>
 </html>

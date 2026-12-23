@@ -162,29 +162,20 @@
     }, ESPERA_FECHAR_MS);
   }
 
-  // ── a bolota (12/11): a mesma nuvem de pontos da esfera do Chat, em miniatura ──────────────
-  // ~240 pontos numa esfera de Fibonacci, girando, num <canvas> 2D. Passar o mouse espalha os
-  // pontos perto dele; clicar espalha todos (e abre o campo de digitar); eles voltam pela mola.
-  // A cor vem do tema: parada, o destaque dele; ouvindo, a segunda cor; pensando, âmbar;
-  // falando, o destaque claro. Física e curvas de `esfera-logica.js` (as mesmas da esfera).
+  // ── a bolota (12/11; 23/12: o planeta do ícone, em miniatura) ──────────────────────────────
+  // O mesmo desenho do fundo do Chat (planeta-tela.js), num <canvas> 2D. Passar o mouse afasta a
+  // poeira do anel; clicar espalha tudo (e abre o campo de digitar); ela volta pela mola. A cor do
+  // brilho conta o estado: parada, o destaque do tema; ouvindo, a segunda cor; pensando, âmbar;
+  // falando, o destaque claro.
   const Bolota = (() => {
     const L = window.EsferaLogica;
     const tela = $("bolota");
     const ctx = tela.getContext("2d");
-    const N = 240, ouro = Math.PI * (3 - Math.sqrt(5));
-    const pts = [], esp = [];
-    for (let i = 0; i < N; i++) {
-      const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = ouro * i;
-      pts.push([Math.cos(th) * r, y, Math.sin(th) * r]);
-      esp.push([(Math.random() * 2 - 1) * 1.5, (Math.random() * 2 - 1) * 1.5, (Math.random() * 2 - 1) * 0.9]);
-    }
-    const qx = new Float32Array(N), qy = new Float32Array(N), qz = new Float32Array(N), qs = new Float32Array(N);
-    const fox = new Float32Array(N), foy = new Float32Array(N), fvx = new Float32Array(N), fvy = new Float32Array(N);
-    const ordem = [...Array(N).keys()];
+    const planeta = window.PlanetaTela.criar({ n: 70, px: 192 });
     const mouse = { x: 0, y: 0, dentro: false };
-    let estado = "idle", falando = false, mic = 0, nivel = 0, rotY = 0, t = 0, ultimo = 0, rodando = false;
-    let nascerEm = 0, explodir = false, fluidoAte = 0, viva = false;
-    // 13/11: a saída — um estouro pequeno (os pontos se afastam 12–36%, pouco maior que a bolota) e a implosão.
+    let estado = "idle", falando = false, mic = 0, nivel = 0, t = 0, ultimo = 0, rodando = false;
+    let nascerEm = 0, explodir = false, fluidoAte = 0;
+    // 13/11: a saída — um estouro pequeno (a poeira se afasta 12–36%, pouco maior que a bolota) e a implosão.
     const SUMIR_MS = 520;
     let sumirEm = 0, aoSumir = null;
     let cor = [200, 170, 110];
@@ -196,7 +187,7 @@
       return rgb(tema.purple);
     }
     const lento = reduzir;
-    /** O cursor (na coordenada da camada): perto da bolota, os pontos se afastam dele. */
+    /** O cursor (na coordenada da camada): perto da bolota, a poeira se afasta dele. */
     function cursorEm(cx, cy) {
       const r = tela.getBoundingClientRect();
       mouse.x = cx - r.left; mouse.y = cy - r.top;
@@ -224,9 +215,8 @@
       const n = devagar ? nivel * 0.5 : nivel;
       const ca = corAlvo();
       for (let k = 0; k < 3; k++) cor[k] += (ca[k] - cor[k]) * 0.1;
-      const [cr, cg, cb] = cor.map(Math.round);
 
-      // Saída: 0–30% estoura (cada ponto com o seu tanto), 30–100% implode até o centro e apaga.
+      // Saída: 0–30% estoura (cada grão com o seu tanto), 30–100% implode até o centro e apaga.
       let fatorSaida = 1, alfaSaida = 1, estouro = 0;
       if (sumirEm) {
         const k = Math.min(1, (agora - sumirEm) / SUMIR_MS);
@@ -238,73 +228,13 @@
       const kN = nascerEm ? (agora - nascerEm) / L.NASCER_MS : 1;
       if (kN >= 1) nascerEm = 0;
       const eN = nascerEm ? L.easeOutCubic(kN) : 1;
-      const cx = W / 2, cy = H / 2;
-      const R = 22 * dpr * (1 + 0.03 * Math.sin(t * 1.4) + n * 0.16) * fatorSaida;
-      rotY += dt * (devagar ? 0.15 : 0.5 + n * 2);
-      const rotX = 0.42 + Math.sin(t * 0.3) * 0.14;
-      const sy = Math.sin(rotY), cyR = Math.cos(rotY), sx = Math.sin(rotX), cxR = Math.cos(rotX);
-
-      // Física: mola firme; mole por 1,3 s depois do clique.
-      const fluido = agora < fluidoAte;
-      const kM = fluido ? 14 : 55, cM = fluido ? 3.2 : 11, dtF = Math.min(dt, 1 / 30);
-      const comMouse = mouse.dentro && !devagar;
-      const exp = explodir && !devagar; explodir = false;
-      const fisica = !devagar && (comMouse || fluido || exp || viva);
-      const mx = mouse.x * dpr, my = mouse.y * dpr;
-
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.5);
-      g.addColorStop(0, `rgba(${cr},${cg},${cb},${0.3 + n * 0.35})`);
-      g.addColorStop(0.5, `rgba(${cr},${cg},${cb},${0.09 + n * 0.12})`);
-      g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(cx, cy, R * 1.5, 0, Math.PI * 2); ctx.fill();
-
-      let energia = 0;
-      for (let i = 0; i < N; i++) {
-        const p = pts[i];
-        const onda = 0.015 * Math.sin(4 * p[1] + t * 1.8) + n * (0.18 * Math.sin(3.1 * p[0] + t * 5.3) * Math.sin(2.7 * p[1] - t * 4.1));
-        const r = 1 + onda;
-        // No estouro cada ponto sai um tanto diferente (0,12–0,36 do raio): parece explosão, não zoom.
-        const r2 = r * (1 + estouro * (0.12 + 0.24 * (((i * 7919) % 97) / 97)));
-        let x = p[0] * r2, y = p[1] * r2, z = p[2] * r2;
-        if (eN < 1) { const e = esp[i]; x = e[0] + (x - e[0]) * eN; y = e[1] + (y - e[1]) * eN; z = e[2] + (z - e[2]) * eN; }
-        const x1 = x * cyR + z * sy, z1 = -x * sy + z * cyR;
-        const y2 = y * cxR - z1 * sx, z2 = y * sx + z1 * cxR;
-        const f = 2.8 / (2.8 - Math.min(2.2, z2));
-        qx[i] = cx + x1 * R * f; qy[i] = cy + y2 * R * f; qz[i] = z2; qs[i] = f;
-        if (fisica) {
-          let ax = 0, ay = 0;
-          if (exp) {
-            const rx = qx[i] - cx, ry = qy[i] - cy, rd = Math.hypot(rx, ry) || 1;
-            const forca = R * (2.2 + ((i * 7919) % 100) / 100 * 2.4), giro = R * 1.4 * Math.sin(i * 2.399);
-            fvx[i] += (rx / rd) * forca - (ry / rd) * giro; fvy[i] += (ry / rd) * forca + (rx / rd) * giro;
-          }
-          if (comMouse) {
-            const dx = qx[i] + fox[i] - mx, dy = qy[i] + foy[i] - my, d = Math.hypot(dx, dy) || 0.001;
-            // Na bolota pequena o "buraco" do mouse é maior que na esfera: senão quase não se nota.
-            const a = L.aceleracaoRepulsao(d, R, kM, 0.42, 0.7);
-            ax = (dx / d) * a; ay = (dy / d) * a;
-          }
-          const [nox, nvx] = L.passoMola(fox[i], fvx[i], kM, cM, ax, dtF);
-          const [noy, nvy] = L.passoMola(foy[i], fvy[i], kM, cM, ay, dtF);
-          const lim = R * 1.25, m = Math.hypot(nox, noy), esc = m > lim ? lim / m : 1;
-          fox[i] = nox * esc; foy[i] = noy * esc; fvx[i] = nvx; fvy[i] = nvy;
-          qx[i] += fox[i]; qy[i] += foy[i];
-          if (i % 6 === 0) energia += Math.abs(fox[i]) + Math.abs(foy[i]) + Math.abs(fvx[i]) * 0.02;
-        }
-      }
-      if (fisica) viva = energia > 0.4;
-      ordem.sort((a, b) => qz[a] - qz[b]);
-      for (const i of ordem) {
-        const prof = Math.max(0, Math.min(1, (qz[i] + 1) / 2));
-        const tam = Math.max(0.35, 0.5 + prof * 1.1) * qs[i] * dpr * (1 + n * 0.3);
-        const a = Math.min(1, 0.12 + prof * prof * 0.88);
-        ctx.fillStyle = `rgba(${Math.min(255, cr + prof * 55)},${Math.min(255, cg + prof * 45)},${Math.min(255, cb + prof * 35)},${a})`;
-        ctx.beginPath(); ctx.arc(qx[i], qy[i], tam, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.strokeStyle = `rgba(${cr},${cg},${cb},${0.16 + n * 0.3})`;
-      ctx.lineWidth = 1.1 * dpr;
-      ctx.beginPath(); ctx.arc(cx, cy, R * (1.3 + n * 0.08), 0, Math.PI * 2); ctx.stroke();
+      const R = 17 * dpr * (1 + 0.03 * Math.sin(t * 1.4) + n * 0.1) * fatorSaida * (0.5 + 0.5 * eN);
+      planeta.desenhar(ctx, {
+        cx: W / 2, cy: H / 2, R, dpr, t, dt, nivel: n, cor: cor.map(Math.round), nascer: eN, estouro, lento: devagar,
+        mouse: mouse.dentro && !devagar ? { x: mouse.x * dpr, y: mouse.y * dpr } : null,
+        explodir: explodir && !devagar, fluido: agora < fluidoAte,
+      });
+      explodir = false;
       ctx.globalAlpha = 1;
       requestAnimationFrame(passo);
     }
@@ -319,7 +249,7 @@
     return {
       ligar,
       cursorEm,
-      nascer() { sumirEm = 0; aoSumir = null; if (!lento()) nascerEm = performance.now(); fox.fill(0); foy.fill(0); fvx.fill(0); fvy.fill(0); viva = false; ligar(); },
+      nascer() { sumirEm = 0; aoSumir = null; if (!lento()) nascerEm = performance.now(); planeta.zerar(); ligar(); },
       /** Estoura e implode; `pronto` quando acabou (já sem nada desenhado). Sem animação: na hora. */
       sumir(pronto) {
         if (lento() || !palco.classList.contains("aberto")) { pronto(); return; }
@@ -355,7 +285,7 @@
     falaEl.classList.toggle("ouvindo", s === "listening");
     if (s === "listening") aoVivoEl.textContent = "";
     // "Pensando…" não apaga um estado mais específico que acabou de chegar ("Pesquisando…").
-    if (s === "listening" || (s === "processing" && !ultimoStatus) || s === "idle" || s === "speaking") mostrarStatus(ROTULOS[s] ?? "");
+    if (s === "listening" || (s === "processing" && (!ultimoStatus || ultimoStatus === ROTULOS.listening)) || s === "idle" || s === "speaking") mostrarStatus(ROTULOS[s] ?? "");
     adiarFechar();
   }
 
