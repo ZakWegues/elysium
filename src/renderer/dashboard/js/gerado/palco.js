@@ -28,10 +28,13 @@ var NxPalco = (() => {
     LUZ_DA_CENA: () => LUZ_DA_CENA,
     MEMORIA_VAZIA: () => MEMORIA_VAZIA,
     NOME_DO_PALCO: () => NOME_DO_PALCO,
+    agendaDeHoje: () => agendaDeHoje,
+    anelSvg: () => anelSvg,
     arteDoPalco: () => arteDoPalco,
     ceuDaHora: () => ceuDaHora,
     condicaoDoTempo: () => condicaoDoTempo,
     corDaMateria: () => corDaMateria,
+    desenho: () => desenho,
     diasTreinados: () => diasTreinados,
     duracao: () => duracao,
     escolherPalco: () => escolherPalco,
@@ -42,7 +45,6 @@ var NxPalco = (() => {
     fundoDaCena: () => fundoDaCena,
     fundoDoTempo: () => fundoDoTempo,
     horaDaChuva: () => horaDaChuva,
-    iconeSeta: () => iconeSeta,
     iconeTempo: () => iconeTempo,
     layoutV3: () => layoutV3,
     lerMemoria: () => lerMemoria,
@@ -344,6 +346,14 @@ var NxPalco = (() => {
     }
     return { agora: lugar(e.agora), pontos, semHora: (e.tarefas ?? []).filter((x) => x.semHora ? x.prazo < fim : !x.prazo).length };
   }
+  function agendaDeHoje(e) {
+    let ini = meiaNoite(e.agora), fim = ini + DIA;
+    return [
+      ...(e.tarefas ?? []).filter((x) => x.prazo && !x.semHora).map((x) => ({ id: `t${x.id}`, em: x.prazo, texto: x.texto, area: "hoje" })),
+      ...(e.lembretes ?? []).map((x) => ({ id: `l${x.id}`, em: x.em, texto: x.texto, area: "planos" })),
+      ...(e.rotinas ?? []).map((x) => ({ id: `r${x.id}`, em: x.em, texto: x.nome, area: "pc" }))
+    ].filter((x) => x.em >= ini && x.em < fim).sort((a, b) => a.em - b.em).map((x) => ({ ...x, hora: hhmm(x.em), passou: x.em < e.agora }));
+  }
   function fraseDoTopo(e, daEly) {
     if (daEly?.frase && e.agora - daEly.geradoEm < 3 * HORA && faixaDe(daEly.geradoEm) === faixaDe(e.agora)) return daEly.frase;
     let dia = linhaDoDia(e), falta = dia.pontos.filter((p) => !p.passou).reduce((n, p) => n + 1 + p.mais, 0);
@@ -352,9 +362,6 @@ var NxPalco = (() => {
 
   // ../elysium-m/src/widgets/icones.ts
   var svg = (corpo, tam = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${tam}" height="${tam}" viewBox="0 0 24 24">${corpo}</svg>`;
-  function iconeSeta(cor) {
-    return svg(`<path d="M9.5 6.5 15 12l-5.5 5.5" fill="none" stroke="${cor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`);
-  }
   function condicaoDoTempo(icone, descricao, hora) {
     let d = descricao.toLowerCase();
     return icone === "zap" || /tempestade|trovoada/.test(d) ? "tempestade" : /neve|granizo/.test(d) ? "neve" : icone === "droplet" || /chuva|garoa|chuvisco/.test(d) ? "chuva" : /neblina|nevoeiro|bruma/.test(d) ? "neblina" : icone === "cloud" || /nublado|nuvens/.test(d) ? "nublado" : hora >= 18 || hora < 6 ? "noite" : "sol";
@@ -414,6 +421,18 @@ var NxPalco = (() => {
       brilho: [clara(base[1] ?? p), clara(base[2] ?? p)],
       acento: hsvParaHex({ h: p.h, s: Math.min(0.5, Math.max(0.25, p.s)), v: 1 })
     };
+  }
+  var DESENHOS = {
+    cadeado: '<rect x="4" y="10.5" width="16" height="10.5" rx="3" fill="C"/><path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" fill="none" stroke="C" stroke-width="2.4"/>',
+    camera: '<path d="M4 7h3.2L9 4.5h6L16.8 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="C"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="#000000" stroke-opacity="0.5" stroke-width="2"/>',
+    tocar: '<path d="M3 5.500v13a1 1 0 0 0 1.5.9l9.5-6.500a1 1 0 0 0 0-1.700L4.5 4.600A1 1 0 0 0 3 5.500z" fill="C"/><rect x="16" y="4.5" width="2.6" height="15" rx="1.3" fill="C"/><rect x="20" y="4.5" width="2.6" height="15" rx="1.3" fill="C"/>',
+    mudo: '<path d="M3 9.500v5a1 1 0 0 0 1 1h3l4.5 3.800a1 1 0 0 0 1.5-.8v-13a1 1 0 0 0-1.5-.8L7 8.500H4a1 1 0 0 0-1 1z" fill="C"/><path d="M16.5 9.500l5 5M21.5 9.500l-5 5" stroke="C" stroke-width="2.3" stroke-linecap="round"/>',
+    lupa: '<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="C" stroke-width="2.5"/><path d="M15.5 15.500L21 21" stroke="C" stroke-width="2.8" stroke-linecap="round"/>',
+    feito: '<path d="M4.5 12.500l5 5 10-11" fill="none" stroke="C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'
+  }, desenho = (d, cor) => `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">${DESENHOS[d].replace(/"C"/g, `"${cor}"`)}</svg>`;
+  function anelSvg(v, trilho, cores) {
+    let x = Math.min(99.99, Math.max(0, v)) / 100, a = x * 2 * Math.PI, m = /^(#[0-9a-f]{6})([0-9a-f]{2})$/i.exec(trilho), arco = x > 0 ? `<path d="M50 8A42 42 0 ${x > 0.5 ? 1 : 0} 1 ${(50 + 42 * Math.sin(a)).toFixed(2)} ${(50 - 42 * Math.cos(a)).toFixed(2)}" fill="none" stroke="url(#an)" stroke-width="11" stroke-linecap="round"/>` : "";
+    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="an" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100"><stop offset="0" stop-color="${cores[0]}"/><stop offset="1" stop-color="${cores[1]}"/></linearGradient></defs><circle cx="50" cy="50" r="42" fill="none" stroke="${m ? m[1] : trilho}" stroke-opacity="${m ? (parseInt(m[2], 16) / 255).toFixed(2) : 1}" stroke-width="11"/>${arco}</svg>`;
   }
 
   // ../elysium-m/src/lib/ceu.ts

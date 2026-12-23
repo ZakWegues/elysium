@@ -171,7 +171,7 @@ const CARDS = {
     janela: (d) => {
       const n = d.spotify, cor = /^#[0-9a-f]{6}$/i.test(n?.cor ?? "") ? n.cor : "#8d7f78";
       return { estilo: `--mus-cor:${cor};--luz:color-mix(in oklab, ${cor} 55%, #fff)`, medida: n?.durationMs ? n.progressMs / n.durationMs : undefined,
-        fundo: `${n?.albumArt ? `<img class="jan-borrao" src="${escHtml(n.albumArt)}" alt="">` : ""}` };
+        fundo: n?.albumArt ? `<img class="mus-fundo" src="${escHtml(n.albumArt)}" alt="">` : `<span class="mus-vinil"></span>` };
     },
     render: (d) => {
       const n = d.spotify;
