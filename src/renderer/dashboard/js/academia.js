@@ -230,7 +230,7 @@ function acadHtmlInicio() {
   const c = acad.copia, a = acad.ativo;
   const menu = `<button class="u-ico" data-ac="menu-topo" aria-label="Opções da Academia" title="Opções">${ico("menu")}</button>`;
   if (!c) return acadTopo("Academia", "Voltar ao Hoje") + `<div class="u-vazio">Abrindo…</div>`;
-  if (!c.treinos.length) return acadTopo("Academia", "Voltar ao Hoje", menu) + `<div class="u-vazio"><span class="u-area" style="--area:var(--area-academia)">${ico("clipboard")}</span>Ainda não há ficha. Mande a foto ou o texto dela.<button class="u-btn acao" data-ac="ficha">Mandar a ficha</button></div>`;
+  if (!c.treinos.length) return acadTopo("Academia", "Voltar ao Hoje", menu) + `<div class="u-vazio">${uDesenho("prancheta", 76)}Ainda não há ficha. Mande a foto ou o texto dela.<button class="u-btn acao" data-ac="ficha">Mandar a ficha</button></div>`;
   const vez = c.treinos.find((t) => t.id === c.vez) ?? c.treinos[0];
   const outros = c.treinos.filter((t) => t.id !== vez.id), semana = T.seriesDaSemana(c, Date.now());
   const melhor = (nome) => {
@@ -269,7 +269,7 @@ function acadHtmlLista(a) {
 /** A tabela do exercício aberto: SÉRIE · ANTERIOR · KG · REPS · ✓. */
 function acadHtmlTabela(a, modo) {
   const e = a.exercicios[acad.ex];
-  if (!e) return `<div class="u-vazio">Nenhum exercício. Adicione um ao lado.</div>`;
+  if (!e) return `<div class="u-vazio">${uDesenho("haltere", 76)}Nenhum exercício. Adicione um ao lado.</div>`;
   const g = acadGuia(e.nome), info = acad.copia?.exercicios[e.nome];
   let n = 0;
   const linhas = e.series.map((s, i) => {

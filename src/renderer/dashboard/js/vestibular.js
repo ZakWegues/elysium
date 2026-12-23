@@ -260,7 +260,7 @@ function estResultadoHTML({ s, feita }) {
 function estCartoesHTML(r) {
   r.lista ??= N.cartoesDeHoje(est.copia);
   const c = r.lista[r.i], total = r.lista.length, hoje = N.diaDe(Date.now()), restam = c ? 0 : N.vencidos(est.copia.cartoes, hoje).length;
-  if (!total && !restam) return estTopo("Cartões") + `<div class="u-vazio">Nada para revisar hoje. O que você erra nas questões volta aqui no dia certo.</div>`;
+  if (!total && !restam) return estTopo("Cartões") + `<div class="u-vazio">${uDesenho("feito", 76)}Nada para revisar hoje. O que você erra nas questões volta aqui no dia certo.</div>`;
   if (!c) return estTopo(total ? `${r.certos} de ${total}` : "Meta do dia", { sobre: "Revisão feita" }) + `<div class="est-estreita u-pilha"><p>${r.certos < total ? "Os que você errou voltam amanhã." : "Cada um volta perto do dia em que você começaria a esquecer."}</p>${restam ? `<p class="u-leg">${restam === 1 ? "Ficou 1 cartão atrasado. Ele entra" : `Ficaram ${restam} cartões atrasados. Eles entram`} aos poucos nos próximos dias.</p>` : ""}<div class="u-fila"><button class="u-btn acao g u-cresce" data-est="voltar">Concluir</button>${restam ? `<button class="u-btn g" data-est="mais-cartoes">Revisar mais ${Math.min(10, restam)}</button>` : ""}</div></div>`;
   const volta = N.voltaEm(c, hoje);
   return estTopo("Cartões", { direita: `<span class="u-leg u-num">${r.i + 1} de ${total}</span><button class="u-ico" data-est="menu-cartao" aria-label="Opções do cartão">${ico("menu")}</button>` }) + `<div class="est-estreita u-pilha">${uTrilho(r.i / total, "ely")}
@@ -273,7 +273,7 @@ const EST_NOTAS = ["Errei", "Difícil", "Bom", "Fácil"];
 function estDesempenhoHTML() {
   const c = est.copia, s = N.semana(c.historico), fracos = N.temasFracos(c.temas).slice(0, 3), sims = c.historico.filter((h) => h.tipo === "mini" || h.tipo === "simulado").slice(-8);
   const mats = N.porMateria(c.temas).filter((m) => m.n >= 10).sort((a, b) => a.ok / a.n - b.ok / b.n);
-  if (!c.historico.some((h) => h.n)) return estTopo("Desempenho") + `<div class="u-vazio">Responda algumas questões e o seu desempenho aparece aqui.<button class="u-btn acao" data-est-comecar="misturadas">Fazer 10 questões</button></div>`;
+  if (!c.historico.some((h) => h.n)) return estTopo("Desempenho") + `<div class="u-vazio">${uDesenho("degraus", 76)}Responda algumas questões e o seu desempenho aparece aqui.<button class="u-btn acao" data-est-comecar="misturadas">Fazer 10 questões</button></div>`;
   return estTopo("Desempenho") + `<div class="est-duas"><div class="u-pilha g">
       <div class="u-bloco u-dados">${uDado(N.pct(s.ok, s.n), `acerto na semana${s.variacao ? ` · ${s.variacao > 0 ? "+" : "−"}${Math.abs(s.variacao)} pontos` : ""}`, true)}${uDado(String(s.n), "questões na semana", true)}</div>
       <section class="u-pilha"><h3 class="u-sec">Onde treinar</h3>${fracos.length ? `<div class="u-grupo">${fracos.map((f) => `<div class="u-linha"><button class="est-nome u-cresce" data-est-tema="${f.id}"><b>${escHtml(f.nome)}</b><small>${escHtml(f.nomeMateria)} · ${N.pct(f.ok, f.n)} de acerto</small></button><button class="u-btn p" data-est="treinar" data-id="${f.id}">Treinar</button></div>`).join("")}</div>` : `<p class="u-leg">Nenhum tema abaixo de 70% com 3 respostas ou mais.</p>`}</section>

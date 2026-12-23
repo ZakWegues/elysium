@@ -32,6 +32,10 @@ async function trocarModo(id) {
   } catch { showToast("Não consegui trocar o modo.", true); }
 }
 
+/** 23/12: a peça do modo, com volume e uma cor por assunto (os criados por ele usam a do tema). */
+const COR_DO_MODO = { matematica: "#4d8df6", portugues: "#e0566f", ingles: "#7a68f0", ciencias: "#25a98a", humanas: "#d08a2c", estudo: "#e8743b", programacao: "#4a5a78", simples: "#4fa64a" };
+const pecaDoModo = (m) => `<b class="modo-ico"${COR_DO_MODO[m.id] ? ` style="--peca:${COR_DO_MODO[m.id]}"` : ""}>${escHtml(m.icone || "✦")}</b>`;
+
 async function abrirListaModos() {
   if (!modoPop) return;
   let lista = [];
@@ -40,7 +44,7 @@ async function abrirListaModos() {
     <div class="modo-pop-titulo">Modos da Ely</div>
     ${lista.map(m => `
       <button type="button" class="modo-op${modoAtual?.id === m.id ? " ativo" : ""}" data-modo-id="${escHtml(m.id)}">
-        <b>${escHtml(m.icone || "✦")}</b>
+        ${pecaDoModo(m)}
         <span><strong>${escHtml(m.nome)}</strong><em>${escHtml(m.resumo || "")}</em></span>
       </button>`).join("")}
     ${modoAtual ? `<button type="button" class="modo-op modo-op-sair" data-modo-sair>${ico("x", "ico-sm")}<span><strong>Sair do modo</strong></span></button>` : ""}
@@ -84,12 +88,12 @@ async function desenharModosAjustes() {
   alvo.innerHTML = `
     <p class="cfg-nota" style="margin-top:0">Diga “modo matemática”, “modo inglês”… e a Ely muda o jeito de responder até você dizer “sai do modo” (ou ficar 6 horas sem usar). Também dá para trocar pelo botão ao lado do clipe, no chat.</p>
     <div class="home-list">${lista.filter(m => !m.meu).map(m => `
-      <div class="home-item"><b class="modo-ico">${escHtml(m.icone)}</b>
+      <div class="home-item">${pecaDoModo(m)}
         <div class="home-item-txt"><span>${escHtml(m.nome)}</span><em>${escHtml(m.resumo)}</em></div>
       </div>`).join("")}</div>
     <p class="cfg-nota" style="font-weight:600;margin:14px 0 6px">Os seus${meus.length ? ` (${meus.length} de 12)` : ""}</p>
     <div class="home-list">${meus.length ? meus.map(m => `
-      <div class="home-item"><b class="modo-ico">${escHtml(m.icone)}</b>
+      <div class="home-item">${pecaDoModo(m)}
         <div class="home-item-txt"><span>${escHtml(m.nome)}</span><em>${escHtml(m.instrucao || m.resumo)}</em></div>
         <button type="button" data-modo-apagar="${escHtml(m.id)}" title="Apagar">${ico("trash", "ico-sm")}</button>
       </div>`).join("") : `<p class="cfg-nota">Nenhum ainda. Pela voz: “cria um modo entrevistador que me faz perguntas de entrevista de emprego”.</p>`}</div>
