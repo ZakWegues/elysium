@@ -1277,13 +1277,14 @@ const METHODS: Record<string, MethodDef> = {
   "lume.recado": { destructive: true, handler: async (p) => ({ ok: lume().recado(String((p as { texto?: unknown })?.texto ?? "").trim().slice(0, 1000)) }) },
   "lume.responder": { destructive: true, handler: async (p) => ({ ok: lume().responder((p as { sim?: unknown })?.sim === true) }) },
   "lume.ajustes": { destructive: true, handler: async (p) => lume().ajustes(p && typeof p === "object" && Object.keys(p).length ? p as Record<string, unknown> : undefined) },
+  "lume.tarefas": { destructive: true, handler: async (p) => lume().tarefas(p && typeof p === "object" && Object.keys(p).length ? p : undefined) },
   "lume.dados": { destructive: true, handler: async (p) => lume().dados((p as { ficha?: unknown } | undefined)?.ficha) },
   // A bateria do Lume em telas de mentira (não mexe no mouse): começa e depois se lê o resultado.
   "lume.provas": {
     handler: async (p) => {
-      const o = (p ?? {}) as { comecar?: boolean; nomes?: string[]; modelo?: string; local?: boolean };
+      const o = (p ?? {}) as { comecar?: boolean; nomes?: string[]; jogos?: boolean; modelo?: string; local?: boolean };
       const { andamentoDasProvas, comecarProvas } = await import("./lume/provas");
-      if (o.comecar) comecarProvas({ nomes: Array.isArray(o.nomes) ? o.nomes.map(String) : undefined, modelo: o.modelo ? String(o.modelo) : undefined, local: o.local === true });
+      if (o.comecar) comecarProvas({ jogos: o.jogos === true, nomes: Array.isArray(o.nomes) ? o.nomes.map(String) : undefined, modelo: o.modelo ? String(o.modelo) : undefined, local: o.local === true });
       return andamentoDasProvas();
     },
   },

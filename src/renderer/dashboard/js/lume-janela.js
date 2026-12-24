@@ -5,7 +5,7 @@
   // O que o ajustes-lume.js usa do dashboard, aqui na janela.
   let recadoAte = 0;
   Object.assign(window, {
-    nx: { lumeAjustes: window.ely.ajustes, lumeDados: window.ely.dados, lumeSenhas: window.ely.senhas },
+    nx: { lumeAjustes: window.ely.ajustes, lumeDados: window.ely.dados, lumeSenhas: window.ely.senhas, lumeTarefas: window.ely.tarefas },
     escHtml: (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`),
     ico: (qual) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${qual === "trash" ? '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/>' : '<circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M16 6l3 3"/>'}</svg>`,
     showToast: (t) => { const r = document.getElementById("recado"); r.textContent = t; r.classList.add("ve"); clearTimeout(recadoAte); recadoAte = setTimeout(() => r.classList.remove("ve"), 2200); },
@@ -48,12 +48,14 @@
   let idDaDuvida = "", desenhados = 0;
   function perguntar(id, texto) { idDaDuvida = id; duvida.querySelector("span").textContent = texto; duvida.classList.toggle("ve", !!id); }
   for (const b of duvida.querySelectorAll("button")) b.addEventListener("click", () => { if (idDaDuvida) window.ely.confirmar(idDaDuvida, b.className === "sim"); perguntar("", ""); });
-  let ultimaPergunta = "";
+  let ultimaPergunta = "", gravava = false;
   function tarefa(e) {
     if (!e) return;
     document.body.classList.toggle("trabalhando", !!e.trabalhando);
     if (e.trabalhando && document.body.classList.contains("ajustando")) ajustar(false);
     $("agora").textContent = e.trabalhando ? e.agora : "";
+    if (e.fim?.texto && e.gravando === false && gravava) falar(e.fim.texto);
+    gravava = e.gravando === true;
     if (e.confirma) perguntar("tarefa", e.confirma); else if (idDaDuvida === "tarefa") perguntar("", "");
     if (e.pergunta && e.pergunta !== ultimaPergunta) { falar(e.pergunta); campo.focus(); }
     ultimaPergunta = e.pergunta;
@@ -88,6 +90,7 @@
     for (const p of document.querySelectorAll("#ajustes [data-de]")) p.classList.toggle("ve", p.dataset.de === qual);
     if (qual === "dados") desenharMeusDados();
     else if (qual === "senhas") desenharSenhasDoLume();
+    else if (qual === "tarefas") desenharTarefasDoLume();
     else { desenharCursorDoLume(); window.ely.ajustes().then((c) => { if (document.activeElement !== bloqueados) bloqueados.value = c.lumeBloqueados.join("\n"); }).catch(() => {}); }
   }
   function ajustar(v) { document.body.classList.toggle("ajustando", v); engrenagem.setAttribute("aria-expanded", v); if (v) aba("jeito"); else campo.focus(); }
@@ -96,6 +99,7 @@
   bloqueados.addEventListener("change", () => window.ely.ajustes({ lumeBloqueados: bloqueados.value.split("\n") }).then(() => showToast("Salvo."), () => showToast("Não consegui salvar.")));
   addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("ajustando")) ajustar(false); });
 
+  window.ely.ao("lume:tarefas", () => { ajustar(true); aba("tarefas"); });
   window.ely.ao("lume:tema", aplicarTema);
   window.ely.ao("lume:quadro", quadro);
   window.ely.ao("lume:tarefa", tarefa);

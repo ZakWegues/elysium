@@ -435,9 +435,9 @@ function loadDefaults(): AppConfig {
 }
 
 // Store seguro no userData. A API key vive aqui.
-const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; mcpToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string; tavilyKey: string; meusDados: string; lumeSenhas: string }>({
+const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; mcpToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string; tavilyKey: string; meusDados: string; lumeSenhas: string; lumeTarefas: string }>({
   name: "elysium-config",
-  defaults: { apiKey: "", overrides: {}, serverToken: "", mcpToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "", tavilyKey: "", meusDados: "", lumeSenhas: "" },
+  defaults: { apiKey: "", overrides: {}, serverToken: "", mcpToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "", tavilyKey: "", meusDados: "", lumeSenhas: "", lumeTarefas: "" },
 });
 // 13/12: a Mistral saiu (o plano grátis da API acabou); some a chave que tenha ficado guardada.
 { const s = store as unknown as { get(k: string): unknown; delete(k: string): void }; if (s.get("mistralKey")) s.delete("mistralKey"); }
@@ -794,7 +794,7 @@ export function setApiKey(key: string): void {
 // Migração preguiçosa: o primeiro acesso a um segredo antigo em texto puro o regrava cifrado.
 // Sem cifra disponível (raro), fica como estava — perder a chave seria pior.
 // O `serverToken` NÃO entra: ele já viaja no QR para o celular, e os scripts locais o leem.
-type ChaveSecreta = "apiKey" | "githubToken" | "googleClientSecret" | "geminiApiKey" | "openrouterKey" | "tavilyKey" | "meusDados" | "lumeSenhas";
+type ChaveSecreta = "apiKey" | "githubToken" | "googleClientSecret" | "geminiApiKey" | "openrouterKey" | "tavilyKey" | "meusDados" | "lumeSenhas" | "lumeTarefas";
 const PREFIXO_CIFRA = "enc:v1:";
 
 function cifraDisponivel(): boolean {
@@ -870,10 +870,10 @@ export function setOpenRouterKey(chave: string): void {
 }
 
 /** 24/12: "Meus dados" e as senhas do Lume. Sem a cifra do Windows não guarda: nunca em texto puro. */
-export function lerCofre(qual: "meusDados" | "lumeSenhas"): unknown {
+export function lerCofre(qual: "meusDados" | "lumeSenhas" | "lumeTarefas"): unknown {
   try { return JSON.parse(lerSegredo(qual) || "null"); } catch { return null; }
 }
-export function gravarCofre(qual: "meusDados" | "lumeSenhas", valor: unknown): void {
+export function gravarCofre(qual: "meusDados" | "lumeSenhas" | "lumeTarefas", valor: unknown): void {
   if (!cifraDisponivel()) throw new Error("O Windows não deixou cifrar, então não guardei.");
   store.set(qual, PREFIXO_CIFRA + safeStorage.encryptString(JSON.stringify(valor)).toString("base64"));
 }

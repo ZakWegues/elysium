@@ -1,4 +1,5 @@
 import type { ACOES } from "./regras";
+import type { Ensinada } from "./ensino";
 
 /** O Lume dentro do ELYSIUM (24/12): os formatos que o motor, as mãos e as telas dividem. */
 
@@ -60,6 +61,10 @@ export interface OpcoesDaTarefa {
   ficha?: Record<string, string>;
   /** A senha guardada para onde o cursor está agora, ou por que não tem. */
   senha?(onde: { url: string; urls?: string[]; processo: string }): { valor: string; usuario?: string } | { falta: string };
+  /** Só mostrar: marca um passo por vez e espera ele fazer com a própria mão. */
+  mostrar?: boolean;
+  /** Uma tarefa que ele ensinou: repete os passos; o que não achar, o cérebro resolve ou pergunta. */
+  ensinada?: Ensinada | null;
   /** O que a pessoa disse no meio da tarefa ("não, o outro"), desde a última vez. */
   recados?(): string[];
 }

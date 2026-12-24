@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld("nx", {
   lumeAjustes:     (novo?: unknown)             => ipcRenderer.invoke("lume:ajustes", novo),
   lumeDados:       (novo?: unknown)             => ipcRenderer.invoke("lume:dados", novo),
   lumeSenhas:      (op?: unknown)               => ipcRenderer.invoke("lume:senhas", op),
+  lumeTarefas:     (op?: unknown)               => ipcRenderer.invoke("lume:tarefas", op),
   abrirLume:       ()                           => ipcRenderer.send("lume:abrir-janela"),
   setApiKey:       (k: string)                  => ipcRenderer.invoke("config:set-api-key", k),
   setGeminiKey:    (k: string)                  => ipcRenderer.invoke("config:set-gemini-key", k),

@@ -129,7 +129,7 @@ import { marcarAcompanhado, pendentesDeAcompanhamento } from "../services/acompa
 import { lerHumor, type Humor } from "../services/humor";
 import { prepararBeats, registrarTocador, somRecente, tocarBeat, tocou } from "../services/vozStudioStream";
 import { abrirCamada, areaDaCamada, criarCamada, enviarAoLume, fecharCamada, camadaAberta, mudarAparencia, registrarIpcDoLume } from "./lumeCamada";
-import { estadoDoLume, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
+import { comecarAEnsinar, ehEnsinada, tarefasEnsinadas, estadoDoLume, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
 import { abrirJanelaDoLume, ehDaJanela } from "./lumeJanela";
 import { definirLume, ehTarefaDoLume } from "../services/lume/ponte";
 import { CAMPOS_DA_FICHA, limparFicha, limparSenhas, lugarDaSenha } from "../services/lume/cofre";
@@ -2337,6 +2337,12 @@ app.on("ready", async () => {
     if (novo !== undefined) gravarCofre("meusDados", limparFicha(novo));
     return { ficha: limparFicha(lerCofre("meusDados")), campos: CAMPOS_DA_FICHA, sugestoes: { nome: getConfig().nomeDoUsuario, cidade: getConfig().climaCidade } };
   };
+  ipcMain.handle("lume:tarefas", (e, op?: { ensinar?: unknown; rodar?: unknown; apagar?: unknown; salvar?: unknown }) => {
+    daqui(e);
+    if (typeof op?.ensinar === "string") { const r = comecarAEnsinar(op.ensinar.trim().slice(0, 60)); return { lista: tarefasEnsinadas(), aviso: r.fim === "erro" ? r.texto : "" }; }
+    if (typeof op?.rodar === "string") { const t = tarefasEnsinadas().find((x) => x.id === op.rodar); if (t) void pedirAoLume(t.nome).then((r) => { if (r.fim !== "feito") notify("Lume", r.texto); }); return { lista: tarefasEnsinadas(), aviso: "" }; }
+    return { lista: tarefasEnsinadas(op), aviso: "" };
+  });
   ipcMain.handle("lume:dados", (e, novo?: unknown) => { daqui(e); return dadosDoLume(novo); });
   ipcMain.handle("lume:senhas", (e, op?: { onde?: unknown; usuario?: unknown; senha?: unknown; apagar?: unknown }) => {
     daqui(e);
@@ -2352,7 +2358,7 @@ app.on("ready", async () => {
   ipcMain.on("lume:abrir-janela", () => abrirJanelaDoLume());
   // A ferramenta (Chat, voz, Ao vivo e celular): devolve o que aconteceu para o cérebro contar.
   definirLume({
-    ajustes: ajustesDoLume, dados: dadosDoLume,
+    ajustes: ajustesDoLume, dados: dadosDoLume, ensinada: ehEnsinada, tarefas: (op) => tarefasEnsinadas(op as { apagar?: unknown } | undefined),
     usar: (pedido, quieto) => pedirAoLume(pedido, quieto ? {} : { aoPerguntar: (t) => { void speak(t).catch(() => {}); } }),
     parar: pararLume, estado: estadoDoLume, recado: recadoAoLume, responder: responderAoLume,
   });

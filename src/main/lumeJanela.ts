@@ -26,7 +26,8 @@ function previa(ligar: boolean): void {
   ajustarAoVivo({ largura: 1120, fps: 12 });
 }
 
-export function abrirJanelaDoLume(): void {
+export function abrirJanelaDoLume(ensinadas = false): void {
+  if (ensinadas && viva()) enviarAJanela("lume:tarefas");
   if (viva()) { guardada = false; if (janela!.isMinimized()) janela!.restore(); janela!.show(); janela!.focus(); return; }
   const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   janela = new BrowserWindow({
@@ -39,7 +40,7 @@ export function abrirJanelaDoLume(): void {
   janela.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   janela.webContents.on("will-navigate", (e) => e.preventDefault());
   void janela.loadFile(path.join(__dirname, "../renderer/lume-janela.html"));
-  janela.webContents.on("did-finish-load", () => enviarAJanela("lume:tema", aparenciaDoLume()));
+  janela.webContents.on("did-finish-load", () => { enviarAJanela("lume:tema", aparenciaDoLume()); if (ensinadas) enviarAJanela("lume:tarefas"); });
   janela.once("ready-to-show", () => janela?.show());
   janela.on("show", () => previa(true));
   for (const e of ["hide", "minimize"] as const) janela.on(e as "hide", () => previa(false));

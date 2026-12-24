@@ -39,7 +39,7 @@ const PAGINAS_AJUSTES = [
     ] },
   { id: "lume", titulo: "Lume", icone: "mouse", area: "hoje",
     resumo: (c) => `${{ basico: "Básico", colorido: "Colorido" }[c.lumeDesign] ?? "Galático"} · ${c.atalhoFlutuante === "Control+Space" ? "Ctrl+Espaço" : c.atalhoFlutuante || "sem atalho"}`,
-    abas: [["jeito", "Jeito"], ["dados", "Meus dados"], ["senhas", "Senhas"]],
+    abas: [["jeito", "Jeito"], ["dados", "Meus dados"], ["senhas", "Senhas"], ["ensinar", "Ensinar"]],
     blocos: [
       { aba: "jeito", titulo: "Cursor", nos: ["#sec-lume-cursor"], aoAbrir: () => desenharCursorDoLume() },
       { aba: "jeito", titulo: "Privacidade", campos: ["lumeBloqueados"] },
@@ -47,6 +47,7 @@ const PAGINAS_AJUSTES = [
       { aba: "jeito", link: { titulo: "Abrir o Lume", detalhe: "A tela ao vivo, a conversa e os passos", icone: "maximize", abrir: () => window.nx.abrirLume() } },
       { aba: "dados", id: "meus-dados", nos: ["#sec-meus-dados"], aoAbrir: () => desenharMeusDados() },
       { aba: "senhas", id: "lume-senhas", nos: ["#sec-lume-senhas"], aoAbrir: () => desenharSenhasDoLume() },
+      { aba: "ensinar", id: "lume-tarefas", nos: ["#sec-lume-tarefas"], aoAbrir: () => desenharTarefasDoLume() },
     ] },
   { id: "aparencia", titulo: "Aparência", icone: "droplet", area: "clima",
     resumo: (c) => { const t = THEMES[c.theme]; return t ? `${NOME_DO_ESTILO[t.grupo]} · ${t.name}` : "Tema"; },

@@ -1,3 +1,5 @@
+import { jogoDoPedido } from "./jogos/pedido";
+import { pediuParaEnsinar, pediuSoMostrar } from "./ensino";
 import type { Fim } from "./tipos";
 
 /** O Lume mora no processo principal (janelas, atalhos); as ferramentas e o RPC chegam nele por aqui. */
@@ -10,6 +12,9 @@ export interface PonteDoLume {
   responder(sim: boolean): boolean;
   /** Velocidade, cor e bloqueados; com `novo`, muda antes de ler. */
   ajustes(novo?: Record<string, unknown>): Promise<unknown>;
+  /** As tarefas que ele ensinou; com `op`, muda antes de ler. */
+  tarefas(op?: unknown): unknown;
+  ensinada(texto: string): boolean;
   /** A ficha "Meus dados"; com `novo`, grava antes de ler. As senhas não passam por aqui. */
   dados(novo?: unknown): unknown;
 }
@@ -32,6 +37,7 @@ const NA_TELA = /\b(?:na|nessa|nesta|da|dessa) (?:minha )?(?:tela|janela|pagina|
  */
 export function ehTarefaDoLume(texto: string): boolean {
   const t = norm(texto).replace(/[!?.]+$/, "");
+  if (jogoDoPedido(texto) || pediuParaEnsinar(texto) || pediuSoMostrar(texto) || ponte?.ensinada(texto)) return true;
   if (!t || DA_ELY.test(t)) return false;
   return VERBO.test(t) || (NA_TELA.test(t) && /^(o que|qual|quais|quant|tem|le|leia|resume)\b/.test(t));
 }

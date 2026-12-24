@@ -92,6 +92,7 @@ static class Maos
             else fila.Add(c);
         }
         parar = true;
+        Gravador.Desligar();
         Despir();
         Environment.Exit(0);
     }
@@ -153,7 +154,7 @@ static class Maos
         var r = new Dictionary<string, object>();
         switch (S(c, "cmd"))
         {
-            case "comecar": parar = false; ultima = null; if (c.ContainsKey("bloqueados")) bloqueados = Lista(c, "bloqueados"); if (!simular) Vestir(S(c, "cor")); break;
+            case "comecar": parar = false; ultima = null; if (c.ContainsKey("bloqueados")) bloqueados = Lista(c, "bloqueados"); if (!simular && I(c, "quieto", 0) == 0) Vestir(S(c, "cor")); break;
             case "terminar": ultima = null; Despir(); break;
             case "foto": return Foto(I(c, "largura", 1280), c.ContainsKey("cobrir") ? c["cobrir"] as System.Collections.ArrayList : null);
             case "janela": return Janela(I(c, "ignorar", 0), I(c, "max", 140));
@@ -167,10 +168,19 @@ static class Maos
                 Mover(I(c, "x", 0), I(c, "y", 0), I(c, "ms", 900));
                 Clicar(S(c, "botao") == "direito", I(c, "vezes", 1));
                 break;
+            case "arrastar":
+                Mover(I(c, "x", 0), I(c, "y", 0), 300); Arrastar(I(c, "x2", 0), I(c, "y2", 0), I(c, "ms", 600));
+                break;
             case "mover": Mover(I(c, "x", 0), I(c, "y", 0), I(c, "ms", 900)); break;
             case "rolar": Vigiar(); Liberada(); Rolar(I(c, "passos", -3)); break;
             case "escrever": Vigiar(); Liberada(); Escrever(S(c, "texto"), I(c, "ritmo", 14)); break;
             case "tecla": Vigiar(); Tecla(S(c, "combo")); break;
+            case "caixa": { RECT q; GetWindowRect(Alvo(I(c, "ignorar", 0)), out q); return new Dictionary<string, object> { { "l", q.L }, { "t", q.T }, { "w", q.R - q.L }, { "h", q.B - q.T } }; }
+            case "gravar": Gravador.Ligar(I(c, "ignorar", 0), Lista(c, "bloqueados")); break;
+            case "gravado": return Gravador.Ler(I(c, "max", 1000));
+            case "gravar_fim": return Gravador.Desligar();
+            // Só nos testes: um clique e um enter de mentira, sem tocar no mouse.
+            case "gravar_teste": if (!simular) throw new Exception("só em teste"); if (S(c, "tecla") != "") Gravador.Apertou(S(c, "tecla")); else if (S(c, "botao") == "foco") Gravador.Focou(I(c, "x", 0), I(c, "y", 0)); else Gravador.Clicou(I(c, "x", 0), I(c, "y", 0), S(c, "botao") == "direito", true); break;
             default: throw new Exception("comando desconhecido");
         }
         return r;
@@ -569,6 +579,16 @@ static class Maos
         }
     }
 
+    // Solta o botão mesmo se ele parar no meio do caminho.
+    static void Arrastar(int x, int y, int ms)
+    {
+        Thread.Sleep(simular ? 0 : 120); Vigiar(); Liberada();
+        POINT onde; GetCursorPos(out onde);
+        if (!simular && Bloqueada(GetAncestor(WindowFromPoint(onde), 2))) throw new Exception("esse programa está bloqueado para o Lume");
+        Mandar(Mouse(2, 0));
+        try { Thread.Sleep(simular ? 0 : 90); Mover(x, y, ms); Thread.Sleep(simular ? 0 : 90); } finally { Mandar(Mouse(4, 0)); }
+    }
+
     static void Rolar(int passos)
     {
         for (int i = 0; i < Math.Abs(passos); i++) { Vigiar(); Mandar(Mouse(0x800, passos > 0 ? 120 : -120)); Thread.Sleep(60); }
@@ -606,5 +626,193 @@ static class Maos
         foreach (var v in vks) l.Add(Tec(v, false));
         for (int i = vks.Count - 1; i >= 0; i--) l.Add(Tec(vks[i], true));
         Mandar(l.ToArray());
+    }
+
+    // ---------- ensinar ----------
+    // Vê o que a pessoa faz: cliques, pelo nome do botão, e o texto do campo quando ela sai dele. As letras
+    // digitadas nunca são lidas; do teclado, só enter, esc, F2, F5, delete e atalhos com Ctrl.
+    static class Gravador
+    {
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+        static readonly List<object> eventos = new List<object>();
+        static readonly object trava = new object();
+        static volatile bool ligado; static int dono; static bool avisou;
+        static readonly Stopwatch relogio = Stopwatch.StartNew();
+
+        // O que está debaixo do cursor, lido enquanto ele chega: o clique pode fechar o menu antes da leitura.
+        sealed class Olhado { public RECT Caixa; public Dictionary<string, object> Dados; public long Em; public bool Senha; }
+        static Olhado olhado;
+        // O campo com o cursor e o que ele tinha ao ganhar o foco.
+        static AutomationElement campo; static int[] idCampo; static string antes = "", nomeCampo = "", procCampo = ""; static bool senha;
+
+        internal static void Ligar(int ignorar, string[] bloq)
+        {
+            Desligar(); dono = ignorar; bloqueados = bloq; avisou = false; olhado = null; campo = null; idCampo = null;
+            lock (eventos) eventos.Clear();
+            ligado = true;
+            if (!simular) Rodar(Botoes); 
+            Rodar(Olhar); Rodar(Focos);
+        }
+        static void Rodar(ThreadStart f) { var t = new Thread(delegate() { f(); }) { IsBackground = true }; t.SetApartmentState(ApartmentState.MTA); t.Start(); }
+        internal static Dictionary<string, object> Desligar()
+        {
+            if (ligado) { SairDoCampo(); ligado = false; }
+            return Ler(0);
+        }
+        internal static Dictionary<string, object> Ler(int max)
+        {
+            var t = Stopwatch.StartNew();
+            while (ligado && !parar && t.ElapsedMilliseconds < max) { lock (eventos) if (eventos.Count > 0) break; Thread.Sleep(40); }
+            lock (eventos) { var r = new Dictionary<string, object> { { "eventos", new List<object>(eventos) } }; eventos.Clear(); return r; }
+        }
+        static void Anotar(Dictionary<string, object> e) { e["em"] = relogio.ElapsedMilliseconds; lock (eventos) if (eventos.Count < 400) eventos.Add(e); }
+
+        static void Botoes()
+        {
+            bool esq = true, dir = true; var teclas = new Dictionary<int, bool>(); // o que já estava apertado não conta
+            while (ligado && !parar)
+            {
+                bool e = GetAsyncKeyState(1) < 0, d = GetAsyncKeyState(2) < 0; POINT p; GetCursorPos(out p);
+                if (e && !esq) Clicou(p.X, p.Y, false, false);
+                if (d && !dir) Clicou(p.X, p.Y, true, false);
+                esq = e; dir = d;
+                foreach (var k in Olhadas) Borda(k.Key, k.Value, teclas);
+                if (GetAsyncKeyState(0x11) < 0 && GetAsyncKeyState(0x12) >= 0) for (int v = 'A'; v <= 'Z'; v++) Borda(v, "ctrl+" + char.ToLowerInvariant((char)v), teclas);
+                else for (int v = 'A'; v <= 'Z'; v++) teclas[v] = true;
+                Thread.Sleep(8);
+            }
+        }
+        static readonly Dictionary<int, string> Olhadas = new Dictionary<int, string> { { 0x0D, "enter" }, { 0x1B, "esc" }, { 0x71, "f2" }, { 0x74, "f5" }, { 0x2E, "delete" } };
+        static void Borda(int vk, string nome, Dictionary<int, bool> t)
+        {
+            bool a = GetAsyncKeyState(vk) < 0, era; if (!t.TryGetValue(vk, out era)) era = true;
+            if (a && !era) Apertou(nome);
+            t[vk] = a;
+        }
+
+        // Dono da janela debaixo do ponto. Nulo: é do próprio app ou de um programa bloqueado.
+        static IntPtr? Dona(int x, int y)
+        {
+            var h = GetAncestor(WindowFromPoint(new POINT { X = x, Y = y }), 2);
+            if (h == IntPtr.Zero || Pid(h) == dono) return null;
+            if (Bloqueada(h)) { if (!avisou) { avisou = true; Anotar(new Dictionary<string, object> { { "que", "pulou" } }); } return null; }
+            return h;
+        }
+        static Olhado LerPonto(int x, int y)
+        {
+            var dona = Dona(x, y); if (dona == null) return null;
+            var classe = new StringBuilder(100); GetClassName(dona.Value, classe, 100);
+            var d = new Dictionary<string, object> { { "nome", "" }, { "tipo", "" }, { "processo", Processo(Pid(dona.Value)) }, { "area", EhArea(dona.Value) }, { "barra", classe.ToString().StartsWith("Shell_") && classe.ToString().EndsWith("TrayWnd") } };
+            RECT j; GetWindowRect(dona.Value, out j);
+            var r = new Olhado { Dados = d, Em = relogio.ElapsedMilliseconds, Caixa = new RECT { L = x - 3, T = y - 3, R = x + 3, B = y + 3 } };
+            if (j.R > j.L && j.B > j.T) { d["rx"] = (x - j.L) / (double)(j.R - j.L); d["ry"] = (y - j.T) / (double)(j.B - j.T); }
+            try
+            {
+                var e = AutomationElement.FromPoint(new System.Windows.Point(x, y)); string nome = "", tipo = "";
+                for (int i = 0; i < 5 && e != null; i++)
+                {
+                    var c = e.Current; var t = c.ControlType;
+                    if (t == ControlType.Window || t == ControlType.Pane && i > 0 || t == ControlType.Document) break;
+                    bool util = Array.IndexOf(uteis, t) >= 0;
+                    if (nome == "" && !string.IsNullOrEmpty(c.Name) || util && !string.IsNullOrEmpty(c.Name)) nome = c.Name;
+                    if (util || i == 0)
+                    {
+                        tipo = t.ProgrammaticName.Replace("ControlType.", ""); r.Senha = c.IsPassword; var b = c.BoundingRectangle;
+                        if (!b.IsEmpty && b.Width < 900 && b.Height < 400) r.Caixa = new RECT { L = (int)b.Left, T = (int)b.Top, R = (int)b.Right, B = (int)b.Bottom };
+                    }
+                    if (util) break;
+                    e = TreeWalker.ControlViewWalker.GetParent(e);
+                }
+                nome = nome.Replace('\n', ' ').Replace('\r', ' ').Trim();
+                d["nome"] = nome.Length > 90 ? nome.Substring(0, 90) : nome; d["tipo"] = tipo;
+            }
+            catch { }
+            return r;
+        }
+        static bool Dentro(RECT q, int x, int y) { return x >= q.L && x <= q.R && y >= q.T && y <= q.B; }
+        static void Olhar()
+        {
+            POINT antes; GetCursorPos(out antes);
+            while (ligado && !parar)
+            {
+                Thread.Sleep(45);
+                if (simular) continue;
+                POINT p; GetCursorPos(out p); bool parado = Math.Abs(p.X - antes.X) + Math.Abs(p.Y - antes.Y) < 4; antes = p;
+                var o = olhado;
+                if (!parado || o != null && Dentro(o.Caixa, p.X, p.Y) && relogio.ElapsedMilliseconds - o.Em < 700) continue;
+                olhado = LerPonto(p.X, p.Y);
+            }
+        }
+        internal static void Clicou(int x, int y, bool direito, bool agora)
+        {
+            if (!ligado) return;
+            var o = olhado;
+            if (agora || o == null || !Dentro(o.Caixa, x, y) || relogio.ElapsedMilliseconds - o.Em > 2500)
+            {
+                o = null; var t = new Thread(delegate() { o = LerPonto(x, y); }) { IsBackground = true }; t.Start(); t.Join(700);
+            }
+            if (Dona(x, y) == null && o == null) return;
+            SairDoCampo();
+            if (o == null) return;
+            var d = new Dictionary<string, object>(o.Dados); d["que"] = "clique"; d["botao"] = direito ? "direito" : "esquerdo"; d["x"] = x; d["y"] = y;
+            Anotar(d); olhado = null;
+        }
+        internal static void Apertou(string tecla)
+        {
+            if (!ligado) return;
+            var f = GetForegroundWindow(); if (Pid(f) == dono || Bloqueada(f)) return;
+            if (tecla != "esc") SairDoCampo();
+            Anotar(new Dictionary<string, object> { { "que", "tecla" }, { "tecla", tecla }, { "processo", Processo(Pid(f)) } });
+        }
+
+        static string Valor(AutomationElement e)
+        {
+            object p; string v = "";
+            if (e.TryGetCurrentPattern(ValuePattern.Pattern, out p)) v = ((ValuePattern)p).Current.Value ?? "";
+            else if (e.TryGetCurrentPattern(TextPattern.Pattern, out p)) v = ((TextPattern)p).DocumentRange.GetText(1500) ?? "";
+            return v.Length > 1500 ? v.Substring(0, 1500) : v;
+        }
+        static void SairDoCampo()
+        {
+            lock (trava)
+            {
+                var e = campo; if (e == null) return;
+                campo = null; idCampo = null;
+                try
+                {
+                    var d = new Dictionary<string, object> { { "que", senha ? "senha" : "texto" }, { "nome", nomeCampo }, { "processo", procCampo } };
+                    if (senha) { Anotar(d); return; }
+                    var v = Valor(e); if (v == antes || v.Trim() == "") return;
+                    // Documento que já tinha texto: guarda só o que ele acrescentou no fim.
+                    d["valor"] = antes.Length > 40 && v.StartsWith(antes.TrimEnd()) ? v.Substring(antes.TrimEnd().Length).TrimStart() : v; Anotar(d);
+                }
+                catch { }
+            }
+        }
+        internal static void Focou(int x, int y) { var e = AutomationElement.FromPoint(new System.Windows.Point(x, y)); SairDoCampo(); lock (trava) { senha = e.Current.IsPassword; antes = senha ? "" : Valor(e); nomeCampo = e.Current.Name ?? ""; campo = e; idCampo = e.GetRuntimeId(); } }
+        static void Focos()
+        {
+            while (ligado && !parar && !simular)
+            {
+                try
+                {
+                    var f = GetForegroundWindow();
+                    if (f != IntPtr.Zero && Pid(f) != dono && !Bloqueada(f))
+                    {
+                        var e = AutomationElement.FocusedElement; var c = e.Current; var id = e.GetRuntimeId(); var t = c.ControlType;
+                        bool edita = t == ControlType.Edit || t == ControlType.ComboBox || t == ControlType.Document && !c.Name.StartsWith("http");
+                        if (edita && t == ControlType.Document) { object p; edita = e.TryGetCurrentPattern(TextPattern.Pattern, out p) && !(e.TryGetCurrentPattern(ValuePattern.Pattern, out p) && ((ValuePattern)p).Current.IsReadOnly); }
+                        if (idCampo == null || !Mesmo(id, idCampo))
+                        {
+                            SairDoCampo();
+                            if (edita) lock (trava) { senha = c.IsPassword; antes = senha ? "" : Valor(e); nomeCampo = (c.Name ?? "").Length > 90 ? c.Name.Substring(0, 90) : c.Name ?? ""; procCampo = Processo(Pid(f)); campo = e; idCampo = id; }
+                        }
+                    }
+                }
+                catch { }
+                Thread.Sleep(180);
+            }
+        }
+        static bool Mesmo(int[] a, int[] b) { if (a.Length != b.Length) return false; for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false; return true; }
     }
 }

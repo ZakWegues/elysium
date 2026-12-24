@@ -1384,7 +1384,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   {
     // 24/12: o Lume, que usa o mouse e o teclado com o cursor à vista.
     name: "usar_o_pc",
-    description: "Usa o mouse e o teclado do PC para fazer algo numa tela, programa ou site: clicar, preencher formulário, mudar ajuste, criar pasta, mover e renomear, procurar dentro de um app, jogar. Leva alguns segundos e devolve o que aconteceu. Para só abrir um programa, volume, música ou lembrete, use a ferramenta própria.",
+    description: "Usa o mouse e o teclado do PC para fazer algo numa tela, programa ou site: clicar, preencher formulário, mudar ajuste, criar pasta, mover e renomear, procurar dentro de um app, jogar, apontar na tela sem clicar ('me mostra como') e repetir pelo nome uma tarefa que ele ensinou. Leva alguns segundos e devolve o que aconteceu. Para só abrir um programa, volume, música ou lembrete, use a ferramenta própria.",
     parameters: obj({ pedido: s("O pedido completo do usuário, com as palavras e os detalhes que ele deu") }, ["pedido"]),
     executar: async a => {
       const { usarOLume } = await import("./lume/ponte");

@@ -1,17 +1,21 @@
 import { execFile } from "node:child_process";
 import { app, globalShortcut, screen } from "electron";
-import { getConfig, lerCofre } from "./config";
+import { getConfig, gravarCofre, lerCofre } from "./config";
 import { fichaParaUsar, limparFicha, limparSenhas, senhaPara } from "../services/lume/cofre";
 import { quemOcupaGpu } from "../services/gpuGuard";
 import { emJogo } from "../services/modoJogo";
-import { localizar, pensar } from "../services/lume/cerebro";
+import { localizar, pensar, ver } from "../services/lume/cerebro";
+import { jogar } from "../services/lume/jogos/jogar";
+import { abrirFoto, folha, pedaco } from "../services/lume/jogos/olhos";
+import { dicaDeJogo, jogoDoPedido, NOME_DO_JOGO } from "../services/lume/jogos/pedido";
+import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
 import { abrir, atalho } from "../services/lume/rapido";
 import { msDoCursor } from "../services/lume/regras";
 import { rodar } from "../services/lume/tarefa";
-import type { Elemento, Fim, Passo } from "../services/lume/tipos";
+import type { Elemento, Fim, OpcoesDaTarefa, Passo } from "../services/lume/tipos";
 import { abrirCamada, areaDaCamada, enviarAoLume, protegerCamada } from "./lumeCamada";
-import { devolverJanela, recolherJanela } from "./lumeJanela";
+import { abrirJanelaDoLume, devolverJanela, recolherJanela } from "./lumeJanela";
 
 /**
  * O Lume no ELYSIUM (24/12): usa o mouse e o teclado para fazer o que foi pedido, com o cursor
@@ -29,7 +33,7 @@ export const SEMPRE_BLOQUEADOS = [
 ];
 
 export interface PassoVisto { texto: string; em: number }
-export interface EstadoDoLume { trabalhando: boolean; pedido: string; agora: string; passos: PassoVisto[]; pergunta: string; confirma: string; fim: Fim | null }
+export interface EstadoDoLume { trabalhando: boolean; pedido: string; agora: string; passos: PassoVisto[]; pergunta: string; confirma: string; fim: Fim | null; gravando?: boolean }
 let estado: EstadoDoLume = { trabalhando: false, pedido: "", agora: "", passos: [], pergunta: "", confirma: "", fim: null };
 const ouvintes = new Set<(e: EstadoDoLume) => void>();
 export const estadoDoLume = (): EstadoDoLume => estado;
@@ -55,6 +59,7 @@ export function programasDoIniciar(): Promise<string[]> {
 }
 
 export function pararLume(): void {
+  if (gravador) { terminarDeEnsinar(); return; }
   if (!tarefa) return;
   tarefa.abort();
   maos?.pedir("parar").catch(() => {});
@@ -95,10 +100,85 @@ export interface OpcoesDoPedido {
   aoPerguntar?: (texto: string) => void;
 }
 
+// ── Ensinar e repetir ─────────────────────────────────────────────────────────────────────
+let gravador: MaosDoWindows | null = null, nomeDaAula = "", eventos: Evento[] = [];
+export const ensinadas = (): Ensinada[] => limparEnsinadas(lerCofre("lumeTarefas"));
+const guardarEnsinadas = (l: Ensinada[]): Ensinada[] => { const x = limparEnsinadas(l); gravarCofre("lumeTarefas", x); return x; };
+export const ehEnsinada = (texto: string): boolean => !!acharEnsinada(texto, ensinadas());
+
+/** Começa a ver o que ele faz. Parar termina e guarda. */
+export function comecarAEnsinar(nome = ""): Fim {
+  if (process.platform !== "win32") return { fim: "erro", texto: "O Lume só funciona no Windows." };
+  if (tarefa || gravador) return { fim: "erro", texto: "Termine primeiro o que estou fazendo." };
+  const g = gravador = new MaosDoWindows();
+  nomeDaAula = nome; eventos = [];
+  g.ligar();
+  recolherJanela(); abrirCamada();
+  mudar({ trabalhando: true, gravando: true, pedido: nome || "Tarefa nova", agora: "Faça do seu jeito. Aperte Parar quando acabar", passos: [], pergunta: "", confirma: "", fim: null });
+  const ficha = fichaParaUsar(limparFicha(lerCofre("meusDados")));
+  void (async () => {
+    try {
+      await g.pedir("gravar", { ignorar: process.pid, bloqueados: [...SEMPRE_BLOQUEADOS, ...getConfig().lumeBloqueados] });
+      const inicio = Date.now();
+      while (gravador === g && Date.now() - inicio < 15 * 60_000) {
+        const { eventos: e } = await g.pedir<{ eventos: Evento[] }>("gravado", { max: 1500 });
+        if (!e.length) continue;
+        eventos.push(...e);
+        const passos = juntarEventos(eventos, ficha);
+        mudar({ passos: passos.map((p) => ({ texto: descreverPasso(p), em: Date.now() })), agora: passos.length ? `${passos.length} ${passos.length === 1 ? "passo" : "passos"}. Parar para guardar` : estado.agora });
+      }
+      if (gravador === g) terminarDeEnsinar();
+    } catch (e) { if (gravador === g) { gravador = null; g.fechar(); devolverJanela(); mudar({ trabalhando: false, gravando: false, agora: "", fim: { fim: "erro", texto: `Não consegui gravar: ${(e as Error).message}` } }); } }
+  })();
+  return { fim: "feito", texto: "Pode fazer. Estou vendo e guardo os passos quando você apertar Parar." };
+}
+function terminarDeEnsinar(): void {
+  const g = gravador; if (!g) return;
+  gravador = null;
+  void g.pedir<{ eventos: Evento[] }>("gravar_fim").catch(() => ({ eventos: [] as Evento[] })).then((r) => {
+    g.fechar();
+    const todos = [...eventos, ...r.eventos], passos = juntarEventos(todos, fichaParaUsar(limparFicha(lerCofre("meusDados"))));
+    let fim: Fim = { fim: "parado", texto: "Não vi nenhum passo, então não guardei nada." };
+    if (passos.length) {
+      const nome = nomeDaAula || `Tarefa ${ensinadas().length + 1}`, id = `t${Date.now().toString(36)}`;
+      try {
+        guardarEnsinadas([{ id, nome, passos, em: Date.now() }, ...ensinadas().filter((t) => t.nome.toLowerCase() !== nome.toLowerCase())]);
+        fim = { fim: "feito", texto: `Aprendi "${nome}" com ${passos.length} ${passos.length === 1 ? "passo" : "passos"}${todos.some((e) => e.que === "pulou") ? ". O que você fez em programa bloqueado ficou de fora" : ""}. Confira a lista e peça pelo nome.` };
+      } catch (e) { fim = { fim: "erro", texto: (e as Error).message }; }
+    }
+    eventos = [];
+    mudar({ trabalhando: false, gravando: false, agora: "", fim });
+    if (fim.fim === "feito") abrirJanelaDoLume(true); else devolverJanela();
+  });
+}
+/** A lista, mudar nome e passos, apagar. */
+export function tarefasEnsinadas(op?: { apagar?: unknown; salvar?: unknown }): { id: string; nome: string; passos: { texto: string; escreve: string | null }[] }[] {
+  let l = ensinadas();
+  if (typeof op?.apagar === "string") l = guardarEnsinadas(l.filter((t) => t.id !== op.apagar));
+  if (op?.salvar && typeof op.salvar === "object") {
+    const s = op.salvar as { id?: unknown; nome?: unknown; tirar?: unknown; textos?: Record<string, unknown> };
+    l = guardarEnsinadas(l.map((t) => t.id !== s.id ? t : { ...t, nome: typeof s.nome === "string" && s.nome.trim() ? s.nome : t.nome,
+      passos: t.passos.map((p, i) => (p.acao === "escrever" && p.texto !== "{{senha}}" && typeof s.textos?.[i] === "string" ? { ...p, texto: s.textos[i] as string } : p)).filter((_p, i) => i !== s.tirar || t.passos.length === 1) }));
+  }
+  return l.map((t) => ({ id: t.id, nome: t.nome, passos: t.passos.map((p) => ({ texto: descreverPasso(p), escreve: p.acao === "escrever" && p.texto !== "{{senha}}" ? p.texto ?? "" : null })) }));
+}
+
+/** O jogo está aberto: joga. Não está: o Lume abre e tenta mais uma vez. */
+async function jogarNaTela(q: NonNullable<ReturnType<typeof jogoDoPedido>>, d: OpcoesDaTarefa): Promise<Fim> {
+  const o = { ...d, ver, abrirFoto, folha, pedaco }, r = await jogar(q, o); if (r) return r;
+  const nome = NOME_DO_JOGO[q.jogo];
+  const a = await rodar({ ...d, pedido: `Pedido dele: "${d.pedido}". Por enquanto só abra o jogo (${nome}) no navegador ou no programa, contra o computador ou sozinho, e comece uma partida nova. Se já está aberto, só feche o aviso, a ajuda ou a propaganda que tampa e role até o tabuleiro aparecer inteiro; aviso de cookies, escolha recusar ou só o essencial. Conclua assim que o tabuleiro ou a mesa aparecer inteiro na tela. Não faça nenhuma jogada, não crie conta e não aposte dinheiro.` });
+  if (a.fim !== "feito") return a;
+  return await jogar(q, o) ?? { fim: "erro", texto: `Não achei o ${nome} na tela. Deixe o jogo aberto na frente, com o tabuleiro inteiro aparecendo, e peça de novo.` };
+}
+
 /** Faz o pedido na tela. Se já há uma tarefa, o texto vira um recado para ela. */
 export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> {
   if (recadoAoLume(pedido)) return { fim: "feito", texto: "Certo, anotei e continuo." };
   if (process.platform !== "win32") return { fim: "erro", texto: "O Lume só funciona no Windows." };
+  if (gravador) return { fim: "erro", texto: "Estou vendo você me ensinar. Aperte Parar para guardar e me peça de novo." };
+  const aula = pediuParaEnsinar(pedido), ensinada = aula ? null : acharEnsinada(pedido, ensinadas()), mostrar = !ensinada && pediuSoMostrar(pedido);
+  if (aula) return comecarAEnsinar(aula.nome);
   const cfg = getConfig(), meu = tarefa = new AbortController(), t0 = Date.now();
   recados = [];
   mudar({ trabalhando: true, pedido, agora: "Olhando a tela", passos: [], pergunta: "", confirma: "", fim: null });
@@ -115,11 +195,11 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   };
   const vigia = setInterval(() => { if (o.vale && !o.vale()) pararLume(); }, 120);
   // Jogo em tela cheia na frente: não disputa o mouse. A leitura demora; a tarefa já vai andando.
-  let jogando = false;
-  void emJogo().then((v) => { if (v && tarefa === meu) { jogando = true; pararLume(); } });
+  let jogando = false; const jogo = ensinada ? null : jogoDoPedido(pedido);
+  if (!jogo) void emJogo().then((v) => { if (v && tarefa === meu) { jogando = true; pararLume(); } });
   let primeiro = 0, r: Fim;
   try {
-    r = await rodar({
+    const d: OpcoesDaTarefa = {
       pedido, conversa: conversa.slice(-6), maos: m, sinal: meu.signal, pid: process.pid, cor: cfg.lumeCor, ms: msDoCursor(cfg.lumeVelocidade),
       bloqueados: [...SEMPRE_BLOQUEADOS, ...cfg.lumeBloqueados], ficha: fichaParaUsar(limparFicha(lerCofre("meusDados"))), senha: (onde) => senhaPara(limparSenhas(lerCofre("lumeSenhas")), onde),
       atalho: async (janela) => atalho(pedido, janela, lerArea, await nomes),
@@ -127,12 +207,13 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       icones: async () => (await m.pedir<{ elementos: Elemento[] }>("area")).elementos.map((e) => e.nome),
       ocupado: async () => { const q = await quemOcupaGpu(); return q ? `${q} está usando a placa de vídeo.` : ""; },
       pensar, localizar,
-      recados: () => recados.splice(0),
+      recados: () => recados.splice(0), mostrar, ensinada,
       avisar: (evento, d) => {
         if (evento === "estado") mudar({ agora: String(d ?? "").slice(0, 160) || estado.agora });
         else if (evento === "passo") {
           if (!primeiro) primeiro = Date.now() - t0;
           const texto = String((d as { texto?: string })?.texto ?? "").slice(0, 160);
+          if (mostrar) o.aoPerguntar?.(texto);
           mudar({ agora: texto, passos: [...estado.passos, { texto, em: Date.now() }].slice(-60) });
         }
       },
@@ -145,7 +226,10 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
         if (e) globalShortcut.unregister("Escape");
         try { return await fn(); } finally { if (e && tarefa === meu) ligarEsc(); }
       },
-    });
+    };
+    const dica = jogo || ensinada || mostrar ? "" : dicaDeJogo(pedido);
+    r = jogo ? await jogarNaTela(jogo, d) : await rodar(dica ? { ...d, pedido: pedido + dica } : d);
+    if (dica && r.fim !== "parado") r = { ...r, texto: `${r.texto} Esse jogo eu não treinei: foi uma tentativa.` };
   } catch (e) {
     r = { fim: "erro", texto: `Não consegui: ${e instanceof Error ? e.message : String(e)}` };
   } finally {

@@ -84,7 +84,7 @@
 #aj .cfg-row > small#provedores-hoje { font-size: 13px; }
 #aj .cer-linha { font-size: 13px; }
 /* Corpos desenhados por outras funções (modos, comandos, escola, avisos): só o respiro em volta. */
-#aj :is(#modos-corpo, #comandos-corpo, #agenda-corpo, #escola-corpo, #avisos-ely-corpo, #lume-design, #lume-cursor, #meus-dados-corpo, #lume-senhas-corpo, #sobre-atualizacao, #quick-wrap) { padding: 14px 16px; }
+#aj :is(#modos-corpo, #comandos-corpo, #agenda-corpo, #escola-corpo, #avisos-ely-corpo, #lume-design, #lume-cursor, #meus-dados-corpo, #lume-senhas-corpo, #lume-tarefas-corpo, #sobre-atualizacao, #quick-wrap) { padding: 14px 16px; }
 #aj :is(#modos-corpo, #comandos-corpo, #agenda-corpo, #escola-corpo, #avisos-ely-corpo) :is(.cfg-nota, .cfg-row) { padding: 0; min-height: 0; }
 #aj #sobre-atualizacao:empty, #aj #pairing-regen-btn { display: none; }
 #aj .atu-form { margin-top: 10px; }
@@ -465,8 +465,22 @@
 #aj#aj #meus-dados textarea { padding: 10px 14px; resize: vertical; }
 #meus-dados .home-acoes { margin-top: 14px; }
 #aj#aj #meus-dados .home-acoes button { height: 50px; padding: 0 24px; border-radius: 16px; font-size: 15px; font-weight: 600; }
-#aj#aj :is(#meus-dados-corpo, #lume-senhas-corpo) .cfg-nota { padding: 0; margin: 0 0 12px; }
-#aj#aj #lume-senhas-corpo .u-ico { width: 44px; height: 44px; background: none; border: 0; }
+#aj#aj :is(#meus-dados-corpo, #lume-senhas-corpo, #lume-tarefas-corpo) .cfg-nota { padding: 0; margin: 0 0 12px; }
+#aj#aj :is(#lume-senhas-corpo, #lume-tarefas-corpo) .u-ico { width: 44px; height: 44px; background: none; border: 0; }
+/* 24/12: as tarefas que ele ensina ao Lume. */
+#lume-ensinar { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 12px; }
+#aj#aj #lume-tarefas-corpo input { width: 100%; max-width: none; height: 48px; padding: 0 16px; border: 1px solid var(--u-borda, rgba(128,128,150,.25)); border-radius: 14px; background: var(--u-s2); color: var(--text); font: inherit; font-size: 15px; }
+#aj#aj #lume-tarefas-corpo .primario { height: 50px; padding: 0 24px; border-radius: 16px; font-size: 15px; font-weight: 600; }
+.ensinada { border-top: 1px solid var(--u-borda, rgba(128,128,150,.2)); }
+.ensinada summary { display: flex; align-items: center; gap: 12px; min-height: 72px; cursor: pointer; list-style: none; }
+.ensinada summary::-webkit-details-marker { display: none; }
+.ensinada summary span { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.ensinada summary em { font-style: normal; font-size: 13px; color: var(--text2, inherit); }
+.ensinada-nome, .ensinada li label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; font-size: 14px; }
+.ensinada ol { margin: 10px 0; padding: 0; list-style: none; counter-reset: p; }
+.ensinada li { display: grid; grid-template-columns: 28px 1fr 44px; align-items: center; min-height: 52px; font-size: 14.5px; counter-increment: p; }
+.ensinada li::before { content: counter(p); color: var(--text2, inherit); font-size: 13px; }
+#aj#aj .ensinada-apagar { height: 44px; padding: 0 18px; margin-bottom: 14px; border: 1px solid var(--u-borda, rgba(128,128,150,.25)); border-radius: 14px; background: none; color: var(--text); font: inherit; }
 /* 24/12: o cursor do Lume. A setinha de cima anda no tempo e na cor escolhidos. */
 .cursor-demo { position: relative; height: 72px; border-radius: 18px; background: var(--u-s2); overflow: hidden; margin-bottom: 14px; }
 .cursor-demo i { position: absolute; left: 30px; right: 30px; top: 50%; border-top: 2px dotted color-mix(in srgb, var(--c) 60%, transparent); }

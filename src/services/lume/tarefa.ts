@@ -1,4 +1,5 @@
 // O ciclo de um pedido: olha a tela, pensa, faz, confere o que mudou, olha de novo.
+import { descreverPasso, ordemPara, parecidoCom, type Ensinada, type PassoEnsinado } from "./ensino";
 import { lerPassos, motivoParaConfirmar, peloNome, semAcento, semPedir } from "./regras";
 import { iconeCerto } from "./rapido";
 import type { Atalho, Fim, Focado, Foto, Janela, Maos, OpcoesDaTarefa, Passo, Visto } from "./tipos";
@@ -112,7 +113,8 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       passos.push(`o usuário disse agora: "${r}"`); parada = 0; semEfeito.clear(); }
     return novos.length > 0;
   };
-  const vestir = () => maos.pedir("comecar", { cor: d.cor, bloqueados: d.bloqueados ?? [] });
+  if (d.mostrar) pedidoAgora += " (quem mexe é ele: mande as ações na ordem, uma por vez; o programa mostra cada uma na tela e espera ele fazer)";
+  const vestir = () => maos.pedir("comecar", { cor: d.cor, bloqueados: d.bloqueados ?? [], quieto: d.mostrar ? 1 : 0 });
   const voltar = async () => { await maos.pedir("ativar", { ignorar: d.pid }); await vestir(); };
   const olhar = async (): Promise<Visto> => {
     d.avisar("estado", "Olhando a tela");
@@ -245,6 +247,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     }
     const alvo = p.x != null && p.y != null ? { x: p.x / foto.w, y: p.y / foto.h } : null;
     const ritmo = p.acao === "escrever" ? Math.max(4, Math.min(110, Math.round(Math.max(8, Math.min(55, 5000 / escrito.length)) * d.ms / 500))) : 0; // devagar o bastante para ler; a barra de velocidade manda
+    if (d.mostrar && p.acao !== "esperar") return mostrar(p, alvo, foto);
     if (motivo) {
       d.desenhar(p.x != null ? p : null); d.avisar("alvo", alvo);
       await maos.pedir("terminar"); // devolve o cursor enquanto você decide
@@ -304,15 +307,87 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     return null;
   }
 
+  /** Marca o passo e espera a tela mudar pela mão dele. */
+  async function mostrar(p: Passo, alvo: { x: number; y: number } | null, foto: Foto): Promise<Fim | null> {
+    const ordem = ordemPara(p), antes: Visto = { janela: atual, foto }, limite = Date.now() + 150_000; perguntas = 0;
+    d.desenhar({ ...p, fala: ordem, texto: ordem, ritmo: 0 }); d.avisar("passo", { texto: ordem, alvo });
+    let fez = false, calmo: Visto | null = null;
+    while (!fez && Date.now() < limite && !sinal.aborted) {
+      await pausa(450, sinal);
+      const agora: Visto = await Promise.all([maos.pedir<Janela>("janela", { ignorar: d.pid }), maos.pedir<Foto>("foto")]).then(([janela, foto]) => ({ janela: { ...janela, elementos: janela.elementos.filter((e) => e.tipo !== "Text") }, foto }));
+      if (agora.janela.bloqueada) return { fim: "parado", texto: "Esse programa está na sua lista de bloqueados, então não olhei nem mexi." };
+      if (d.recados && ouvir()) { p.corta = true; d.desenhar(null); return null; }
+      if (!mudou(antes, agora)) continue;
+      // Escrevendo ou rolando, a tela muda o tempo todo: só conta depois que ele parou.
+      if (["escrever", "rolar"].includes(p.acao) && (!calmo || mudou(calmo, agora))) { calmo = agora; continue; }
+      fez = true;
+    }
+    d.desenhar(null); d.avisar("alvo", null);
+    if (sinal.aborted) return { fim: "parado", texto: "Parei." };
+    if (!fez) return { fim: "parado", texto: `Fiquei esperando este passo: ${ordem}. Me chame quando quiser continuar.` };
+    mexidos.add(p.alvo || ""); passos.push(`ele fez: ${ordem}`); pendente = false;
+    if (p.acao !== "escrever") await maos.pedir("assentar", { max: 1500 });
+    return null;
+  }
+
+  /** Repete o que ele ensinou, pelo nome dos botões. Devolve um fim, ou o que faltou para o cérebro assumir. */
+  async function repetir(t: Ensinada): Promise<Fim | null> {
+    const achar = (q: PassoEnsinado, j: Janela) => {
+      const iguais = j.elementos.filter((e) => q.alvo && semAcento(e.nome).trim() === semAcento(q.alvo).trim()), l = iguais.filter((e) => !q.tipo || e.tipo === q.tipo);
+      const lista = l.length ? l : iguais; if (lista.length < 2 || q.rx == null || q.ry == null) return lista[0] ?? null;
+      const xs = j.elementos.map((e) => e.x), ys = j.elementos.map((e) => e.y), px = (e: { x: number; y: number }) => [(e.x - Math.min(...xs)) / Math.max(1, Math.max(...xs) - Math.min(...xs)), (e.y - Math.min(...ys)) / Math.max(1, Math.max(...ys) - Math.min(...ys))];
+      return [...lista].sort((a, b) => { const [ax, ay] = px(a), [bx, by] = px(b); return Math.hypot(ax - q.rx!, ay - q.ry!) - Math.hypot(bx - q.rx!, by - q.ry!); })[0];
+    };
+    for (let i = 0; i < t.passos.length; i++) {
+      if (sinal.aborted) return { fim: "parado", texto: "Parei." };
+      const q = t.passos[i], p: Passo = { acao: "esperar", fala: descreverPasso(q), arriscado: false }; let falhou = "";
+      let v = await olhar(); if (v.janela.bloqueada) return { fim: "parado", texto: "Esse programa está na sua lista de bloqueados, então não olhei nem mexi." };
+      if (q.acao === "abrir") Object.assign(p, { acao: "abrir", texto: q.alvo });
+      else if (q.acao === "tecla") Object.assign(p, { acao: "tecla", tecla: q.tecla });
+      else {
+        const campo = q.acao === "escrever";
+        let e = achar(q, v.janela);
+        for (let vez = 0; !e && q.alvo && vez < 4; vez++) { await pausa(700, sinal); v = await olhar(); e = achar(q, v.janela); }
+        if (!e && q.alvo && !campo) { const f = await fazer({ acao: "rolar", fala: `Procurando "${q.alvo}"`, arriscado: false, passos: -5, ate: q.alvo }, v.foto); if (f) return f; v = await olhar(); e = achar(q, v.janela) ?? parecidoCom(q.alvo, v.janela.elementos.filter((x) => !q.tipo || x.tipo === q.tipo)); }
+        if (campo) {
+          // O clique no campo já foi um passo; se o cursor não está nele, clica de novo.
+          if (e && !e.foco) { const f = await fazer({ acao: "clicar", fala: `Clicando em "${e.nome}"`, arriscado: false, x: e.x, y: e.y, alvo: e.nome, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } }, v.foto); if (f) return f; }
+          if (e?.valor && !e.senha) { const f = await fazer({ acao: "tecla", fala: "Trocando o que estava escrito", arriscado: false, tecla: "ctrl+a" }, v.foto); if (f) return f; }
+          Object.assign(p, { acao: "escrever", texto: q.texto });
+        } else if (e) Object.assign(p, { acao: q.acao, x: e.x, y: e.y, alvo: e.nome, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } });
+        else if (!q.alvo && q.rx != null && q.ry != null) {
+          const area = await maos.pedir<{ l: number; t: number; w: number; h: number }>("caixa", { ignorar: d.pid });
+          Object.assign(p, { acao: q.acao, x: Math.round(area.l + q.rx * area.w), y: Math.round(area.t + q.ry * area.h) });
+        } else falhou = `não achei "${q.alvo}"`;
+      }
+      if (!falhou) { const f = await fazer(p, v.foto); if (f) return f; if (p.corta || /^não /.test(passos.at(-1) ?? "")) falhou = passos.at(-1) ?? "não deu"; }
+      if (ouvir()) falhou ||= "ele corrigiu o caminho";
+      if (falhou) {
+        const falta = t.passos.slice(i).map((x, k) => `${k + 1}. ${descreverPasso(x)}`).join("; ");
+        pedidoAgora = `Termine a tarefa "${t.nome}", que ele ensinou. Já foram feitos ${i} passos. Falta, nesta ordem: ${falta}. O primeiro parou porque ${falhou}`;
+        if (/^não achei/.test(falhou)) {
+          // Adivinhar aqui faria outra coisa no lugar do que ele ensinou.
+          await maos.pedir("terminar");
+          const r = await d.perguntar(`Repetindo "${t.nome}", ${falhou}. O que eu faço?`);
+          if (r == null) return { fim: "parado", texto: `Parei no passo ${i + 1} de "${t.nome}": ${falhou}.` };
+          pedidoAgora += `. Ele respondeu: "${r}"`; passos.push(`o usuário disse agora: "${r}"`); await voltar();
+        }
+        return null;
+      }
+    }
+    return { fim: "feito", texto: `Pronto, repeti "${t.nome}".` };
+  }
+
   try {
     await maos.pedir("ativar", { ignorar: d.pid });
     await vestir();
+    if (d.ensinada) { const f = await repetir(d.ensinada); if (f) return f; }
     for (let volta = 0; volta < MAX_VOLTAS; volta++) {
       if (sinal.aborted) return { fim: "parado", texto: "Parei." };
       ouvir();
       const agora: Visto = await olhar();
       if (agora.janela.bloqueada) return { fim: "parado", texto: "Esse programa está na sua lista de bloqueados, então não olhei nem mexi." };
-      if (volta === 0) roteiro = await d.atalho(agora.janela);
+      if (volta === 0 && !d.ensinada) roteiro = await d.atalho(agora.janela);
       if (roteiro) {
         for (const p of roteiro.passos) { const f = await fazer(p, agora.foto); if (f) return f; if (p.corta || sinal.aborted) break; }
         if (sinal.aborted) return { fim: "parado", texto: "Parei." };

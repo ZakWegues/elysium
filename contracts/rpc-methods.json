@@ -585,6 +585,10 @@
       "destructive": true
     },
     {
+      "method": "lume.tarefas",
+      "destructive": true
+    },
+    {
       "method": "mailbox.messages.delete",
       "destructive": true
     },

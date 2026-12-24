@@ -80,6 +80,45 @@ async function desenharSenhasDoLume(op) {
   if (op && !r.erro) showToast(op.apagar ? "Apaguei." : "Guardei.");
 }
 
+// ── Ensinar e repetir: ele faz uma vez, o Lume guarda os passos pelo nome dos botões ───────
+let tarefaAberta = "";
+async function desenharTarefasDoLume(op) {
+  const el = document.getElementById("lume-tarefas-corpo");
+  if (!el) return;
+  const r = await window.nx.lumeTarefas(op).catch((e) => ({ lista: [], aviso: String(e?.message ?? e).replace(/^.*Error: /, "") }));
+  if (r.aviso) showToast(r.aviso);
+  const passo = (t, p, i) => `<li>${p.escreve === null ? `<span>${escHtml(p.texto)}</span>` : `<label><span>Escrever</span><input type="text" data-ensinada-texto="${i}" value="${escHtml(p.escreve)}" maxlength="1500" spellcheck="false"></label>`}
+    ${t.passos.length > 1 ? `<button type="button" class="u-ico" data-ensinada-tirar="${i}" title="Tirar este passo" aria-label="Tirar: ${escHtml(p.texto)}">${ico("trash", "ico-sm")}</button>` : ""}</li>`;
+  el.innerHTML = `<form id="lume-ensinar" autocomplete="off"><input type="text" name="nome" placeholder="Nome da tarefa" maxlength="60" spellcheck="false" aria-label="Nome da tarefa"><button type="submit" class="primario">Ensinar</button></form>
+    <p class="cfg-nota">Faça uma vez do seu jeito e aperte Parar. Depois é só pedir pelo nome, por voz, no Chat ou no celular.</p>
+    ${r.lista.map((t) => `<details class="ensinada" data-ensinada="${escHtml(t.id)}"${t.id === tarefaAberta ? " open" : ""}><summary><span>${escHtml(t.nome)}</span><em>${t.passos.length} ${t.passos.length === 1 ? "passo" : "passos"}</em><button type="button" class="primario" data-ensinada-rodar aria-label="Repetir ${escHtml(t.nome)}">Repetir</button></summary>
+      <label class="ensinada-nome"><span>Nome</span><input type="text" data-ensinada-nome value="${escHtml(t.nome)}" maxlength="60" spellcheck="false"></label>
+      <ol>${t.passos.map((p, i) => passo(t, p, i)).join("")}</ol>
+      <button type="button" class="ensinada-apagar" data-ensinada-apagar>Apagar tarefa</button></details>`).join("")}`;
+}
+document.addEventListener("submit", (e) => {
+  if (e.target.id !== "lume-ensinar") return;
+  e.preventDefault();
+  desenharTarefasDoLume({ ensinar: String(new FormData(e.target).get("nome") ?? "") });
+});
+document.addEventListener("change", (e) => {
+  const id = e.target.closest?.("[data-ensinada]")?.dataset.ensinada;
+  if (!id) return;
+  tarefaAberta = id;
+  if ("ensinadaNome" in e.target.dataset) desenharTarefasDoLume({ salvar: { id, nome: e.target.value } });
+  else if (e.target.dataset.ensinadaTexto) desenharTarefasDoLume({ salvar: { id, textos: { [e.target.dataset.ensinadaTexto]: e.target.value } } });
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-ensinada] button"), id = b?.closest("[data-ensinada]").dataset.ensinada;
+  if (!b) return;
+  e.preventDefault(); tarefaAberta = id;
+  if ("ensinadaRodar" in b.dataset) desenharTarefasDoLume({ rodar: id });
+  else if (b.dataset.ensinadaTirar) desenharTarefasDoLume({ salvar: { id, tirar: Number(b.dataset.ensinadaTirar) } });
+  // Dois toques para apagar: não tem volta.
+  else if (b.dataset.certeza) { desenharTarefasDoLume({ apagar: id }); showToast("Apaguei."); }
+  else { b.dataset.certeza = "1"; b.textContent = "Toque de novo para apagar"; }
+});
+
 document.addEventListener("click", async (e) => {
   const c = e.target.closest?.("[data-cursor-cor]");
   if (c) { salvarCursorDoLume({ lumeCor: c.dataset.cursorCor }); return; }

@@ -97,6 +97,15 @@
   .cursor-cores .outra { position: relative; background: conic-gradient(#ff5f6d, #ffc371, #5be49b, #49a9ff, #b57bff, #ff5f6d); } .cursor-cores .outra.sim { background: var(--c); }
   .cursor-cores .outra input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .cursor-cores .outra:focus-within { outline: 3px solid var(--b); outline-offset: 2px; }
+  #ajustes { scrollbar-color: var(--apagado) transparent; }
+  #ajustes .ensinada .primario { height: 50px; padding: 0 24px; border: 0; border-radius: 25px; background: var(--a); color: var(--sobre); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  #ajustes #lume-ensinar { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 12px; }
+  .ensinada { border-bottom: 1px solid var(--linha); } .ensinada summary { display: flex; align-items: center; gap: 12px; min-height: 68px; cursor: pointer; list-style: none; font-size: 16px; color: var(--texto); }
+  .ensinada summary::-webkit-details-marker { display: none; } .ensinada summary span { flex: 1; min-width: 0; font-weight: 600; } .ensinada summary em { font-style: normal; font-size: 13px; color: var(--apagado); }
+  .ensinada-nome, .ensinada li label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; font-size: 14px; }
+  .ensinada ol { margin: 10px 0; padding: 0; list-style: none; counter-reset: p; } .ensinada li { display: grid; grid-template-columns: 28px 1fr 44px; align-items: center; min-height: 52px; font-size: 14.5px; counter-increment: p; }
+  .ensinada li::before { content: counter(p); color: var(--apagado); font-size: 13px; }
+  #ajustes .ensinada-apagar { height: 44px; padding: 0 18px; margin-bottom: 14px; border: 1px solid var(--linha); border-radius: 22px; background: none; color: var(--texto); font: inherit; cursor: pointer; }
   #recado { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 20px); padding: 13px 22px; border-radius: 22px; background: var(--a); color: var(--sobre); font-weight: 600; opacity: 0; pointer-events: none; transition: .2s; }
   #recado.ve { opacity: 1; transform: translate(-50%, 0); }
   :focus-visible { outline: 3px solid var(--b); outline-offset: 2px; } #campo:focus-visible { outline: none; }
@@ -123,10 +132,11 @@
     </form>
   </section>
   <section id="ajustes" class="peca" aria-label="Ajustes do Lume">
-    <div id="abas" role="tablist"><button type="button" role="tab" data-aba="jeito">Jeito</button><button type="button" role="tab" data-aba="dados">Meus dados</button><button type="button" role="tab" data-aba="senhas">Senhas</button></div>
+    <div id="abas" role="tablist"><button type="button" role="tab" data-aba="jeito">Jeito</button><button type="button" role="tab" data-aba="dados">Meus dados</button><button type="button" role="tab" data-aba="senhas">Senhas</button><button type="button" role="tab" data-aba="tarefas">Ensinar</button></div>
     <div data-de="jeito"><div id="lume-cursor"></div><h3>Programas bloqueados</h3><p class="cfg-nota">Um por linha. O Lume não vê nem toca. Bancos e guardadores de senha já ficam de fora.</p><textarea id="bloqueados" rows="4" maxlength="4000" spellcheck="false" aria-label="Programas bloqueados"></textarea></div>
     <div data-de="dados" id="meus-dados-corpo"></div>
     <div data-de="senhas" id="lume-senhas-corpo"></div>
+    <div data-de="tarefas" id="lume-tarefas-corpo"></div>
   </section>
 </main>
 <div id="recado" role="status"></div>

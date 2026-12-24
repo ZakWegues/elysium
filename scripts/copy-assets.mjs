@@ -43,5 +43,6 @@ cpSync("ui-render/dist/prompt.txt", "dist/renderer/ui/prompt.txt");
 // As telas de mentira das provas do Lume (services/lume/provas.ts).
 mkdirSync("dist/lume", { recursive: true });
 cpSync("src/lume/mundo.html", "dist/lume/mundo.html");
+cpSync("src/lume/jogos.html", "dist/lume/jogos.html");
 
 console.log("Assets copiados para dist/");
