@@ -141,7 +141,6 @@ async function xadrez(m: Mesa): Promise<Fim> {
       foi = await m.ate((w) => firme(w, saiu), 3000, 120);
     }
     m.d.desenhar(null);
-    if (!foi && process.env.LUME_VER) { const t = ver(await m.olhar()), p = letras(depois); console.log("VER: xadrez", textoDoLance(l)); for (let i = 0; i < 8; i++) console.log("VER:", t.slice(i * 8, i * 8 + 8).map((x) => x ?? "?").join(""), p.slice(i * 8, i * 8 + 8).join("")); }
     if (!foi) return erro("Fiz o lance, mas o tabuleiro não mudou. Pode não ser a minha vez ou a partida acabou.");
     pos = foi; meus++; v = await m.olhar();
   }
@@ -180,7 +179,6 @@ async function jogarDamas(m: Mesa): Promise<Fim> {
       if (!foi) { ls = ls.filter((y) => y !== x); l = ls[0] ?? null; } // a regra deste site pode ser outra
     }
     m.d.desenhar(null);
-    if (!foi && process.env.LUME_VER) { const l = ver(await m.olhar()); console.log("VER: damas lido", JSON.stringify(l), "esperava depois de", JSON.stringify(b), JSON.stringify(lancesDeDamas(b, 1))); }
     if (!foi) return erro("O tabuleiro não aceitou meus lances. A regra deste site pode ser diferente da brasileira.");
     b = foi;
     if (!lancesDeDamas(b, -1).length) return feito(`Ganhei em ${meus + 1} lances.`);
