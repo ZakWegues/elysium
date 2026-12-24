@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, perigoNoCelular, semDizerCelular, soAbrir, type Entrega } from "../src/services/lume/maosDoCelular";
+import { dividir } from "../src/services/lume/partes";
+import { pesquisaDireta } from "../src/services/lume/rapido";
 import { rodar } from "../src/services/lume/tarefa";
 import type { Janela, OpcoesDaTarefa, Rodada } from "../src/services/lume/tipos";
 
@@ -103,4 +105,15 @@ describe("o que o Android faz na hora", () => {
     expect(await fazerNoCelular({ pedir: async () => { throw new Error("o celular não conhece a ordem sistema"); } }, { acao: "print", fala: "x" })).toBeNull();
     expect((await fazerNoCelular({ pedir: async () => ({ feito: true }) as never }, { acao: "print", fala: "Tirei o print." }))?.fim).toBe("Tirei o print.");
   });
+});
+it("no celular: esperar, rolar e voltar para o início não passam pelo cérebro", async () => {
+  expect(gestoNoCelular("volta pro início")?.acao).toBe("inicio"); expect(gestoNoCelular("desce mais um pouco")?.acao).toBe("rolar_baixo"); expect(gestoNoCelular("espera 10 segundos")?.acao).toBe("esperar_10000");
+  const foi: string[] = [], maos = { pedir: async (c: string, d: Record<string, unknown> = {}) => { foi.push(`${c} ${d.passos ?? ""}`.trim()); return {} as never; } } as never;
+  let ms = 0; expect((await fazerNoCelular(maos, gestoNoCelular("espera 10 segundos")!, async (x) => { ms = x; }))?.fim).toBe("Esperei 10 segundos."); expect(ms).toBe(10_000); expect(foi).toEqual([]);
+  await fazerNoCelular(maos, gestoNoCelular("rola pra cima")!); expect(foi).toEqual(["rolar 5", "assentar"]);
+  expect(dividir("liga a lanterna e desliga depois de 5 segundos").partes).toEqual(["liga a lanterna", "espera 5 segundos", "desliga a lanterna"]);
+  expect(dividir("abre o whatsapp instagram e tiktok").partes).toEqual(["abre whatsapp", "abre instagram", "abre tiktok"]);
+  expect(dividir("abre o google drive e o youtube").partes).toEqual(["abre o google drive", "abre o youtube"]);
+  expect(dividir("abre a play store, procura duolingo e instala").partes).toEqual(["abre a play store", "procura duolingo", "instala"]);
+  expect(pesquisaDireta("procura duolingo", "abre a play store")?.url).toContain("play.google.com/store/search?c=apps&q=duolingo");
 });

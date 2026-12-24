@@ -11,7 +11,7 @@ import type { Fim } from "./tipos";
  */
 export interface Divisao { partes: string[]; /** "mas não envia": vale para todas. */ restricao: string }
 
-const VERBO = new RegExp(/^(?:(?:me|voce|pode|vai|ja|la|tambem|agora) )*(abr[aei]r?|entr[ae]r?|acess[ae]r?|volt[ae]r?|v[ae]i? (?:em|na|no|nas|nos|ate|pra|pras|pro|pros|para)|cri[ae]r?|mov[ea]|arrast[ae]|renomei[ae]|organiz[ae]|preench[ea]|clic[ae]|clique|apert[ae]|selecion[ae]|escolh[ea]|marc[ae]|desmarc[ae]|rol[ae]|desc[ea] (?:a|ate)|fech[ae]|maximiz[ae]|minimiz[ae]|escrev[ea]|digit[ae]|anot[ae]|copi[ae]|col[ae]|apag[ae]|exclu[ia]|baix[ae]|envi[ae]|mand[ae]|respond[ea]|lig[ae]|deslig[ae]|ativ[ae]|desativ[ae]|export[ae]|salv[ae]|troc[ae]|mud[ae]|jog[ae]|procur[ae]|pesquis[ae]|busc[ae]|coloc[ae]|bot[ae]|poe|toc[ae]|aument[ae]|abaix[ae]|diminu[ia]|paus[ae]|faz|faca|v[ae]?e|vej[ao]|olh[ae]|le|leia|diz|diga|fal[ae]|cont[ae]|mostr[ae]|calcul[ae]|filtr[ae]|adicion[ae]|inclu[ia]|tir[ae]|lembr[ae]|cancel[ae]|confirm[ae]|instal[ae]|comec[ae]|inici[ae]|compartilh[ae]|traduz|esper[ae]|aguard[ae]|orden[ae]|classific[ae]|compar[ae]|resum[ae]|explic[ae]|assist[ae]|execut[ae]|coloque|toque|marque|busque|jogue|troque|ligue|desligue|explique|da (?:play|enter|ok)):? \S/.source.replace(/\[([a-z]+)\](?=[|)])/g, "[$1]r?")); // "fecha", "feche" e "fechar"
+const VERBO = new RegExp(/^(?:(?:me|voce|pode|vai|ja|la|tambem|agora) )*(abr[aei]r?|entr[ae]r?|acess[ae]r?|volt[ae]r?|v[ae]i? (?:em|na|no|nas|nos|ate|pra|pras|pro|pros|para)|cri[ae]r?|mov[ea]|arrast[ae]|renomei[ae]|organiz[ae]|preench[ea]|clic[ae]|clique|apert[ae]|selecion[ae]|escolh[ea]|marc[ae]|desmarc[ae]|rol[ae]|desc[ea] (?:a|ate)|fech[ae]|maximiz[ae]|minimiz[ae]|escrev[ea]|digit[ae]|anot[ae]|copi[ae]|col[ae]|apag[ae]|exclu[ia]|baix[ae]|envi[ae]|mand[ae]|respond[ea]|lig[ae]|deslig[ae]|ativ[ae]|desativ[ae]|export[ae]|salv[ae]|troc[ae]|mud[ae]|jog[ae]|procur[ae]|pesquis[ae]|busc[ae]|coloc[ae]|bot[ae]|poe|toc[ae]|aument[ae]|abaix[ae]|diminu[ia]|paus[ae]|faz|faca|v[ae]?e|vej[ao]|olh[ae]|le|leia|diz|diga|fal[ae]|cont[ae]|mostr[ae]|calcul[ae]|filtr[ae]|adicion[ae]|inclu[ia]|tir[ae]|lembr[ae]|cancel[ae]|confirm[ae]|instal[ae]|comec[ae]|inici[ae]|compartilh[ae]|traduz|esper[ae]|aguard[ae]|orden[ae]|classific[ae]|compar[ae]|resum[ae]|explic[ae]|limp[ae]|assist[ae]|execut[ae]|coloque|toque|marque|busque|jogue|troque|ligue|desligue|explique|da (?:play|enter|ok)):? \S/.source.replace(/\[([a-z]+)\](?=[|)])/g, "[$1]r?")); // "fecha", "feche" e "fechar"
 const ABRIR = /^(?:(?:mano|cara|ei|o|lume|por favor|pode|agora|tambem|voce),? )*(?:abr[aei]r?|abre ai|acess[ae]r?) /;
 /** "Fecha o Discord e o Paint": a lista vale para estes também. */
 const EM_LISTA = /^(?:(?:lume|agora|pode|por favor),? )*(fech\w*|minimiz\w*|maximiz\w*) /;
@@ -40,6 +40,9 @@ function arrumar(p: string): string {
 /** "Abre o Paint a Calculadora", falado sem vírgula: dois nomes que ele conhece são dois. */
 function colados(parte: string, conhece: (nome: string) => boolean): string[] {
   const m = /^(\S+) ((?:o|a|os|as) .+)$/i.exec(parte); if (!m || !/^(?:abr|fech|minimiz|maximiz)/.test(semAcento(m[1]))) return [parte];
+  // "Abre o WhatsApp Instagram e TikTok": sem artigo no meio, só quando cada palavra é um nome e as duas juntas não são.
+  const soltos = m[2].split(" ").slice(1);
+  if (soltos.length > 1 && soltos.length < 5 && !conhece(semAcento(soltos.join(" "))) && !/^(?:google|microsoft|windows|xbox|amazon|adobe)$/i.test(soltos[0]) && soltos.every((x) => conhece(semAcento(x)))) return soltos.map((x) => `${m[1]} ${x}`);
   const nomes = m[2].split(/ (?=(?:o|a|os|as) )/i);
   return nomes.length > 1 && nomes.every((x) => conhece(semAcento(x).replace(/^\S+ /, ""))) ? nomes.map((x) => `${m[1]} ${x}`) : [parte];
 }
@@ -73,6 +76,9 @@ function completar(parte: string, i: number, l: string[], conhece: (nome: string
   const n = semAcento(parte), antes = l[i - 1]; if (!antes) return [parte];
   const denovo = /^(?:re)?(?:lig|deslig|ativ|desativ|abr|fech)\w* (?:de novo|novamente|dnv|outra vez)$/.test(n);
   if (denovo && /^\S+ \S/.test(antes)) return [`${parte.split(" ")[0]} ${antes.replace(/^\S+ /, "")}`];
+  // "Liga a lanterna e desliga depois de 5 segundos".
+  const logo = /^(\w+) (?:depois de|daqui a|apos|em) (\d{1,3} (?:segundos?|minutos?))$/.exec(n);
+  if (logo && /^(?:lig|deslig|ativ|desativ|fech|paus|volt|minimiz)/.test(logo[1])) return [`espera ${logo[2]}`, /^volt/.test(logo[1]) ? "volta" : `${logo[1]} ${antes.replace(/^\S+ /, "")}`];
   const pasta = /^abr\w* (?:ela|essa pasta|a pasta)$/.test(n) && /\bpasta (?:chamada |com o nome (?:de )?)(.+?)(?= n[ao] |$)/i.exec(antes);
   if (pasta) return [`abre a pasta ${pasta[1]}`];
   if (/^copi\w* e col[ae] n[oa] /.test(n)) return ["copia", ...completar(parte.replace(/^\S+ e /, ""), i, l, conhece)];
@@ -116,7 +122,7 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
     let corta = false, lista = "", negaAgora = false;
     // Num texto ditado, "quero ir mas não posso" é o texto; "mas não envia" é ordem.
     if (NEGA.test(resto) && (!ESCREVER.test(atual) || /^(?:mas )?(?:nao|sem) (?:(?:me|precisa) )?(?:envi|mand|salv|public|post|fech|apert|clic|confirm|apag)/.test(resto))) corta = negaAgora = true;
-    else if (VERBO.test(resto) || /^(?:maximiz|minimiz|fech)\w*[.!]?$|^deix\w* [^,;.]*\b(?:lado a lado|esquerda|direita)\b/.test(resto)) {
+    else if (VERBO.test(resto) || /^(?:maximiz|minimiz|fech|instal|baix)\w*[.!]?$|^deix\w* [^,;.]*\b(?:lado a lado|esquerda|direita)\b/.test(resto)) {
       const ditado = ESCREVER.test(atual);
       corta = !ditado || (/:/.test(atual) ? /[a-z]/.test(m[0].replace(/\be\b/g, "")) && forte : forte || !FIM_DO_TEXTO.test(resto));
     } else if (verbo && !nega && !/ (?:menos|exceto|tirando) /.test(atual)) {

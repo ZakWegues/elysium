@@ -27,7 +27,8 @@ const BUSCAS: [RegExp, string][] = [
   [/^(navegador|google|internet|web|chrome|brave|edge)$/, "https://www.google.com/search?q="], [/^(?:google )?imagens(?: do google)?$/, "https://www.google.com/search?tbm=isch&q="],
   [/^(youtube|yt)$/, "https://www.youtube.com/results?search_query="], [/^youtube music$/, "https://music.youtube.com/search?q="], [/^(git ?hub)$/, "https://github.com/search?q="],
   [/^(google maps|maps|mapa)$/, "https://www.google.com/maps/search/"], [/^wikipedia$/, "https://pt.wikipedia.org/w/index.php?search="], [/^mercado livre$/, "https://lista.mercadolivre.com.br/"],
-  [/^amazon$/, "https://www.amazon.com.br/s?k="], [/^steam$/, "https://store.steampowered.com/search/?term="], [/^twitch$/, "https://www.twitch.tv/search?term="], [/^tik ?tok$/, "https://www.tiktok.com/search?q="], [/^reddit$/, "https://www.reddit.com/search/?q="], [/^pinterest$/, "https://br.pinterest.com/search/pins/?q="],
+  [/^amazon$/, "https://www.amazon.com.br/s?k="], [/^steam$/, "https://store.steampowered.com/search/?term="], [/^twitch$/, "https://www.twitch.tv/search?term="], [/^tik ?tok$/, "https://www.tiktok.com/search?q="], [/^reddit$/, "https://www.reddit.com/search/?q="], [/^(?:google )?play ?store$/, "https://play.google.com/store/search?c=apps&q="], [/^netflix$/, "https://www.netflix.com/search?q="], [/^shopee$/, "https://shopee.com.br/search?keyword="], [/^kabum$/, "https://www.kabum.com.br/busca/"], [/^(?:x|twitter)$/, "https://x.com/search?q="],
+  [/^pinterest$/, "https://br.pinterest.com/search/pins/?q="],
 ];
 const buscaEm = (onde: string): string | undefined => { const t = limpo(onde).replace(/^(?:o|a|site d[oa]|app d[oa]) /, ""); return BUSCAS.find(([r]) => r.test(t))?.[1]; };
 /**
