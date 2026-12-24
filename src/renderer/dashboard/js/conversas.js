@@ -96,6 +96,7 @@ async function loadChatConversations() {
     star.className = "conv-act" + (s.favorite ? " on" : "");
     star.innerHTML = ico("star", "ico-sm");
     star.classList.toggle("on", !!s.favorite);
+    star.setAttribute("aria-pressed", String(!!s.favorite));
     star.title = s.favorite ? "Desfavoritar" : "Favoritar (nunca é apagada sozinha)";
     star.addEventListener("click", async (e) => {
       e.stopPropagation();

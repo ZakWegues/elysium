@@ -133,13 +133,14 @@ function gravarFundo(f) {
 }
 
 // ── O design de cada lugar (24/12): muda só a aparência, as funções são as mesmas ──
-const LUGARES_DO_PC = [["designInicio", "Início", ["basico", "colorido"], "colorido"], ["designCentral", "Central de controle", ["basico", "colorido"], "colorido"], ["lumeDesign", "Lume", ["galatico", "basico", "colorido"], "galatico"]];
+const LUGARES_DO_PC = [["designInicio", "Início", ["basico", "colorido"], "colorido"], ["designCentral", "Central de controle", ["basico", "colorido"], "colorido"], ["designIcones", "Resto do app", ["basico", "colorido"], null], ["lumeDesign", "Lume", ["galatico", "basico", "colorido"], "galatico"]];
 const NOME_DO_DESIGN = { basico: "Básico", colorido: "Colorido", galatico: "Galático" };
-const designDe = (chave) => { const l = LUGARES_DO_PC.find(([c]) => c === chave); return l[2].includes(cfgAtual?.[chave]) ? cfgAtual[chave] : l[3]; };
+const designDe = (chave) => { const l = LUGARES_DO_PC.find(([c]) => c === chave); return l[2].includes(cfgAtual?.[chave]) ? cfgAtual[chave] : l[3] ?? designDe("designInicio"); };
 
 function aplicarDesigns() {
   document.body.classList.toggle("inicio-basico", designDe("designInicio") === "basico");
   document.body.classList.toggle("central-basico", designDe("designCentral") === "basico");
+  document.body.classList.toggle("icones-coloridos", designDe("designIcones") === "colorido");
 }
 async function escolherDesigns(patch) {
   Object.assign(cfgAtual, patch);
@@ -149,6 +150,7 @@ async function escolherDesigns(patch) {
   await window.nx.setConfig(patch).catch(() => showToast("Não consegui salvar."));
 }
 const miniDoLugar = (chave) => (chave === "lumeDesign" ? `<span class="mini-cap">${SETA_DO_LUME}<i></i><b></b></span>`
+  : chave === "designIcones" ? `<span class="mini-icones">${["home", "music", "bell", "cloud"].map((n) => ico(n)).join("")}</span>`
   : `<span class="mini-lugar${chave === "designCentral" ? " teclas" : ""}"><i></i><i></i><i></i>${chave === "designCentral" ? "<i></i><i></i><i></i>" : ""}</span>`);
 function desenharDesigns(el) {
   el.innerHTML = LUGARES_DO_PC.map(([chave, nome, designs]) => `<h4>${nome}</h4><div class="lume-minis" role="group" aria-label="Design: ${nome}">${designs.map((d) =>

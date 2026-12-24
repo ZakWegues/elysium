@@ -32,6 +32,8 @@ export interface AppConfig {
   /** 24/12: o visual de cada lugar; as funções são as mesmas nos dois. */
   designInicio: "basico" | "colorido";
   designCentral: "basico" | "colorido";
+  /** Os ícones do resto do app; sem escolha, seguem a Início. */
+  designIcones?: "basico" | "colorido";
   /** A velocidade do cursor e da escrita, de 0 (devagar) a 100 (rápido). */
   lumeVelocidade: number;
   /** Explica em voz alta por que joga assim (por escrito, sempre). */
@@ -757,7 +759,7 @@ export function patchDeConfigSeguro(patch: Partial<AppConfig>): Partial<AppConfi
   if ("respostasProntas" in limpo) limpo.respostasProntas = limparProntas(limpo.respostasProntas);
   // 30/10: o fundo só aceita o que o próprio app gravou (imagem copiada para a pasta dele).
   if ("fundoDash" in limpo && !fundoDashValido(limpo.fundoDash)) delete limpo.fundoDash;
-  for (const k of ["designInicio", "designCentral"] as const) if (k in limpo && !["basico", "colorido"].includes(String(limpo[k]))) delete limpo[k];
+  for (const k of ["designInicio", "designCentral", "designIcones"] as const) if (k in limpo && !["basico", "colorido"].includes(String(limpo[k]))) delete limpo[k];
   if ("lumeDesign" in limpo && !["galatico", "basico", "colorido"].includes(String(limpo.lumeDesign))) delete limpo.lumeDesign;
   if ("lumeVelocidade" in limpo) { const v = Number(limpo.lumeVelocidade); if (Number.isFinite(v)) limpo.lumeVelocidade = Math.round(Math.max(0, Math.min(100, v))); else delete limpo.lumeVelocidade; }
   if ("lumeCor" in limpo && !/^#[0-9a-f]{6}$/i.test(String(limpo.lumeCor))) delete limpo.lumeCor;

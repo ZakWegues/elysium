@@ -37,7 +37,7 @@ const PAGINAS_AJUSTES = [
       { aba: "comandos", id: "comandos", titulo: "Comandos de IA", nos: ["#sec-comandos"], aoAbrir: () => desenharComandos() },
       { aba: "comandos", id: "recentes", titulo: "O que você mais pede", nos: ["#sec-recentes"] },
     ] },
-  { id: "lume", titulo: "Lume", icone: "mouse", area: "hoje",
+  { id: "lume", titulo: "Lume", icone: "navigation", area: "hoje",
     resumo: (c) => `${{ basico: "Básico", colorido: "Colorido" }[c.lumeDesign] ?? "Galático"} · ${(c.atalhoFlutuante || "sem atalho").replace("Control", "Ctrl").replace("Space", "Espaço").replace("PageDown", "Page Down")}`,
     abas: [["jeito", "Jeito"], ["dados", "Meus dados"], ["senhas", "Senhas"], ["ensinar", "Ensinar"]],
     blocos: [
