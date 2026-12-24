@@ -350,6 +350,7 @@ paletaVeu.addEventListener("click", (e) => { if (e.target === paletaVeu) fecharP
 // quem clica numa barra de busca espera poder escrever em seguida, não clicar de novo.
 const navBusca = document.getElementById("nav-busca");
 navBusca?.addEventListener("click", () => abrirPaleta());
+document.getElementById("nav-lume")?.addEventListener("click", () => window.nx.abrirLume());
 navBusca?.addEventListener("keydown", (e) => {
   if (e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
   e.preventDefault();

@@ -21,7 +21,7 @@ const LQ_PAINEIS = [
 ].join(", ");
 // Botões e chips: o mesmo domo, e a mola de apertar (js/mola.js).
 const LQ_BOTOES = [
-  "#topbar button", "#topbar #status-badge", ".save-btn:not(#aj *)", ".send-btn", ".mic-btn", "#preset-btn",
+  "#topbar button:not(#nav-lume)", "#topbar #status-badge", ".save-btn:not(#aj *)", ".send-btn", ".mic-btn", "#preset-btn",
   "#conv-btn", ".pop-form-acoes button", "#home-btn-personalizar", "#pc-reler", ".hoje-botoes button",
   ".home-chips span", ".modo-chip", ".home-clima-chip", ".gp-chips > *", ".clima-chips > *",
 ].join(", ");
