@@ -3,7 +3,7 @@ import { semAcento } from "./texto";
 import type { ElementoUia, LeituraUia } from "./uiaHost";
 
 /**
- * O guia de tela da Ely flutuante (13/11, o `draw` + `act_in_app` do Roamies): "onde fica…",
+ * O guia de tela do Lume (13/11, o `draw` + `act_in_app` do Roamies): "onde fica…",
  * "como eu faço… aqui", "clica em…", "escreve … no campo", "fecha essa guia". Lê a janela da frente
  * (UI Automation), pede ao modelo QUAIS elementos marcar (anel, seta, número, rótulo) com uma frase
  * por passo, e — se ele pediu para fazer — QUAL ação. As marcas aparecem por cima da tela.

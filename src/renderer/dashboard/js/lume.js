@@ -1,8 +1,7 @@
-// dashboard/js/flutuante.js — a Ely flutuante (12/11; 13/11 no jeito do Roamies): a bolota que segue
-// o cursor numa camada transparente da tela inteira, a fala ao vivo, o nível da voz, o que ela está
-// fazendo, e os cartões soltos (arrastar, minimizar, fixar, fechar).
+// dashboard/js/lume.js — o Lume por cima da tela (24/12): a cápsula com o que ele está fazendo, o
+// caminho do cursor, as marcas do guia e os cartões soltos (arrastar, minimizar, fixar, fechar).
 //
-// Carregado SÓ pelo flutuante.html (não pelo dashboard), mas mora aqui para ir junto no build.
+// Carregado SÓ pelo lume.html (não pelo dashboard), mas mora aqui para ir junto no build.
 // Tudo dentro de uma função: os scripts do dashboard dividem um escopo global, e um nome solto
 // daqui colidiria com o de lá (o teste de sintaxe carrega a pasta inteira junta).
 //
@@ -12,15 +11,14 @@
   if (!window.ely) return;
   const $ = (id) => document.getElementById(id);
   const palco = $("palco"), ely = $("ely"), bola = $("bola"), estadoEl = $("estado"), campo = $("campo"), cartoes = $("cartoes");
-  const falaEl = $("fala"), aoVivoEl = $("aovivo"), nivelEl = $("nivel");
-  // 14/11 (o dono: "igual ao Roamies, sem botão de fechar nem de escrever"): a resposta vai num
-  // balão colado na bolota; fechar = esperar; clique nela = escrever; segurar = arrastar.
+  const aoVivoEl = $("aovivo"), nivelEl = $("nivel");
+  // A resposta vai num balão colado na cápsula; clique nela = escrever; segurar = arrastar.
   const balao = $("balao"), balaoTexto = $("balaoTexto");
   // 13/11 (pedido do dono): parada 7 s — sem ouvir, pensar, falar e sem o mouse em cima — some sozinha.
   const ESPERA_FECHAR_MS = 7_000;
   /**
    * O próximo quadro — com reserva de 50 ms: janela recém-mostrada (ou que o Windows acha
-   * coberta) pode segurar o requestAnimationFrame, e aí a bolinha nem aparecia (medido em 12/11).
+   * coberta) pode segurar o requestAnimationFrame, e aí nada aparecia (medido em 12/11).
    */
   function noQuadro(fn) {
     let feito = false;
@@ -30,9 +28,9 @@
   }
 
   // ── movimento ──────────────────────────────────────────────────────────────────────────
-  // 13/11, medido: com "Efeitos de animação" desligado no Windows, a bolota não espalhava e os
+  // 13/11, medido: com "Efeitos de animação" desligado no Windows, os
   // cartões não animavam — mas o ELYSIUM tem o ajuste dele (Movimento: sempre/nunca/sistema), que o
-  // dashboard já respeita. A flutuante segue o mesmo ajuste (vem no `flutuante:abrir`).
+  // dashboard já respeita. O Lume segue o mesmo ajuste (vem no `lume:abrir`).
   let movimento = "";
   function reduzir() {
     if (movimento === "sempre") return false;
@@ -40,110 +38,43 @@
     return matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
-  // ── tema ────────────────────────────────────────────────────────────────────────────────
-  const APOSENTADOS = { default: "dark-elisio", ocean: "dark-mare", ember: "dark-crepusculo", forest: "dark-elisio", ely: "dark-elisio",
-    "ely-dusk": "dark-crepusculo", "ely-ether": "dark-mare", lg: "glass-crepusculo", "lg-tide": "glass-mare", "lg-amber": "glass-elisio",
-    renascenca: "dark-elisio", "renascenca-veneza": "dark-mare", "renascenca-roma": "dark-crepusculo", minimal: "dark-mare", dark: "dark-elisio", glass: "glass-crepusculo" };
-  let tema = THEMES["dark-elisio"];
-  function aplicarTema(id) {
-    tema = THEMES[id] || THEMES[APOSENTADOS[id]] || THEMES["dark-elisio"];
-    const r = document.documentElement.style;
-    r.setProperty("--a", tema.purple); r.setProperty("--a2", tema.purpleBright); r.setProperty("--b", tema.cyan);
-    r.setProperty("--ink", tema.glassInk); r.setProperty("--bg", tema.bg);
+  // ── aparência ──────────────────────────────────────────────────────────────────────────
+  // Três designs: Galático (o dele, padrão), Básico e Colorido (com as cores do tema do ELYSIUM).
+  const GALATICO = { purple: "#f0b955", purpleBright: "#ffe0a0", cyan: "#9db8ff", bg: "#0a0f2a", surface: "#121a42", glassInk: "16,22,60", blobs: ["#9db8ff", "#f0b955", "#c49bff"] };
+  let tema = GALATICO;
+  function aplicarTema(o) {
+    const design = ["basico", "colorido"].includes(o?.design) ? o.design : "galatico";
+    const base = THEMES[o?.tema] || THEMES["basico-elisio"], claro = o?.claro === true;
+    tema = design === "galatico" ? GALATICO : design === "colorido" ? { ...GALATICO, purple: "#ffc93d", purpleBright: "#ffe79a", cyan: "#ff9dbb", glassInk: "58,34,120" } : claro && base.claro ? { ...base, ...base.claro } : base;
+    const h = document.documentElement, r = h.style;
+    h.dataset.design = design; h.classList.toggle("claro", claro);
+    r.setProperty("--a", tema.purple); r.setProperty("--a2", design === "galatico" && claro ? "#a8650f" : tema.purpleBright); r.setProperty("--b", tema.cyan);
+    if (/^#[0-9a-f]{6}$/i.test(o?.cor)) r.setProperty("--cursor", o.cor);
+    if (o?.ms > 0) r.setProperty("--ms", `${Math.max(250, o.ms)}ms`);
+    r.setProperty("--ink", claro ? "255,255,255" : design === "basico" ? "28,28,30" : tema.glassInk); r.setProperty("--bg", claro ? "#fff" : tema.bg);
   }
   const COR = { a: () => tema.purple, b: () => tema.cyan, ambar: () => "#f2b44e", coral: () => "#ff7a6b", lilas: () => "#b9a3ff", branco: () => "#f2f4f8", preto: () => "#05060b" };
   const cor = (t, reserva = "a") => (COR[t] || COR[reserva])();
 
-  // ── o cursor, a bolota seguindo, e o que é clicável ─────────────────────────────────────
-  // O main manda a posição do cursor ~60×/s (vale em cima de qualquer programa). A bolota vai até
-  // o lado da ponta do cursor com atraso suave (mola criticamente amortecida, por quadro). Ela PARA
-  // de seguir quando o cursor chega nela (para dar para passar o mouse e clicar) ou está em cima de
-  // um cartão; volta a seguir quando o cursor se afasta.
+  // ── a cápsula: onde fica, e o que é clicável ───────────────────────────────────────────
+  // Nasce embaixo, no meio; ele arrasta e ela lembra o lugar (em fração da tela: vale em qualquer
+  // monitor). O main manda a posição do cursor: a camada só recebe o mouse em cima de algo clicável.
   const cursor = { x: -999, y: -999 };
   let telaW = innerWidth, telaH = innerHeight;
-  const pos = { x: -999, y: -999 }, vel = { x: 0, y: 0 };
-  let parada = false, seguindo = false, ultimoQuadro = 0;
-  /** "seguindo" | "parada" | "arrastando" — ver quadroSeguir. */
-  let modo = "seguindo";
-  const OFF = 34, RAIO_PEGA = 38, RAIO_SOLTA = 110;
-  // Velocidade do cursor (px/s, suavizada): passar rápido por cima não "pega" a bolota (13/11, medido).
-  let velCursor = 0, cursorEm = 0, velX = 0, velY = 0;
+  const pos = { x: 0, y: 0 }, LARGURA = 440, ALTURA = 60;
+  let lugar = { x: 0.5, y: 1 };
+  try { const v = JSON.parse(localStorage.getItem("lume.lugar")); if (v && v.x >= 0 && v.x <= 1 && v.y >= 0 && v.y <= 1) lugar = v; } catch { /* começa embaixo */ }
+  function porCapsula(x, y) {
+    pos.x = Math.max(LARGURA / 2 + 12, Math.min(telaW - LARGURA / 2 - 12, x));
+    pos.y = Math.max(ALTURA / 2 + 12, Math.min(telaH - ALTURA / 2 - 16, y));
+    ely.style.transform = `translate3d(${Math.round(pos.x)}px, ${Math.round(pos.y)}px, 0)`;
+    ely.classList.toggle("baixo", pos.y < telaH * 0.45); // sem espaço em cima, a resposta desce
+  }
+  const voltarAoLugar = () => porCapsula(lugar.x * telaW, lugar.y * telaH);
 
-  function alvoDaBolota() {
-    // Ao lado da ponta do cursor; perto da borda, do outro lado.
-    let x = cursor.x + OFF, y = cursor.y + OFF;
-    if (x > telaW - 60) x = cursor.x - OFF;
-    if (y > telaH - 60) y = cursor.y - OFF;
-    return { x: Math.max(30, Math.min(telaW - 30, x)), y: Math.max(30, Math.min(telaH - 30, y)) };
-  }
-  function moverEly() {
-    ely.style.transform = `translate3d(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px, 0)`;
-    // A fala e o estado vão para o lado que tem espaço.
-    ely.classList.toggle("esq", pos.x > telaW - 380);
-    ely.classList.toggle("cima", pos.y > telaH - 220);
-  }
-  /** A área clicável da bolota. */
-  function areaDaBola() {
-    const a = bola.getBoundingClientRect();
-    return { l: a.left, t: a.top, r: a.right, b: a.bottom };
-  }
-  function quadroSeguir(agora) {
-    if (!palco.classList.contains("aberto")) { seguindo = false; return; }
-    const dt = Math.min(0.05, (agora - ultimoQuadro) / 1000 || 0.016);
-    ultimoQuadro = agora;
-    // Sem evento novo do cursor, a velocidade dele vai a zero (ele parou).
-    if (agora - cursorEm > 60) { velX *= 0.8; velY *= 0.8; velCursor *= 0.8; }
-    const d = Math.hypot(cursor.x - pos.x, cursor.y - pos.y);
-    const sobre = sobreClicavel();
-    // Dois jeitos: "seguindo" (abre assim, ao lado do cursor) e "parada" (onde ele arrastou; fica
-    // ali até fechar). Seguindo, ela para quando o cursor chega nela ou vai para uma tela dela.
-    if (modo === "seguindo") {
-      // 14/11: em cima de uma tela/balão (algo clicável que não é a bolota), ela espera — senão
-      // vinha atrás do cursor e ficava por cima do que ele queria clicar ou arrastar.
-      if (sobre && ultimoSobre && ultimoSobre !== bola) parada = true;
-      // Para quando o cursor vem NA DIREÇÃO dela (senão ela "foge" e não dá para clicar nos botões).
-      const vv = Math.hypot(velX, velY);
-      const indo = vv > 25 && d > 1 && (velX * (pos.x - cursor.x) + velY * (pos.y - cursor.y)) / (vv * d) > 0.82; // até ~35°
-      // "Em cima" só vale com o cursor quase parado: correndo, a bolota fica para trás e passa por
-      // baixo dele — isso não é ele querendo pegar (medido em 13/11).
-      const quieto = vv < 120;
-      // 14/11 (o dono: "os botões pararam de funcionar"): os botões ficam no canto de cima da bolota;
-      // indo até eles o cursor não aponta para o centro dela, e ela seguia — o X fugia. Agora conta
-      // a área da bolota + botões: o cursor vindo na direção dela, ou chegando perto, para a bolota.
-      const area = areaDaBola();
-      const qx = Math.min(Math.max(cursor.x, area.l), area.r), qy = Math.min(Math.max(cursor.y, area.t), area.b);
-      const dArea = Math.hypot(qx - cursor.x, qy - cursor.y);
-      const indoArea = vv > 25 && dArea > 1 && (velX * (qx - cursor.x) + velY * (qy - cursor.y)) / (vv * dArea) > 0.6;
-      if (!parada && ((d < RAIO_PEGA && quieto) || (d < 80 && indo) || (sobre && quieto) || (dArea < 70 && indoArea) || (dArea < 14 && quieto))) parada = true;
-      else if (parada && d > RAIO_SOLTA && dArea > 60 && !sobre && !arrastando && document.activeElement !== campo && !campo.classList.contains("ve")) parada = false;
-    }
-    if (modo === "seguindo" && !parada) {
-      const alvo = alvoDaBolota();
-      if (reduzir()) { pos.x = alvo.x; pos.y = alvo.y; }
-      else {
-        // Mola (k=170, c=2√k): chega em ~0,25 s sem passar do ponto.
-        const k = 170, c = 2 * Math.sqrt(k);
-        vel.x += ((alvo.x - pos.x) * k - vel.x * c) * dt; vel.y += ((alvo.y - pos.y) * k - vel.y * c) * dt;
-        pos.x += vel.x * dt; pos.y += vel.y * dt;
-      }
-      moverEly();
-    }
-    marcarMouse(sobre);
-    falaVisivel();
-    requestAnimationFrame(quadroSeguir);
-  }
-  function comecarASeguir() {
-    if (seguindo) return;
-    seguindo = true;
-    ultimoQuadro = performance.now();
-    requestAnimationFrame(quadroSeguir);
-    setTimeout(() => { if (seguindo && performance.now() - ultimoQuadro > 120) quadroSeguir(performance.now()); }, 120);
-  }
-
-  /** O cursor está em cima de algo clicável da camada (bolota, cartão, campo, fala)? */
   let ultimoSobre = null;
   function sobreClicavel() {
-    if (arrastando) return true;
+    if (arrastando || toque) return true;
     const e = document.elementFromPoint(cursor.x, cursor.y);
     ultimoSobre = e && e.closest(".interativo");
     return !!ultimoSobre;
@@ -152,116 +83,15 @@
   function marcarMouse(v) { if (v !== dentro) { dentro = v; window.ely.mouse(v); } if (v) adiarFechar(); }
 
   // ── fechar sozinho ─────────────────────────────────────────────────────────────────────
-  let timerFechar = null, ocupada = false, falando = false;
+  let timerFechar = null, ocupada = false, falando = false, trabalhando = false;
   function adiarFechar() {
     clearTimeout(timerFechar);
     timerFechar = setTimeout(() => {
-      // Cartão fixado: a camada fica (com ele); a bolota some sozinha só sem nada fixado.
-      if (dentro || ocupada || falando || document.activeElement === campo || cartoes.querySelector(".cartao.fixo")) { adiarFechar(); return; }
+      // Cartão fixado: a camada fica (com ele); a cápsula some sozinha só sem nada fixado.
+      if (dentro || ocupada || falando || trabalhando || pilulaId || document.activeElement === campo || cartoes.querySelector(".cartao.fixo")) { adiarFechar(); return; }
       window.ely.fechar();
     }, ESPERA_FECHAR_MS);
   }
-
-  // ── a bolota (12/11; 23/12: o planeta do ícone, em miniatura) ──────────────────────────────
-  // O mesmo desenho do fundo do Chat (planeta-tela.js), num <canvas> 2D. Passar o mouse afasta a
-  // poeira do anel; clicar espalha tudo (e abre o campo de digitar); ela volta pela mola. A cor do
-  // brilho conta o estado: parada, o destaque do tema; ouvindo, a segunda cor; pensando, âmbar;
-  // falando, o destaque claro.
-  const Bolota = (() => {
-    const L = window.EsferaLogica;
-    const tela = $("bolota");
-    const ctx = tela.getContext("2d");
-    const planeta = window.PlanetaTela.criar({ n: 70, px: 192 });
-    const mouse = { x: 0, y: 0, dentro: false };
-    let estado = "idle", falando = false, mic = 0, nivel = 0, t = 0, ultimo = 0, rodando = false;
-    let nascerEm = 0, explodir = false, fluidoAte = 0;
-    // 13/11: a saída — um estouro pequeno (a poeira se afasta 12–36%, pouco maior que a bolota) e a implosão.
-    const SUMIR_MS = 520;
-    let sumirEm = 0, aoSumir = null;
-    let cor = [200, 170, 110];
-    const rgb = (hex) => { const h = String(hex || "").replace("#", ""); return h.length === 6 ? [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) : [200, 170, 110]; };
-    function corAlvo() {
-      if (estado === "listening") return rgb(tema.cyan);
-      if (estado === "processing") return [242, 180, 78];
-      if (falando || estado === "speaking") return rgb(tema.purpleBright);
-      return rgb(tema.purple);
-    }
-    const lento = reduzir;
-    /** O cursor (na coordenada da camada): perto da bolota, a poeira se afasta dele. */
-    function cursorEm(cx, cy) {
-      const r = tela.getBoundingClientRect();
-      mouse.x = cx - r.left; mouse.y = cy - r.top;
-      mouse.dentro = Math.hypot(mouse.x - r.width / 2, mouse.y - r.height / 2) < r.width * 0.42;
-      if (mouse.dentro) ligar();
-    }
-
-    function passo(agora) {
-      if (!palco.classList.contains("aberto")) { rodando = false; return; }
-      const dt = Math.min(0.05, (agora - ultimo) / 1000 || 0.016);
-      ultimo = agora;
-      const devagar = lento();
-      t += dt;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const W = Math.round(tela.clientWidth * dpr), H = Math.round(tela.clientHeight * dpr);
-      if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
-      ctx.clearRect(0, 0, W, H);
-
-      // Nível: o microfone dele, a fala dela (um vaivém), o "pensando" que respira.
-      let alvo = 0;
-      if (estado === "listening") alvo = Math.min(1, mic * 6);
-      else if (estado === "processing") alvo = 0.18 + 0.12 * Math.sin(t * L.RITMO_PENSANDO);
-      else if (falando || estado === "speaking") alvo = 0.35 + 0.25 * Math.sin(t * 9);
-      nivel += (alvo - nivel) * (alvo > nivel ? 0.35 : 0.08);
-      const n = devagar ? nivel * 0.5 : nivel;
-      const ca = corAlvo();
-      for (let k = 0; k < 3; k++) cor[k] += (ca[k] - cor[k]) * 0.1;
-
-      // Saída: 0–30% estoura (cada grão com o seu tanto), 30–100% implode até o centro e apaga.
-      let fatorSaida = 1, alfaSaida = 1, estouro = 0;
-      if (sumirEm) {
-        const k = Math.min(1, (agora - sumirEm) / SUMIR_MS);
-        if (k < 0.3) { const e = L.easeOutCubic(k / 0.3); estouro = e; fatorSaida = 1 + 0.06 * e; }
-        else { const e = (k - 0.3) / 0.7, ein = e * e; estouro = 1 - e; fatorSaida = 1.06 * (1 - ein) + 0.02; alfaSaida = 1 - ein * 0.95; }
-        if (k >= 1) { sumirEm = 0; ctx.clearRect(0, 0, W, H); rodando = false; const f = aoSumir; aoSumir = null; f?.(); return; }
-      }
-      ctx.globalAlpha = alfaSaida;
-      const kN = nascerEm ? (agora - nascerEm) / L.NASCER_MS : 1;
-      if (kN >= 1) nascerEm = 0;
-      const eN = nascerEm ? L.easeOutCubic(kN) : 1;
-      const R = 17 * dpr * (1 + 0.03 * Math.sin(t * 1.4) + n * 0.1) * fatorSaida * (0.5 + 0.5 * eN);
-      planeta.desenhar(ctx, {
-        cx: W / 2, cy: H / 2, R, dpr, t, dt, nivel: n, cor: cor.map(Math.round), nascer: eN, estouro, lento: devagar,
-        mouse: mouse.dentro && !devagar ? { x: mouse.x * dpr, y: mouse.y * dpr } : null,
-        explodir: explodir && !devagar, fluido: agora < fluidoAte,
-      });
-      explodir = false;
-      ctx.globalAlpha = 1;
-      requestAnimationFrame(passo);
-    }
-    function ligar() {
-      if (rodando || !palco.classList.contains("aberto")) return;
-      rodando = true;
-      ultimo = performance.now();
-      requestAnimationFrame(passo);
-      // Reserva: janela recém-mostrada pode segurar o primeiro quadro.
-      setTimeout(() => { if (rodando && performance.now() - ultimo > 120) passo(performance.now()); }, 120);
-    }
-    return {
-      ligar,
-      cursorEm,
-      nascer() { sumirEm = 0; aoSumir = null; if (!lento()) nascerEm = performance.now(); planeta.zerar(); ligar(); },
-      /** Estoura e implode; `pronto` quando acabou (já sem nada desenhado). Sem animação: na hora. */
-      sumir(pronto) {
-        if (lento() || !palco.classList.contains("aberto")) { pronto(); return; }
-        sumirEm = performance.now(); aoSumir = pronto; nascerEm = 0; ligar();
-        setTimeout(() => { if (aoSumir === pronto) { aoSumir = null; sumirEm = 0; pronto(); } }, SUMIR_MS + 250);
-      },
-      espalhar() { explodir = true; fluidoAte = performance.now() + 1300; ligar(); },
-      estado(s) { estado = s; if (s !== "listening") mic = 0; },
-      microfone(v) { mic = v; },
-      fala(f) { falando = f; },
-    };
-  })();
 
   // ── estado: o que ela está fazendo, o nível da voz e a fala ao vivo ────────────────────
   const ROTULOS = { listening: "Ouvindo…", processing: "Pensando…", speaking: "", idle: "" };
@@ -270,7 +100,8 @@
   function mostrarStatus(texto) {
     if (texto === ultimoStatus) return;
     ultimoStatus = texto;
-    estadoEl.classList.toggle("ve", !!texto && !campo.classList.contains("ve"));
+    estadoEl.classList.toggle("ve", !!texto);
+    ely.classList.toggle("comtexto", !!texto);
     if (!texto) return;
     const novo = el("span", "st", texto);
     estadoEl.querySelector(".st:not(.sai)")?.classList.add("sai");
@@ -280,10 +111,9 @@
   function mostrarEstado(s) {
     estadoAtual = s;
     ocupada = s === "listening" || s === "processing";
-    Bolota.estado(s);
     nivelEl.classList.toggle("ve", s === "listening");
-    falaEl.classList.toggle("ouvindo", s === "listening");
-    if (s === "listening") aoVivoEl.textContent = "";
+    ely.classList.toggle("ouvindo", s === "listening");
+    if (s === "listening") { clearTimeout(timerFala); falaParcial(""); }
     // "Pensando…" não apaga um estado mais específico que acabou de chegar ("Pesquisando…").
     if (s === "listening" || (s === "processing" && (!ultimoStatus || ultimoStatus === ROTULOS.listening)) || s === "idle" || s === "speaking") mostrarStatus(ROTULOS[s] ?? "");
     adiarFechar();
@@ -309,21 +139,17 @@
     if (!nivelLigado && nivelEl.classList.contains("ve")) { nivelLigado = true; requestAnimationFrame(quadroNivel); }
   }
 
-  // Fala ao vivo (Parakeet) ao lado da bolota: SÓ o que ele está dizendo agora (13/11, o dono não
+  // Fala ao vivo (Parakeet) na cápsula: SÓ o que ele está dizendo agora (13/11, o dono não
   // quer histórico). Some 1,2 s depois que ele termina (a pergunta já vai no cartão da resposta).
   function falaParcial(t) {
     aoVivoEl.textContent = t;
+    ely.classList.toggle("falou", !!t);
   }
-  let falaAte = 0;
+  let timerFala = 0;
   function falaFinal(t) {
-    if (t) aoVivoEl.textContent = t;
-    falaAte = performance.now() + 1200;
-  }
-  /** Por quadro: a fala aparece ouvindo (com texto) e logo depois do fim. */
-  function falaVisivel() {
-    const ve = !!aoVivoEl.textContent && (estadoAtual === "listening" || performance.now() < falaAte);
-    if (ve !== falaEl.classList.contains("ve")) falaEl.classList.toggle("ve", ve);
-    if (!ve && estadoAtual !== "listening" && aoVivoEl.textContent && performance.now() > falaAte + 300) aoVivoEl.textContent = "";
+    if (t) falaParcial(t);
+    clearTimeout(timerFala);
+    timerFala = setTimeout(() => falaParcial(""), 1200);
   }
 
   // ── cartões soltos ─────────────────────────────────────────────────────────────────────
@@ -335,23 +161,18 @@
   }
 
   /**
-   * Onde um cartão novo nasce: do lado da bolota que tem espaço, empilhado abaixo dos outros desta
+   * Onde um cartão novo nasce: do lado da cápsula que tem espaço, empilhado abaixo dos outros desta
    * resposta, e sempre inteiro na tela. Depois ele fica onde estiver (ou onde ele arrastar).
    */
   // 13/11: os cartões de uma resposta vão numa COLUNA (flex): o da resposta cresce com o texto e
   // os de baixo descem junto, sem se sobrepor. Arrastar um cartão tira ele da coluna (fica solto).
-  // A coluna nasce do lado que tem espaço — depois da fala (à direita), senão à esquerda da
-  // bolota, senão embaixo dela.
   let coluna = null;
   function novaPilha() {
     if (coluna && !coluna.children.length) coluna.remove();
     coluna = el("div", "coluna");
-    const L = 400, larguraLado = 350;
-    // Sempre com pelo menos ~420 px de altura livre (a resposta + um desenho), mesmo com a bolota embaixo.
-    let x, y = Math.max(16, Math.min(pos.y - 30, telaH - 436));
-    if (pos.x + 34 + larguraLado + 10 + L < telaW - 16) x = pos.x + 34 + larguraLado + 10;
-    else if (pos.x - 60 - L > 16) x = pos.x - 60 - L;
-    else { x = Math.max(16, Math.min(telaW - 16 - L, pos.x - L / 2)); y = pos.y > telaH / 2 ? 16 : Math.min(telaH - 436, pos.y + 60); }
+    // Do lado da cápsula que tem espaço, sempre inteira na tela.
+    const L = 400, x = pos.x + LARGURA / 2 + 16 + L < telaW - 16 ? pos.x + LARGURA / 2 + 16 : Math.max(16, pos.x - LARGURA / 2 - 16 - L);
+    const y = Math.max(16, Math.min(pos.y - 380, telaH - 436));
     coluna.style.left = `${x}px`; coluna.style.top = `${y}px`;
     coluna.style.maxHeight = `${telaH - y - 16}px`;
     cartoes.appendChild(coluna);
@@ -429,7 +250,7 @@
   }
 
   /**
-   * A resposta: 14/11 (o dono: "o texto fica muito longe da bolota") — num balão colado nela, como
+   * A resposta: 14/11 (o dono: "o texto fica muito longe") — num balão colado na cápsula, como
    * no Roamies, e não mais num cartão lá do lado. O texto chega aos poucos; os desenhos e telas
    * continuam em cartões (arrastáveis).
    */
@@ -499,7 +320,7 @@
     return corpo;
   }
 
-  // ── modelo 3D em pontos (13/11): o mesmo jeito da bolota — cada peça vira uma nuvem de pontos
+  // ── modelo 3D em pontos (13/11): cada peça vira uma nuvem de pontos
   // na superfície, a cena gira devagar e cada peça faz o movimento dela (gira, orbita, desliza, pulsa).
   function pontosDaForma(forma, n) {
     const p = [], ouro = Math.PI * (3 - Math.sqrt(5));
@@ -835,7 +656,7 @@
     validos.forEach((d, i) => {
       // O título do cartão sobe para o cabeçalho (o h3 de dentro sai).
       const corpo = i === 0 ? lugarDe("desenho", d.titulo || "Desenho") : novoCartao(d.titulo || "Desenho");
-      try { DESENHOS[d.tipo](corpo, { ...d, titulo: "" }); } catch (e) { console.warn("[flutuante] cartão falhou:", e); fecharCartao(corpo.parentElement); }
+      try { DESENHOS[d.tipo](corpo, { ...d, titulo: "" }); } catch (e) { console.warn("[lume] cartão falhou:", e); fecharCartao(corpo.parentElement); }
     });
     adiarFechar();
   }
@@ -913,7 +734,7 @@
 
   /** "Posso fazer isso?" — só para o que apaga ou desfaz algo de vez. */
   // 14/11 (o dono: "se tiver permissão, o botão flutuante escrito sim ou não"): uma pílula colada na
-  // bolota, com o que vai fazer e Sim / Não grandes. Uma por vez; sem resposta em 30 s some (= não).
+  // cápsula, com o que vai fazer e Sim / Não grandes. Uma por vez; sem resposta em 30 s some (= não).
   const pilula = $("pilula"), pilulaTexto = $("pilulaTexto");
   let pilulaId = null, pilulaTimer = null;
   function esconderPilula() { pilula.classList.remove("ve"); pilulaId = null; clearTimeout(pilulaTimer); }
@@ -923,7 +744,6 @@
     pilulaId = o.id;
     pilulaTexto.textContent = String(o.texto || "Fazer isso?");
     pilula.classList.add("ve");
-    parada = true;
     clearTimeout(pilulaTimer);
     pilulaTimer = setTimeout(esconderPilula, 30_000);
     adiarFechar();
@@ -960,7 +780,7 @@
     f.title = "Tela da Ely";
     f.src = "ui/render.html";
     c.appendChild(f);
-    // 14/11: a tela na bolota é maior e tem "abrir grande" (tela cheia no ELYSIUM) e "salvar".
+    // 14/11: a tela aqui é maior e tem "abrir grande" (tela cheia no ELYSIUM) e "salvar".
     c.parentElement?.classList.add("larga");
     // A coluna acompanha a largura (e entra na tela, se for passar da borda).
     const col = c.parentElement?.parentElement;
@@ -998,18 +818,23 @@
     else if (m.tipo === "acao" && m.acao === "copiar" && typeof m.valor === "string") navigator.clipboard.writeText(m.valor.slice(0, 20000)).catch(() => {});
   });
 
-  // ── digitar ────────────────────────────────────────────────────────────────────────────
+  // ── digitar, falar, parar ──────────────────────────────────────────────────────────────
   /** Pergunta nova (campo ou botão de uma tela): limpa os cartões e já mostra a pergunta. */
   function perguntar(t) {
-    falaFinal(t);
-    limpar();
-    cartaoResposta(t);
+    if (!trabalhando) { falaFinal(t); limpar(); }
     window.ely.digitar(t);
   }
-  // A bolota: clique = levar (vai com o mouse) / largar; segurar e arrastar = mover; ela fica onde parar.
+  function abrirCampo() {
+    ely.classList.add("escrevendo");
+    window.ely.focar();
+    setTimeout(() => campo.focus(), 30);
+    adiarFechar();
+  }
+  function fecharCampo() { ely.classList.remove("escrevendo"); campo.value = ""; campo.blur(); }
+  // Arrastar pela cápsula inteira (menos os botões); clique no texto = escrever.
   let toque = null;
   bola.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || e.target.closest("button, input")) return;
     bola.setPointerCapture(e.pointerId);
     toque = { id: e.pointerId, sx: e.clientX, sy: e.clientY, px: pos.x, py: pos.y, moveu: false };
   });
@@ -1018,34 +843,24 @@
     const dx = e.clientX - toque.sx, dy = e.clientY - toque.sy;
     if (!toque.moveu && Math.hypot(dx, dy) < 5) return;
     toque.moveu = true;
-    modo = "arrastando";
-    pos.x = Math.max(30, Math.min(telaW - 30, toque.px + dx)); pos.y = Math.max(30, Math.min(telaH - 30, toque.py + dy));
-    vel.x = vel.y = 0;
-    moverEly();
+    porCapsula(toque.px + dx, toque.py + dy);
   });
-  const soltarBola = (e) => {
+  const soltar = (e) => {
     if (!toque || e.pointerId !== toque.id) return;
-    const moveu = toque.moveu;
+    const { moveu } = toque;
     toque = null;
-    if (moveu) { modo = "parada"; return; }
-    // 14/11: clique = escrever (o campo abre do lado; ela fica parada enquanto ele digita).
-    parada = true;
-    vel.x = vel.y = 0;
-    Bolota.espalhar();
-    campo.classList.add("ve");
-    estadoEl.classList.remove("ve");
-    window.ely.focar();
-    setTimeout(() => campo.focus(), 30);
-    adiarFechar();
+    if (!moveu) { if (e.type === "pointerup") abrirCampo(); return; }
+    lugar = { x: pos.x / telaW, y: pos.y / telaH };
+    try { localStorage.setItem("lume.lugar", JSON.stringify(lugar)); } catch { /* sem disco: vale só agora */ }
   };
-  bola.addEventListener("pointerup", soltarBola);
-  bola.addEventListener("pointercancel", soltarBola);
+  bola.addEventListener("pointerup", soltar);
+  bola.addEventListener("pointercancel", soltar);
+  $("mic").addEventListener("click", () => window.ely.ouvir());
+  $("abrir").addEventListener("click", () => window.ely.janela());
+  $("parar").addEventListener("click", () => window.ely.parar());
   campo.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && campo.value.trim()) {
-      const t = campo.value.trim();
-      campo.value = "";
-      perguntar(t);
-    } else if (e.key === "Escape") window.ely.fechar();
+    if (e.key === "Enter" && campo.value.trim()) { const t = campo.value.trim(); fecharCampo(); perguntar(t); }
+    else if (e.key === "Escape") fecharCampo(); // o que ele escreveu some, a cápsula fica
   });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.target === campo) return;
@@ -1053,60 +868,98 @@
     if (marcasEl.childNodes.length) limparMarcas(); else window.ely.fechar();
   });
 
+  // ── o trabalho: o caminho do cursor, o alvo e o texto saindo ───────────────────────────
+  const rotaEl = $("rota"), caudaEl = $("cauda"), alvoEl = $("alvo"), rotuloEl = $("rotulo");
+  let digitando = 0;
+  function desenhar(d) {
+    clearInterval(digitando);
+    for (const e of [rotaEl, caudaEl, alvoEl]) e.classList.remove("ve");
+    rotuloEl.classList.toggle("ve", !!d);
+    if (!d) return;
+    const por = (x, y) => { rotuloEl.style.transform = `translate(${Math.round(Math.max(8, Math.min(telaW - rotuloEl.offsetWidth - 8, x)))}px, ${Math.round(Math.max(8, Math.min(telaH - rotuloEl.offsetHeight - 8, y)))}px)`; };
+    if (d.teclado) {
+      let i = d.ritmo ? 0 : d.texto.length;
+      const passo = () => { rotuloEl.textContent = d.ritmo ? d.texto.slice(0, i).slice(-160) || "…" : d.texto; por(d.de.x + 26, d.de.y + 26); };
+      passo();
+      if (d.ritmo) digitando = setInterval(() => { if (++i >= d.texto.length) clearInterval(digitando); passo(); }, d.ritmo);
+      return;
+    }
+    void alvoEl.getBBox(); // recomeça a animação
+    for (const [k, v] of Object.entries({ x: d.l - 6, y: d.t - 6, width: d.w + 12, height: d.h + 12, rx: Math.min(14, (d.h + 12) / 2) })) alvoEl.setAttribute(k, v);
+    const dx = d.x - d.de.x, dy = d.y - d.de.y;
+    const caminho = `M${d.de.x} ${d.de.y}Q${(d.de.x + d.x) / 2 - dy * 0.16} ${(d.de.y + d.y) / 2 + dx * 0.16} ${d.x} ${d.y}`;
+    rotaEl.setAttribute("d", caminho); caudaEl.setAttribute("d", caminho);
+    for (const e of [rotaEl, caudaEl, alvoEl]) e.classList.add("ve");
+    rotuloEl.textContent = d.texto;
+    const cima = d.t - 16 - rotuloEl.offsetHeight;
+    por(d.l, cima > 8 ? cima : d.t + d.h + 16);
+  }
+  function mostrarTarefa(e) {
+    if (!e) return;
+    if (e.trabalhando && !trabalhando) { limpar(); fecharCampo(); }
+    trabalhando = !!e.trabalhando;
+    ely.classList.toggle("trabalhando", trabalhando);
+    if (trabalhando) mostrarStatus(e.agora || "Olhando a tela");
+    if (e.confirma) pedirConfirmacao({ id: "tarefa", texto: e.confirma });
+    else if (pilulaId === "tarefa") esconderPilula();
+    if (e.pergunta) { const r = cartaoResposta(); r.bruto = e.pergunta; r.fechado = true; pintarTexto(r.t, r.bruto, false); abrirCampo(); }
+    else if (trabalhando && resposta) esconderBalao();
+    adiarFechar();
+  }
+
   // ── eventos do main ────────────────────────────────────────────────────────────────────
-  window.ely.ao("flutuante:abrir", (o) => {
+  window.ely.ao("lume:abrir", (o) => {
     movimento = typeof o?.movimento === "string" ? o.movimento : "";
     document.documentElement.classList.toggle("reduzir", reduzir());
-    aplicarTema(o?.tema);
+    aplicarTema(o);
     if (o?.tela) { telaW = o.tela.w; telaH = o.tela.h; }
     if (o?.cursor) { cursor.x = o.cursor.x; cursor.y = o.cursor.y; }
-    // Nasce já no lugar (sem vir voando do canto).
-    const a = alvoDaBolota(); pos.x = a.x; pos.y = a.y; vel.x = vel.y = 0; parada = false; modo = "seguindo";
-    moverEly();
+    voltarAoLugar();
+    if (palco.classList.contains("aberto") && !palco.classList.contains("fechando")) { adiarFechar(); return; }
     // Os cartões fixados ficam; o resto da vez anterior sai.
     for (const c of [...cartoes.children]) if (!c.classList.contains("fixo")) c.remove();
     esconderBalao();
     esperando.clear();
     coluna = null;
-    campo.classList.remove("ve");
-    campo.value = "";
+    fecharCampo();
     aoVivoEl.textContent = "";
-    falaEl.classList.remove("ve");
     ultimoStatus = ""; estadoEl.textContent = ""; estadoEl.classList.remove("ve");
     palco.classList.remove("fechando");
     void palco.offsetWidth;
     palco.classList.add("aberto");
-    Bolota.nascer();
-    comecarASeguir();
     adiarFechar();
   });
-  window.ely.ao("flutuante:cursor", (o) => {
+  window.ely.ao("lume:cursor", (o) => {
     if (!o) return;
-    const agora = performance.now(), dtc = Math.max(8, agora - cursorEm) / 1000;
-    velCursor = velCursor * 0.6 + (Math.hypot(o.x - cursor.x, o.y - cursor.y) / dtc) * 0.4;
-    velX = velX * 0.5 + ((o.x - cursor.x) / dtc) * 0.5; velY = velY * 0.5 + ((o.y - cursor.y) / dtc) * 0.5;
-    cursorEm = agora;
     cursor.x = o.x; cursor.y = o.y;
-    if (o.tela) { telaW = o.tela.w; telaH = o.tela.h; }
-    Bolota.cursorEm(cursor.x, cursor.y);
+    if (o.tela) { telaW = o.tela.w; telaH = o.tela.h; voltarAoLugar(); }
+    marcarMouse(sobreClicavel());
   });
-  window.ely.ao("flutuante:status", (t) => { if (typeof t === "string" && estadoAtual !== "idle") mostrarStatus(t); });
-  window.ely.ao("voice:action-label", (t) => { if (typeof t === "string" && t && !/^Processando/.test(t)) mostrarStatus(t); });
+  window.ely.ao("lume:tarefa", mostrarTarefa);
+  window.ely.ao("lume:desenho", desenhar);
+  // O próximo clique dele cai embaixo da cápsula: ela sai da frente e volta no fim.
+  window.ely.ao("lume:liberar", (o) => {
+    const r = bola.getBoundingClientRect(), m = 20;
+    if (!o || o.x < r.left - m || o.x > r.right + m || o.y < r.top - m || o.y > r.bottom + m) return;
+    porCapsula(o.x > telaW / 2 ? 0 : telaW, pos.y);
+  });
+  window.ely.ao("lume:status", (t) => { if (typeof t === "string" && estadoAtual !== "idle" && !trabalhando) mostrarStatus(t); });
+  window.ely.ao("voice:action-label", (t) => { if (typeof t === "string" && t && !/^Processando/.test(t) && !trabalhando) mostrarStatus(t); });
   window.ely.ao("voice:parcial", (t) => { if (typeof t === "string") falaParcial(t); });
-  window.ely.ao("flutuante:marcas", (o) => mostrarMarcas(o));
-  window.ely.ao("flutuante:confirmar", (o) => pedirConfirmacao(o));
-  window.ely.ao("flutuante:fechar", () => {
+  window.ely.ao("lume:marcas", (o) => mostrarMarcas(o));
+  window.ely.ao("lume:confirmar", (o) => pedirConfirmacao(o));
+  window.ely.ao("lume:fechar", () => {
     clearTimeout(timerFechar);
     dentro = false;
-    campo.blur();
+    fecharCampo();
     limparMarcas();
-    // Cartões, fala e estado somem já; a bolota estoura e implode, e aí a camada apaga.
+    desenhar(null);
     palco.classList.add("fechando");
-    Bolota.sumir(() => { palco.classList.remove("aberto", "fechando"); seguindo = false; });
+    setTimeout(() => { if (palco.classList.contains("fechando")) palco.classList.remove("aberto", "fechando"); }, 200);
   });
-  window.ely.ao("flutuante:tema", (id) => aplicarTema(id));
+  window.ely.ao("lume:tema", (id) => aplicarTema(id));
   window.ely.ao("voice:state", (s) => mostrarEstado(String(s)));
-  window.ely.ao("voice:audio-level", (v) => { const n = Number(v) || 0; Bolota.microfone(n); nivelDaVoz(n); });
+  window.ely.ao("voice:audio-level", (v) => { const n = Number(v) || 0; nivelDaVoz(n); });
   window.ely.ao("voice:transcript", (t) => { falaFinal(String(t || "")); limpar(); cartaoResposta(String(t || "")); });
   window.ely.ao("chat:chunk", (t) => chegouPedaco(String(t ?? "")));
   window.ely.ao("voice:reply", (t) => respostaFinal(t));
@@ -1114,13 +967,13 @@
   window.ely.ao("voice:error", (t) => respostaFinal(t || "Tive um problema."));
   window.ely.ao("chat:error", (t) => respostaFinal(t || "Tive um problema."));
   window.ely.ao("chat:busy", () => respostaFinal("Um instante, ainda estou terminando o pedido anterior."));
-  window.ely.ao("tts:falando", (f) => { falando = !!f; Bolota.fala(falando); adiarFechar(); });
-  window.ely.ao("flutuante:desenhando", () => esqueleto("desenho"));
-  window.ely.ao("flutuante:cartoes", (o) => { if (o?.cartoes) mostrarCartoes(o.cartoes); else soltarEsqueleto("desenho"); });
+  window.ely.ao("tts:falando", (f) => { falando = !!f; adiarFechar(); });
+  window.ely.ao("lume:desenhando", () => esqueleto("desenho"));
+  window.ely.ao("lume:cartoes", (o) => { if (o?.cartoes) mostrarCartoes(o.cartoes); else soltarEsqueleto("desenho"); });
   window.ely.ao("chat:tela", (o) => {
     if (!o || typeof o.id !== "string") return;
     if (o.estado === "gerando") esqueleto(o.id);
-    // Só a tela que começou com a flutuante aberta (uma geração antiga chegando agora não entra).
+    // Só a tela que começou com o Lume aberto (uma geração antiga chegando agora não entra).
     else if (typeof o.programa === "string") { if (esperando.has(o.id)) mostrarTela(o.id, o.programa); }
     else if (o.falhou) soltarEsqueleto(o.id);
   });

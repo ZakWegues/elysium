@@ -4,9 +4,9 @@ import { gerarGemini } from "./gemini";
 import { semAcento } from "./texto";
 
 /**
- * Desenho rápido da Ely flutuante (12/11). O jeito do Roamies (a ferramenta `draw` dele): o
+ * Desenho rápido do Lume (12/11). O jeito do Roamies (a ferramenta `draw` dele): o
  * modelo devolve um JSON pequeno de CARTÕES TIPADOS — fluxo, barras, linha do tempo, diagrama… —
- * e quem desenha é o app (`dashboard/js/flutuante.js`). Nada de tela inteira nem de SVG livre:
+ * e quem desenha é o app (`dashboard/js/lume.js`). Nada de tela inteira nem de SVG livre:
  * sai em poucos segundos, sempre com a cara do ELYSIUM e sem nada executável vindo do modelo.
  *
  * Roda em paralelo com a resposta falada, a partir do pedido transcrito.
@@ -89,7 +89,7 @@ export function validarCartoes(bruto: unknown): Cartao[] {
   return ok;
 }
 
-/** "Me explica…", "como funciona…", "desenha…": a Ely flutuante desenha junto com a fala. Puro. */
+/** "Me explica…", "como funciona…", "desenha…": o Lume desenha junto com a fala. Puro. */
 export function pediuDesenho(texto: string): boolean {
   const t = semAcento(texto).toLowerCase();
   return /\b(explica|explique|explicar|me ensina|ensina|como funciona|como e que funciona|desenha|desenhe|ilustra|ilustre|mostra como|me mostra|o que e|o que sao|qual a diferenca|diferenca entre|passo a passo|como se faz|como fazer|me testa|me teste|faz um quiz|quiz|questionario|foto d[eoa]s?|imagem d[eoa]s?|resolve|resolva|em 3d|modelo 3d)\b/.test(t);
@@ -217,7 +217,7 @@ async function pelaGroq(pedido: string, sinal?: AbortSignal): Promise<Cartao[]> 
 }
 
 /**
- * A foto de um verbete da Wikipédia (pt, senão en) como data URL — a camada da bolota não carrega
+ * A foto de um verbete da Wikipédia (pt, senão en) como data URL — a camada do Lume não carrega
  * nada da internet. null = sem verbete ou sem imagem. Até ~600 KB.
  */
 export async function fotoDaWikipedia(busca: string): Promise<string | null> {

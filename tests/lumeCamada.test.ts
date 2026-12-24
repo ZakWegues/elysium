@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", isPackaged: false }, BrowserWindow: class {}, ipcMain: { on: () => {} }, screen: {} }));
-import { mesmaArea, relativoNaArea } from "../src/main/flutuante";
+vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", isPackaged: false }, safeStorage: {}, nativeTheme: {}, session: {}, desktopCapturer: {}, BrowserWindow: class {}, ipcMain: { on: () => {} }, screen: {} }));
+import { mesmaArea, relativoNaArea } from "../src/main/lumeCamada";
 
-describe("Ely flutuante: a camada sobre o monitor do cursor (13/11)", () => {
+describe("Lume: a camada sobre o monitor do cursor (13/11)", () => {
   const area = { x: 1920, y: 0, width: 1920, height: 1040 };
   it("o cursor vira coordenada da camada (segundo monitor à direita)", () => {
     expect(relativoNaArea({ x: 2000, y: 100 }, area)).toEqual({ x: 80, y: 100 });

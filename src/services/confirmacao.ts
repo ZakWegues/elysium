@@ -75,7 +75,7 @@ export function ehNao(texto: string): boolean {
 }
 
 /** Guarda a ação e devolve a pergunta que a Ely fala. */
-/** 14/11: avisado a cada pergunta nova (a bolota mostra a pílula Sim / Não). */
+/** 14/11: avisado a cada pergunta nova (o Lume mostra a pílula Sim / Não). */
 let aoPedir: ((descricao: string) => void) | null = null;
 export function aoPedirConfirmacao(cb: ((descricao: string) => void) | null): void { aoPedir = cb; }
 

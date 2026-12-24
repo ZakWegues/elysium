@@ -1,4 +1,4 @@
-// dashboard/js/ajustes-paginas.js — 21/12: os Ajustes em 8 grupos, os mesmos do celular
+// dashboard/js/ajustes-paginas.js — 21/12: os Ajustes em grupos, os mesmos do celular
 // (elysium-m/src/lib/ajustesIndice.ts): lista à esquerda, página à direita, busca no alto.
 //
 // Cada página é montada UMA vez e fica no DOM; trocar de página só mostra e esconde. As linhas
@@ -36,6 +36,17 @@ const PAGINAS_AJUSTES = [
       { aba: "modos", id: "modos", nos: ["#sec-modos"], aoAbrir: () => desenharModosAjustes() },
       { aba: "comandos", id: "comandos", titulo: "Comandos de IA", nos: ["#sec-comandos"], aoAbrir: () => desenharComandos() },
       { aba: "comandos", id: "recentes", titulo: "O que você mais pede", nos: ["#sec-recentes"] },
+    ] },
+  { id: "lume", titulo: "Lume", icone: "mouse", area: "hoje",
+    resumo: (c) => `${{ basico: "Básico", colorido: "Colorido" }[c.lumeDesign] ?? "Galático"} · ${c.atalhoFlutuante === "Control+Space" ? "Ctrl+Espaço" : c.atalhoFlutuante || "sem atalho"}`,
+    abas: [["jeito", "Jeito"], ["dados", "Meus dados"], ["senhas", "Senhas"]],
+    blocos: [
+      { aba: "jeito", titulo: "Visual", nos: ["#sec-lume-design"], aoAbrir: () => desenharDesignDoLume() },
+      { aba: "jeito", titulo: "Cursor", nos: ["#sec-lume-cursor"], aoAbrir: () => desenharCursorDoLume() },
+      { aba: "jeito", titulo: "Privacidade", campos: ["lumeBloqueados"] },
+      { aba: "jeito", link: { titulo: "Abrir o Lume", detalhe: "A tela ao vivo, a conversa e os passos", icone: "maximize", abrir: () => window.nx.abrirLume() } },
+      { aba: "dados", id: "meus-dados", nos: ["#sec-meus-dados"], aoAbrir: () => desenharMeusDados() },
+      { aba: "senhas", id: "lume-senhas", nos: ["#sec-lume-senhas"], aoAbrir: () => desenharSenhasDoLume() },
     ] },
   { id: "aparencia", titulo: "Aparência", icone: "droplet", area: "clima",
     resumo: (c) => { const t = THEMES[c.theme]; return t ? `${NOME_DO_ESTILO[t.grupo]} · ${t.name}` : "Tema"; },
@@ -95,13 +106,18 @@ const PALAVRAS_AJUSTES = {
   nomeDoUsuario: "apelido quem sou", tratamento: "chefe senhor apelido", instrucoesPessoais: "preferencias jeito instrucoes personalidade",
   estiloResposta: "curto longo direto detalhado", respostasRapidas: "botoes sim nao", respostasInterativas: "telas graficos quiz",
   vozProvedor: "falar tts microsoft gemini", velocidadeFala: "rapido devagar", vozBaixaDeNoite: "volume noite", palavraDeAtivacao: "ei ely acordar microfone",
-  ditadoLimpo: "digitar escrever falando", movimento: "animacao efeitos desempenho", vidroLiquido: "transparencia lente desfoque", esferaChat: "bolota planeta",
+  ditadoLimpo: "digitar escrever falando", movimento: "animacao efeitos desempenho", vidroLiquido: "transparencia lente desfoque", esferaChat: "bolota planeta", lumeBloqueados: "privado banco nao ver bloquear",
   resumoAutomatico: "bom dia briefing manha", cerebro: "modelo ia inteligencia hermes", hermesQuando: "segundo plano tarefas criar documento",
   ollamaReserva: "local offline modelo", evitarGpuOcupada: "jogo placa de video", autoLaunch: "ligar junto inicializar windows", atualizarDeMadrugada: "atualizacao instalar versao",
   acessoRemotoNaSaude: "tailscale vpn fora de casa", semCensura: "recusa livre", chatHistoryTurns: "memoria contexto", silenceMs: "microfone parar",
   _cota: "limite acabou gemini", somDeEscuta: "barulho som",
 };
 const EXTRAS_DA_BUSCA = [
+  ["lume", null, "Visual do Lume", "galatico basico colorido design capsula"],
+  ["lume", null, "Velocidade do cursor", "ritmo rapido calmo devagar mouse lume"],
+  ["lume", null, "Cor do cursor", "mouse seta pintar lume"],
+  ["lume", "dados", "Meus dados", "formulario nome endereco cpf telefone preencher"],
+  ["lume", "senhas", "Senhas do Lume", "login cofre entrar"],
   ["aparencia", null, "Estilo", "tema basico glass vidro stark noite dark"],
   ["aparencia", null, "Claro ou escuro", "modo claro modo escuro branco preto automatico"],
   ["aparencia", null, "Cor de destaque", "cores dourado mare crepusculo neon"],
@@ -160,7 +176,7 @@ function linhaDeAjuste(c, v) {
       <span class="cfg-faixa-val" data-val-de="${c.chave}">${escHtml(valorLegivel(c, num))}</span></div>`;
   } else if (c.tipo === "lista") {
     larga = true;
-    controle = `<textarea data-cfg="${c.chave}" data-lista="1" rows="4" maxlength="400" spellcheck="false">${escHtml(Array.isArray(v) ? v.join("\n") : "")}</textarea>`;
+    controle = `<textarea data-cfg="${c.chave}" data-lista="${c.maximo ?? 6}" rows="4" maxlength="${c.maximo ? 4000 : 400}" spellcheck="false">${escHtml(Array.isArray(v) ? v.join("\n") : "")}</textarea>`;
   } else if (c.tipo === "acao") {
     controle = `<button type="button" class="u-btn p" data-acao="${c.acao}">${escHtml(c.botao)}</button>`;
   } else if (c.tipo === "info") {

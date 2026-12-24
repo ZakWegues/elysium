@@ -4,7 +4,7 @@ vi.mock("../src/main/config", async (o) => ({ ...(await o<object>()), getConfig:
 vi.mock("../src/services/stt", () => ({ transcreverLimpo: async () => { chamadas++; return limpo; } }));
 vi.mock("../src/services/gostos", () => ({ nomesParaOuvir: () => [] }));
 import { ditadoDoPedido, limparHesitacao, limpezaConfiavel, melhorarDitado } from "../src/services/ditado";
-import { terminaComDitado } from "../src/services/agenteDeTela";
+import { terminaComDitado } from "../src/services/escreverNoCursor";
 
 const som = new Uint8Array(2000);
 beforeEach(() => { limpo = null; ligado = true; chamadas = 0; });

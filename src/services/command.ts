@@ -208,7 +208,7 @@ async function executarNoContexto(
     return { actions: [{ action: "chat" }], reply, atalho: true };
   }
 
-  // 14/11: "circula o YouTube no PC" (pedido do celular): a bolota do PC marca na tela dele.
+  // 14/11: "circula o YouTube no PC" (pedido do celular): o Lume marca na tela dele.
   if (/\b(no|do|na tela do) (pc|computador|notebook)\b/i.test(semAcento(text))) {
     const marca = await marcarPeloPedido(text).catch(() => null);
     if (marca) {

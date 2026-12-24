@@ -148,7 +148,7 @@ export function cleanTextForSpeech(raw: string, conta = ehModoDeConta()): string
 // dela no meio. Cache das últimas 20 falas: tocar de novo a mesma resposta não sintetiza.
 let _ttsCelular: MsEdgeTTS | null = null;
 const cacheMp3 = new Map<string, Buffer>();
-/** Fase 21: o tempo de cada palavra do MP3 de mesma chave — o pulso da bolota. */
+/** Fase 21: o tempo de cada palavra do MP3 de mesma chave — o pulso do Lume. */
 const cachePalavras = new Map<string, Palavra[]>();
 
 /**
@@ -159,7 +159,7 @@ export interface AudioTocando { texto: string; durMs: number; palavras: Palavra[
 let ouvinteAudio: (a: AudioTocando) => void = () => {};
 export function aoTocarAudio(fn: (a: AudioTocando) => void): void { ouvinteAudio = fn; }
 function avisarAudio(a: AudioTocando): void {
-  try { ouvinteAudio(a); } catch { /* bolota fechada não trava a fala */ }
+  try { ouvinteAudio(a); } catch { /* Lume fechado não trava a fala */ }
 }
 
 /** Junta o metadado de palavras de um `toStream` (o stream pode não existir). */

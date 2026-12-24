@@ -26,7 +26,8 @@ if (existsSync("config.json")) {
 cpSync("src/renderer/recorder.html",     "dist/renderer/recorder.html");
 cpSync("src/renderer/dashboard.html",    "dist/renderer/dashboard.html");
 cpSync("src/renderer/selecao.html",      "dist/renderer/selecao.html");
-cpSync("src/renderer/flutuante.html",    "dist/renderer/flutuante.html");
+cpSync("src/renderer/lume.html",         "dist/renderer/lume.html");
+cpSync("src/renderer/lume-janela.html",  "dist/renderer/lume-janela.html");
 cpSync("src/renderer/aovivo.html",       "dist/renderer/aovivo.html");
 // O CSS e o JS do dashboard moram em pasta própria desde o bloco 76.
 cpSync("src/renderer/dashboard", "dist/renderer/dashboard", { recursive: true });
@@ -38,5 +39,9 @@ cpSync("ui-render/dist/protocolo.js", "dist/renderer/ui/protocolo.js");
 // Fase 2: o validador (parser + schema) e o prompt das telas, usados pelo processo principal.
 cpSync("ui-render/dist/validador.cjs", "dist/renderer/ui/validador.cjs");
 cpSync("ui-render/dist/prompt.txt", "dist/renderer/ui/prompt.txt");
+
+// As telas de mentira das provas do Lume (services/lume/provas.ts).
+mkdirSync("dist/lume", { recursive: true });
+cpSync("src/lume/mundo.html", "dist/lume/mundo.html");
 
 console.log("Assets copiados para dist/");

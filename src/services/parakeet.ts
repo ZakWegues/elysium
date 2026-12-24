@@ -7,11 +7,11 @@ import { spawn } from "node:child_process";
 /**
  * Transcrição local com o Parakeet (13/11, o que deixa o Roamies "instantâneo"): o modelo
  * `parakeet-tdt-0.6b-v3` (NVIDIA, multilíngue, com português), em int8, rodando no PC pelo
- * sherpa-onnx. Dá as palavras ENQUANTO ele fala (a transcrição ao vivo ao lado da bolota) e o texto
+ * sherpa-onnx. Dá as palavras ENQUANTO ele fala (a transcrição ao vivo ao lado do Lume) e o texto
  * final sem rede; a Groq (Whisper) fica de reserva.
  *
  * - O modelo (~490 MB compactado, ~670 MB aberto) é baixado uma vez para `userData/modelos`.
- * - Carrega na primeira escuta (ou quando a bolota abre) e solta da memória depois de 15 min parado.
+ * - Carrega na primeira escuta (ou quando o Lume abre) e solta da memória depois de 15 min parado.
  * - A decodificação roda no pool de threads do sherpa (`decodeAsync`): o processo principal não trava.
  * - Ao vivo: decodifica o áudio acumulado de novo assim que a anterior termina (sem fila), só os
  *   últimos 30 s.

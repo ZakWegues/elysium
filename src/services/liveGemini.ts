@@ -17,7 +17,7 @@ import { vozGeminiValida } from "./vozGemini";
 export const FERRAMENTAS_DO_AO_VIVO = [
   "abrir_programa", "fechar_programa", "abrir_site", "janela", "volume", "midia", "tocar_musica", "tocando_agora",
   "adicionar_na_lista", "ver_lista", "criar_lembrete", "lembretes", "criar_timer", "ver_tarefas", "concluir_tarefa",
-  "digitar_no_pc", "treino_de_hoje", "marcar_treino", "clima", "painel_do_dia", "hora_em", "buscar_na_web", "tarefa_no_hermes",
+  "digitar_no_pc", "usar_o_pc", "treino_de_hoje", "marcar_treino", "clima", "painel_do_dia", "hora_em", "buscar_na_web", "tarefa_no_hermes",
 ];
 
 /** O esquema no formato que o Gemini aceita (ele recusa campos de JSON Schema que não conhece). Pura. */
@@ -43,12 +43,21 @@ export function declaracoesDoAoVivo(todas: DefinicaoDeFerramenta[]): { name: str
  * o modelo.
  */
 let leuDeFora = false;
+type Feito = { resultado: string; pergunta?: boolean };
+export async function comPressa(feito: Promise<Feito>, ms: number): Promise<Feito> {
+  let relogio: NodeJS.Timeout | undefined;
+  const cedo = new Promise<Feito>((r) => { relogio = setTimeout(() => r({ resultado: "Comecei e ainda estou fazendo; ele está vendo o cursor. Diga só que está fazendo. Se ele corrigir, chame usar_o_pc com a correção." }), ms); });
+  feito.catch(() => {}); // se falhar depois da pressa, a cápsula já mostra
+  try { return await Promise.race([feito, cedo]); } finally { clearTimeout(relogio); }
+}
 export async function ferramentaDoAoVivo(nome: string, args: Record<string, unknown>, ouvido: string): Promise<{ resultado: string; pergunta?: boolean }> {
   if (!FERRAMENTAS_DO_AO_VIVO.includes(nome)) return { resultado: "Isso não dá para fazer no ao vivo; peça no chat." };
   const { executarComPolitica } = await import("./agente");
   try {
-    const r = await executarComPolitica(nome, args ?? {}, leuDeFora, ouvido);
-    if (nome === "buscar_na_web") leuDeFora = true;
+    const feito = executarComPolitica(nome, args ?? {}, leuDeFora, ouvido);
+    // A conversa espera a ferramenta: o Lume passou de 6 s, ela segue falando e a cápsula mostra o fim.
+    const r = nome === "usar_o_pc" ? await comPressa(feito, 6_000) : await feito;
+    if (nome === "buscar_na_web" || nome === "usar_o_pc") leuDeFora = true;
     return { resultado: r.resultado.slice(0, 3000), pergunta: r.pergunta };
   } catch (e) { return { resultado: `Não consegui: ${e instanceof Error ? e.message : String(e)}` }; }
 }
@@ -104,6 +113,7 @@ export async function instrucoesDoAoVivo(): Promise<{ sistema: string; ferrament
     JEITO_CURTO,
     "Você mexe no PC dele pelas ferramentas: use-as na hora, sem anunciar antes, e só diga que fez depois do resultado. Nunca diga que fez algo sem chamar a ferramenta.",
     "Pediu para digitar ou escrever em algum lugar do PC: digitar_no_pc com o texto exato, na hora, sem perguntar onde — é no campo que já está aberto.",
+    "Pediu para clicar, preencher, mudar um ajuste ou fazer algo dentro de um programa ou site: usar_o_pc com o pedido inteiro.",
     "Algo atual (notícia, preço, placar, data recente): buscar_na_web antes de responder. Criar documento, planilha ou site: tarefa_no_hermes.",
     "Se o resultado for uma pergunta de confirmação, repita a pergunta e espere: quem confirma é ele, falando.",
     buildMemoryBlock(""),

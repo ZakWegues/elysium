@@ -1,0 +1,32 @@
+import type { Fim } from "./tipos";
+
+/** O Lume mora no processo principal (janelas, atalhos); as ferramentas e o RPC chegam nele por aqui. */
+export interface PonteDoLume {
+  usar(pedido: string): Promise<Fim>;
+  parar(): void;
+  estado(): unknown;
+  recado(texto: string): boolean;
+  responder(sim: boolean): boolean;
+}
+let ponte: PonteDoLume | null = null;
+export function definirLume(p: PonteDoLume): void { ponte = p; }
+export const lume = (): PonteDoLume => { if (!ponte) throw new Error("O Lume ainda não está pronto."); return ponte; };
+export async function usarOLume(pedido: string): Promise<Fim> {
+  if (!pedido.trim()) return { fim: "erro", texto: "Faltou dizer o que fazer." };
+  return ponte ? ponte.usar(pedido.trim().slice(0, 2000)) : { fim: "erro", texto: "O Lume ainda não está pronto." };
+}
+
+const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const VERBO = /^(?:(?:ei|oi|lume|ely|mano|cara|por favor|pode|consegue|quero que voce|voce|agora|entao|tambem),? )*(abr[ea]|abrir|entr[ae]|entrar|acess[ae]|vai (?:em|na|no|ate|pra|para)|cria|crie|mov[ea]|arrast[ae]|renomei[ae]|organiz[ae]|preench[ea]|clic[ae]|clique|apert[ae]|selecion[ae]|escolh[ea]|marca a|desmarc[ae]|desliz[ae]|rol[ae]|sob[ea]|desc[ea]|fech[ae]|maximiz[ae]|minimiz[ae]|escrev[ea]|digit[ae]|copi[ae]|col[ae]|apag[ae]|exclui|baix[ae]|envi[ae]|mand[ae]|respond[ea]|lig[ae]|deslig[ae]|ativ[ae]|desativ[ae]|exporta|salva|troc[ae]|mud[ae]|jog[ae]|procur[ae]|pesquis[ae]|coloc[ae]|bot[ae]|poe|faz(?:er)? login|loga)r?\b/;
+/** O que não é da tela: a Ely já faz na hora ou é conversa. */
+const DA_ELY = /\b(lembrete|lembra|alarme|timer|cronometro|musica|playlist|spotify|toca\b|volume|treino|serie|plano|tarefa|rotina|celular|pro meu telefone|luz(?:es)? do quarto|deslig\w* o (?:pc|computador)|reinici)\b/;
+const NA_TELA = /\b(?:na|nessa|nesta|da|dessa) (?:minha )?(?:tela|janela|pagina|aba)\b/;
+/**
+ * Pedido feito na cápsula ou na janela do Lume que é para ele fazer com o mouse (e não conversa com a
+ * Ely). Fora dali, quem decide é a ferramenta `usar_o_pc`. Pura.
+ */
+export function ehTarefaDoLume(texto: string): boolean {
+  const t = norm(texto).replace(/[!?.]+$/, "");
+  if (!t || DA_ELY.test(t)) return false;
+  return VERBO.test(t) || (NA_TELA.test(t) && /^(o que|qual|quais|quant|tem|le|leia|resume)\b/.test(t));
+}

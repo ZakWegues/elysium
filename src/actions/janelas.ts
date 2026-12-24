@@ -55,7 +55,7 @@ const TIPO_CS = [
   "  var r = new List<string>(); var fg = GetForegroundWindow();",
   "  EnumWindows((h, l) => {",
   "   if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true;",
-  // 13/11: camadas por cima (Roamies, Smart Notch, a própria Ely flutuante) não são "a janela dele":
+  // 13/11: camadas por cima (Roamies, Smart Notch, o próprio Lume) não são "a janela dele":
   // janela de ferramenta (0x80), que nunca pega foco (NOACTIVATE 0x08000000) ou transparente ao
   // clique (TRANSPARENT 0x20 + LAYERED 0x80000).
   "   int ex = GetWindowLong(h, -20);",

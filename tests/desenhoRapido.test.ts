@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp" }, safeStorage: {} }));
 import { achatar, pediuDesenho, validarCartoes } from "../src/services/desenhoRapido";
 
-describe("desenho rápido da Ely flutuante (12/11)", () => {
+describe("desenho rápido do Lume (12/11)", () => {
   it("reconhece pedido de explicação ou desenho", () => {
     expect(pediuDesenho("me explica como funciona um buraco negro")).toBe(true);
     expect(pediuDesenho("Como é que funciona o motor do carro?")).toBe(true);

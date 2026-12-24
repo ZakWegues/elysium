@@ -3,7 +3,7 @@
 // O MESMO do ícone e do celular (os desenhos vêm de `gerado/planeta.js`): anel de trás, corpo,
 // nuvens que correm por ele, sombra e anel da frente. Em volta, uma poeira que dá a volta no plano
 // do anel e é ela que conta o estado: muda de cor, foge do mouse, espalha no clique e volta pela
-// mola (as contas de `esfera-logica.js`). Serve o fundo do Chat (esfera.js) e a bolota (flutuante.js).
+// mola (as contas de `esfera-logica.js`). Serve o fundo do Chat (esfera.js).
 
 (() => {
   const A = window.NxPlaneta, L = window.EsferaLogica;
@@ -55,7 +55,7 @@
 
     /**
      * Um quadro. `R` = raio do corpo em px do canvas. `mouse` = { x, y, rapido, vx, vy } ou nada;
-     * `nascer` 0→1 (poeira solta → em volta); `estouro` 0→1 (a saída da bolota).
+     * `nascer` 0→1 (poeira solta → em volta); `estouro` 0→1.
      */
     function desenhar(ctx, { cx, cy, R, dpr, t, dt, nivel = 0, cor, mouse = null, explodir = false, fluido = false, arrasto = null, tecla = 0, nascer = 1, estouro = 0, lento = false, claro = false, giro = 1 }) {
       const c = camadas(claro, px), [cr, cg, cb] = cor;

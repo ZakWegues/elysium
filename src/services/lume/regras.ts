@@ -1,0 +1,120 @@
+// Regras puras: o que o modelo pode pedir e o que precisa do seu ok antes.
+import type { Elemento, Focado, Passo, Rodada } from "./tipos";
+
+export const ACOES = ["clicar", "clicar_duplo", "clicar_direito", "escrever", "tecla", "abrir", "rolar", "esperar", "perguntar", "concluir"] as const;
+
+/** Quanto o cursor leva de um ponto a outro: de 1,2 s (0) a 0,15 s (100). Pura. */
+export const msDoCursor = (velocidade: number): number => Math.round(1200 * 0.125 ** (Math.max(0, Math.min(100, velocidade)) / 100));
+
+export const semAcento = (t: unknown): string => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const DIFICIL_DE_DESFAZER = /\b(apagar|excluir|deletar|delete|remover|remove|desinstalar|uninstall|formatar|format|esvaziar|empty|descartar|discard|redefinir|reset|limpar tudo|clear all|enviar|send|mandar|responder|reply|encaminhar|forward|publicar|publish|postar|post|tweetar|comprar|buy|pagar|pay|checkout|finalizar|fazer pedido|place order|assinar|subscribe|transferir|transfer|pix|confirmar|confirm|sair da conta|sign out|log ?out|encerrar|aceitar|accept|autorizar|authorize|permitir|allow|instalar|install|submit|merge)\b/;
+const CAMPO_DE_BUSCA = /pesquis|busca|search|endereco|address|url|localizar|procurar|filtr/;
+const MENU_INICIAR = /^(SearchHost|SearchApp|StartMenuExperienceHost)$/i;
+const ARQUIVOS = /^explorer$/i;
+const TERMINAL = /^(WindowsTerminal|cmd|powershell|pwsh|conhost|OpenConsole|mintty|wsl)$/i;
+
+/** Marca o erro como resposta ruim do modelo, para o ciclo pedir de novo em vez de desistir. */
+export function lerPassos(bruto: unknown, elementos: Elemento[]): Rodada {
+  try { return conferir(bruto, elementos); } catch (e) { (e as { invalida?: boolean }).invalida = true; throw e; }
+}
+
+/**
+ * Confere a resposta do modelo e devolve os passos que dá para fazer sem olhar a tela de novo.
+ * Clique sem id fica com `procurar`: o ponto é achado na foto na hora de clicar.
+ */
+function conferir(bruto: unknown, elementos: Elemento[]): Rodada {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const o: any = typeof bruto === "string" ? extrairJson(bruto) : bruto;
+  const lista = Array.isArray(o?.passos) ? o.passos : o?.acao ? [o] : [];
+  if (!lista.length) throw new Error("resposta sem passos");
+  const sai: Passo[] = [];
+  for (const q of lista.slice(0, 4)) {
+    // Só o primeiro passo pode mexer na tela às cegas; depois dele, só teclado.
+    if (sai.length && q?.acao === "concluir") {
+      // Fim adiantado: vale se a tela mudar como esperado, e poupa uma chamada só para confirmar.
+      if (sai.some((p) => p.procurar || ["abrir", "rolar", "esperar", "perguntar"].includes(p.acao))) break;
+      return { vejo: String(o.vejo ?? "").slice(0, 300), passos: sai, fim: String(q.fala ?? "").trim() || "Pronto." };
+    }
+    if (sai.length && !["escrever", "tecla"].includes(q?.acao)) break;
+    let p: Passo;
+    try { p = lerPasso(q, elementos); } catch (e) { if (sai.length) break; throw e; }
+    // Escrever num campo que não está com o foco: clica nele antes.
+    const campo = p.acao === "escrever" ? elementos.find((e) => e.id === Number(q.id) && ["Edit", "ComboBox", "Document"].includes(e.tipo)) : undefined;
+    const jaNoCampo = campo && (sai.length ? sai.at(-1)!.alvo === campo.nome : campo.foco);
+    if (campo && !jaNoCampo) sai.push({ ...lerPasso({ acao: "clicar", id: q.id, fala: `Indo no campo ${campo.nome}` }, elementos) });
+    // Campo de busca ou de endereço com texto antigo: troca em vez de grudar. Nos outros, quem decide é o cérebro, para não apagar nada seu.
+    if (campo?.valor && campo.valor !== p.texto && /pesquis|busca|procur|search|endere[cç]o|address|url/i.test(campo.nome) && sai.at(-1)?.tecla !== "ctrl+a") {
+      sai.push({ acao: "tecla", tecla: "ctrl+a", fala: "Selecionando o texto antigo", arriscado: false });
+    }
+    if (campo?.valor && campo.valor === p.texto) continue; // já está escrito
+    sai.push(p);
+    if (["abrir", "rolar", "esperar", "perguntar", "concluir"].includes(p.acao)) break;
+  }
+  if (!sai.length) throw new Error("o texto já está no campo; siga para o próximo passo");
+  return { vejo: String(o.vejo ?? "").slice(0, 300), passos: sai };
+}
+
+/** O controle que o modelo descreveu sem dar o id: o nome inteiro, ou o nome entre aspas na descrição. Só vale se for um só. */
+export function peloNome(alvo: unknown, elementos: Elemento[]): Elemento | null {
+  const t = semAcento(alvo).trim(); if (!t) return null;
+  const citados = [t, ...[...t.matchAll(/["'“‘]([^"'”’]+)["'”’]/g)].map((m) => m[1].trim())];
+  for (const c of citados) { const l = elementos.filter((e) => e.nome && semAcento(e.nome).trim() === c); if (l.length === 1) return l[0]; }
+  return null;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lerPasso(o: any, elementos: Elemento[]): Passo {
+  if (!o || !ACOES.includes(o.acao)) throw new Error("ação desconhecida");
+  const p: Passo = { acao: o.acao, fala: String(o.fala ?? "").trim().slice(0, 1200), arriscado: o.arriscado === true };
+  if (p.acao.startsWith("clicar")) {
+    const e = (o.id == null ? null : elementos.find((e) => e.id === Number(o.id))) || peloNome(o.alvo, elementos);
+    if (e) Object.assign(p, { x: e.x, y: e.y, alvo: e.nome || e.tipo, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } });
+    else {
+      p.procurar = String(o.alvo || o.fala || "").trim().slice(0, 200); p.alvo = p.procurar;
+      if (!p.procurar) throw new Error("clique sem alvo");
+    }
+  }
+  if (p.acao === "escrever") { p.texto = String(o.texto ?? "").slice(0, 4000); if (!p.texto) throw new Error("escrever sem texto"); }
+  if (p.acao === "abrir") { p.texto = String(o.texto || o.alvo || "").trim().slice(0, 80); if (!p.texto) throw new Error("abrir sem nome"); }
+  if (p.acao === "tecla") { p.tecla = semAcento(o.tecla).replace(/\s/g, ""); if (!p.tecla) throw new Error("tecla vazia"); }
+  if (p.acao === "rolar") { p.passos = o.direcao === "cima" ? 5 : -5; p.ate = String(o.alvo ?? "").trim().slice(0, 80); }
+  return p;
+}
+
+export function extrairJson(t: unknown): Record<string, unknown> {
+  const s = String(t).replace(/<think>[\s\S]*?<\/think>/g, "");
+  const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a < 0 || b < a) throw new Error("resposta sem JSON");
+  return JSON.parse(s.slice(a, b + 1));
+}
+
+/**
+ * Por que este passo precisa do ok, ou "" se pode ir direto.
+ * ctx: { nomeNoPonto, focado: {nome, processo, tipo}, escreveu }
+ */
+export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focado?: Partial<Focado> | null; escreveu?: boolean }): string {
+  const foco = ctx.focado ?? {};
+  if (p.arriscado && !["esperar", "concluir", "perguntar", "rolar", "abrir"].includes(p.acao)) return p.fala || "ação difícil de desfazer";
+  if (p.acao.startsWith("clicar")) {
+    const nome = [p.alvo, ctx.nomeNoPonto].filter(Boolean).join(" | ");
+    if (DIFICIL_DE_DESFAZER.test(semAcento(nome))) return `Clicar em "${(p.alvo || ctx.nomeNoPonto || "").slice(0, 80)}"`;
+  }
+  if (p.acao === "escrever" && TERMINAL.test(foco.processo ?? "")) return `Escrever num terminal: ${(p.texto ?? "").slice(0, 200)}`;
+  if (p.acao === "tecla") {
+    const partes = (p.tecla ?? "").split("+");
+    if (partes.includes("delete") || p.tecla === "alt+f4" || p.tecla === "win+r" || p.tecla === "win+x") return `Apertar ${p.tecla}`;
+    if (partes.includes("enter")) {
+      if (TERMINAL.test(foco.processo ?? "")) return "Rodar um comando no terminal";
+      if (partes.length > 1) return `Apertar ${p.tecla}, que costuma enviar`;
+      if (MENU_INICIAR.test(foco.processo ?? "")) return "";
+      if (CAMPO_DE_BUSCA.test(semAcento(foco.nome))) return "";
+      // Dar nome a uma pasta ou arquivo e entrar com a senha não enviam nada a ninguém.
+      if (/^(novo )?nome (da|do|de) (pasta|arquivo|item)|^renomear/.test(semAcento(foco.nome))) return "";
+      if (foco.senha || (ARQUIVOS.test(foco.processo ?? "") && !DIFICIL_DE_DESFAZER.test(semAcento(foco.nome)))) return "";
+      if (ctx.escreveu || DIFICIL_DE_DESFAZER.test(semAcento(foco.nome))) return `Apertar Enter em "${(foco.nome || foco.titulo || "campo").slice(0, 60)}", que pode enviar`;
+    }
+    if (partes.includes("espaco") && DIFICIL_DE_DESFAZER.test(semAcento(foco.nome))) return `Acionar "${(foco.nome ?? "").slice(0, 60)}"`;
+  }
+  return "";
+}

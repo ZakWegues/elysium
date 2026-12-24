@@ -17,7 +17,7 @@ import { semAcento } from "./texto";
 
 /** Ferramentas cujo resultado é texto de fora (web, link, tela, área de transferência). */
 export const FONTES_EXTERNAS = new Set([
-  "buscar_na_web", "resumir_link", "olhar_a_tela", "area_de_transferencia", "comando_de_ia", "janela_em_foco",
+  "buscar_na_web", "resumir_link", "olhar_a_tela", "usar_o_pc", "area_de_transferencia", "comando_de_ia", "janela_em_foco",
   // Fase 20 (bloco 201): também é texto que outra pessoa escreve — título de convite da agenda
   // (qualquer um manda um convite), título de aba do navegador, nome de música, e as conversas
   // lembradas (que trazem o que uma página disse dias atrás).
@@ -38,7 +38,7 @@ export const FONTES_EXTERNAS = new Set([
  */
 const ALTO_IMPACTO = new Set([
   "energia", "fechar_programa", "lembrar_fato", "esquecer_fato", "criar_rotina", "apagar_rotina",
-  "rodar_rotina", "escrever_texto", "digitar_no_pc", "criar_arquivo", "abrir_programa", "rodar_preset",
+  "rodar_rotina", "escrever_texto", "digitar_no_pc", "usar_o_pc", "criar_arquivo", "abrir_programa", "rodar_preset",
   // 31/10: tirar um arquivo do PC por instrução escondida numa página é o vazamento clássico.
   "enviar_arquivo",
 ]);
@@ -55,6 +55,7 @@ const INTENCAO: Record<string, RegExp> = {
   // 21/10: arquivo para o celular — depois de ler conteúdo de fora, só se o pedido pediu.
   mandar_arquivo_para_o_celular: /\b(celular|telefone|manda|mande|envia|envie|passa)\b/,
   escrever_texto: /\b(escrev|digit|cola|redij|redig)/,
+  usar_o_pc: /\b(clic|apert|preench|abr[aei]|entr[ae]|cri[ae]|mov[ea]|renomei|organiz|escrev|digit|configur|mud[ae]|jog|selecion|marc|rol[ae]|procur|faz|lume)/,
   digitar_no_pc: /\b(escrev|digit|cola|redij|redig)/,
   criar_arquivo: /\b(arquivo|salva|salve|grava|documento|txt)\b/,
   lembrar_fato: /\b(lembr|guard|memoriz|anot|grav)/,

@@ -1,0 +1,65 @@
+import type { ACOES } from "./regras";
+
+/** O Lume dentro do ELYSIUM (24/12): os formatos que o motor, as mãos e as telas dividem. */
+
+export interface Elemento {
+  id: number; tipo: string; nome: string; valor?: string; estado?: string; foco?: boolean; senha?: boolean;
+  x: number; y: number; l: number; t: number; w: number; h: number; coberto?: boolean;
+}
+export interface Janela { titulo: string; processo: string; elementos: Elemento[]; textos?: string[]; area?: boolean; bloqueada?: boolean; endereco?: string }
+export interface Foto { jpg: string; mini?: string; w: number; h: number }
+export interface Focado { nome: string; tipo: string; senha?: boolean; processo: string; titulo?: string; bloqueada?: boolean }
+export interface Visto { janela: Janela; foto: Foto }
+
+export interface Passo {
+  acao: (typeof ACOES)[number]; fala: string; arriscado: boolean;
+  x?: number; y?: number; alvo?: string; caixa?: { l: number; t: number; w: number; h: number };
+  procurar?: string; texto?: string; tecla?: string; passos?: number; ate?: string;
+  /** Os passos seguintes da mesma resposta não valem mais. */
+  corta?: boolean;
+}
+export interface Rodada { vejo: string; passos: Passo[]; fim?: string }
+export interface Atalho { passos: Passo[]; fim: string }
+export interface Fim { fim: "feito" | "parado" | "erro"; texto: string }
+
+/** Quem mexe no mouse e no teclado (maos.exe; nos testes, uma página de mentira). */
+export interface Maos { pedir<T = Record<string, unknown>>(cmd: string, dados?: Record<string, unknown>): Promise<T> }
+
+export interface DadosParaPensar {
+  pedido: string; conversa: { de: string; texto: string }[]; passos: string[]; janela: Janela; jpg: string; icones?: string[];
+  /** A última rolagem não andou: rolar de novo não adianta. */
+  noFim?: boolean;
+  /** Os apelidos da ficha ("nome", "endereco"): o valor nunca vai no pedido. */
+  apelidos?: string[];
+}
+export interface OpcoesDaTarefa {
+  pedido: string;
+  conversa: { de: string; texto: string }[];
+  maos: Maos;
+  sinal: AbortSignal;
+  /** O processo do app: a janela dele nunca é o alvo. */
+  pid: number;
+  cor: string;
+  ms: number;
+  atalho(janela: Janela): Promise<Atalho | null>;
+  abrir(nome: string): Promise<Atalho | null>;
+  icones(): Promise<string[]>;
+  pensar(dados: DadosParaPensar, sinal: AbortSignal, ler: (texto: string) => Rodada): Promise<Rodada>;
+  localizar(oque: string, jpg: string, sinal: AbortSignal): Promise<{ x: number; y: number } | null>;
+  ocupado(): Promise<string>;
+  avisar(evento: "estado" | "visto" | "alvo" | "passo", dados: unknown): void;
+  desenhar(passo: (Passo & { ritmo?: number }) | null): void;
+  /** true = pode, false = não, null = parou. */
+  confirmar(motivo: string): Promise<boolean | null>;
+  perguntar(texto: string): Promise<string | null>;
+  liberarPonto(x: number, y: number): Promise<void>;
+  semEsc(tecla: string, fn: () => Promise<unknown>): Promise<unknown>;
+  /** Programas e títulos que ele não vê, não fotografa e não toca. */
+  bloqueados?: string[];
+  /** A ficha "Meus dados": apelido -> valor. */
+  ficha?: Record<string, string>;
+  /** A senha guardada para onde o cursor está agora, ou por que não tem. */
+  senha?(onde: { url: string; urls?: string[]; processo: string }): { valor: string; usuario?: string } | { falta: string };
+  /** O que a pessoa disse no meio da tarefa ("não, o outro"), desde a última vez. */
+  recados?(): string[];
+}

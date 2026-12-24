@@ -13,6 +13,7 @@
  * contra esse, a defesa é o token não vazar e a porta não ser exposta à internet.
  */
 
+import { getInsights } from "./telemetryLog";
 import { apagarNotificacoes, novaChave, respostaFeita, resumirNotificacoes } from "./notificacoesDoCelular";
 import { ajustesComValores, campoRemoto, valorRemotoValido } from "./ajustesRemotos";
 import { apagarTarefa, concluirTarefa, criarTarefa, desvincularLembrete, editarTarefa, editarTarefaProxima, estaAtrasada, listarPorFiltro, listarTarefas, obterTarefa, reabrirTarefa } from "./tarefas";
@@ -127,6 +128,7 @@ import { apagarEpisodio, apagarTodosEpisodios, definirAnonimo, listarEpisodios, 
 import { marcarAcompanhado, pendentesDeAcompanhamento } from "./acompanhamento";
 import { adiarTarefaPor, concluirTarefaCompleta } from "./operacoes";
 import { registrarFalaDaEly } from "./brain";
+import { lume } from "./lume/ponte";
 import { aplicarDespejo, dataValida, interpretarFala, validarItens } from "./despejo";
 import {
   listSessions as listChatSessions, getSession as getChatSession,
@@ -1258,6 +1260,29 @@ const METHODS: Record<string, MethodDef> = {
     destructive: true,
     handler: async () => instalarAtualizacaoDesktop(),
   },
+  // 24/12: o Lume pelo celular. O pedido volta na hora; o andamento sai em lume.estado.
+  "lume.pedir": {
+    destructive: true,
+    handler: async (p) => {
+      const pedido = String((p as { pedido?: unknown })?.pedido ?? "").trim();
+      if (!pedido) throw new RpcError(400, "Faltou dizer o que fazer.");
+      void lume().usar(pedido.slice(0, 2000)).catch((e) => console.error("[lume]", e));
+      return { ok: true };
+    },
+  },
+  "lume.estado": { handler: async () => lume().estado() },
+  "lume.parar": { handler: async () => { lume().parar(); return { ok: true }; } },
+  "lume.recado": { destructive: true, handler: async (p) => ({ ok: lume().recado(String((p as { texto?: unknown })?.texto ?? "").trim().slice(0, 1000)) }) },
+  "lume.responder": { destructive: true, handler: async (p) => ({ ok: lume().responder((p as { sim?: unknown })?.sim === true) }) },
+  // A bateria do Lume em telas de mentira (não mexe no mouse): começa e depois se lê o resultado.
+  "lume.provas": {
+    handler: async (p) => {
+      const o = (p ?? {}) as { comecar?: boolean; nomes?: string[]; modelo?: string; local?: boolean };
+      const { andamentoDasProvas, comecarProvas } = await import("./lume/provas");
+      if (o.comecar) comecarProvas({ nomes: Array.isArray(o.nomes) ? o.nomes.map(String) : undefined, modelo: o.modelo ? String(o.modelo) : undefined, local: o.local === true });
+      return andamentoDasProvas();
+    },
+  },
   // Modo foco (fase 12). Começar não é destrutivo: com `fechar`, quem fecha é o foco, e a
   // escolha foi feita por quem começou.
   "foco.status": {
@@ -1291,6 +1316,10 @@ const METHODS: Record<string, MethodDef> = {
       try { return { eventos: await eventosDoDia(quando === "hoje" ? 0 : 1), frase: await agendaFalada(quando) }; }
       catch (e) { throw new RpcError(502, e instanceof Error ? e.message : String(e)); }
     },
+  },
+  // 24/12: os avisos do sistema da Início (processo que pesa, CPU alta), também no celular.
+  "system.avisos": {
+    handler: async () => ({ avisos: getInsights() }),
   },
   // ETEC (20/12): Classroom + NSA. Nada roda sozinho; "atualizar" é o botão/pedido dele.
   "escola.status": {
@@ -2231,7 +2260,7 @@ const METHODS: Record<string, MethodDef> = {
       return { registradas: linhas.length };
     },
   },
-  // 14/11: "circula o YouTube no PC" pelo celular — a bolota do PC marca na tela dele.
+  // 14/11: "circula o YouTube no PC" pelo celular — o Lume marca na tela dele.
   "bolota.marcar": {
     handler: async (params) => {
       const texto = typeof params.texto === "string" ? params.texto.trim().slice(0, 300) : "";

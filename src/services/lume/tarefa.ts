@@ -1,0 +1,344 @@
+// O ciclo de um pedido: olha a tela, pensa, faz, confere o que mudou, olha de novo.
+import { lerPassos, motivoParaConfirmar, peloNome, semAcento } from "./regras";
+import { iconeCerto } from "./rapido";
+import type { Atalho, Fim, Focado, Foto, Janela, Maos, OpcoesDaTarefa, Passo, Visto } from "./tipos";
+
+const MAX_VOLTAS = 30;
+const parecidos = (a: string, b: string): boolean => {
+  const [x, y] = [a, b].map((t) => semAcento(t).replace(/[^\p{L}\p{N}]/gu, ""));
+  return !x || !y || x.includes(y) || y.includes(x);
+};
+/** O cursor está na página inteira, não num campo: o que se digita ali se perde. Pura. */
+const soPagina = (f: Focado, j: Janela): boolean => f.tipo === "Document" && !/^(winword|soffice|notepad)/i.test(f.processo) && (!f.nome || j.titulo.startsWith(f.nome)) && j.elementos.some((e) => e.tipo === "Edit");
+const pausa = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((ok) => { const t = setTimeout(ok, ms); sinal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
+const NAO_ESCREVE = ["Button", "ListItem", "TabItem", "Hyperlink", "CheckBox", "RadioButton", "MenuItem", "Slider"];
+
+import { esconderDados, porDados } from "./ficha";
+
+type Erro = Error & { parado?: string; invalida?: boolean };
+
+const SENHA_DITA = /\bsenha\s+(?:é\s+|eh\s+|:\s*)?["“']?([^\s"”']+)/i;
+const NAO_ENVIA = /\brascunho\b|\bn[ãa]o\s+(\S+\s+)?(envi|mand|public|post)|\bsem\s+(envi|mand|public|post)/i;
+const PRECISA_ENTER = /\b(mand|envi|respond|pesquis|busc|procur)/i;
+
+/** Depois de um clique, um item novo (de menu, de lista) com uma palavra do pedido: talvez falte clicar nele. */
+function novoItem(a: Visto & { alvo?: string | null }, b: Visto, palavras: string[]): string {
+  if (!a.alvo) return "";
+  const tinha = new Set(a.janela.elementos.map((e) => e.nome));
+  return b.janela.elementos.find((e) => ["Button", "Hyperlink", "ListItem", "MenuItem", "TreeItem"].includes(e.tipo) && !tinha.has(e.nome) && palavras.some((w) => e.nome.toLowerCase().includes(w)))?.nome ?? "";
+}
+
+/** Uma ordem que não responde nunca prende a tarefa: Parar solta na hora e, sem resposta, vira erro. */
+function comLimite(maos: Maos, sinal: AbortSignal): Maos {
+  return { pedir: <T>(cmd: string, dados: Record<string, unknown> = {}) => new Promise<T>((sim, nao) => {
+    const fim = cmd === "terminar", parar = () => { limpar(); nao(Object.assign(new Error("parado"), { parado: "parar" })); };
+    const limite = setTimeout(() => { limpar(); nao(new Error("O controle da tela não respondeu.")); }, fim ? 3000 : 20_000 + (cmd === "escrever" ? String(dados.texto ?? "").length * Number(dados.ritmo ?? 0) * 1.5 : 0));
+    const limpar = () => { clearTimeout(limite); sinal.removeEventListener("abort", parar); };
+    if (!fim) { if (sinal.aborted) { parar(); return; } sinal.addEventListener("abort", parar, { once: true }); }
+    maos.pedir<T>(cmd, dados).then((v) => { limpar(); sim(v); }, (e) => { limpar(); nao(e); });
+  }) };
+}
+
+/** Uma caixinha ou chave que o pedido cita pelo nome e que ainda não foi tocada. Pura. */
+export function opcaoEsquecida(pedido: string, elementos: Janela["elementos"], mexidos: ReadonlySet<string>): string {
+  const dito = ` ${semAcento(pedido).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  return elementos.find((e) => e.tipo === "CheckBox" && !mexidos.has(e.nome) && dito.includes(` ${semAcento(e.nome).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `))?.nome ?? "";
+}
+
+/** Aviso de cookies: se dá para recusar, troca o "aceitar todos" pelo botão de recusar. */
+function semCookies(p: Passo, pedido: string, elementos: Janela["elementos"]): void {
+  if (p.acao !== "clicar" || /aceit|cookie/i.test(pedido) || !/^(aceitar|accept)( (todos|tudo|all))?( os)?( cookies)?$/i.test(p.alvo ?? "")) return;
+  const e = elementos.find((e) => /^(recusar|rejeitar|reject|decline|refuse)|(somente|apenas|only).*(necess|essenc|essential)/i.test(e.nome));
+  if (e) { delete p.procurar; Object.assign(p, { x: e.x, y: e.y, alvo: e.nome, fala: `Clicando em ${e.nome}`, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } }); }
+}
+
+/** O que existe na janela, para saber se um passo mudou alguma coisa. */
+const retrato = (j: Janela, comFoco = false): string => JSON.stringify([j.titulo, j.textos, j.elementos.map((e) => [e.nome, e.valor, e.estado, comFoco && e.foco, e.x, e.y])]);
+/** Em palavras, o que mudou nos controles: é o que mais ajuda o cérebro a saber se funcionou. */
+function diferenca(a: Janela, b: Janela): string {
+  type E = Janela["elementos"][number];
+  const chave = (e: E) => `${e.tipo}|${e.nome}`, nome = (e: E) => `"${e.nome.slice(0, 40)}"`, sai: string[] = [];
+  const antes = new Map(a.elementos.map((e) => [chave(e), e] as const)), depois = new Map(b.elementos.map((e) => [chave(e), e] as const));
+  if (a.titulo !== b.titulo) sai.push(`janela agora é "${b.titulo.slice(0, 60)}"`);
+  for (const [k, e] of depois) {
+    const v = antes.get(k); if (!v) continue;
+    if ((v.valor || "") !== (e.valor || "")) sai.push(e.valor ? `${nome(e)} agora tem "${e.valor.slice(0, 40)}"` : `${nome(e)} ficou vazio`);
+    if ((v.estado || "") !== (e.estado || "")) sai.push(`${nome(e)} agora está ${e.estado || `não ${v.estado}`}`);
+  }
+  const novos = [...depois].filter(([k]) => !antes.has(k)).map(([, e]) => nome(e)), foram = [...antes].filter(([k]) => !depois.has(k)).map(([, e]) => nome(e));
+  if (novos.length) sai.push(`apareceu ${novos.slice(0, 4).join(", ")}`);
+  if (foram.length) sai.push(`sumiu ${foram.slice(0, 3).join(", ")}`);
+  const lidos = (b.textos ?? []).filter((t) => !(a.textos ?? []).includes(t)).slice(0, 3);
+  if (lidos.length) sai.push(`texto novo na tela: ${lidos.map((t) => `"${t}"`).join(", ")}`);
+  return sai.slice(0, 5).join("; ") || "a tela mudou";
+}
+function mudou(a: Visto & { alvo?: string | null }, b: Visto): boolean {
+  // Num botão, ganhar o foco não conta: só mostra que foi clicado, não que funcionou.
+  const campo = !a.alvo || a.janela.elementos.some((e) => e.nome === a.alvo && !NAO_ESCREVE.includes(e.tipo));
+  if (retrato(a.janela, campo) !== retrato(b.janela, campo)) return true;
+  const x = Buffer.from(a.foto.mini ?? "", "base64"), y = Buffer.from(b.foto.mini ?? "", "base64");
+  let n = 0; for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - y[i]) > 12) n++;
+  return n > 2;
+}
+
+/**
+ * d: { pedido, conversa, maos, sinal, pid, cor, ms, atalho(janela), abrir(nome), icones(), pensar(dados, sinal, ler), localizar(oque, jpg, sinal),
+ *      ocupado(), avisar(evento, dados), desenhar(passo|null), confirmar(motivo), perguntar(texto), liberarPonto(x, y), semEsc(tecla, fn) }
+ * Devolve { fim: "feito" | "parado" | "erro", texto }.
+ */
+export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
+  const { sinal } = d, maos = comLimite(d.maos, sinal);
+  const passos: string[] = [];
+  let escreveu = false, pendente = false, cobrou = false, roteiro: Atalho | null = null, antes: (Visto & { fim?: string; rolou: boolean; alvo: string | null; fez: boolean }) | null = null, parada = 0, invalidas = 0, esperas = 0, surgiu = "", lembrou = false;
+  // Palavras compridas e siglas (PDF, MP3): as curtas comuns casariam com qualquer botão.
+  const palavras = [...(d.pedido.toLowerCase().match(/[a-zà-ú]{5,}/g) ?? []), ...(d.pedido.match(/\b[A-Z][A-Z0-9]{1,4}\b/g) ?? []).map((w) => w.toLowerCase())];
+  const semEfeito = new Map<string, number>(); // alvo -> quantos cliques seguidos não mudaram nada
+  let lembrouSenha = false, senhaPosta = false, cobrouOpcao = false, avisouSemCampo = false;
+  const mexidos = new Set<string>(); // nomes em que já cliquei
+  let atual: Janela = { titulo: "", processo: "", elementos: [] }; // a última leitura
+  let pedidoAgora = d.pedido; // com a correção dele na frente, se houve
+  let perguntas = 0; // seguidas, sem fazer nada entre elas
+  /** Correções que ele disse no meio: entram nos passos e valem mais que o pedido. */
+  const ouvir = (): boolean => {
+    const novos = d.recados?.() ?? [];
+    for (const r of novos) {
+      pedidoAgora = `${r} (é a correção do que ele tinha pedido antes: "${d.pedido}"; onde as duas brigam, vale a correção)`;
+      passos.push(`o usuário disse agora: "${r}"`); parada = 0; semEfeito.clear(); }
+    return novos.length > 0;
+  };
+  const vestir = () => maos.pedir("comecar", { cor: d.cor, bloqueados: d.bloqueados ?? [] });
+  const voltar = async () => { await maos.pedir("ativar", { ignorar: d.pid }); await vestir(); };
+  const olhar = async (): Promise<Visto> => {
+    d.avisar("estado", "Olhando a tela");
+    const [janela, primeira] = await Promise.all([maos.pedir<Janela>("janela", { ignorar: d.pid }), maos.pedir<Foto>("foto")]);
+    let foto = primeira;
+    // Dado da ficha à vista num campo: vira apelido na lista e fica coberto na foto que sai do PC.
+    const cobrir = esconderDados(janela.elementos, d.ficha ?? {});
+    if (cobrir.length) foto = await maos.pedir<Foto>("foto", { cobrir });
+    // Textos soltos vão à parte: servem para ler a tela, não para clicar. O que já é nome de um controle não repete.
+    const nomes = new Set(janela.elementos.map((e) => (e.tipo === "Text" ? "" : e.nome)));
+    janela.textos = [...new Set(janela.elementos.filter((e) => e.tipo === "Text" && !nomes.has(e.nome)).map((e) => e.nome))].slice(0, 30);
+    janela.elementos = janela.elementos.filter((e) => e.tipo !== "Text");
+    d.avisar("visto", { titulo: janela.titulo, processo: janela.processo });
+    atual = janela;
+    return { janela, foto };
+  };
+
+  // Faz um passo. Devolve um fim, ou null para seguir; `corta` avisa que os passos seguintes não valem mais.
+  async function fazer(p: Passo, foto: Foto): Promise<Fim | null> {
+    if (p.acao === "concluir" && pendente && !cobrou && PRECISA_ENTER.test(d.pedido) && !NAO_ENVIA.test(d.pedido)) {
+      cobrou = true; p.corta = true;
+      passos.push("ainda NÃO terminou: o texto está no campo, mas falta apertar enter ou o botão de enviar"); return null;
+    }
+    if (p.acao === "concluir" && surgiu && !lembrou) {
+      lembrou = true; p.corta = true;
+      passos.push(`antes de concluir: apareceu "${surgiu}" e você ainda não clicou nele. Se é isso que o usuário quer abrir, clique; se o pedido já está mesmo feito, conclua`); return null;
+    }
+    // "Desliga a vibração e a luz": não termina com uma das opções citadas sem ter sido tocada nem lida.
+    const esquecida = p.acao === "concluir" && !cobrouOpcao && mexidos.size ? opcaoEsquecida(d.pedido, atual.elementos, mexidos) : "";
+    if (esquecida) {
+      cobrouOpcao = true; p.corta = true;
+      passos.push(`antes de concluir: o pedido fala de "${esquecida}" e você ainda não mexeu nela. Confira na lista como ela está; se falta, clique; se já está certa, conclua`); return null;
+    }
+    if (p.acao === "concluir" && ouvir()) { p.corta = true; return null; }
+    if (p.acao === "concluir") return { fim: "feito", texto: p.fala || "Pronto." };
+    if (p.acao === "perguntar" && d.senha && !lembrouSenha && /senha/i.test(p.fala) && atual.elementos.some((e) => e.senha)) {
+      lembrouSenha = true; p.corta = true;
+      passos.push("não pergunte a senha: escreva {{senha}} no campo de senha, que o programa põe a certa"); return null;
+    }
+    if (p.acao === "perguntar") {
+      if (++perguntas > 3) return { fim: "parado", texto: p.fala || "Preciso de mais detalhes." };
+      await maos.pedir("terminar");
+      const r = await d.perguntar(p.fala || "Preciso de mais detalhes.");
+      if (r == null) return { fim: "parado", texto: "Parei." };
+      passos.push(`Perguntei "${p.fala}" e o usuário respondeu "${r}"`);
+      await voltar(); return null;
+    }
+    if (p.acao === "abrir") {
+      const r = await d.abrir(p.texto ?? "");
+      if (!r) { passos.push(`não achei "${p.texto}" na Área de Trabalho nem no menu Iniciar. Tente outro nome ou outro caminho`); return null; }
+      for (const q of r.passos) { const f = await fazer(q, foto); if (f || p.corta) return f; if (q.corta) return null; }
+      return null;
+    }
+    if (p.procurar) {
+      d.avisar("estado", `Procurando na imagem: ${p.procurar}`);
+      const onde = await d.localizar(p.procurar, foto.jpg, sinal).catch((e: Error) => { if (e.message === "ponto inválido") return null; throw e; });
+      if (!onde) { passos.push(`não achei "${p.procurar}" na foto`); p.corta = true; return null; }
+      p.x = Math.min(foto.w - 1, Math.round((onde.x / 1000) * foto.w)); p.y = Math.min(foto.h - 1, Math.round((onde.y / 1000) * foto.h));
+    }
+    const teclado = p.acao === "escrever" || p.acao === "tecla";
+    const focado = teclado ? await maos.pedir<Focado>("focado") : null;
+    if (focado?.bloqueada) return { fim: "parado", texto: "Esse programa está na sua lista de bloqueados, então não mexi nele." };
+    let escrito = p.texto ?? "";
+    if (p.acao === "escrever") {
+      const pedeSenha = /\{\{\s*senha\s*\}\}/i.test(escrito);
+      if (focado?.senha && senhaPosta) { passos.push("não escrevi de novo: a senha JÁ está no campo (só aparecem bolinhas). Agora clique no botão de entrar ou aperte enter"); p.corta = true; return null; }
+      if (focado?.senha && pedeSenha) {
+        const dita = d.pedido.match(SENHA_DITA)?.[1] ?? "";
+        const s = /\d|[^\p{L}]/u.test(dita) ? { valor: dita } : d.senha?.(await maos.pedir<{ url: string; urls?: string[]; processo: string }>("endereco")) ?? { falta: "Não tenho a senha daqui guardada." };
+        if ("falta" in s) return { fim: "parado", texto: `${s.falta} Digite você e depois me peça para continuar.` };
+        escrito = s.valor;
+      }
+      // Fora do cofre, só a senha que ele mesmo disse no pedido.
+      else if (focado?.senha && !d.pedido.includes(escrito.trim())) return { fim: "parado", texto: "Esse campo é de senha. Digite você e depois me peça para continuar." };
+      else if (pedeSenha) { passos.push("não escrevi: o cursor não está num campo de senha. Clique no campo de senha antes"); p.corta = true; return null; }
+      else {
+        // O usuário deste site mora com a senha dele, no cofre.
+        if (/\{\{\s*usu[aá]rio\s*\}\}/i.test(escrito)) {
+          const s = d.senha?.(await maos.pedir<{ url: string; urls?: string[]; processo: string }>("endereco"));
+          if (s && "valor" in s && s.usuario) escrito = escrito.replace(/\{\{\s*usu[aá]rio\s*\}\}/gi, s.usuario);
+        }
+        const r = porDados(escrito, d.ficha ?? {});
+        if (r.falta) { passos.push(`não escrevi: não tenho "${r.falta}" na ficha do usuário. Pergunte a ele`); p.corta = true; return null; }
+        escrito = r.texto;
+      }
+    }
+    if (p.acao === "escrever" && focado && NAO_ESCREVE.includes(focado.tipo)) { passos.push(`não escrevi: o foco está em "${focado.nome}", que não é um campo de texto. Clique no campo antes`); p.corta = true; return null; }
+    if (p.acao === "escrever" && focado && soPagina(focado, atual)) { passos.push("não escrevi: nenhum campo está com o cursor. Mande o id do campo junto com o texto"); p.corta = true; return null; }
+    // Nenhum campo na tela e o foco na página: o texto se perderia. Avisa uma vez; se ele insistir, é um editor que não se deixa ler.
+    if (p.acao === "escrever" && focado?.tipo === "Document" && !avisouSemCampo && !/^(winword|soffice|notepad)/i.test(focado.processo) && !atual.elementos.some((e) => ["Edit", "ComboBox"].includes(e.tipo))) {
+      avisouSemCampo = true; p.corta = true;
+      passos.push("não escrevi: não há nenhum campo de texto aberto nesta tela. Abra antes o lugar certo (a conversa, o documento)"); return null;
+    }
+    let nomeNoPonto = "";
+    if (p.x != null && p.y != null) {
+      await d.liberarPonto(p.x, p.y);
+      const q = await maos.pedir<{ nome: string; area?: boolean; bloqueada?: boolean }>("ponto", { x: p.x, y: p.y }); nomeNoPonto = q.nome;
+      if (q.bloqueada) { passos.push("não cliquei: naquele ponto está um programa que o usuário bloqueou. Não mexa nele"); p.corta = true; return null; }
+      // A tela andou depois da foto (carregou algo em cima): procura o botão de novo antes de clicar.
+      if (p.caixa && !q.area && p.alvo && q.nome && !parecidos(p.alvo, q.nome)) {
+        const e = peloNome(p.alvo, (await maos.pedir<Janela>("janela", { ignorar: d.pid })).elementos);
+        if (!e) { passos.push(`não cliquei: "${p.alvo}" saiu do lugar enquanto a tela mudava. Olhe de novo`); p.corta = true; return null; }
+        Object.assign(p, { x: e.x, y: e.y, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } }); nomeNoPonto = e.nome;
+      }
+      if (q.area && p.acao !== "clicar_direito") {
+        if (!iconeCerto(q.nome.split(" | ")[0], d.pedido, p.fala)) { passos.push(`não cliquei: naquele ponto está "${q.nome || "nada"}", que não é o que foi pedido. Use a ação abrir`); p.corta = true; return null; }
+        p.acao = "clicar_duplo"; // na Área de Trabalho um clique só seleciona
+      }
+    }
+    if (p.x != null && (semEfeito.get(p.alvo ?? "") ?? 0) >= 2) {
+      passos.push(`não cliquei de novo em "${p.alvo}": já cliquei duas vezes e nada mudou. Use OUTRO controle, mesmo que o nome não seja igual ao do pedido`);
+      p.corta = true; parada++; return null;
+    }
+    const motivo = motivoParaConfirmar(p, { nomeNoPonto, focado, escreveu });
+    if (NAO_ENVIA.test(d.pedido) && ((p.acao === "tecla" && p.tecla!.includes("enter") && escreveu) || (p.x != null && /^(envi|mand|public|post)/i.test(p.alvo || nomeNoPonto)))) {
+      passos.push("não enviei: o usuário pediu para NÃO enviar. Se o texto já está escrito, conclua"); p.corta = true; return null;
+    }
+    const alvo = p.x != null && p.y != null ? { x: p.x / foto.w, y: p.y / foto.h } : null;
+    const ritmo = p.acao === "escrever" ? Math.max(4, Math.min(110, Math.round(Math.max(8, Math.min(55, 5000 / escrito.length)) * d.ms / 500))) : 0; // devagar o bastante para ler; a barra de velocidade manda
+    if (motivo) {
+      d.desenhar(p.x != null ? p : null); d.avisar("alvo", alvo);
+      await maos.pedir("terminar"); // devolve o cursor enquanto você decide
+      const ok = await d.confirmar(motivo);
+      if (ok == null) return { fim: "parado", texto: "Parei." };
+      if (!ok) return { fim: "parado", texto: "Certo, não fiz isso." };
+      await voltar();
+    }
+    d.desenhar({ ...p, ...(p.acao === "escrever" ? { texto: focado?.senha ? "•".repeat(Math.min(12, escrito.length)) : escrito } : {}), ritmo });
+    d.avisar("passo", { texto: p.acao === "escrever" ? (focado?.senha ? "Escrevendo a senha" : `Escrevendo: ${p.texto}`) : p.fala || p.acao, alvo });
+    let feito = "";
+    perguntas = 0;
+    try {
+      if (p.acao.startsWith("clicar")) {
+        await pausa(Math.min(400, d.ms / 2), sinal); // dá tempo de ver o contorno antes de o cursor sair
+        await maos.pedir("clicar", { x: p.x, y: p.y, ms: d.ms, botao: p.acao === "clicar_direito" ? "direito" : "esquerdo", vezes: p.acao === "clicar_duplo" ? 2 : 1 });
+        feito = `${p.acao} em "${p.alvo || nomeNoPonto || "ponto da tela"}"`; mexidos.add(p.alvo || nomeNoPonto);
+      } else if (p.acao === "escrever") { if (focado?.senha) await maos.pedir("tecla", { combo: "ctrl+a" }); await maos.pedir("escrever", { texto: escrito, ritmo }); escreveu = pendente = true; if (focado?.senha) senhaPosta = true; feito = focado?.senha ? "escrevi a senha: o campo já está preenchido, falta só entrar" : `escrevi "${p.texto!.slice(0, 80)}"`; }
+      else if (p.acao === "tecla") {
+        await pausa(250, sinal);
+        await d.semEsc(p.tecla!, () => maos.pedir("tecla", { combo: p.tecla }));
+        if (p.tecla!.includes("enter")) escreveu = false;
+        feito = `apertei ${p.tecla}`;
+      } else if (p.acao === "rolar") { 
+        // Com o nome do que procura, rola até ele aparecer, sem perguntar ao cérebro a cada tela.
+        let achou = false, vezes = 0, tela = "";
+        do {
+          await maos.pedir("rolar", { passos: p.passos }); vezes++;
+          if (!p.ate) break;
+          await maos.pedir("assentar", { max: 500 });
+          const j = await maos.pedir<Janela>("janela", { ignorar: d.pid }), nova = retrato(j);
+          achou = !!peloNome(p.ate, j.elementos ?? []);
+          if (nova === tela) break; // chegou ao fim
+          tela = nova;
+        } while (!achou && vezes < 12 && !sinal.aborted);
+        feito = `rolei ${vezes}x para ${(p.passos ?? 0) > 0 ? "cima" : "baixo"}${p.ate ? (achou ? `, "${p.ate}" apareceu` : `, "${p.ate}" não apareceu`) : ""}`;
+      }
+      else {
+        await pausa(1200, sinal); esperas++;
+        feito = esperas < 3 ? "esperei" : `esperei ${esperas} vezes seguidas: NÃO está carregando. Olhe a foto: se o pedido já está feito, conclua; se não, faça outra coisa`;
+      }
+      if (p.acao !== "esperar") esperas = 0;
+    } catch (e) {
+      if ((e as Erro).parado) throw e;
+      feito = `${p.acao} falhou: ${(e as Error).message}`; p.corta = true;
+    }
+    if (p.acao.startsWith("clicar") || (p.acao === "tecla" && p.tecla!.includes("enter"))) pendente = false;
+    if (p.acao === "tecla" && p.tecla!.includes("enter")) senhaPosta = false;
+    if (p.acao.startsWith("clicar") && !/senha|password/i.test(p.alvo || nomeNoPonto)) senhaPosta = false; // tentou entrar: se voltar, pode digitar outra vez
+    passos.push(feito);
+    if (esperas >= 5) return { fim: "erro", texto: "Esperei a tela mudar e nada aconteceu, então parei. Veja se já ficou como você queria." };
+    d.avisar("alvo", null);
+    // Espera a tela assentar em vez de um tempo fixo.
+    if (p.acao !== "escrever" && p.acao !== "esperar") await maos.pedir("assentar", { max: p.acao === "rolar" ? 700 : 1500 });
+    if (p.acao === "escrever") await pausa(500, sinal); // o texto completo fica um instante na tela
+    d.desenhar(null);
+    return null;
+  }
+
+  try {
+    await maos.pedir("ativar", { ignorar: d.pid });
+    await vestir();
+    for (let volta = 0; volta < MAX_VOLTAS; volta++) {
+      if (sinal.aborted) return { fim: "parado", texto: "Parei." };
+      ouvir();
+      const agora: Visto = await olhar();
+      if (agora.janela.bloqueada) return { fim: "parado", texto: "Esse programa está na sua lista de bloqueados, então não olhei nem mexi." };
+      if (volta === 0) roteiro = await d.atalho(agora.janela);
+      if (roteiro) {
+        for (const p of roteiro.passos) { const f = await fazer(p, agora.foto); if (f) return f; if (p.corta || sinal.aborted) break; }
+        if (sinal.aborted) return { fim: "parado", texto: "Parei." };
+        let certo = !roteiro.passos.some((p) => p.corta);
+        // Clique por nome dentro da janela: confere se algo aconteceu (pode haver um aviso na frente).
+        if (certo && roteiro.passos.length === 1 && roteiro.passos[0].acao === "clicar" && !mudou(agora, await olhar())) {
+          certo = false; passos[passos.length - 1] += " → a tela não mudou";
+        }
+        if (certo && !ouvir()) return { fim: "feito", texto: roteiro.fim };
+        roteiro = null; continue; // o caminho rápido falhou: o cérebro assume
+      }
+      if (antes && antes.fez) {
+        if (mudou(antes, agora)) { parada = 0; semEfeito.clear(); surgiu = novoItem(antes, agora, palavras); passos[passos.length - 1] += ` → ${diferenca(antes.janela, agora.janela)}${surgiu ? `. Abriu mais opções; "${surgiu}" ainda não foi clicado` : antes.alvo ? ". Funcionou: se era só isso, conclua, sem clicar outra vez" : ""}`; }
+        else if (senhaPosta) { /* bolinhas não mudam a leitura da tela: escrever a senha valeu */ }
+        else { passos[passos.length - 1] += antes.rolou ? " → já está no fim, não há mais nada para rolar" : " → a tela não mudou"; parada++; if (antes.alvo) semEfeito.set(antes.alvo, (semEfeito.get(antes.alvo) ?? 0) + 1); }
+        if (parada === 0 && antes.fim && !(pendente && PRECISA_ENTER.test(d.pedido) && !NAO_ENVIA.test(d.pedido)) && !ouvir()) return { fim: "feito", texto: antes.fim };
+      }
+      if (parada >= 4) return { fim: "erro", texto: "Tentei de alguns jeitos e a tela não mudou, então parei." };
+      const inicio = Date.now();
+      d.avisar("estado", "Pensando");
+      const relogio = setInterval(async () => d.avisar("estado", `Pensando há ${Math.round((Date.now() - inicio) / 1000)} s. ${await d.ocupado()}`.trim()), 4000);
+      let r;
+      try {
+        const dados = { pedido: pedidoAgora, conversa: d.conversa, passos, noFim: / já está no fim/.test(passos.at(-1) ?? ""), janela: { ...agora.janela, elementos: agora.janela.elementos.filter((e) => !((semEfeito.get(e.nome) ?? 0) >= 2)) }, jpg: agora.foto.jpg, icones: await d.icones(), apelidos: [...(agora.janela.elementos.some((e) => ["Edit", "ComboBox", "Document"].includes(e.tipo)) ? Object.keys(d.ficha ?? {}) : []), ...(d.senha && agora.janela.elementos.some((e) => e.senha) ? ["usuario", "senha"] : [])] };
+        r = await d.pensar(dados, sinal, (t) => lerPassos(t, agora.janela.elementos));
+        invalidas = 0;
+      } catch (err) {
+        const e = err as Erro;
+        if (!e.invalida || sinal.aborted) throw e;
+        if (++invalidas >= 3) return { fim: "erro", texto: "O cérebro respondeu coisas que não entendi três vezes seguidas. Tente outro modelo em Cérebro." };
+        passos.push(`(sua resposta anterior foi inválida: ${e.message})`); antes = null; continue;
+      } finally { clearInterval(relogio); }
+      if (sinal.aborted) return { fim: "parado", texto: "Parei." };
+      const n = passos.length;
+      for (const p of r.passos) { semCookies(p, d.pedido, agora.janela.elementos); const f = await fazer(p, agora.foto); if (f) return f; if (p.corta || sinal.aborted) break; }
+      antes = { ...agora, fim: r.fim, rolou: r.passos.at(-1)!.acao === "rolar", alvo: r.passos.length === 1 && r.passos[0].acao.startsWith("clicar") ? r.passos[0].alvo ?? null : null, fez: passos.length > n && !r.passos.some((p) => p.corta || ["esperar", "perguntar"].includes(p.acao)) };
+    }
+    return { fim: "erro", texto: "Fiz muitos passos sem terminar, então parei. Tente dividir o pedido." };
+  } catch (err) {
+    const e = err as Erro;
+    if (e.parado === "mouse") return { fim: "parado", texto: "Você mexeu no mouse, então parei e devolvi o controle." };
+    if (e.parado || sinal.aborted) return { fim: "parado", texto: "Parei." };
+    return { fim: "erro", texto: e.message };
+  } finally {
+    d.desenhar(null);
+    await maos.pedir("terminar").catch(() => {});
+  }
+}

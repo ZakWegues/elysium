@@ -84,7 +84,7 @@
 #aj .cfg-row > small#provedores-hoje { font-size: 13px; }
 #aj .cer-linha { font-size: 13px; }
 /* Corpos desenhados por outras funções (modos, comandos, escola, avisos): só o respiro em volta. */
-#aj :is(#modos-corpo, #comandos-corpo, #agenda-corpo, #escola-corpo, #avisos-ely-corpo, #sobre-atualizacao, #quick-wrap) { padding: 14px 16px; }
+#aj :is(#modos-corpo, #comandos-corpo, #agenda-corpo, #escola-corpo, #avisos-ely-corpo, #lume-design, #lume-cursor, #meus-dados-corpo, #lume-senhas-corpo, #sobre-atualizacao, #quick-wrap) { padding: 14px 16px; }
 #aj :is(#modos-corpo, #comandos-corpo, #agenda-corpo, #escola-corpo, #avisos-ely-corpo) :is(.cfg-nota, .cfg-row) { padding: 0; min-height: 0; }
 #aj #sobre-atualizacao:empty, #aj #pairing-regen-btn { display: none; }
 #aj .atu-form { margin-top: 10px; }
@@ -440,3 +440,47 @@
 #cnh .cnh-slide :focus-visible { outline-color: #fff; }
 @media (max-width: 760px) { .cnh-meio { flex-direction: column; gap: 24px; text-align: center; } .cnh-texto .cnh-fala { align-self: center; } }
 @media (prefers-reduced-motion: reduce) { .cnh-azulejo { transition: none; } .cnh-azulejo:hover { transform: none; } }
+
+/* ── 24/12: a página do Lume ─────────────────────────────────────────────────────────────── */
+.lume-minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+#aj#aj .lume-mini { display: grid; gap: 10px; justify-items: center; padding: 18px 10px 12px; border: 2px solid transparent; border-radius: 18px; background: var(--u-s2); color: var(--text); cursor: pointer; transition: transform 140ms; }
+#aj#aj .lume-mini:hover { transform: translateY(-2px); }
+#aj#aj .lume-mini[aria-pressed="true"] { border-color: var(--purple); }
+.lume-mini em { font-style: normal; font-size: 14px; font-weight: 600; }
+.mini-cap { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 168px; height: 40px; padding: 0 6px; border-radius: 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 6px 14px rgba(5,8,30,.28); }
+.mini-cap svg { flex: none; width: 28px; height: 28px; padding: 7px; border-radius: 50%; fill: currentColor; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.mini-cap i { flex: 1; height: 6px; border-radius: 3px; background: currentColor; opacity: .5; }
+.mini-cap b { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #ff6b5e; }
+[data-lume-design="galatico"] .mini-cap { color: #e8ebff; background: radial-gradient(circle at 46% 20%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 66% 80%, #ffe0a0 0 1.3px, transparent 1.9px), linear-gradient(105deg, #0b1236, #1a1a56 52%, #33205f); }
+[data-lume-design="galatico"] svg { color: #2b1a4d; background: linear-gradient(145deg, #ffe6ae, #f0b955 60%, #d98f3a); }
+[data-lume-design="basico"] .mini-cap { color: #f3f3f5; background: #1c1c1e; }
+.theme-claro [data-lume-design="basico"] .mini-cap { color: #1c1b20; background: #fff; }
+[data-lume-design="basico"] svg { color: #17130a; background: var(--purple); }
+.theme-claro [data-lume-design="basico"] svg { color: #fff; }
+[data-lume-design="colorido"] .mini-cap { color: #fff; background: linear-gradient(105deg, #5a3fd6, #a13fc0 55%, #e2527f); }
+[data-lume-design="colorido"] svg { color: #2b1a4d; background: linear-gradient(145deg, #fff3b8, #ffc93d); }
+.dados-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 12px 0; }
+#meus-dados label { display: grid; gap: 6px; font-size: 13px; color: var(--text2, inherit); }
+#aj#aj #meus-dados :is(input, textarea) { width: 100%; max-width: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--u-borda, rgba(128,128,150,.25)); border-radius: 13px; background: var(--u-s2); color: var(--text); font: inherit; font-size: 15px; }
+#aj#aj #meus-dados textarea { padding: 10px 14px; resize: vertical; }
+#meus-dados .home-acoes { margin-top: 14px; }
+#aj#aj #meus-dados .home-acoes button { height: 50px; padding: 0 24px; border-radius: 16px; font-size: 15px; font-weight: 600; }
+#aj#aj :is(#meus-dados-corpo, #lume-senhas-corpo) .cfg-nota { padding: 0; margin: 0 0 12px; }
+#aj#aj #lume-senhas-corpo .u-ico { width: 44px; height: 44px; background: none; border: 0; }
+/* 24/12: o cursor do Lume. A setinha de cima anda no tempo e na cor escolhidos. */
+.cursor-demo { position: relative; height: 72px; border-radius: 18px; background: var(--u-s2); overflow: hidden; margin-bottom: 14px; }
+.cursor-demo i { position: absolute; left: 30px; right: 30px; top: 50%; border-top: 2px dotted color-mix(in srgb, var(--c) 60%, transparent); }
+.cursor-demo svg { position: absolute; left: 10px; top: 14px; width: 44px; height: 44px; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--c) 70%, transparent)); }
+.cursor-demo path { fill: var(--c); stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+.cursor-linha { display: flex; justify-content: space-between; align-items: center; min-height: 32px; font-size: 14px; }
+.cursor-linha b { font-weight: 600; color: var(--purple-bright); }
+#aj#aj #lume-cursor .cfg-faixa { width: 100%; max-width: none; margin-bottom: 14px; }
+.cursor-cores { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+#aj#aj .cursor-cores button, .cursor-cores .outra { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 3px solid transparent; background: var(--c) content-box; cursor: pointer; box-shadow: none; }
+#aj#aj .cursor-cores button { padding: 3px; }
+#aj#aj .cursor-cores button[data-cursor-cor="#ffffff"] { box-shadow: inset 0 0 0 1px rgba(128,128,150,.4); }
+#aj#aj .cursor-cores button[aria-pressed="true"], .cursor-cores .outra.sim { border-color: var(--text); }
+.cursor-cores .outra { position: relative; background: conic-gradient(#ff5f6d, #ffc371, #5be49b, #49a9ff, #b57bff, #ff5f6d); }
+.cursor-cores .outra.sim { background: var(--c); }
+.cursor-cores .outra input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cursor-cores .outra:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; }

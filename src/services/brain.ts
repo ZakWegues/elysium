@@ -178,7 +178,7 @@ export function telaMostrada(): string | null {
 }
 
 /**
- * 12/11: o programa que estava na frente quando ele chamou a Ely flutuante (Ctrl+Espaço). Vale
+ * 12/11: o programa que estava na frente quando ele chamou o Lume (Ctrl+Espaço). Vale
  * 2 min: "o que é isso aqui?", "me ajuda com essa planilha" sabem onde ele está.
  */
 let janelaRecente: { texto: string; em: number } | null = null;

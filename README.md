@@ -58,7 +58,7 @@ O `release` só publica com o CI verde no commit atual. O contrato RPC com o cel
 | Atalho | O que faz |
 |---|---|
 | `Ctrl + Shift + J` | Fala com a Ely de qualquer lugar |
-| `Ctrl + Espaço` | Ely flutuante na tela (segurar fala, tocar escreve) |
+| `Ctrl + Espaço` | Lume por cima da tela (tocar abre ouvindo, segurar fala enquanto segura) |
 | `Ctrl + Shift + E` | A Ely sobre o texto selecionado |
 | `Ctrl + K` | Paleta: abrir, rodar, lembrar ou perguntar |
 

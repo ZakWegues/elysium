@@ -13,7 +13,7 @@ import { ouvirTimers, retomarTimers } from "../services/timers";
 import { NOME_DESCANSO } from "../services/academia";
 import { deveSugerir, sugerirContinuacoes } from "../services/continuacoes";
 import { RAPIDAS_DE_MUSICA, rapidasPara } from "../services/respostasRapidas";
-import { aoPedirConfirmacao, ehSim, responderConfirmacao } from "../services/confirmacao";
+import { aoPedirConfirmacao, ehNao, ehSim, responderConfirmacao } from "../services/confirmacao";
 import { decidirTela, estadoEmTexto, gerarTela, OFERTA, pediuTela, quandoMostrarTela, textoDaTela } from "../services/telaInteligente";
 import { geradorDeTelas, provedorDeTelas } from "../services/geradorDeTelas";
 import { proxyDoApp } from "../services/uiProxy";
@@ -35,7 +35,7 @@ import { esquecerAparelhos, listarAparelhos } from "../services/aparelhos";
 import { avisarQuandoMudar, esquecerPareados, idDoQr, listarPareados, revogar, tokenDoAparelho, tokensVivos } from "../services/aparelhosTokens";
 import { estadoDaPonte, iniciarPonte, ligarPonte, permitidosMudaram } from "../services/ponte";
 import * as QRCode from "qrcode";
-import { getConfig, getApiKey, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, setOpenRouterKey, getTavilyKey, setTavilyKey } from "./config";
+import { gravarCofre, lerCofre, getConfig, getApiKey, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, setOpenRouterKey, getTavilyKey, setTavilyKey } from "./config";
 import { agendarMedicao, conferirChave, medirProvedores } from "../services/medirProvedores";
 import { ligarCotasNoDisco, resumoDosProvedores } from "../services/cotaProvedores";
 import { limparCacheClima } from "../services/clima";
@@ -128,7 +128,11 @@ import { anexoAbreDireto } from "../services/anexos";
 import { marcarAcompanhado, pendentesDeAcompanhamento } from "../services/acompanhamento";
 import { lerHumor, type Humor } from "../services/humor";
 import { prepararBeats, registrarTocador, somRecente, tocarBeat, tocou } from "../services/vozStudioStream";
-import { abrirFlutuante, areaDaCamada, criarFlutuante, enviarAoFlutuante, fecharFlutuante, flutuanteAberto, registrarIpcFlutuante } from "./flutuante";
+import { abrirCamada, areaDaCamada, criarCamada, enviarAoLume, fecharCamada, camadaAberta, mudarAparencia, registrarIpcDoLume } from "./lumeCamada";
+import { estadoDoLume, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
+import { abrirJanelaDoLume, ehDaJanela } from "./lumeJanela";
+import { definirLume, ehTarefaDoLume } from "../services/lume/ponte";
+import { CAMPOS_DA_FICHA, limparFicha, limparSenhas, lugarDaSenha } from "../services/lume/cofre";
 import { desenharRapido, pediuDesenho } from "../services/desenhoRapido";
 import { listarJanelas } from "../actions/janelas";
 import { janelaDaFrente } from "../services/isso";
@@ -140,7 +144,7 @@ import { atalhoDeTela, pediuNaTela, pedirGuia, vksDe, type Acao } from "../servi
 import { insistiu, janelaAlvo, pediuParaEscrever } from "../services/escreverNoApp";
 import { registrarDesfazer } from "../services/desfazer";
 import { ditadoDoPedido, melhorarDitado } from "../services/ditado";
-import { agirNaJanela, apagarDitado, escreverNoCursor, literalParaAqui, pediuAcaoNaTela } from "../services/agenteDeTela";
+import { apagarDitado, escreverNoCursor, literalParaAqui, pediuAcaoNaTela } from "../services/escreverNoCursor";
 import { acharAlvos, definirMarcadorNaTela, falaDaMarca, imagemConfere, pedidoDeMarca, type PedidoDeMarca } from "../services/marcarNaTela";
 import { acharCaixaNaTela } from "../services/olhos";
 import { salvarTela } from "../services/telasSalvas";
@@ -178,11 +182,11 @@ function mandarAoCelular(
   if (opcoes.push) void sendPush(opcoes.push, titulo, corpo, opcoes.dados ?? {}).catch(() => { /* best-effort */ });
 }
 
-/** 12/11: o que a Ely flutuante também recebe (o resto é só do dashboard). */
-const ESPELHO_FLUTUANTE = new Set(["voice:action-label", "voice:state", "voice:transcript", "voice:reply", "voice:error", "voice:audio-level", "chat:chunk", "chat:reply", "chat:error", "chat:busy", "chat:tela", "tts:falando"]);
+/** 12/11: o que a cápsula do Lume também recebe (o resto é só do dashboard). */
+const ESPELHO_DO_LUME = new Set(["voice:action-label", "voice:state", "voice:transcript", "voice:reply", "voice:error", "voice:audio-level", "chat:chunk", "chat:reply", "chat:error", "chat:busy", "chat:tela", "tts:falando"]);
 
 function enviarAoDash(canal: string, ...args: unknown[]): void {
-  if (ESPELHO_FLUTUANTE.has(canal)) enviarAoFlutuante(canal, ...args);
+  if (ESPELHO_DO_LUME.has(canal)) enviarAoLume(canal, ...args);
   const w = dashWin;
   if (!w || w.isDestroyed()) return;
   try { w.webContents.send(canal, ...args); } catch { /* fechando */ }
@@ -592,8 +596,8 @@ async function startListening(opcoes: { esperarFalaMs?: number; segurar?: boolea
     await new Promise<void>((res) => recorderWin!.webContents.once("did-finish-load", res));
   }
   state.set("listening");
-  // 13/11: a transcrição local (Parakeet) começa a escuta junto — as palavras ao vivo vão à bolota.
-  comecarEscuta((t) => enviarAoFlutuante("voice:parcial", t));
+  // 13/11: a transcrição local (Parakeet) começa a escuta junto — as palavras ao vivo vão ao Lume.
+  comecarEscuta((t) => enviarAoLume("voice:parcial", t));
   const cfg = getConfig();
   recorderWin.webContents.send("start-recording", {
     // Segurando o Espaço, quem decide o fim é ele: o silêncio não corta (o teto continua).
@@ -639,17 +643,17 @@ function ouvirNoLive(depoisDe = 350): void {
   }, depoisDe);
 }
 
-// ── Ely flutuante (12/11) ───────────────────────────────────────────────────────────────
+// ── cápsula do Lume (12/11) ───────────────────────────────────────────────────────────────
 
-/** Explicação pedida pela flutuante: os cartões (desenhoRapido.ts) saem em paralelo com a fala. */
-function desenharNoFlutuante(pedido: string): void {
-  if (!flutuanteAberto() || !pediuDesenho(pedido) || pediuTela(pedido)) return;
-  enviarAoFlutuante("flutuante:desenhando");
+/** Explicação pedida pelo Lume: os cartões (desenhoRapido.ts) saem em paralelo com a fala. */
+function desenharNoLume(pedido: string): void {
+  if (!camadaAberta() || !pediuDesenho(pedido) || pediuTela(pedido)) return;
+  enviarAoLume("lume:desenhando");
   const t0 = Date.now();
   void desenharRapido(pedido).then((r) => {
-    if (r) console.log(`[flutuante] desenho em ${Date.now() - t0} ms pela ${r.por} (${r.cartoes.map((c) => c.tipo).join(", ")})`);
-    enviarAoFlutuante("flutuante:cartoes", r ? { cartoes: r.cartoes } : {});
-  }).catch(() => enviarAoFlutuante("flutuante:cartoes", {}));
+    if (r) console.log(`[lume] desenho em ${Date.now() - t0} ms pela ${r.por} (${r.cartoes.map((c) => c.tipo).join(", ")})`);
+    enviarAoLume("lume:cartoes", r ? { cartoes: r.cartoes } : {});
+  }).catch(() => enviarAoLume("lume:cartoes", {}));
 }
 
 /** O programa da frente vai no contexto do pedido (só o nome e o título; nada de conteúdo). */
@@ -661,7 +665,7 @@ async function lembrarJanelaDaFrente(): Promise<void> {
 }
 
 // ── guia de tela (13/11): marcar e agir na janela da frente, como o Roamies ──────────────
-/** A janela que estava na frente quando a bolota abriu (o alvo do "aqui"). */
+/** A janela que estava na frente quando o Lume abriu (o alvo do "aqui"). */
 let hwndAlvo = "";
 const confirmacoes = new Map<string, (sim: boolean) => void>();
 
@@ -689,11 +693,11 @@ async function agirNaTela(acao: Acao, l: LeituraUia | null): Promise<void> {
 }
 
 /**
- * Pedido "da tela" feito pela bolota: lê a janela-alvo, marca os elementos e (se ele pediu para
+ * Pedido "da tela" feito pelo Lume: lê a janela-alvo, marca os elementos e (se ele pediu para
  * fazer) age. `true` = tratado aqui; `false` = segue pelo cérebro de sempre.
  */
 async function guiarNaTela(pedido: string, meuToken: number): Promise<boolean> {
-  if (!flutuanteAberto() || !hwndAlvo || !pediuNaTela(pedido)) return false;
+  if (!camadaAberta() || !hwndAlvo || !pediuNaTela(pedido)) return false;
   const atalho = atalhoDeTela(pedido);
   try {
     if (atalho) {
@@ -707,7 +711,7 @@ async function guiarNaTela(pedido: string, meuToken: number): Promise<boolean> {
     const g = await pedirGuia(pedido, l);
     if (!g || turnoAtual() !== meuToken) return !!g;
     const porI = new Map(l.elementos.map((e) => [e.i, e]));
-    enviarAoFlutuante("flutuante:marcas", {
+    enviarAoLume("lume:marcas", {
       passos: g.passos.map((p) => ({ dizer: p.dizer, marcas: p.marcas.map((m) => ({ tipo: m.tipo, texto: m.texto, n: m.n, ...naCamada(porI.get(m.i)!) })) })),
     });
     registrarTurnoUsuario(pedido);
@@ -721,7 +725,7 @@ async function guiarNaTela(pedido: string, meuToken: number): Promise<boolean> {
       if (g.destrutiva) {
         const id = `c${Date.now().toString(36)}`;
         const alvo = g.acao.tipo === "teclas" ? g.acao.descricao : porI.get(g.acao.i)?.n ?? "isso";
-        enviarAoFlutuante("flutuante:confirmar", { id, texto: `Fazer “${String(alvo).slice(0, 60)}”? Isso não tem volta.` });
+        enviarAoLume("lume:confirmar", { id, texto: `Fazer “${String(alvo).slice(0, 60)}”? Isso não tem volta.` });
         const sim = await new Promise<boolean>((ok) => { confirmacoes.set(id, ok); setTimeout(() => { if (confirmacoes.delete(id)) ok(false); }, 30_000); });
         if (sim && turnoAtual() === meuToken) await agirNaTela(g.acao, l);
       } else {
@@ -737,13 +741,13 @@ async function guiarNaTela(pedido: string, meuToken: number): Promise<boolean> {
   }
 }
 
-// ── Ctrl+Espaço da bolota (14/11, o jeito que o dono pediu) ─────────────────────────────
+// ── Ctrl+Espaço do Lume (14/11, o jeito que o dono pediu) ─────────────────────────────
 //   segurar        → ouve enquanto segura e manda ao soltar;
 //   toque, fechada → abre em voz contínua (depois de responder, volta a ouvir);
 //   toque ouvindo  → manda o que ele falou;
 //   toque parada   → some.
-/** A bolota volta a ouvir sozinha depois de cada resposta (até fechar). */
-let bolotaContinua = false;
+/** O Lume volta a ouvir sozinha depois de cada resposta (até fechar). */
+let conversaContinua = false;
 /** Um toque/segurada sendo tratado: as repetições do Windows enquanto ele segura não contam. */
 let atalhoEmCurso = false;
 const VK_ESPACO = 0x20;
@@ -753,21 +757,21 @@ function terminarFala(): void {
   if (recorderWin && !recorderWin.isDestroyed()) recorderWin.webContents.send("finish-recording");
 }
 
-/** Abre a bolota ao lado do cursor (sem ouvir ainda). */
-function abrirBolota(): boolean {
+/** Abre o Lume ao lado do cursor (sem ouvir ainda). */
+function abrirLume(): boolean {
   if (!hasApiKey()) { pedirChave(); return false; }
   if (!state.is("idle")) { interruptAll(); interromperHermes(); state.set("idle"); }
-  abrirFlutuante(getConfig().theme, getConfig().movimento ?? "");
+  abrirCamada();
   uiaHost.aquecer();
   void lembrarJanelaDaFrente();
   return true;
 }
 
-/** Ouve de novo na bolota (voz contínua): espera ele falar por um tempo; ninguém falou → ela some sozinha. */
-function ouvirNaBolota(): void {
+/** Ouve de novo no Lume (voz contínua): espera ele falar por um tempo; ninguém falou → ela some sozinha. */
+function ouvirNoLume(): void {
   setTimeout(() => {
-    if (!bolotaContinua || !flutuanteAberto() || !state.is("idle") || estaFalando()) return;
-    startListening({ esperarFalaMs: SILENCIO_LIVE_MS }).catch((e) => console.error("[flutuante] não consegui ouvir de novo:", e));
+    if (!conversaContinua || !camadaAberta() || !state.is("idle") || estaFalando()) return;
+    startListening({ esperarFalaMs: SILENCIO_LIVE_MS }).catch((e) => console.error("[lume] não consegui ouvir de novo:", e));
   }, 350);
 }
 
@@ -787,44 +791,53 @@ async function esperarSoltar(): Promise<void> {
   }
 }
 
-async function alternarFlutuante(): Promise<void> {
+async function alternarLume(): Promise<void> {
   if (atalhoEmCurso) return;
   atalhoEmCurso = true;
   try {
-    const aberta = flutuanteAberto();
-    const ouvindo = state.is("listening");
-    // Fechada: aparece já, enquanto decide se é toque ou segurada.
-    if (!aberta && !abrirBolota()) return;
-    if (await aindaSegurando(SEGURAR_MS)) {
-      // Segurando: falar enquanto segura (o silêncio não corta) e mandar ao soltar.
-      bolotaContinua = false;
-      if (ouvindo) { cancelarGravacao(); state.set("idle"); }
-      else if (!state.is("idle")) { interruptAll(); interromperHermes(); state.set("idle"); }
-      await startListening({ segurar: true }).catch((e) => console.error("[flutuante] não consegui ouvir:", e));
+    // Trabalhando: segurar corrige o caminho falando; um toque para.
+    if (estadoDoLume().trabalhando) {
+      if (!(await aindaSegurando(SEGURAR_MS))) { pararLume(); return; }
+      await startListening({ segurar: true }).catch((e) => console.error("[lume] não consegui ouvir:", e));
       await esperarSoltar();
       terminarFala();
       return;
     }
-    if (!aberta) { bolotaContinua = true; await startListening().catch((e) => console.error("[flutuante] não consegui ouvir:", e)); return; }
+    const aberta = camadaAberta();
+    const ouvindo = state.is("listening");
+    // Fechada: aparece já, enquanto decide se é toque ou segurada.
+    if (!aberta && !abrirLume()) return;
+    if (await aindaSegurando(SEGURAR_MS)) {
+      // Segurando: falar enquanto segura (o silêncio não corta) e mandar ao soltar.
+      conversaContinua = false;
+      if (ouvindo) { cancelarGravacao(); state.set("idle"); }
+      else if (!state.is("idle")) { interruptAll(); interromperHermes(); state.set("idle"); }
+      await startListening({ segurar: true }).catch((e) => console.error("[lume] não consegui ouvir:", e));
+      await esperarSoltar();
+      terminarFala();
+      return;
+    }
+    if (!aberta) { conversaContinua = true; await startListening().catch((e) => console.error("[lume] não consegui ouvir:", e)); return; }
     if (ouvindo) { terminarFala(); return; }
-    pararFlutuante();
-    fecharFlutuante();
+    calarLume();
+    fecharCamada();
   } finally {
     await esperarSoltar();
     atalhoEmCurso = false;
   }
 }
 
-/** Pedido digitado na bolota: o guia de tela, senão o caminho de sempre (com o desenho). */
-async function digitadoNaBolota(texto: string): Promise<void> {
-  if (pedidoDeMarca(texto) || pediuNaTela(texto) || pediuParaEscrever(texto) || pediuAcaoNaTela(texto) || literalParaAqui(texto) || (pendente && insistiu(texto))) {
+/** Pedido digitado no Lume: o guia de tela, senão o caminho de sempre (com o desenho). */
+async function digitadoNoLume(texto: string): Promise<void> {
+  if (estadoDoLume().trabalhando) { recadoAoLume(texto); return; }
+  if (ehTarefaDoLume(texto) || pedidoDeMarca(texto) || pediuNaTela(texto) || pediuParaEscrever(texto) || pediuAcaoNaTela(texto) || literalParaAqui(texto) || (pendente && insistiu(texto))) {
     if (!state.is("idle")) { interruptAll(); state.set("idle"); }
     const meu = novoTurno();
     state.set("processing");
-    try { if (await agirDireto(texto, meu)) return; }
+    try { if (await agirDireto(texto, meu, true)) return; }
     finally { if (turnoAtual() === meu) state.set("idle"); }
   }
-  desenharNoFlutuante(texto);
+  desenharNoLume(texto);
   void enviarTexto(texto);
 }
 
@@ -858,30 +871,13 @@ async function escreverAqui(pedido: string, texto: string, meuToken: number): Pr
   return true;
 }
 
-/** Pedido de FAZER algo num programa: o agente em passos (agenteDeTela.ts). */
-async function agirComAgente(pedido: string, meuToken: number): Promise<boolean> {
-  const janelas = await listarJanelas().catch(() => [] as JanelaDoPc[]);
-  const daFrente = (hwndAlvo && janelas.find((j) => j.hwnd === hwndAlvo)) || janelaDaFrente(janelas);
-  // O programa citado não está aberto: o agente começa na da frente (e pode abrir o programa).
-  const alvo = janelaAlvo(pedido, "", janelas, daFrente) ?? daFrente;
-  if (!alvo) return false;
+/** Pedido de FAZER algo na tela: o Lume, com o cursor à vista. */
+async function agirComOLume(pedido: string, meuToken: number): Promise<boolean> {
   pendente = { pedido, em: Date.now() };
-  const r = await agirNaJanela(pedido, {
-    hwnd: alvo.hwnd,
-    conversa: contextoRecente(),
-    avisar: avisarEstadoAoVivo,
-    vale: () => turnoAtual() === meuToken,
-    confirmar: (texto) => {
-      const id = `c${Date.now().toString(36)}`;
-      enviarAoFlutuante("flutuante:confirmar", { id, texto });
-      return new Promise<boolean>((ok) => { confirmacoes.set(id, ok); setTimeout(() => { if (confirmacoes.delete(id)) ok(false); }, 30_000); });
-    },
-    marcar: (itens) => enviarAoFlutuante("flutuante:marcas", { passos: [{ dizer: "", marcas: itens.flatMap(({ e, texto }) => [{ tipo: "anel", ...naCamada(e) }, ...(texto ? [{ tipo: "rotulo", texto, ...naCamada(e) }] : [])]) }] }),
-  });
+  const r = await pedirAoLume(pedido, { vale: () => turnoAtual() === meuToken, aoPerguntar: (t) => { void speak(t).catch(() => {}); } });
   if (turnoAtual() !== meuToken) return true;
-  console.log(`[agente-tela] ${r.fez ? "fez" : "não fez"} em ${r.voltas} volta(s), ${r.ms} ms`);
-  if (r.fez) pendente = null;
-  await responderAcao(pedido, r.fala, `${r.fala}${r.fez ? " (feito na tela)" : " (não deu certo na tela)"}`);
+  if (r.fim === "feito") pendente = null;
+  await responderAcao(pedido, r.texto, `${r.texto}${r.fim === "feito" ? " (feito na tela)" : " (não terminou na tela)"}`);
   return true;
 }
 
@@ -919,7 +915,7 @@ async function marcarNaTela(pedido: string, p: PedidoDeMarca, meuToken: number):
   const janelas = await listarJanelas().catch(() => [] as JanelaDoPc[]);
   const alvoJanela = (hwndAlvo && janelas.find((j) => j.hwnd === hwndAlvo)) || janelaDaFrente(janelas);
   if (!alvoJanela) return false;
-  if (!flutuanteAberto()) abrirFlutuante(getConfig().theme, getConfig().movimento ?? "");
+  if (!camadaAberta()) abrirCamada();
   avisarEstadoAoVivo(`Achando ${p.alvo}…`);
   let caixas: { x: number; y: number; w: number; h: number }[] = [];
   const foraDaTela: { x: number; y: number; w: number; h: number }[] = [];
@@ -956,13 +952,13 @@ async function marcarNaTela(pedido: string, p: PedidoDeMarca, meuToken: number):
   if (turnoAtual() !== meuToken) return true;
   // Pergunta "onde fica X" sem nada parecido: não é marca — o guia ou o cérebro respondem.
   if (!caixas.length && /^(ely,? )?(onde|cade)/i.test(semAcento(pedido).trim())) return false;
-  if (caixas.length) enviarAoFlutuante("flutuante:marcas", { passos: [{ dizer: "", marcas: caixas.map((c) => ({ tipo: p.tipo, ...c })) }] });
+  if (caixas.length) enviarAoLume("lume:marcas", { passos: [{ dizer: "", marcas: caixas.map((c) => ({ tipo: p.tipo, ...c })) }] });
   // Existe, mas a janela passa da borda do monitor e ele ficou para fora: uma seta na borda, apontando.
   const area = areaDaCamada();
   if (!caixas.length && foraDaTela.length && area) {
     const c = foraDaTela[0];
     const x = Math.max(30, Math.min(area.width - 70, c.x + c.w / 2 - 20)), y = Math.max(30, Math.min(area.height - 70, c.y + c.h / 2 - 20));
-    enviarAoFlutuante("flutuante:marcas", { passos: [{ dizer: "", marcas: [{ tipo: "seta", x, y, w: 40, h: 40 }] }] });
+    enviarAoLume("lume:marcas", { passos: [{ dizer: "", marcas: [{ tipo: "seta", x, y, w: 40, h: 40 }] }] });
   }
   const ff = foraDaTela[0];
   const lado = ff && area ? (ff.y + ff.h / 2 > area.height ? "embaixo" : ff.y + ff.h / 2 < 0 ? "em cima" : ff.x + ff.w / 2 < 0 ? "à esquerda" : "à direita") : "";
@@ -974,7 +970,8 @@ async function marcarNaTela(pedido: string, p: PedidoDeMarca, meuToken: number):
   return true;
 }
 
-async function agirDireto(texto: string, meuToken: number): Promise<boolean> {
+/** `noLume`: o pedido veio da cápsula ou da janela dele, então vale para mais frases. */
+async function agirDireto(texto: string, meuToken: number, noLume = false): Promise<boolean> {
   let pedido = texto;
   // 23/11: música, e o que é para o celular, não são ação na tela do PC (command.ts cuida).
   const comDestino = lerPedido(texto);
@@ -986,13 +983,13 @@ async function agirDireto(texto: string, meuToken: number): Promise<boolean> {
   const ditado = ditadoDoPedido(pedido);
   if (ditado && await escreverAqui(pedido, ditado.texto, meuToken)) return true;
   const literal = literalParaAqui(pedido);
-  if (literal && (flutuanteAberto() || /\b(aqui|onde (eu )?(estou|to))\b/i.test(pedido)) && await escreverAqui(pedido, literal, meuToken)) return true;
+  if (literal && (camadaAberta() || /\b(aqui|onde (eu )?(estou|to))\b/i.test(pedido)) && await escreverAqui(pedido, literal, meuToken)) return true;
   // "Onde fica…" / "me mostra" e os atalhos (fechar guia, voltar) seguem no guia de tela.
   const pergunta = /\b(onde (fica|esta|eu clico|clico|tem|acho)|me mostra|mostra onde|aponta|como (eu )?(faco|uso|mudo|ativo|desativo|acho|configuro))\b/i.test(semAcento(pedido));
-  if (!pergunta && !atalhoDeTela(pedido) && (literal || pediuParaEscrever(pedido) || pediuAcaoNaTela(pedido))) {
-    if (await agirComAgente(pedido, meuToken)) return true;
+  if (!pergunta && !atalhoDeTela(pedido) && (literal || pediuParaEscrever(pedido) || pediuAcaoNaTela(pedido) || (noLume && ehTarefaDoLume(pedido)))) {
+    if (await agirComOLume(pedido, meuToken)) return true;
   }
-  if (flutuanteAberto() && pediuNaTela(pedido) && await guiarNaTela(pedido, meuToken)) return true;
+  if (camadaAberta() && pediuNaTela(pedido) && await guiarNaTela(pedido, meuToken)) return true;
   return false;
 }
 
@@ -1006,12 +1003,12 @@ async function responderPelaPilula(sim: boolean): Promise<void> {
   await speak(fala).catch(() => {});
   if (state.is("speaking")) state.set("idle");
 }
-// 14/11: toda pergunta de licença (só as sérias chegam) aparece como pílula Sim / Não na bolota.
-aoPedirConfirmacao((descricao) => { if (flutuanteAberto()) enviarAoFlutuante("flutuante:confirmar", { id: "geral", texto: descricao }); });
+// 14/11: toda pergunta de licença (só as sérias chegam) aparece como pílula Sim / Não no Lume.
+aoPedirConfirmacao((descricao) => { if (camadaAberta()) enviarAoLume("lume:confirmar", { id: "geral", texto: descricao }); });
 
-/** Fechou a flutuante: a gravação sem mandar, a fala calada. */
-function pararFlutuante(): void {
-  bolotaContinua = false;
+/** Fechou o Lume: a gravação sem mandar, a fala calada. */
+function calarLume(): void {
+  conversaContinua = false;
   if (state.is("listening")) { cancelarGravacao(); state.set("idle"); }
   else if (!state.is("idle")) { interruptAll(); interromperHermes(); state.set("idle"); }
 }
@@ -1036,6 +1033,14 @@ ipcMain.on("recorder-nada", () => {
 let abriuSozinho = false;
 
 ipcMain.on("audio-data", async (_event, buffer: Buffer) => {
+  // Falou no meio de uma tarefa do Lume: é uma correção (ou a resposta da pergunta dele), não um pedido novo.
+  if (estadoDoLume().trabalhando) {
+    state.set("processing");
+    const audio = new Uint8Array(buffer), dito = await textoFinal().catch(() => "") || await transcribe(audio).catch(() => "");
+    if (estadoDoLume().confirma && (ehSim(dito) || ehNao(dito))) responderAoLume(ehSim(dito));
+    else if (dito) recadoAoLume(dito);
+    return;
+  }
   const meuToken = novoTurno();
   state.set("processing");
   let perguntou = false;
@@ -1068,9 +1073,9 @@ ipcMain.on("audio-data", async (_event, buffer: Buffer) => {
 
     enviarAoDash("voice:transcript", text);
     // 13/11: pedido sobre a tela que ele está vendo ("onde fica…", "clica em…") → o guia de tela.
-    if (await agirDireto(text, meuToken)) return;
-    // 12/11: pedido feito pela Ely flutuante que pede explicação → o desenho já vai saindo junto.
-    desenharNoFlutuante(text);
+    if (await agirDireto(text, meuToken, camadaAberta())) return;
+    // 12/11: pedido feito pela cápsula do Lume que pede explicação → o desenho já vai saindo junto.
+    desenharNoLume(text);
 
     // Fase 21: entrar e sair do modo live são do PC (microfone), não do cérebro.
     if (liveLigado && ehSaidaDoLive(text)) {
@@ -1131,8 +1136,8 @@ ipcMain.on("audio-data", async (_event, buffer: Buffer) => {
     }).finally(() => { clearTimeout(espera); clearTimeout(beat); });
     if (turnoAtual() !== meuToken) return;
     updateLastCommand(text);
-    // 12/11: com a Ely flutuante aberta, a resposta já está ali — sem balão do Windows por cima.
-    if (!flutuanteAberto()) notify("ELYSIUM", combined);
+    // 12/11: com a cápsula do Lume aberta, a resposta já está ali — sem balão do Windows por cima.
+    if (!camadaAberta()) notify("ELYSIUM", combined);
 
     enviarAoDash("voice:reply", combined);
     // 31/10: pedido explícito de tela pela voz ("me mostra num gráfico…") também monta a tela,
@@ -1162,8 +1167,8 @@ ipcMain.on("audio-data", async (_event, buffer: Buffer) => {
     if (turnoAtual() === meuToken) state.set("idle");
     // Modo live: terminou o turno (ou não tinha pedido) — volta a ouvir.
     if (liveLigado) ouvirNoLive();
-    // 14/11: a bolota em voz contínua volta a ouvir depois de responder.
-    else if (bolotaContinua && flutuanteAberto()) ouvirNaBolota();
+    // 14/11: o Lume em voz contínua volta a ouvir depois de responder.
+    else if (conversaContinua && camadaAberta()) ouvirNoLume();
     // 19/10: ela perguntou algo — o microfone abre uns segundos para a resposta, sem "Ely".
     else if (perguntou && turnoAtual() === meuToken && getConfig().continuarConversa !== false) ouvirResposta();
   }
@@ -1272,15 +1277,15 @@ async function enviarTexto(text: string, opcoes?: { refazer?: boolean }): Promis
     updateLastCommand(text);
     // Notificação nativa só quando a janela não está à vista: quem digitou no dashboard e
     // está olhando para ele não precisa de um balão do Windows repetindo a resposta.
-    if ((!dashWin?.isVisible() || !dashWin.isFocused()) && !flutuanteAberto()) notify("ELYSIUM", combined);
+    if ((!dashWin?.isVisible() || !dashWin.isFocused()) && !camadaAberta()) notify("ELYSIUM", combined);
     // 22/10 (telas inteligentes): o ajuste "Respostas interativas" decide se a tela sai sozinha,
     // se a Ely oferece ("Quer que eu monte isso como tela?") ou nada. Só em conversa (sem ação no
     // PC) e só se a resposta já não termina perguntando outra coisa.
     // "Priorizar" monta mesmo se a resposta terminou perguntando (a tela substitui a pergunta).
     // 31/10: pergunta sobre a tela que já está aí ("qual a resposta da 3ª?") não ganha oferta de outra tela.
     const sobreATela = telaMostrada() !== null && !pediuTela(text);
-    // 12/11: pela Ely flutuante, explicação já ganha o desenho rápido — sem tela/oferta repetindo.
-    const desenhada = flutuanteAberto() && pediuDesenho(text) && !pediuTela(text);
+    // 12/11: pela cápsula do Lume, explicação já ganha o desenho rápido — sem tela/oferta repetindo.
+    const desenhada = camadaAberta() && pediuDesenho(text) && !pediuTela(text);
     const decisao = !musicas && deveSugerir(actions, "texto") && !sobreATela && !desenhada && (getConfig().respostasInterativas === "priorizar" || !pedeResposta(combined))
       ? decidirTela(getConfig().respostasInterativas, text, "texto", provedorDeTelas() !== null)
       : "nada";
@@ -1539,8 +1544,8 @@ definirMarcadorNaTela(async (texto) => {
   await marcarNaTela(texto, p, novoTurno());
   return ultimaMarca;
 });
-// 13/11: o que ela está fazendo agora ("Pesquisando…", "Abrindo o Chrome…"), na bolota.
-aoMudarEstadoAoVivo((t) => enviarAoFlutuante("flutuante:status", t));
+// 13/11: o que ela está fazendo agora ("Pesquisando…", "Abrindo o Chrome…"), no Lume.
+aoMudarEstadoAoVivo((t) => enviarAoLume("lume:status", t));
 // 08/12: o mesmo estado vai para a Hyper Island do celular; some quando a Ely volta a ficar ociosa.
 const pcTrabalhando = criarPcTrabalhando(broadcastPcTrabalhando);
 aoMudarEstadoAoVivo((t) => pcTrabalhando.estado(t));
@@ -1566,14 +1571,14 @@ async function aplicarConfig(patchBruto: Partial<AppConfig>): Promise<void> {
     if (!ok) notify("Atalho ocupado", `O ${patch.shortcut} já é usado por outro programa. Escolha outro em Ajustes.`);
   }
 
-  // 12/11: o atalho da Ely flutuante (Ctrl+Espaço) e o tema dela.
+  // 12/11: o atalho da cápsula do Lume (Ctrl+Espaço) e o tema dela.
   if (patch.atalhoFlutuante !== undefined && patch.atalhoFlutuante !== prev.atalhoFlutuante) {
     try { if (prev.atalhoFlutuante) globalShortcut.unregister(prev.atalhoFlutuante); } catch { /* não estava registrado */ }
-    if (patch.atalhoFlutuante && !globalShortcut.register(patch.atalhoFlutuante, alternarFlutuante)) {
+    if (patch.atalhoFlutuante && !globalShortcut.register(patch.atalhoFlutuante, alternarLume)) {
       notify("Atalho ocupado", `O ${patch.atalhoFlutuante} já é usado por outro programa. Escolha outro em Ajustes.`);
     }
   }
-  if (patch.theme !== undefined) enviarAoFlutuante("flutuante:tema", patch.theme);
+  if (patch.theme !== undefined || patch.temaModo !== undefined || patch.lumeDesign !== undefined || patch.lumeCor !== undefined || patch.lumeVelocidade !== undefined || patch.movimento !== undefined) mudarAparencia();
   // Fase 23.2: o atalho de seleção (Ctrl+Shift+E) também é configurável.
   if (patch.atalhoSelecao !== undefined && patch.atalhoSelecao !== prev.atalhoSelecao) {
     try { if (prev.atalhoSelecao) globalShortcut.unregister(prev.atalhoSelecao); } catch { /* não estava registrado */ }
@@ -2290,10 +2295,11 @@ app.on("ready", async () => {
   if (cfg.atalhoSelecao && !globalShortcut.register(cfg.atalhoSelecao, () => { void aoAtalhoDeSelecao(); })) {
     console.warn(`[selecao] atalho ${cfg.atalhoSelecao} ocupado por outro programa`);
   }
-  // 12/11: Ctrl+Espaço — a Ely flutuante ao lado do cursor (janela já criada, escondida).
-  registrarIpcFlutuante({
-    digitar: (texto) => { void digitadoNaBolota(texto); },
+  // 12/11: Ctrl+Espaço — a cápsula do Lume ao lado do cursor (janela já criada, escondida).
+  registrarIpcDoLume({
+    digitar: (texto) => { void digitadoNoLume(texto); },
     confirmar: (id, sim) => {
+      if (id === "tarefa") { responderAoLume(sim); return; }
       // A pergunta de licença do cérebro (Hermes, ferramentas): a pílula responde como se ele falasse.
       if (id === "geral") { void responderPelaPilula(sim); return; }
       const f = confirmacoes.get(id); confirmacoes.delete(id); f?.(sim);
@@ -2305,16 +2311,58 @@ app.on("ready", async () => {
       const mandar = () => dashWin?.webContents.send("tela:abrir-cheia", { programa });
       if (dashWin.webContents.isLoading()) dashWin.webContents.once("did-finish-load", mandar); else mandar();
     },
-    salvarTela: (programa) => { try { salvarTela(programa); } catch (e) { console.warn("[flutuante] não salvei a tela:", e); } },
-    parar: pararFlutuante,
+    salvarTela: (programa) => { try { salvarTela(programa); } catch (e) { console.warn("[lume] não salvei a tela:", e); } },
+    parar: () => { if (estadoDoLume().trabalhando) pararLume(); else calarLume(); },
+    fechar: calarLume,
+    ouvir: () => {
+      if (state.is("listening")) { terminarFala(); return; }
+      if (!estadoDoLume().trabalhando) { if (!state.is("idle")) { interruptAll(); interromperHermes(); } void lembrarJanelaDaFrente(); }
+      startListening().catch((e) => console.error("[lume] não consegui ouvir:", e));
+    },
+    janela: () => { fecharCamada(); abrirJanelaDoLume(); },
   });
-  criarFlutuante();
-  // 14/11: o atalho da bolota lê o teclado (segurar × tocar) pelo host de janelas; sobe ele já,
+  ipcMain.handle("lume:estado", () => estadoDoLume());
+  // "Meus dados" e senhas: só a tela do PC mexe. A senha entra e não volta: a lista mostra onde e o usuário.
+  // Os Ajustes do ELYSIUM e os da janela do Lume são os mesmos; a cápsula não chega aqui.
+  const daqui = (e: Electron.IpcMainInvokeEvent) => { if (!ehDaJanela(e.sender) && e.sender !== dashWin?.webContents) throw new Error("Só pelos Ajustes."); };
+  ipcMain.handle("lume:ajustes", async (e, novo?: Record<string, unknown>) => {
+    daqui(e);
+    const patch: Record<string, unknown> = {};
+    for (const k of ["lumeVelocidade", "lumeCor", "lumeBloqueados"]) if (novo && typeof novo === "object" && k in novo) patch[k] = novo[k];
+    if (Object.keys(patch).length) await aplicarConfig(patch as Partial<AppConfig>);
+    const c = getConfig();
+    return { lumeVelocidade: c.lumeVelocidade, lumeCor: c.lumeCor, lumeBloqueados: c.lumeBloqueados };
+  });
+  ipcMain.handle("lume:dados", (e, novo?: unknown) => {
+    daqui(e);
+    if (novo !== undefined) gravarCofre("meusDados", limparFicha(novo));
+    return { ficha: limparFicha(lerCofre("meusDados")), campos: CAMPOS_DA_FICHA, sugestoes: { nome: getConfig().nomeDoUsuario, cidade: getConfig().climaCidade } };
+  });
+  ipcMain.handle("lume:senhas", (e, op?: { onde?: unknown; usuario?: unknown; senha?: unknown; apagar?: unknown }) => {
+    daqui(e);
+    let lista = limparSenhas(lerCofre("lumeSenhas")), erro = "";
+    if (typeof op?.apagar === "string") { lista = lista.filter((s) => s.onde !== op.apagar); gravarCofre("lumeSenhas", lista); }
+    else if (op) {
+      const [nova] = limparSenhas([op]);
+      if (!nova) erro = lugarDaSenha(op.onde) && op.senha ? "Senha de banco não fica aqui." : "Faltou o site ou a senha.";
+      else gravarCofre("lumeSenhas", lista = [nova, ...lista.filter((s) => s.onde !== nova.onde)]);
+    }
+    return { erro, lista: lista.map(({ onde, usuario }) => ({ onde, usuario })) };
+  });
+  ipcMain.on("lume:abrir-janela", () => abrirJanelaDoLume());
+  // A ferramenta (Chat, voz, Ao vivo e celular): devolve o que aconteceu para o cérebro contar.
+  definirLume({
+    usar: (pedido) => pedirAoLume(pedido, { aoPerguntar: (t) => { void speak(t).catch(() => {}); } }),
+    parar: pararLume, estado: estadoDoLume, recado: recadoAoLume, responder: responderAoLume,
+  });
+  setTimeout(() => { void programasDoIniciar(); }, 12_000);
+  criarCamada();
+  // 14/11: o atalho do Lume lê o teclado (segurar × tocar) pelo host de janelas; sobe ele já,
   // senão o primeiro Ctrl+Espaço esperaria ~1,4 s pela partida do PowerShell.
   setTimeout(() => uiaHost.aquecer(), 5_000);
-  if (cfg.atalhoFlutuante && !globalShortcut.register(cfg.atalhoFlutuante, alternarFlutuante)) {
-    console.warn(`[flutuante] atalho ${cfg.atalhoFlutuante} ocupado por outro programa`);
-    notify("Atalho ocupado", `O ${cfg.atalhoFlutuante} da Ely flutuante já é usado por outro programa. Escolha outro em Ajustes.`);
+  if (cfg.atalhoFlutuante && !globalShortcut.register(cfg.atalhoFlutuante, alternarLume)) {
+    console.warn(`[lume] atalho ${cfg.atalhoFlutuante} ocupado por outro programa`);
+    notify("Atalho ocupado", `O ${cfg.atalhoFlutuante} da cápsula do Lume já é usado por outro programa. Escolha outro em Ajustes.`);
   }
   if (cfg.palavraDeAtivacao) ligarPalavraDeAtivacao(acordarPorVoz);
   // O PowerShell da escuta é filho do app; sem isto ele ficaria órfão escutando depois

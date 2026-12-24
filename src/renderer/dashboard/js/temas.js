@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────
 // THEME SYSTEM
 // ─────────────────────────────────────────────────
-// 12/11: a tabela THEMES mora em temas-paleta.js (a Ely flutuante usa as mesmas cores).
+// 12/11: a tabela THEMES mora em temas-paleta.js (o Lume usa as mesmas cores).
 
 // 21/12: "Dark" passou a se chamar Noite na tela: o escuro chapado agora é o Básico.
 const NOME_DO_ESTILO = { basico: "Básico", dark: "Noite", glass: "Soft Glass", stark: "Stark" };

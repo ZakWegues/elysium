@@ -1382,6 +1382,17 @@ export const FERRAMENTAS: Ferramenta[] = [
     acao: a => ({ action: "type_text", text: str(a, "texto") }),
   },
   {
+    // 24/12: o Lume, que usa o mouse e o teclado com o cursor à vista.
+    name: "usar_o_pc",
+    description: "Usa o mouse e o teclado do PC para fazer algo numa tela, programa ou site: clicar, preencher formulário, mudar ajuste, criar pasta, mover e renomear, procurar dentro de um app, jogar. Leva alguns segundos e devolve o que aconteceu. Para só abrir um programa, volume, música ou lembrete, use a ferramenta própria.",
+    parameters: obj({ pedido: s("O pedido completo do usuário, com as palavras e os detalhes que ele deu") }, ["pedido"]),
+    executar: async a => {
+      const { usarOLume } = await import("./lume/ponte");
+      const r = await usarOLume(str(a, "pedido"));
+      return r.fim === "feito" ? r.texto : `Não terminou: ${r.texto}`;
+    },
+  },
+  {
     name: "criar_arquivo",
     description: "Salva um arquivo de texto na Área de Trabalho.",
     parameters: obj({ nome: s("nome.txt"), conteudo: s("Conteúdo"), descricao: s("O que é") }, ["nome", "conteudo", "descricao"]),
@@ -1499,7 +1510,7 @@ export function normalizarArgs(nome: string, args: Record<string, unknown>): Rec
 export async function executarFerramenta(nome: string, args: Record<string, unknown>): Promise<string> {
   const f = porNome.get(nome);
   if (!f) return `Ferramenta desconhecida: ${nome}.`;
-  // 13/11: o estado ao vivo da Ely flutuante ("Abrindo o Chrome…").
+  // 13/11: o estado ao vivo do Lume ("Abrindo o Chrome…").
   avisarEstadoAoVivo(estadoDaFerramenta(nome, args ?? {}));
   try {
     return (await f.executar(normalizarArgs(nome, args ?? {}))).trim() || "Feito.";

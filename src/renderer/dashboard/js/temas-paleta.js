@@ -1,7 +1,7 @@
 // dashboard/js/temas-paleta.js — a tabela THEMES (saiu de temas.js em 12/11).
 //
-// Script clássico, sem DOM: carregado pelo dashboard (antes de temas.js) e pela Ely flutuante
-// (flutuante.html), que pinta a bolinha e os cartões com as cores do tema ativo.
+// Script clássico, sem DOM: carregado pelo dashboard (antes de temas.js) e pelo Lume
+// (lume.html), que pinta a bolinha e os cartões com as cores do tema ativo.
 
 function basico(name, escuro, claro) {
   const comum = { name, grupo: "basico", family: "ely", basico: true };

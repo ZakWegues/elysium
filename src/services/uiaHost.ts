@@ -4,8 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 /**
- * Ler e mexer na janela da frente pela acessibilidade do Windows (UI Automation) — 13/11, a Ely
- * flutuante no jeito do Roamies (o `read_window` / `act_in_app` dele).
+ * Ler e mexer na janela da frente pela acessibilidade do Windows (UI Automation) — 13/11, o
+ * Lume no jeito do Roamies (o `read_window` / `act_in_app` dele).
  *
  * Um PowerShell PERSISTENTE (como o `inputHost`): carregar o UIAutomationClient custa ~0,5 s, e uma
  * leitura nova a cada pedido não pode pagar isso de novo. Ele guarda os elementos da última leitura,

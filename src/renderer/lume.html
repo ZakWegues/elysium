@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; frame-src 'self' file:; img-src 'self' file: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Ely</title>
-<!-- 12/11: a Ely flutuante (Ctrl+Espaço). Ver src/main/flutuante.ts e dashboard/js/flutuante.js. -->
+<title>Lume</title>
+<!-- 24/12: o Lume por cima da tela (Ctrl+Espaço). Ver src/main/lumeCamada.ts e dashboard/js/lume.js. -->
 <style>
   :root {
     --a: #d9b168; --a2: #f2d49b; --b: #9fd8cf; --ink: 16,21,36; --bg: #0a0c14;
@@ -19,79 +19,96 @@
   /* 13/11: a camada cobre a tela inteira e é transparente; só o que tem .interativo recebe o mouse. */
   #palco { position: absolute; inset: 0; opacity: 0; transition: opacity .16s ease; }
   #palco.aberto { opacity: 1; }
-  /* Saindo: tudo some rápido menos a bolota (que faz a animação dela). */
-  #palco.fechando #cartoes, #palco.fechando .lado, #palco.fechando #marcas, #palco.fechando #legenda { opacity: 0; transition: opacity .14s ease; }
+  #palco.fechando { opacity: 0; }
 
-  /* ── a Ely: a bolota que segue o cursor, com a fala, o estado e o nível do lado ───────── */
-  #ely { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; z-index: 5; }
-  .bola { position: absolute; left: -25px; top: -25px; width: 50px; height: 50px; border-radius: 50%; cursor: pointer; }
-  /* A bolota é um <canvas> maior que a área de clique: os pontos espalhados passam da bolinha. */
-  .bola canvas { position: absolute; left: -35px; top: -35px; width: 120px; height: 120px; pointer-events: none; }
-  /* 14/11 (o dono: "igual ao Roamies"): sem botões; o texto colado na bolota. O lado não pega o
-     mouse (escondido ele ficava por cima das telas e roubava o clique) — só o campo e o balão visíveis. */
-  .lado { position: absolute; left: 38px; top: -15px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: 340px; pointer-events: none; }
-  .lado .campo.ve, .lado .balao.ve, .lado .pilula.ve { pointer-events: auto; }
-  /* A pergunta séria (apagar, pagar…): Sim / Não grandes, colados na bolota. */
-  .pilula { display: none; align-items: center; gap: 8px; max-width: 360px; padding: 6px 6px 6px 14px; border-radius: 999px;
-    background: rgba(var(--ink), .94); border: 1px solid color-mix(in srgb, var(--coral) 50%, rgba(255,255,255,.12));
-    box-shadow: 0 8px 22px rgba(0,0,0,.35); }
-  .pilula.ve { display: flex; animation: entra .2s cubic-bezier(.2,.9,.3,1.15); }
-  .pilula span { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.3; }
-  .pilula .ps { flex: none; height: 32px; min-width: 54px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16);
-    background: rgba(255,255,255,.07); color: var(--texto); font: 600 13px/1 inherit; cursor: pointer; transition: filter .15s, transform .15s; }
-  .pilula .ps.sim { background: color-mix(in srgb, var(--coral) 42%, transparent); border-color: color-mix(in srgb, var(--coral) 70%, transparent); }
-  .pilula .ps:hover { filter: brightness(1.25); transform: scale(1.04); }
-  #ely.esq .lado { left: auto; right: 38px; align-items: flex-end; }
-  #ely.cima .lado { top: auto; bottom: -15px; flex-direction: column-reverse; }
-  .linha1 { display: flex; align-items: center; gap: 8px; }
-  /* Sem estado nem nível: a linha não ocupa espaço (o texto fica rente à bolota). */
-  .linha1:not(:has(.ve)) { display: none; }
-
-  /* O balão da resposta: colado na bolota, o texto chegando aos poucos; rola se for longo. */
-  .balao { max-width: 340px; max-height: 230px; overflow-y: auto; border-radius: 16px; padding: 8px 12px;
-    background: rgba(var(--ink), .88); border: 1px solid rgba(255,255,255,.11);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 8px 22px rgba(0,0,0,.32);
-    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; overscroll-behavior: contain;
-    display: none; }
-  .balao.ve { display: block; animation: entra .2s cubic-bezier(.2,.9,.3,1.15); }
-  #palco.fechando .balao { opacity: 0; transition: opacity .14s ease; }
-  #ely.esq .linha1 { flex-direction: row-reverse; }
-
-  /* O que ela está fazendo: o texto novo entra por cima do velho, com um brilho que corre. */
-  .estado { position: relative; display: grid; font-size: 12.5px; padding: 5px 11px; border-radius: 999px; white-space: nowrap;
-    background: rgba(var(--ink), .82); border: 1px solid rgba(255,255,255,.10); opacity: 0; transform: translateY(3px);
-    transition: opacity .18s, transform .18s; min-height: 27px; }
-  .estado.ve { opacity: 1; transform: none; }
-  .estado .st { grid-area: 1 / 1;
-    background: linear-gradient(90deg, var(--apagado) 0%, var(--texto) 42%, var(--a2) 50%, var(--texto) 58%, var(--apagado) 100%);
-    background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-    animation: stEntra .22s ease both, brilhoTexto 1.8s linear infinite; }
-  .estado .st.sai { animation: stSai .2s ease both; }
-  @keyframes stEntra { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-  @keyframes stSai { to { opacity: 0; transform: translateY(-5px); } }
-  @keyframes brilhoTexto { from { background-position: 120% 0; } to { background-position: -130% 0; } }
-
-  /* O nível da voz: 5 barrinhas que sobem e descem (só transform). */
-  .nivel { display: flex; align-items: center; gap: 2.5px; height: 20px; opacity: 0; transition: opacity .15s; }
-  .nivel.ve { opacity: 1; }
-  .nivel i { display: block; width: 3.5px; height: 20px; border-radius: 2px; background: linear-gradient(var(--a2), var(--b)); transform: scaleY(.15); will-change: transform; }
-
-  .campo { display: none; width: 320px; height: 38px; padding: 0 14px; border-radius: 999px; outline: none;
-    background: rgba(var(--ink), .92); border: 1px solid color-mix(in srgb, var(--a) 45%, rgba(255,255,255,.12));
-    color: var(--texto); font: inherit; user-select: text; }
-  .campo.ve { display: block; animation: entra .2s cubic-bezier(.2,.9,.3,1.15); }
-  .campo::placeholder { color: var(--apagado); }
-
-  /* A fala dele: o que já disse (rola para cima) e o que está dizendo agora, ao vivo. */
-  .fala { max-width: 340px; border-radius: 16px; padding: 7px 11px; background: rgba(var(--ink), .84); border: 1px solid rgba(255,255,255,.10);
-    box-shadow: 0 6px 18px rgba(0,0,0,.3); visibility: hidden; opacity: 0; transform: translateY(4px); transition: opacity .16s, transform .16s, visibility 0s .16s; }
-  .fala.ve { visibility: visible; opacity: 1; transform: none; transition: opacity .16s, transform .16s; }
-  .fala .rolo { max-height: 118px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; overscroll-behavior: contain; }
-  .fala .linha { color: var(--apagado); font-size: 12.5px; padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
-  .fala .linha:last-child { border-bottom: 0; }
-  #aovivo { color: var(--texto); font-size: 13.5px; padding-top: 2px; }
+  /* ── a cápsula do Lume: ícone, uma linha, microfone e Parar ─────────────── */
+  #ely { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 5; }
+  .capsula { position: absolute; left: -220px; top: -30px; width: 440px; height: 60px; border-radius: 30px; padding: 0 6px 0 8px;
+    display: flex; align-items: center; gap: 10px; cursor: pointer; overflow: hidden; isolation: isolate; color: var(--texto);
+    background: var(--fundo); border: 1px solid var(--borda); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 12px 30px rgba(3,5,20,.42);
+    transform: translateY(14px) scale(.96); transition: transform .26s cubic-bezier(.2,.9,.3,1.12); }
+  #palco.aberto .capsula { transform: none; }
+  :root { --fundo: rgba(28,28,30,.97); --borda: rgba(255,255,255,.12); --icone: var(--a); --sobre: #17130a; }
+  /* Galático: céu fundo com poucas estrelas grandes; a luz dourada só anda enquanto ele trabalha. */
+  [data-design="galatico"] { --borda: rgba(157,184,255,.30); --icone: linear-gradient(145deg, #ffe6ae, #f0b955 60%, #d98f3a);
+    --fundo: radial-gradient(circle at 30% 13%, #fff 0 1.1px, transparent 1.7px), radial-gradient(circle at 47% 88%, #ffe0a0 0 1.5px, transparent 2.1px),
+      radial-gradient(circle at 66% 14%, #cfdcff 0 1.4px, transparent 2px),
+      linear-gradient(105deg, #0b1236 0%, #1a1a56 52%, #33205f 100%); }
+  [data-design="colorido"] { --borda: rgba(255,255,255,.22); --icone: linear-gradient(145deg, #fff3b8, #ffc93d); --sobre: #2b1a4d; --fundo: linear-gradient(105deg, #5a3fd6, #a13fc0 55%, #e2527f); }
+  .claro { --texto: #1c1b20; --apagado: rgba(28,27,32,.64); --fundo: rgba(255,255,255,.98); --borda: rgba(0,0,0,.10); --sobre: #fff; }
+  .claro[data-design="galatico"] { --borda: rgba(150,110,190,.30); --texto: #2a2150; --apagado: rgba(42,33,80,.66);
+    --fundo: radial-gradient(circle at 30% 14%, #fff 0 1.6px, transparent 2.3px), radial-gradient(circle at 60% 88%, #fff 0 1.8px, transparent 2.5px),
+      linear-gradient(105deg, #dfe4ff 0%, #f3dcf2 52%, #ffe3bd 100%); }
+  .claro[data-design="colorido"] { --texto: #fff; --apagado: rgba(255,255,255,.8); --sobre: #2b1a4d; --fundo: linear-gradient(105deg, #6f55e8, #b450cf 55%, #ec6187); }
+  .capsula .luz { position: absolute; z-index: -1; left: -45%; bottom: -34px; width: 45%; height: 66px; border-radius: 50%; opacity: 0; pointer-events: none;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--a) 70%, transparent), transparent); transition: opacity .3s; }
+  #ely.trabalhando .luz { opacity: 1; animation: passa 2.6s linear infinite; }
+  @keyframes passa { to { transform: translateX(330%); } }
+  .marca { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--icone); color: var(--sobre);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.6), inset 0 -3px 6px rgba(0,0,0,.18), 0 3px 8px rgba(0,0,0,.25); }
+  [data-design="galatico"] .marca { color: #2b1a4d; }
+  [data-design="colorido"] .marca { color: #231b2e; }
+  .marca svg { width: 23px; height: 23px; fill: currentColor; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+  .meio { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; }
+  .convite { color: var(--apagado); font-size: 15px; }
+  #ely.comtexto .convite, #ely.ouvindo .convite, #ely.falou .convite, #ely.escrevendo .convite { display: none; }
+  .estado { display: none; flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; }
+  .estado.ve { display: grid; }
+  #ely.falou .estado, #ely.escrevendo .estado { display: none; }
+  .estado .st { grid-area: 1 / 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; align-self: center; animation: stEntra .22s ease both; }
+  .estado .st.sai { animation: stSai .16s ease both; }
+  @keyframes stEntra { from { opacity: 0; transform: translateY(6px); } }
+  @keyframes stSai { to { opacity: 0; transform: translateY(-6px); } }
+  #aovivo { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.25; max-height: 38px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
   #aovivo:empty { display: none; }
-  .fala.ouvindo #aovivo:not(:empty)::after { content: ""; display: inline-block; width: 6px; height: 13px; margin-left: 3px; vertical-align: -2px; border-radius: 2px; background: var(--b); animation: pisca 1s steps(2) infinite; }
+  .campo { display: none; flex: 1; min-width: 0; height: 42px; border: 0; outline: none; background: transparent; color: var(--texto); font: 15px/1 inherit; font-family: inherit; user-select: text; }
+  #ely.escrevendo .campo { display: block; }
+  .campo::placeholder { color: var(--apagado); }
+  .nivel { display: none; align-items: center; gap: 3px; height: 24px; }
+  .nivel.ve { display: flex; }
+  .nivel i { display: block; width: 4px; height: 24px; border-radius: 2px; background: linear-gradient(var(--a2), var(--b)); transform: scaleY(.15); will-change: transform; }
+  .rb { flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer; color: var(--texto);
+    background: rgba(255,255,255,.12); transition: transform .14s, background .14s; }
+  .claro .rb { background: rgba(0,0,0,.07); }
+  .claro[data-design="colorido"] .rb { background: rgba(255,255,255,.24); }
+  .rb:hover { transform: scale(1.06); }
+  .rb:active { transform: scale(.94); }
+  .rb svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #ely.ouvindo #mic { background: var(--a); color: var(--sobre); }
+  #parar { display: none; background: #ff6b5e; color: #fff; box-shadow: inset 0 1px 1px rgba(255,255,255,.45), 0 3px 9px rgba(200,40,30,.35); }
+  #parar svg { fill: #fff; }
+  #ely.trabalhando #parar { display: grid; }
+  #ely.trabalhando #abrir { display: none; }
+
+  /* Em cima da cápsula (ou embaixo, quando ela está no alto): a pergunta e a resposta. */
+  .lado { position: absolute; left: -220px; bottom: 40px; width: 440px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+  #ely.baixo .lado { bottom: auto; top: 40px; flex-direction: column-reverse; }
+  .lado > .ve { pointer-events: auto; }
+  .pilula { display: none; align-items: center; gap: 8px; width: 100%; padding: 8px 8px 8px 18px; border-radius: 28px; background: var(--fundo); border: 1px solid var(--borda); box-shadow: 0 10px 26px rgba(3,5,20,.4); }
+  .pilula.ve { display: flex; animation: entra .2s cubic-bezier(.2,.9,.3,1.15); }
+  .pilula span { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.3; }
+  .pilula .ps { flex: none; height: 44px; min-width: 66px; padding: 0 16px; border-radius: 22px; border: 0; background: rgba(255,255,255,.14); color: var(--texto); font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; transition: transform .14s; }
+  .claro .pilula .ps { background: rgba(0,0,0,.07); }
+  .pilula .ps.sim, .claro .pilula .ps.sim { background: var(--a); color: var(--sobre); }
+  [data-design="galatico"] .pilula .ps.sim { color: #2b1a4d; }
+  .pilula .ps:hover { transform: scale(1.04); }
+  .balao { display: none; width: 100%; max-height: 260px; overflow-y: auto; border-radius: 24px; padding: 13px 18px; font-size: 14.5px; background: var(--fundo); border: 1px solid var(--borda);
+    box-shadow: 0 10px 26px rgba(3,5,20,.4); scrollbar-width: thin; scrollbar-color: rgba(128,128,150,.4) transparent; overscroll-behavior: contain; }
+  .balao.ve { display: block; animation: entra .2s cubic-bezier(.2,.9,.3,1.15); }
+
+  /* ── o trabalho na tela: a cauda de cometa, o caminho e o alvo ───────────── */
+  #trabalho { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 4; }
+  #trabalho > * { fill: none; stroke: var(--cursor, var(--a)); visibility: hidden; }
+  #trabalho > .ve { visibility: visible; }
+  #rota { stroke-width: 2.5; stroke-dasharray: 1 11; stroke-linecap: round; opacity: .8; }
+  #cauda { stroke: color-mix(in srgb, var(--cursor, var(--a)) 60%, #fff); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 16 100; stroke-dashoffset: 16; opacity: .9; }
+  #cauda.ve { animation: cometa var(--ms, .55s) cubic-bezier(.4,0,.2,1) both; }
+  @keyframes cometa { to { stroke-dashoffset: -100; } }
+  #alvo { stroke-width: 3; stroke-dasharray: 100; }
+  #alvo.ve { animation: contorna .45s ease-out both; }
+  @keyframes contorna { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+  #rotulo { position: absolute; left: 0; top: 0; max-width: 340px; padding: 7px 13px; border-radius: 14px; background: var(--fundo); border: 1px solid var(--borda); font-size: 14px; font-weight: 600; color: var(--texto); visibility: hidden; z-index: 6; box-shadow: 0 6px 16px rgba(3,5,20,.35); overflow-wrap: anywhere; }
+  #rotulo.ve { visibility: visible; }
 
   /* ── as marcas na tela (o guia de tela): por cima dos programas, sem pegar o mouse ───── */
   #marcas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 3; }
@@ -135,7 +152,7 @@
   .cartao.fixo { border-color: color-mix(in srgb, var(--a) 55%, rgba(255,255,255,.1)); }
   .cartao.fixo .bt.fix svg { stroke: var(--a2); fill: color-mix(in srgb, var(--a) 40%, transparent); }
   .cartao .corpo { padding: 2px 15px 13px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; overscroll-behavior: contain; }
-  /* 14/11: tela gerada na bolota: cartão mais largo e as ações embaixo. */
+  /* 14/11: tela gerada no Lume: cartão mais largo e as ações embaixo. */
   .cartao.larga { width: 520px; }
   .acoes-tela { display: flex; gap: 6px; margin-top: 8px; }
   .acao-tela { flex: 1; height: 30px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05);
@@ -147,7 +164,7 @@
   .cartao.mini .cab { padding-bottom: 7px; }
 
   .vidro { border-radius: 18px; overflow: hidden;
-    background: linear-gradient(180deg, rgba(var(--ink), .88), rgba(var(--ink), .94));
+    background: rgba(var(--ink), .96);
     border: 1px solid rgba(255,255,255,.11);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 10px 28px rgba(0,0,0,.38);
     animation: entra .22s cubic-bezier(.2,.9,.3,1.15); }
@@ -250,7 +267,7 @@
 
   iframe.tela { width: 100%; height: 160px; border: 0; border-radius: 12px; display: block; background: transparent; }
 
-  /* Movimento reduzido: pelo ajuste do ELYSIUM (Movimento), não direto pelo Windows — ver flutuante.js. */
+  /* Movimento reduzido: pelo ajuste do ELYSIUM (Movimento), não direto pelo Windows — ver lume.js. */
   html.reduzir *, html.reduzir *::before, html.reduzir *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 </style>
 </head>
@@ -259,24 +276,30 @@
   <svg id="marcas" aria-hidden="true"></svg>
   <div id="legenda" aria-live="polite"></div>
   <div id="cartoes"></div>
+  <svg id="trabalho" aria-hidden="true"><path id="rota"/><path id="cauda" pathLength="100"/><rect id="alvo" pathLength="100"/></svg>
+  <div id="rotulo"></div>
   <div id="ely">
-    <div class="bola interativo" id="bola" title="Clique para escrever · segure e arraste para mover"><canvas id="bolota"></canvas></div>
-    <div class="lado">
-      <div class="linha1">
+    <div class="capsula interativo" id="bola" title="Clique para escrever, arraste para mudar de lugar">
+      <div class="luz"></div>
+      <div class="marca"><svg viewBox="0 0 24 24"><path d="M4 3l16 7-7 2.5L10 20z"/></svg></div>
+      <div class="meio">
         <div class="nivel" id="nivel"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="estado" id="estado"></div>
+        <div class="convite">O que eu faço?</div>
+        <div class="estado" id="estado" role="status"></div>
+        <div id="aovivo"></div>
+        <input class="campo" id="campo" placeholder="Escreva o que fazer" maxlength="4000" spellcheck="false">
       </div>
-      <input class="campo interativo" id="campo" placeholder="Pergunte à Ely…" maxlength="4000" spellcheck="false">
-      <div class="fala" id="fala"><div id="aovivo"></div></div>
-      <div class="pilula interativo" id="pilula"><span id="pilulaTexto"></span><button class="ps sim">Sim</button><button class="ps nao">Não</button></div>
+      <button class="rb" id="mic" title="Falar" aria-label="Falar"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+      <button class="rb" id="abrir" title="Abrir a janela do Lume" aria-label="Abrir a janela do Lume"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
+      <button class="rb" id="parar" title="Parar (Esc)" aria-label="Parar"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+    </div>
+    <div class="lado">
       <div class="balao interativo" id="balao"><div class="resp" id="balaoTexto"></div></div>
+      <div class="pilula interativo" id="pilula"><span id="pilulaTexto"></span><button class="ps sim">Sim</button><button class="ps nao">Não</button></div>
     </div>
   </div>
 </div>
 <script src="dashboard/js/temas-paleta.js"></script>
-<script src="dashboard/js/esfera-logica.js"></script>
-<script src="dashboard/js/gerado/planeta.js"></script>
-<script src="dashboard/js/planeta-tela.js"></script>
-<script src="dashboard/js/flutuante.js"></script>
+<script src="dashboard/js/lume.js"></script>
 </body>
 </html>

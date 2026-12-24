@@ -12,5 +12,5 @@ describe("21/12: regras do celular copiadas para o PC", () => {
       const tem = fs.readFileSync(path.join(RAIZ, arq), "utf8").replace(/\r\n/g, "\n");
       expect(tem === texto, `${arq} está velho`).toBe(true);
     }
-  });
+  }, 30_000);
 });

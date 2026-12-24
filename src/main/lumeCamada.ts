@@ -1,15 +1,14 @@
 import { app, BrowserWindow, ipcMain, screen, shell } from "electron";
 import * as path from "node:path";
+import { aparenciaDoLume, ehDaJanela, enviarAJanela } from "./lumeJanela";
 
 /**
- * A Ely flutuante (12/11; 13/11 no jeito do Roamies): Ctrl+Espaço em qualquer programa e a bolota
- * da Ely aparece ao lado do cursor e passa a SEGUIR o cursor, ouvindo. A resposta sai em cartões de
- * vidro soltos na tela — arrastar, minimizar, fixar, fechar — e os desenhos vão por cima da tela.
+ * O Lume por cima da tela (24/12): Ctrl+Espaço em qualquer programa e a cápsula aparece onde ele a
+ * deixou, ouvindo. O caminho do cursor, as marcas e os cartões vão por cima dos programas.
  *
- * 13/11: a janela é uma CAMADA TRANSPARENTE do tamanho da área de trabalho do monitor do cursor
- * (como a do Roamies). Seguir o cursor é só mover a bolota dentro dela (CSS), sem mover janela: liso.
- * O main lê a posição do cursor ~60×/s e manda; o renderer diz quando o cursor está em cima de algo
- * clicável (a camada deixa de ignorar o mouse) — no resto da tela o clique atravessa.
+ * A janela é uma CAMADA TRANSPARENTE do tamanho da área de trabalho do monitor do cursor. O main lê a
+ * posição do cursor e o renderer diz quando ele está em cima de algo clicável (a camada deixa de
+ * ignorar o mouse); no resto da tela o clique atravessa.
  */
 
 export interface Area { x: number; y: number; width: number; height: number }
@@ -33,29 +32,30 @@ let ultimo = { x: NaN, y: NaN };
 /** A área (monitor) que a camada cobre agora — as marcas na tela são relativas a ela. */
 export function areaDaCamada(): Area | null { return area; }
 
-export function flutuanteAberto(): boolean { return aberta && !!janela && !janela.isDestroyed() && janela.isVisible(); }
+export function camadaAberta(): boolean { return aberta && !!janela && !janela.isDestroyed() && janela.isVisible(); }
 
-/** Manda um evento à flutuante, se ela estiver aberta (o espelho do dashboard). */
-export function enviarAoFlutuante(canal: string, ...args: unknown[]): void {
-  if (!flutuanteAberto()) return;
+/** Manda um evento à cápsula e à janela do Lume, a que estiver aberta (o espelho do dashboard). */
+export function enviarAoLume(canal: string, ...args: unknown[]): void {
+  enviarAJanela(canal, ...args);
+  if (!camadaAberta()) return;
   try { janela!.webContents.send(canal, ...args); } catch { /* fechando */ }
 }
 
 /** Cria a camada escondida (na abertura do app) — chamar o atalho depois é instantâneo. */
-export function criarFlutuante(): BrowserWindow {
+export function criarCamada(): BrowserWindow {
   if (janela && !janela.isDestroyed()) return janela;
   const wa = screen.getPrimaryDisplay().workArea;
   janela = new BrowserWindow({
     x: wa.x, y: wa.y, width: wa.width, height: wa.height,
     show: false, frame: false, transparent: true, backgroundColor: "#00000000",
     resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
-    skipTaskbar: true, hasShadow: false, alwaysOnTop: true, title: "Ely", type: "toolbar",
-    // 13/11: NUNCA ativa (como a camada do Roamies): clicar na bolota, no microfone ou num cartão não
+    skipTaskbar: true, hasShadow: false, alwaysOnTop: true, title: "Lume", type: "toolbar",
+    // 13/11: NUNCA ativa (como a camada do Roamies): clicar na cápsula, no microfone ou num cartão não
     // tira o foco do programa dele, e o "escreve aqui" acha o campo onde o cursor estava. Só o campo
     // de digitar liga o foco, e devolve ao mandar.
     focusable: false,
     webPreferences: {
-      preload: path.join(__dirname, "../renderer/preload-flutuante.js"),
+      preload: path.join(__dirname, "../renderer/preload-lume.js"),
       contextIsolation: true, nodeIntegration: false, sandbox: true, devTools: !app.isPackaged,
       backgroundThrottling: false,
     },
@@ -63,7 +63,7 @@ export function criarFlutuante(): BrowserWindow {
   janela.setAlwaysOnTop(true, "screen-saver");
   janela.setMenu(null);
   janela.setIgnoreMouseEvents(true, { forward: true });
-  janela.loadFile(path.join(__dirname, "../renderer/flutuante.html"));
+  janela.loadFile(path.join(__dirname, "../renderer/lume.html"));
   janela.on("closed", () => { janela = null; aberta = false; pararDeSeguir(); });
   janela.webContents.on("render-process-gone", () => { try { janela?.destroy(); } catch { /* já foi */ } janela = null; aberta = false; pararDeSeguir(); });
   return janela;
@@ -83,25 +83,30 @@ function cobrirMonitorDe(w: BrowserWindow, pt: { x: number; y: number }): Area {
 function seguir(): void {
   pararDeSeguir();
   seguidor = setInterval(() => {
-    if (!flutuanteAberto()) { pararDeSeguir(); return; }
+    if (!camadaAberta()) { pararDeSeguir(); return; }
     const pt = screen.getCursorScreenPoint();
     if (pt.x === ultimo.x && pt.y === ultimo.y) return;
     ultimo = pt;
     const antes = area;
     const a = cobrirMonitorDe(janela!, pt);
-    janela!.webContents.send("flutuante:cursor", { ...relativoNaArea(pt, a), ...(antes !== a ? { tela: { w: a.width, h: a.height } } : {}) });
-  }, 16);
+    janela!.webContents.send("lume:cursor", { ...relativoNaArea(pt, a), ...(antes !== a ? { tela: { w: a.width, h: a.height } } : {}) });
+  }, 24);
 }
 function pararDeSeguir(): void { if (seguidor) { clearInterval(seguidor); seguidor = null; } }
 
-/** Mostra a bolota no cursor, sem tirar o foco do programa dele. */
-export function abrirFlutuante(tema: string, movimento = ""): void {
-  const w = criarFlutuante();
+/** Fora da foto da tela enquanto ele trabalha (a cápsula tapa o que está embaixo). */
+export function protegerCamada(sim: boolean): void { if (janela && !janela.isDestroyed()) janela.setContentProtection(sim); }
+
+export function mudarAparencia(): void { enviarAoLume("lume:tema", aparenciaDoLume()); }
+
+/** Mostra a cápsula, sem tirar o foco do programa dele. */
+export function abrirCamada(): void {
+  const w = criarCamada();
   const pt = screen.getCursorScreenPoint();
   const a = cobrirMonitorDe(w, pt);
   aberta = true;
   ultimo = pt;
-  const mandar = () => w.webContents.send("flutuante:abrir", { tema, movimento, cursor: relativoNaArea(pt, a), tela: { w: a.width, h: a.height } });
+  const mandar = () => w.webContents.send("lume:abrir", { ...aparenciaDoLume(), cursor: relativoNaArea(pt, a), tela: { w: a.width, h: a.height } });
   if (w.webContents.isLoading()) w.webContents.once("did-finish-load", mandar);
   else mandar();
   w.setIgnoreMouseEvents(true, { forward: true });
@@ -117,46 +122,53 @@ function soltarFoco(): void {
   janela.blur();
 }
 
-export function fecharFlutuante(): void {
+export function fecharCamada(): void {
   aberta = false;
   soltarFoco();
   pararDeSeguir();
   if (!janela || janela.isDestroyed()) return;
-  janela.webContents.send("flutuante:fechar");
+  janela.webContents.send("lume:fechar");
   janela.setIgnoreMouseEvents(true, { forward: true });
-  // A saída anima no renderer (a bolota estoura e implode em ~0,52 s); depois esconde de verdade.
-  setTimeout(() => { if (!aberta && janela && !janela.isDestroyed()) janela.hide(); }, 620);
+  // A saída anima no renderer; depois esconde de verdade.
+  setTimeout(() => { if (!aberta && janela && !janela.isDestroyed()) janela.hide(); }, 260);
 }
 
-export interface AcoesFlutuante {
+export interface AcoesDoLume {
   digitar(texto: string): void;
   parar(): void;
+  fechar(): void;
+  ouvir(): void;
+  janela(): void;
   confirmar?(id: string, sim: boolean): void;
   telaGrande?(programa: string): void;
   salvarTela?(programa: string): void;
 }
 
-export function registrarIpcFlutuante(acoes: AcoesFlutuante): void {
-  const deLa = (e: Electron.IpcMainEvent) => !!janela && !janela.isDestroyed() && e.sender === janela.webContents;
-  // Cursor em cima de algo clicável (bolota, cartão, campo): a camada recebe o mouse; fora, atravessa.
-  ipcMain.on("flutuante:mouse", (e, dentro: unknown) => {
-    if (deLa(e)) janela!.setIgnoreMouseEvents(dentro !== true, { forward: true });
+export function registrarIpcDoLume(acoes: AcoesDoLume): void {
+  const daCamada = (e: Electron.IpcMainEvent) => !!janela && !janela.isDestroyed() && e.sender === janela.webContents;
+  const deLa = (e: Electron.IpcMainEvent) => daCamada(e) || ehDaJanela(e.sender);
+  ipcMain.on("lume:ouvir", (e) => { if (deLa(e)) acoes.ouvir(); });
+  ipcMain.on("lume:parar", (e) => { if (deLa(e)) acoes.parar(); });
+  ipcMain.on("lume:janela", (e) => { if (daCamada(e)) acoes.janela(); });
+  // Cursor em cima de algo clicável (cápsula, cartão, campo): a camada recebe o mouse; fora, atravessa.
+  ipcMain.on("lume:mouse", (e, dentro: unknown) => {
+    if (daCamada(e)) janela!.setIgnoreMouseEvents(dentro !== true, { forward: true });
   });
-  // O teclado da bolota: agora sim pega o foco (para digitar).
-  ipcMain.on("flutuante:focar", (e) => { if (deLa(e)) { janela!.setFocusable(true); janela!.setIgnoreMouseEvents(false); janela!.focus(); } });
-  ipcMain.on("flutuante:fechar", (e) => { if (deLa(e)) { acoes.parar(); fecharFlutuante(); } });
+  // O teclado da cápsula: agora sim pega o foco (para digitar).
+  ipcMain.on("lume:focar", (e) => { if (daCamada(e)) { janela!.setFocusable(true); janela!.setIgnoreMouseEvents(false); janela!.focus(); } });
+  ipcMain.on("lume:fechar", (e) => { if (daCamada(e)) { acoes.fechar(); fecharCamada(); } });
   // 13/11: a resposta ao "posso fazer isso?" (ação destrutiva no guia de tela).
-  ipcMain.on("flutuante:confirmacao", (e, id: unknown, sim: unknown) => {
+  ipcMain.on("lume:confirmacao", (e, id: unknown, sim: unknown) => {
     if (deLa(e) && typeof id === "string") acoes.confirmar?.(id, sim === true);
   });
   // 13/11: botão "abrir" de um cartão — só https, no navegador padrão.
-  ipcMain.on("flutuante:abrir-link", (e, url: unknown) => {
+  ipcMain.on("lume:abrir-link", (e, url: unknown) => {
     if (deLa(e) && typeof url === "string" && /^https:\/\/[^\s]+$/.test(url) && url.length < 2000) void shell.openExternal(url);
   });
-  // 14/11: a tela gerada na bolota — abrir grande (no ELYSIUM) e salvar.
-  ipcMain.on("flutuante:tela-grande", (e, programa: unknown) => { if (deLa(e) && typeof programa === "string" && programa.length < 200_000) acoes.telaGrande?.(programa); });
-  ipcMain.on("flutuante:salvar-tela", (e, programa: unknown) => { if (deLa(e) && typeof programa === "string" && programa.length < 200_000) acoes.salvarTela?.(programa); });
-  ipcMain.on("flutuante:digitar", (e, texto: unknown) => {
+  // 14/11: a tela gerada na cápsula — abrir grande (no ELYSIUM) e salvar.
+  ipcMain.on("lume:tela-grande", (e, programa: unknown) => { if (deLa(e) && typeof programa === "string" && programa.length < 200_000) acoes.telaGrande?.(programa); });
+  ipcMain.on("lume:salvar-tela", (e, programa: unknown) => { if (deLa(e) && typeof programa === "string" && programa.length < 200_000) acoes.salvarTela?.(programa); });
+  ipcMain.on("lume:digitar", (e, texto: unknown) => {
     if (!deLa(e)) return;
     // Mandou: a camada volta a não ter foco (o pedido age no programa dele, que o main traz de volta).
     soltarFoco();

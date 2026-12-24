@@ -142,6 +142,13 @@ const AJUSTES = [
     ],
   },
   {
+    grupo: "Lume",
+    campos: [
+      { chave: "lumeBloqueados", rotulo: "Programas bloqueados", tipo: "lista", maximo: 60,
+        dica: "Um por linha. O Lume não vê nem toca. Bancos e guardadores de senha já ficam de fora." },
+    ],
+  },
+  {
     grupo: "Conversa",
     campos: [
       { chave: "nomeDoUsuario", rotulo: "Seu nome", tipo: "texto", dica: "A Ely usa nos prompts; fica só neste PC." },
@@ -486,7 +493,7 @@ document.addEventListener("change", async (e) => {
   const chave = el.dataset.cfg;
   const valor = el.type === "checkbox" ? el.checked
               : el.type === "range" ? Number(el.value)
-              : el.dataset.lista ? el.value.split("\n").map(l => l.trim()).filter(Boolean).slice(0, 6)
+              : el.dataset.lista ? el.value.split("\n").map(l => l.trim()).filter(Boolean).slice(0, Number(el.dataset.lista) || 6)
               : el.value;
   // Aplica na hora o que é visual; esperar reiniciar para ver o efeito de um seletor de
   // aparência é o tipo de coisa que faz parecer que não funcionou.

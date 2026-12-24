@@ -447,7 +447,7 @@ cmdInput.addEventListener("keydown", (e) => {
 });
 
 // Fase 21: modo live — um clique liga a conversa contínua, outro desliga. O botão acende
-// enquanto ele está ligado (venha de onde vier: voz, bolota ou aqui).
+// enquanto ele está ligado (venha de onde vier: voz, Lume ou aqui).
 const liveBtn = document.getElementById("live-btn");
 liveBtn?.addEventListener("click", () => window.nx.alternarLive?.());
 window.nx.onLive?.((ligado) => {

@@ -1,6 +1,6 @@
 /**
- * O que a Ely está fazendo AGORA, em português de gente (13/11, pedido do dono para a Ely
- * flutuante: "Pesquisando…", "Abrindo o Chrome…"). Nunca o comando em si — "cd C:\…" ou o script
+ * O que a Ely está fazendo AGORA, em português de gente (13/11, pedido do dono para o
+ * Lume: "Pesquisando…", "Abrindo o Chrome…"). Nunca o comando em si — "cd C:\…" ou o script
  * do PowerShell não interessam; interessa o que vai acontecer no fim.
  *
  * Quem avisa: `executarFerramenta` (as ferramentas do ELYSIUM, pelo agente e pelo Hermes via MCP)

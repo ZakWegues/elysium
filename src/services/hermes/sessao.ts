@@ -110,7 +110,7 @@ export function rodarTurno(
         const t = typeof e.payload?.text === "string" ? e.payload.text : "";
         if (t) { acumulado += t; op.onToken?.(t); }
       } else if (e.type === "tool.start") {
-        // 13/11: o que o Hermes está fazendo, traduzido ("Pesquisando…"), para a Ely flutuante.
+        // 13/11: o que o Hermes está fazendo, traduzido ("Pesquisando…"), para o Lume.
         const { nome, args } = nomeNoEventoHermes(e.payload);
         if (nome) (op.onEtapa ?? avisarEstadoAoVivo)(estadoDaFerramenta(nome, args));
       } else if (e.type === "message.complete") {

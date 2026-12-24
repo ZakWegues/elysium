@@ -19,8 +19,8 @@ describe("23/12: Central de controle colorida e planeta no Chat", () => {
     expect(icones.length).toBeGreaterThan(12);
     for (const i of icones) expect(NxPalco.teclaDe(i).xml, i).not.toBe(raio);
   });
-  it("o planeta carrega antes de quem desenha com ele, nas duas janelas", () => {
-    for (const [html, quem] of [["dashboard.html", "esfera.js"], ["flutuante.html", "flutuante.js"]]) {
+  it("o planeta carrega antes de quem desenha com ele", () => {
+    for (const [html, quem] of [["dashboard.html", "esfera.js"]]) {
       const t = ler(html), em = (s: string) => t.indexOf(`dashboard/js/${s}"`);
       expect(em("gerado/planeta.js")).toBeGreaterThan(0);
       expect(em("planeta-tela.js")).toBeGreaterThan(em("gerado/planeta.js"));

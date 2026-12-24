@@ -1,13 +1,13 @@
 {
   "name": "elysium",
-  "version": "2.104.0",
+  "version": "2.105.0",
   "description": "ELYSIUM — assistente pessoal para Windows, por voz e texto",
   "author": "Zak",
   "license": "MIT",
   "main": "dist/main/entrada.js",
   "scripts": {
     "clean": "node scripts/clean.mjs",
-    "build": "npm run clean && tsc && node scripts/copy-assets.mjs",
+    "build": "npm run clean && tsc && node scripts/copy-assets.mjs && node scripts/compilar-maos.mjs",
     "start": "npm run build && electron .",
     "dev": "npm run build && electron . --dev",
     "dist": "npm run build && electron-builder --win nsis",
@@ -53,7 +53,8 @@
       "en-US"
     ],
     "asarUnpack": [
-      "node_modules/sherpa-onnx-*/**"
+      "node_modules/sherpa-onnx-*/**",
+      "dist/lume/**"
     ]
   },
   "dependencies": {

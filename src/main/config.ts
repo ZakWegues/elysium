@@ -25,8 +25,16 @@ export interface AppConfig {
   shortcut: string;
   /** Fase 23: atalho global que leva o texto selecionado aos comandos de IA. Vazio = desligado. */
   atalhoSelecao: string;
-  /** 12/11: atalho global da Ely flutuante (a bolinha ao lado do cursor). Vazio = desligado. */
+  /** Atalho global do Lume (Ctrl+Espaço). O nome é o de quando era a Ely flutuante: já está salvo no PC dele. */
   atalhoFlutuante: string;
+  /** 24/12: o Lume, que usa o mouse e o teclado. */
+  lumeDesign: "galatico" | "basico" | "colorido";
+  /** A velocidade do cursor e da escrita, de 0 (devagar) a 100 (rápido). */
+  lumeVelocidade: number;
+  /** A cor do cursor enquanto ele trabalha (#rrggbb). */
+  lumeCor: string;
+  /** Programas e títulos que ele não vê nem toca, além dos bancos e guardadores de senha. */
+  lumeBloqueados: string[];
   autoLaunch: boolean;
   silenceMs: number;
   maxRecordMs: number;
@@ -298,6 +306,10 @@ export const DEFAULTS: AppConfig = {
   shortcut: "Control+Shift+J",
   atalhoSelecao: "Control+Shift+E",
   atalhoFlutuante: "Control+Space",
+  lumeDesign: "galatico",
+  lumeVelocidade: 45,
+  lumeCor: "#f0b955",
+  lumeBloqueados: [],
   viaRapida: true,
   ditadoLimpo: true,
   autoLaunch: true,
@@ -416,9 +428,9 @@ function loadDefaults(): AppConfig {
 }
 
 // Store seguro no userData. A API key vive aqui.
-const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; mcpToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string; tavilyKey: string }>({
+const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; mcpToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string; tavilyKey: string; meusDados: string; lumeSenhas: string }>({
   name: "elysium-config",
-  defaults: { apiKey: "", overrides: {}, serverToken: "", mcpToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "", tavilyKey: "" },
+  defaults: { apiKey: "", overrides: {}, serverToken: "", mcpToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "", tavilyKey: "", meusDados: "", lumeSenhas: "" },
 });
 // 13/12: a Mistral saiu (o plano grátis da API acabou); some a chave que tenha ficado guardada.
 { const s = store as unknown as { get(k: string): unknown; delete(k: string): void }; if (s.get("mistralKey")) s.delete("mistralKey"); }
@@ -732,6 +744,10 @@ export function patchDeConfigSeguro(patch: Partial<AppConfig>): Partial<AppConfi
   if ("respostasProntas" in limpo) limpo.respostasProntas = limparProntas(limpo.respostasProntas);
   // 30/10: o fundo só aceita o que o próprio app gravou (imagem copiada para a pasta dele).
   if ("fundoDash" in limpo && !fundoDashValido(limpo.fundoDash)) delete limpo.fundoDash;
+  if ("lumeDesign" in limpo && !["galatico", "basico", "colorido"].includes(String(limpo.lumeDesign))) delete limpo.lumeDesign;
+  if ("lumeVelocidade" in limpo) { const v = Number(limpo.lumeVelocidade); if (Number.isFinite(v)) limpo.lumeVelocidade = Math.round(Math.max(0, Math.min(100, v))); else delete limpo.lumeVelocidade; }
+  if ("lumeCor" in limpo && !/^#[0-9a-f]{6}$/i.test(String(limpo.lumeCor))) delete limpo.lumeCor;
+  if ("lumeBloqueados" in limpo) limpo.lumeBloqueados = Array.isArray(limpo.lumeBloqueados) ? [...new Set(limpo.lumeBloqueados.map((x) => String(x).trim().slice(0, 60)).filter((x) => x.length >= 3))].slice(0, 60) : [];
   if ("temaModo" in limpo && !["auto", "claro", "escuro"].includes(String(limpo.temaModo))) delete limpo.temaModo;
   if ("barraLado" in limpo && !["topo", "baixo", "esquerda", "direita"].includes(String(limpo.barraLado))) delete limpo.barraLado;
   if ("barraRecolhida" in limpo) limpo.barraRecolhida = limpo.barraRecolhida === true;
@@ -770,7 +786,7 @@ export function setApiKey(key: string): void {
 // Migração preguiçosa: o primeiro acesso a um segredo antigo em texto puro o regrava cifrado.
 // Sem cifra disponível (raro), fica como estava — perder a chave seria pior.
 // O `serverToken` NÃO entra: ele já viaja no QR para o celular, e os scripts locais o leem.
-type ChaveSecreta = "apiKey" | "githubToken" | "googleClientSecret" | "geminiApiKey" | "openrouterKey" | "tavilyKey";
+type ChaveSecreta = "apiKey" | "githubToken" | "googleClientSecret" | "geminiApiKey" | "openrouterKey" | "tavilyKey" | "meusDados" | "lumeSenhas";
 const PREFIXO_CIFRA = "enc:v1:";
 
 function cifraDisponivel(): boolean {
@@ -843,6 +859,15 @@ export function getOpenRouterKey(): string {
 }
 export function setOpenRouterKey(chave: string): void {
   gravarSegredo("openrouterKey", chave);
+}
+
+/** 24/12: "Meus dados" e as senhas do Lume. Sem a cifra do Windows não guarda: nunca em texto puro. */
+export function lerCofre(qual: "meusDados" | "lumeSenhas"): unknown {
+  try { return JSON.parse(lerSegredo(qual) || "null"); } catch { return null; }
+}
+export function gravarCofre(qual: "meusDados" | "lumeSenhas", valor: unknown): void {
+  if (!cifraDisponivel()) throw new Error("O Windows não deixou cifrar, então não guardei.");
+  store.set(qual, PREFIXO_CIFRA + safeStorage.encryptString(JSON.stringify(valor)).toString("base64"));
 }
 
 /** 21/12: chave opcional de busca (Tavily). Vazia = a pesquisa usa só os buscadores sem chave. */
