@@ -1,0 +1,88 @@
+import type { EstadoDoLume } from "../../main/lume";
+import type { Atalho, Fim, Maos, Passo } from "./tipos";
+
+/**
+ * As mãos no celular (24/12): o motor é o mesmo do PC, com as mesmas travas, e quem toca na tela é o
+ * serviço de acessibilidade do app. O celular vem buscar as ordens (`lume.celular`) e traz as
+ * respostas; nada é empurrado para ele, e se ele some a tarefa para.
+ */
+export interface Ordem { n: number; cmd: string; dados: Record<string, unknown> }
+export interface Resposta { n: number; ok?: unknown; erro?: string; parado?: string }
+export interface Entrega { cmds: Ordem[]; estado: Pick<EstadoDoLume, "agora" | "pergunta" | "confirma">; fim: Fim | null }
+
+const SUMIU = 40_000;
+
+export class MaosDoCelular implements Maos {
+  readonly id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  private n = 0;
+  /** Sem resposta ainda: vão de novo em cada visita, porque a rede pode ter perdido a entrega (o celular não repete a que já fez). */
+  private abertas = new Map<number, { ordem: Ordem; sim: (v: unknown) => void; nao: (e: Error) => void }>();
+  private acordar: (() => void) | null = null;
+  private visto = Date.now();
+  private novidade = false;
+  private fechada = false;
+
+  pedir<T = Record<string, unknown>>(cmd: string, dados: Record<string, unknown> = {}): Promise<T> {
+    if (this.fechada) return Promise.reject(new Error("o celular desligou"));
+    return new Promise<T>((sim, nao) => {
+      const n = ++this.n;
+      this.abertas.set(n, { ordem: { n, cmd, dados }, sim: sim as (v: unknown) => void, nao });
+      this.acordar?.();
+    });
+  }
+  /** O andamento mudou: o celular fica sabendo na hora. */
+  avisar(): void { this.novidade = true; this.acordar?.(); }
+  /** O celular parou de vir buscar (sem rede, app fechado). */
+  get sumiu(): boolean { return Date.now() - this.visto > SUMIU; }
+
+  /** Uma visita do celular: entrega o que ele fez e leva o que falta. Sem nada novo, espera um pouco. */
+  async visita(respostas: Resposta[], ler: () => Omit<Entrega, "cmds">, espera = 10_000): Promise<Entrega> {
+    this.visto = Date.now();
+    for (const r of respostas) {
+      const a = this.abertas.get(r.n); if (!a) continue;
+      this.abertas.delete(r.n);
+      if (r.erro) a.nao(Object.assign(new Error(String(r.erro).slice(0, 200)), r.parado ? { parado: r.parado } : {})); else a.sim(r.ok ?? {});
+    }
+    this.acordar?.(); // uma visita antiga que ficou presa vai embora de mãos vazias
+    if (!this.abertas.size && !this.novidade && !ler().fim) {
+      await new Promise<void>((ok) => {
+        const t = setTimeout(() => fim(), espera);
+        const fim = () => { clearTimeout(t); if (this.acordar === fim) this.acordar = null; ok(); };
+        this.acordar = fim;
+      });
+    }
+    this.visto = Date.now(); this.novidade = false;
+    return { cmds: [...this.abertas.values()].map((a) => a.ordem), ...ler() };
+  }
+  fechar(): void {
+    this.fechada = true;
+    for (const a of this.abertas.values()) a.nao(Object.assign(new Error("parado"), { parado: "parar" }));
+    this.abertas.clear(); this.acordar?.();
+  }
+}
+
+const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+/** O pedido sem o "no celular", que aqui já se sabe. Pura. */
+export const semDizerCelular = (t: string): string => t.replace(/\s*\b(?:aqui )?(?:no|do|pelo|neste|nesse|deste) (?:meu )?(?:celular|telefone|aparelho)\b/gi, "").replace(/\s+/g, " ").trim();
+
+/** "Abre o WhatsApp", e só isso: vai direto, sem pensar. Pura. */
+export function soAbrir(pedido: string): string {
+  const t = semDizerCelular(pedido).replace(/[.!?]+$/, ""), m = /^(?:(?:ei|oi|lume|por favor|pode|agora),? )*(?:abre|abra|abrir|entra n[oa]|entre n[oa]) (?:para mim |pra mim )?(?:(?:o|a|os|as) )?(?:(?:app|aplicativo) (?:do|da|de)? ?)?([^,;:]{2,40})$/i.exec(t);
+  return m && m[1].trim().split(/\s+/).length <= 4 && !/\b(e|depois|para|pra|com|que|conversa|aba|pagina|site|perfil|configurac\w+ d\w)\b/.test(norm(m[1])) ? m[1].trim() : "";
+}
+
+/** Toque que o PC não conhece e custa caro ou incomoda alguém: ligar para uma pessoa. Pura. */
+export function perigoNoCelular(p: Passo, nomeNoPonto: string): string {
+  if (!p.acao.startsWith("clicar")) return "";
+  const n = norm(nomeNoPonto || p.alvo || "");
+  // "Ligar o Wi-Fi" é uma chave, não uma chamada.
+  return /^(ligar|chamar|call)( para\b.*| agora)?$|\b(chamada|ligacao|video ?chamada|voice call|video call)\b/.test(n) ? `Tocar em "${(nomeNoPonto || p.alvo || "").slice(0, 60)}", que pode ligar para alguém` : "";
+}
+
+/** Abrir um app pelo nome: o celular acha e abre; o motor só anota. */
+export async function abrirNoCelular(m: Maos, nome: string): Promise<Atalho | null> {
+  const r = await m.pedir<{ aberto?: string }>("abrir", { nome });
+  if (!r.aberto) return null;
+  await m.pedir("assentar", { max: 2500 });
+  return { passos: [], fim: `Abri o ${r.aberto}.`, feito: `abri o app ${r.aberto}` };
+}

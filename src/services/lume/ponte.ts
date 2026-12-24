@@ -15,6 +15,8 @@ export interface PonteDoLume {
   /** As tarefas que ele ensinou; com `op`, muda antes de ler. */
   tarefas(op?: unknown): unknown;
   ensinada(texto: string): boolean;
+  /** O Lume nos apps do celular: começar uma tarefa lá, ou uma visita do celular buscando ordens. */
+  celular(p: Record<string, unknown>): Promise<unknown>;
   /** A ficha "Meus dados"; com `novo`, grava antes de ler. As senhas não passam por aqui. */
   dados(novo?: unknown): unknown;
 }

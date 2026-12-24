@@ -129,7 +129,7 @@ import { marcarAcompanhado, pendentesDeAcompanhamento } from "../services/acompa
 import { lerHumor, type Humor } from "../services/humor";
 import { prepararBeats, registrarTocador, somRecente, tocarBeat, tocou } from "../services/vozStudioStream";
 import { abrirCamada, areaDaCamada, criarCamada, enviarAoLume, fecharCamada, camadaAberta, mudarAparencia, registrarIpcDoLume } from "./lumeCamada";
-import { comecarAEnsinar, ehEnsinada, tarefasEnsinadas, estadoDoLume, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
+import { comecarAEnsinar, ehEnsinada, visitaDoCelular, tarefasEnsinadas, estadoDoLume, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
 import { abrirJanelaDoLume, ehDaJanela } from "./lumeJanela";
 import { definirLume, ehTarefaDoLume } from "../services/lume/ponte";
 import { CAMPOS_DA_FICHA, limparFicha, limparSenhas, lugarDaSenha } from "../services/lume/cofre";
@@ -2358,7 +2358,7 @@ app.on("ready", async () => {
   ipcMain.on("lume:abrir-janela", () => abrirJanelaDoLume());
   // A ferramenta (Chat, voz, Ao vivo e celular): devolve o que aconteceu para o cérebro contar.
   definirLume({
-    ajustes: ajustesDoLume, dados: dadosDoLume, ensinada: ehEnsinada, tarefas: (op) => tarefasEnsinadas(op as { apagar?: unknown } | undefined),
+    ajustes: ajustesDoLume, dados: dadosDoLume, ensinada: ehEnsinada, celular: visitaDoCelular, tarefas: (op) => tarefasEnsinadas(op as { apagar?: unknown } | undefined),
     usar: (pedido, quieto) => pedirAoLume(pedido, quieto ? {} : { aoPerguntar: (t) => { void speak(t).catch(() => {}); } }),
     parar: pararLume, estado: estadoDoLume, recado: recadoAoLume, responder: responderAoLume,
   });

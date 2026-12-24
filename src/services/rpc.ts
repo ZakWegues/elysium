@@ -1272,6 +1272,8 @@ const METHODS: Record<string, MethodDef> = {
       return { ok: true, lume: true };
     },
   },
+  // O Lume nos apps do celular: o app começa a tarefa e volta para buscar cada ordem.
+  "lume.celular": { destructive: true, handler: async (p) => lume().celular((p ?? {}) as Record<string, unknown>) },
   "lume.estado": { handler: async () => lume().estado() },
   "lume.parar": { handler: async () => { lume().parar(); return { ok: true }; } },
   "lume.recado": { destructive: true, handler: async (p) => ({ ok: lume().recado(String((p as { texto?: unknown })?.texto ?? "").trim().slice(0, 1000)) }) },
@@ -1282,9 +1284,9 @@ const METHODS: Record<string, MethodDef> = {
   // A bateria do Lume em telas de mentira (não mexe no mouse): começa e depois se lê o resultado.
   "lume.provas": {
     handler: async (p) => {
-      const o = (p ?? {}) as { comecar?: boolean; nomes?: string[]; jogos?: boolean; modelo?: string; local?: boolean };
+      const o = (p ?? {}) as { comecar?: boolean; nomes?: string[]; jogos?: boolean; modelo?: string; local?: boolean; celular?: boolean };
       const { andamentoDasProvas, comecarProvas } = await import("./lume/provas");
-      if (o.comecar) comecarProvas({ jogos: o.jogos === true, nomes: Array.isArray(o.nomes) ? o.nomes.map(String) : undefined, modelo: o.modelo ? String(o.modelo) : undefined, local: o.local === true });
+      if (o.comecar) comecarProvas({ jogos: o.jogos === true, nomes: Array.isArray(o.nomes) ? o.nomes.map(String) : undefined, modelo: o.modelo ? String(o.modelo) : undefined, local: o.local === true, celular: o.celular === true });
       return andamentoDasProvas();
     },
   },

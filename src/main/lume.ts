@@ -10,6 +10,8 @@ import { abrirFoto, folha, pedaco } from "../services/lume/jogos/olhos";
 import { dicaDeJogo, jogoDoPedido, NOME_DO_JOGO } from "../services/lume/jogos/pedido";
 import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
+import { abrirNoCelular, MaosDoCelular, perigoNoCelular, semDizerCelular, soAbrir, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
+import { ehTarefaDoLume } from "../services/lume/ponte";
 import { abrir, atalho } from "../services/lume/rapido";
 import { msDoCursor } from "../services/lume/regras";
 import { rodar } from "../services/lume/tarefa";
@@ -33,18 +35,19 @@ export const SEMPRE_BLOQUEADOS = [
 ];
 
 export interface PassoVisto { texto: string; em: number }
-export interface EstadoDoLume { trabalhando: boolean; pedido: string; agora: string; passos: PassoVisto[]; pergunta: string; confirma: string; fim: Fim | null; gravando?: boolean }
+export interface EstadoDoLume { trabalhando: boolean; pedido: string; agora: string; passos: PassoVisto[]; pergunta: string; confirma: string; fim: Fim | null; gravando?: boolean; /** A tarefa é nos apps do celular. */ celular?: boolean }
 let estado: EstadoDoLume = { trabalhando: false, pedido: "", agora: "", passos: [], pergunta: "", confirma: "", fim: null };
 const ouvintes = new Set<(e: EstadoDoLume) => void>();
 export const estadoDoLume = (): EstadoDoLume => estado;
 export function aoMudarLume(fn: (e: EstadoDoLume) => void): () => void { ouvintes.add(fn); return () => { ouvintes.delete(fn); }; }
 function mudar(p: Partial<EstadoDoLume>): void {
   estado = { ...estado, ...p };
-  enviarAoLume("lume:tarefa", estado);
+  if (!estado.celular) enviarAoLume("lume:tarefa", estado);
+  noCelular?.avisar();
   for (const f of ouvintes) { try { f(estado); } catch { /* quem ouve não derruba a tarefa */ } }
 }
 
-let tarefa: AbortController | null = null, maos: MaosDoWindows | null = null;
+let tarefa: AbortController | null = null, maos: MaosDoWindows | MaosDoCelular | null = null, noCelular: MaosDoCelular | null = null;
 let resposta: ((v: string | boolean | null) => void) | null = null;
 let recados: string[] = [];
 const conversa: { de: string; texto: string }[] = [];
@@ -98,6 +101,8 @@ export interface OpcoesDoPedido {
   /** Falso = outro pedido tomou a vez. */
   vale?: () => boolean;
   aoPerguntar?: (texto: string) => void;
+  /** As mãos do celular: a tarefa é na tela de lá e nada aparece no PC. */
+  celular?: MaosDoCelular;
 }
 
 // ── Ensinar e repetir ─────────────────────────────────────────────────────────────────────
@@ -177,34 +182,38 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   if (recadoAoLume(pedido)) return { fim: "feito", texto: "Certo, anotei e continuo." };
   if (process.platform !== "win32") return { fim: "erro", texto: "O Lume só funciona no Windows." };
   if (gravador) return { fim: "erro", texto: "Estou vendo você me ensinar. Aperte Parar para guardar e me peça de novo." };
-  const aula = pediuParaEnsinar(pedido), ensinada = aula ? null : acharEnsinada(pedido, ensinadas()), mostrar = !ensinada && pediuSoMostrar(pedido);
+  const cel = o.celular ?? null, aula = pediuParaEnsinar(pedido), ensinada = aula || cel ? null : acharEnsinada(pedido, ensinadas()), mostrar = !ensinada && pediuSoMostrar(pedido);
+  if (cel && (aula || mostrar)) return { fim: "erro", texto: "Ensinar e só mostrar funcionam na tela do PC por enquanto. No celular eu faço o pedido direto." };
   if (aula) return comecarAEnsinar(aula.nome);
   const cfg = getConfig(), meu = tarefa = new AbortController(), t0 = Date.now();
   recados = [];
-  mudar({ trabalhando: true, pedido, agora: "Olhando a tela", passos: [], pergunta: "", confirma: "", fim: null });
-  recolherJanela();
-  abrirCamada();
-  protegerCamada(true); // a camada não entra na foto que vai para o cérebro
-  ligarEsc();
-  const m = maos = new MaosDoWindows();
-  m.ligar();
+  mudar({ trabalhando: true, pedido, agora: "Olhando a tela", passos: [], pergunta: "", confirma: "", fim: null, celular: !!cel });
+  if (!cel) {
+    recolherJanela();
+    abrirCamada();
+    protegerCamada(true); // a camada não entra na foto que vai para o cérebro
+    ligarEsc();
+  }
+  const m = maos = cel ?? new MaosDoWindows();
+  if (m instanceof MaosDoWindows) m.ligar();
   const nomes = programasDoIniciar();
   const lerArea = async (alvo: string, unico: (els: Elemento[], alvo: string) => Elemento | null) => {
     const { elementos } = await m.pedir<{ elementos: Elemento[] }>("area");
     return { elementos, coberto: !!unico(elementos, alvo)?.coberto };
   };
-  const vigia = setInterval(() => { if (o.vale && !o.vale()) pararLume(); }, 120);
+  const vigia = setInterval(() => { if ((o.vale && !o.vale()) || cel?.sumiu) pararLume(); }, 120);
   // Jogo em tela cheia na frente: não disputa o mouse. A leitura demora; a tarefa já vai andando.
   let jogando = false; const jogo = ensinada ? null : jogoDoPedido(pedido);
-  if (!jogo) void emJogo().then((v) => { if (v && tarefa === meu) { jogando = true; pararLume(); } });
+  if (!jogo && !cel) void emJogo().then((v) => { if (v && tarefa === meu) { jogando = true; pararLume(); } });
   let primeiro = 0, r: Fim;
   try {
     const d: OpcoesDaTarefa = {
       pedido, conversa: conversa.slice(-6), maos: m, sinal: meu.signal, pid: process.pid, cor: cfg.lumeCor, ms: msDoCursor(cfg.lumeVelocidade),
       bloqueados: [...SEMPRE_BLOQUEADOS, ...cfg.lumeBloqueados], ficha: fichaParaUsar(limparFicha(lerCofre("meusDados"))), senha: (onde) => senhaPara(limparSenhas(lerCofre("lumeSenhas")), onde),
-      atalho: async (janela) => atalho(pedido, janela, lerArea, await nomes),
-      abrir: async (nome) => abrir(nome, lerArea, await nomes),
-      icones: async () => (await m.pedir<{ elementos: Elemento[] }>("area")).elementos.map((e) => e.nome),
+      celular: !!cel, perigo: cel ? perigoNoCelular : undefined,
+      atalho: async (janela) => { if (!cel) return atalho(pedido, janela, lerArea, await nomes); const q = soAbrir(pedido); return q ? abrirNoCelular(cel, q) : null; },
+      abrir: async (nome) => (cel ? abrirNoCelular(cel, nome) : abrir(nome, lerArea, await nomes)),
+      icones: async () => cel ? [] : (await m.pedir<{ elementos: Elemento[] }>("area")).elementos.map((e) => e.nome),
       ocupado: async () => { const q = await quemOcupaGpu(); return q ? `${q} está usando a placa de vídeo.` : ""; },
       pensar, localizar,
       recados: () => recados.splice(0), mostrar, ensinada,
@@ -219,10 +228,10 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       },
       confirmar: (motivo) => { mudar({ confirma: motivo }); o.aoPerguntar?.(motivo); return esperar<boolean>(); },
       perguntar: (texto) => { mudar({ pergunta: texto }); o.aoPerguntar?.(texto); return esperar<string>(); },
-      liberarPonto: async (x, y) => { const p = screen.screenToDipPoint({ x, y }), a = areaDaCamada() ?? { x: 0, y: 0 }; enviarAoLume("lume:liberar", { x: p.x - a.x, y: p.y - a.y }); },
-      desenhar,
+      liberarPonto: async (x, y) => { if (cel) return; const p = screen.screenToDipPoint({ x, y }), a = areaDaCamada() ?? { x: 0, y: 0 }; enviarAoLume("lume:liberar", { x: p.x - a.x, y: p.y - a.y }); },
+      desenhar: cel ? () => {} : desenhar,
       semEsc: async (tecla, fn) => {
-        const e = tecla.split("+").includes("esc");
+        const e = !cel && tecla.split("+").includes("esc");
         if (e) globalShortcut.unregister("Escape");
         try { return await fn(); } finally { if (e && tarefa === meu) ligarEsc(); }
       },
@@ -234,12 +243,10 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
     r = { fim: "erro", texto: `Não consegui: ${e instanceof Error ? e.message : String(e)}` };
   } finally {
     clearInterval(vigia);
-    globalShortcut.unregister("Escape");
+    if (!cel) globalShortcut.unregister("Escape");
     m.fechar();
     if (tarefa === meu) { tarefa = null; maos = null; resposta = null; }
-    desenhar(null);
-    protegerCamada(false);
-    devolverJanela();
+    if (!cel) { desenhar(null); protegerCamada(false); devolverJanela(); }
   }
   if (jogando) r = { fim: "parado", texto: "Tem um jogo em tela cheia, então não mexi no mouse. Me peça de novo quando sair dele." };
   conversa.push({ de: "Usuário", texto: pedido }, { de: "Lume", texto: r.texto });
@@ -247,6 +254,25 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   mudar({ trabalhando: false, agora: "", fim: r });
   console.log(`[lume] ${r.fim} em ${Date.now() - t0} ms, ${estado.passos.length} passo(s), primeiro em ${primeiro} ms`);
   return r;
+}
+
+/**
+ * O celular fala com o Lume por aqui. `comecar`: uma tarefa nos apps dele; responde `{ id }`, ou
+ * `{ lume: false }` quando é conversa. Depois ele volta com o `id` e as respostas até vir o `fim`.
+ */
+export async function visitaDoCelular(p: Record<string, unknown>): Promise<{ id: string } | { lume: false } | { erro: string } | Entrega> {
+  const pedido = typeof p.comecar === "string" ? semDizerCelular(p.comecar).slice(0, 2000) : "";
+  if (pedido) {
+    if (tarefa || gravador) return { erro: "Estou no meio de outra tarefa. Pare aquela ou espere terminar." };
+    if (p.decidir === true && !ehTarefaDoLume(pedido)) return { lume: false };
+    const cel = noCelular = new MaosDoCelular();
+    void pedirAoLume(pedido, { celular: cel }).then((fim) => { if (estado.fim !== fim) mudar({ trabalhando: false, celular: true, fim }); });
+    return { id: cel.id };
+  }
+  const cel = noCelular;
+  if (!cel || p.id !== cel.id) return { cmds: [], estado: { agora: "", pergunta: "", confirma: "" }, fim: { fim: "parado", texto: "Parei." } };
+  const respostas = Array.isArray(p.respostas) ? (p.respostas as Resposta[]).filter((r) => r && typeof r.n === "number").slice(0, 50) : [];
+  return cel.visita(respostas, () => ({ estado: { agora: estado.agora, pergunta: estado.pergunta, confirma: estado.confirma }, fim: estado.trabalhando ? null : estado.fim }));
 }
 
 app.on("before-quit", () => pararLume());

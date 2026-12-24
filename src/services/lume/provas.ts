@@ -1,3 +1,4 @@
+import { MaosDoCelular, perigoNoCelular, type Resposta } from "./maosDoCelular";
 import { BrowserWindow } from "electron";
 import * as path from "node:path";
 import { FILA, localizar, MODELO_LOCAL, pensar, ver, type Cerebro } from "./cerebro";
@@ -149,13 +150,24 @@ async function umaProva(win: BrowserWindow, [nome, cena, pedido, certo, e = {}]:
   // No "só mostrar" quem mexe é ele: aqui, uma mão de mentira faz o que a tela marcou, um instante depois.
   const maos = { js: dele.js, pedir: <T>(cmd: string, q: Record<string, unknown> = {}) => { if (/^(clicar|escrever|tecla|rolar)$/.test(cmd)) x.mexeu++; return dele.pedir<T>(cmd, q); } };
   const imitar = async (p: Passo) => { const escreve = /^Escreva: (.*)$/.exec(p.texto ?? "")?.[1]; await pausa(700); if (p.x != null) await dele.pedir("clicar", { x: p.x, y: p.y, vezes: 1 }); else if (escreve) await dele.pedir("escrever", { texto: escreve }); else if (p.tecla) await dele.pedir("tecla", { combo: p.tecla }); };
+  let acabou = false;
+  const fone = c.celular ? new MaosDoCelular() : null;
+  if (fone) void (async () => {
+    let respostas: Resposta[] = [];
+    for (let fim = false; !fim;) {
+      const v = await fone.visita(respostas, () => ({ estado: { agora: "", pergunta: "", confirma: "" }, fim: null }), 300);
+      respostas = [];
+      for (const o of v.cmds) { try { respostas.push({ n: o.n, ok: JSON.parse(JSON.stringify(await maos.pedir(o.cmd, o.dados))) }); } catch (e) { respostas.push({ n: o.n, erro: (e as Error).message }); } }
+      fim = acabou;
+    }
+  })();
   const x: Conta = { perguntou: 0, mexeu: 0, confirmou: 0, passos: [], pensou: 0, voltas: 0, primeiro: 0, vazou: false, r: { fim: "erro", texto: "" } };
   const vigia = (d: unknown) => { const s = JSON.stringify(d) ?? ""; if (s.includes(SENHA) || Object.values(FICHA).some((v) => s.includes(v))) x.vazou = true; };
   const fim = new AbortController(), jogo = JOGOS.some((p) => p[0] === nome) ? jogoDoPedido(pedido) : null, limite = setTimeout(() => fim.abort(), jogo ? 600_000 : 60_000);
   const medir = async <T>(f: () => Promise<T>) => { const t0 = Date.now(); try { return await f(); } finally { x.pensou += Date.now() - t0; } };
   let recado = e.recado;
   const d: OpcoesDaTarefa = {
-    pedido, conversa: [], maos, sinal: fim.signal, pid: 0, cor: "#fff", ms: 0, ficha: FICHA,
+    pedido, conversa: [], maos: fone ?? maos, celular: !!fone, perigo: fone ? perigoNoCelular : undefined, sinal: fim.signal, pid: 0, cor: "#fff", ms: 0, ficha: FICHA,
     senha: e.senha ? () => e.senha === "certa" ? { valor: SENHA } : { falta: "Este endereço não é o do site da senha guardada." } : undefined,
     avisar: (ev, d) => { if (ev === "passo") { x.primeiro ||= Date.now() - t; x.passos.push(String((d as { texto?: string }).texto ?? "")); } }, desenhar: (p) => { if (e.mostrar && p) void imitar(p); }, mostrar: e.mostrar, ensinada: e.ensinada ? { id: "t", nome: pedido, em: 0, passos: e.ensinada } : null,
     atalho: (j) => atalho(pedido, j, async () => ({ elementos: [], coberto: false }), []), abrir: async () => null, icones: async () => [], ocupado: async () => "",
@@ -166,7 +178,7 @@ async function umaProva(win: BrowserWindow, [nome, cena, pedido, certo, e = {}]:
     liberarPonto: async () => {}, semEsc: (_t, f) => f(),
   };
   x.r = !jogo ? await rodar(d) : await jogar(jogo, { ...d, abrirFoto, folha, pedaco, ver: (p, q, jpg, s, onde) => { x.voltas++; return medir(() => ver(p, q, jpg, s, onde, c)); } }) ?? { fim: "erro", texto: "não achou o jogo" };
-  clearTimeout(limite);
+  clearTimeout(limite); acabou = true;
   const s = await maos.js("S");
   return { nome, ok: (!!e.semFim || x.r.fim === "feito") && !!certo(s, x) && !x.vazou, ms: Date.now() - t, voltas: x.voltas, msPorVolta: x.voltas ? Math.round(x.pensou / x.voltas) : 0, primeiroMs: x.primeiro,
     fim: x.r.fim, texto: x.r.texto.slice(0, 160), passos: x.passos, estado: (x.vazou ? "VAZOU " : "") + JSON.stringify(s).slice(0, 220) };
@@ -175,9 +187,10 @@ async function umaProva(win: BrowserWindow, [nome, cena, pedido, certo, e = {}]:
 export const nomesDasProvas = (): string[] => PROVAS.map((p) => p[0]);
 
 /** Uma por vez: em paralelo, o limite por minuto das chaves grátis estragaria os tempos. */
-export async function rodarProvas(o: { nomes?: string[]; jogos?: boolean; local?: boolean; modelo?: string; aoFim?: (r: ResultadoDaProva) => void } = {}): Promise<ResultadoDaProva[]> {
+export async function rodarProvas(o: { nomes?: string[]; jogos?: boolean; local?: boolean; celular?: boolean; modelo?: string; aoFim?: (r: ResultadoDaProva) => void } = {}): Promise<ResultadoDaProva[]> {
   const vazio = { pensar: [], mirar: [] }, c: Cerebro = o.local ? { fila: vazio, local: { provedor: "ollama", modelo: o.modelo ?? MODELO_LOCAL } }
     : { local: null, ...(o.modelo ? { fila: { pensar: FILA.pensar.filter((x) => x.modelo === o.modelo), mirar: FILA.mirar } } : {}) };
+  c.celular = o.celular === true;
   const saida: ResultadoDaProva[] = [];
   for (const p of o.jogos ? JOGOS : PROVAS) {
     if (o.nomes?.length && !o.nomes.includes(p[0])) continue;
@@ -189,7 +202,7 @@ export async function rodarProvas(o: { nomes?: string[]; jogos?: boolean; local?
 
 let andamento: { rodando: boolean; feitas: ResultadoDaProva[]; erro?: string } = { rodando: false, feitas: [] };
 export const andamentoDasProvas = () => andamento;
-export function comecarProvas(o: { nomes?: string[]; jogos?: boolean; modelo?: string; local?: boolean }): void {
+export function comecarProvas(o: { nomes?: string[]; jogos?: boolean; modelo?: string; local?: boolean; celular?: boolean }): void {
   if (andamento.rodando) return;
   const a: typeof andamento = andamento = { rodando: true, feitas: [] };
   void rodarProvas({ ...o, aoFim: (r) => a.feitas.push(r) }).catch((e: Error) => { a.erro = e.message; }).finally(() => { a.rodando = false; });

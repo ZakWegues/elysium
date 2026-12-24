@@ -20,7 +20,7 @@ export interface Passo {
   corta?: boolean;
 }
 export interface Rodada { vejo: string; passos: Passo[]; fim?: string }
-export interface Atalho { passos: Passo[]; fim: string }
+export interface Atalho { passos: Passo[]; fim: string; /** Já aconteceu, sem passo de mouse (abrir um app no celular). */ feito?: string }
 export interface Fim { fim: "feito" | "parado" | "erro"; texto: string }
 
 /** Quem mexe no mouse e no teclado (maos.exe; nos testes, uma página de mentira). */
@@ -30,6 +30,8 @@ export interface DadosParaPensar {
   pedido: string; conversa: { de: string; texto: string }[]; passos: string[]; janela: Janela; jpg: string; icones?: string[];
   /** A última rolagem não andou: rolar de novo não adianta. */
   noFim?: boolean;
+  /** A tela é a do celular: toque, Voltar e apps. */
+  celular?: boolean;
   /** Os apelidos da ficha ("nome", "endereco"): o valor nunca vai no pedido. */
   apelidos?: string[];
 }
@@ -61,6 +63,10 @@ export interface OpcoesDaTarefa {
   ficha?: Record<string, string>;
   /** A senha guardada para onde o cursor está agora, ou por que não tem. */
   senha?(onde: { url: string; urls?: string[]; processo: string }): { valor: string; usuario?: string } | { falta: string };
+  /** A tela é a do celular, não a do PC. */
+  celular?: boolean;
+  /** Mais motivos para perguntar antes, além dos de sempre. */
+  perigo?(passo: Passo, nomeNoPonto: string): string;
   /** Só mostrar: marca um passo por vez e espera ele fazer com a própria mão. */
   mostrar?: boolean;
   /** Uma tarefa que ele ensinou: repete os passos; o que não achar, o cérebro resolve ou pergunta. */
