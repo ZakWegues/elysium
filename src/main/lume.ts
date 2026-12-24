@@ -98,7 +98,7 @@ export function recadoAoLume(texto: string): boolean {
   if (mandouParar(texto)) { pararLume(); return true; }
   if (resposta && estado.pergunta) resposta(texto.trim());
   else {
-    const mais = fila && acrescimo(texto);
+    const mais = fila && acrescimo(texto, nomesLidos, fila.at(-1));
     if (mais) { fila!.push(...mais); mudar({ agora: `Anotei para depois: ${mais.join(", ")}` }); } else recados.push(texto.trim().slice(0, 500));
   }
   return true;

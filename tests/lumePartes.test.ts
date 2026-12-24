@@ -181,6 +181,12 @@ it("\"no YouTube pesquisa X\", aba nova, deixar minimizado", () => {
   expect(d("abre o chrome no site da etec e faz login")).toEqual(["abre o site da etec", "faz login"]);
   expect(d("no campo nome escreve Ana")).toEqual(["no campo nome escreve Ana"]);
 });
+it("falas no meio da tarefa entram na fila", () => {
+  const nomes = ["Paint", "Discord", "Spotify"], a = (t: string, u = "") => acrescimo(t, nomes, u);
+  expect(a("ah e abre o spotify também")).toEqual(["abre o spotify"]); expect(a("aproveita e abre o spotify")).toEqual(["abre o spotify"]); expect(a("agora abre o paint")).toEqual(["abre o paint"]);
+  expect(a("e o discord também", "abre o paint")).toEqual(["abre o discord"]); expect(a("e o discord também", "escreve oi")).toBeNull(); expect(a("por último salva")).toEqual(["salva"]);
+  for (const t of ["não, o outro", "mais pra baixo", "clica no outro", "agora não", "a de cima também"]) expect(a(t, "abre o paint")).toBeNull();
+});
 it("texto ditado continua inteiro", () => {
   for (const t of ["escreve: lista de compras, arroz, feijão e macarrão", "escreve quero ir mas não posso", "manda pra Ana: quero que você venha, traz o bolo e a bebida"]) expect(dividir(t).partes).toEqual([t]);
   expect(dividir("abre o bloco de notas e escreve quero ir mas não posso").partes[1]).toBe("escreve quero ir mas não posso");

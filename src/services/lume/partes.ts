@@ -22,10 +22,10 @@ const LIGA = "e|mas|ai|dai|entao|depois|dps|em seguida|por fim|por ultimo|no fin
 /** O que separa duas ordens. O grupo diz a força: pontuação e "depois" separam sempre; vírgula e "e", só antes de outra ordem. */
 const SEPARA = new RegExp(`(?:\\s*[.;,]|\\s(?:${LIGA})(?=[\\s,]))(?:\\s*,)?(?:\\s+(?:${LIGA}|disso|agora|ja|mas)(?=[\\s,]),?)*\\s+`, "g");
 const FORTE = /[.;]|\b(ai|dai|entao|depois|dps|em seguida|por fim|por ultimo|no final)\b/;
-const RECADO = new RegExp(`^(?:e|ai|dai|depois|tambem|quando (?:acabar|terminar)|assim que (?:acabar|terminar)|por ultimo|no final)(?: (?:${LIGA}|disso))*,? `);
+const RECADO = new RegExp(`^(?:ah?,? )?(?:e|aproveita(?: e)?|agora|ai|dai|depois|tambem|quando (?:acabar|terminar)|assim que (?:acabar|terminar)|por ultimo|no final)(?: (?:${LIGA}|disso))*,? `);
 
 const ENCHE = new RegExp(`^(?:(?:mano|cara|ei|o|lume|por favor|pfv|primeiro|primeiramente|antes de tudo|agora|entao|bom|voce|vc|pode|poderia|consegue|da pra|(?:eu )?(?:quero|queria|preciso|gostaria)(?: que)?(?: voce| vc)?),? )+(?=${VERBO.source.slice(1)})`);
-const SOBRA = /(?:,? (?:pra mim|para mim|por favor|pfv|tudo junto|todos juntos|ao mesmo tempo|de uma vez|rapidinho))+[?!.]*$/;
+const SOBRA = /(?:,? (?:pra mim|para mim|por favor|pfv|tudo junto|todos juntos|ao mesmo tempo|de uma vez|rapidinho|tambem))+[?!.]*$/;
 /** Tira o que é só jeito de falar: "quero que você abra", "primeiro", "pra mim?", "abre 3 abas: X, Y e Z". Pura. */
 function arrumar(p: string): string {
   const mesma = (t: string) => semAcento(t).length === t.length;
@@ -160,9 +160,12 @@ function juntarJogo(partes: string[]): string[] {
 }
 
 /** "E depois abre o YouTube", com uma tarefa andando: é mais uma, e não uma correção. Devolve as partes, ou null. Pura. */
-export function acrescimo(texto: string, programas: readonly string[] = []): string[] | null {
+export function acrescimo(texto: string, programas: readonly string[] = [], ultima = ""): string[] | null {
   const t = texto.normalize("NFC").trim(), n = semAcento(t), m = RECADO.exec(n);
-  if (!m || n.length !== t.length || !VERBO.test(n.slice(m[0].length))) return null;
+  // "E o Discord também": o mesmo que ele acabou de pedir, com outro nome.
+  const outro = /^(?:ah?,? )?(?:e )?((?:o|a) (.+?)),? tambem[.!]?$/.exec(n), igual = /^(abr|fech|minimiz|maximiz)\S* /.exec(semAcento(ultima));
+  if (outro && igual && n.length === t.length && (siteConhecido(outro[2]) || acharNome(outro[2], programas))) return [`${ultima.split(" ")[0]} ${t.slice(n.indexOf(outro[1]), n.indexOf(outro[1]) + outro[1].length)}`];
+  if (!m || n.length !== t.length || !(VERBO.test(n.slice(m[0].length)) || /^(?:salv|minimiz|maximiz|fech|envi|copi|imprim)\w*[.!]?$/.test(n.slice(m[0].length)))) return null;
   return dividir(t.slice(m[0].length), programas).partes;
 }
 
