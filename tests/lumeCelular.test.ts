@@ -107,6 +107,7 @@ describe("o que o Android faz na hora", () => {
   });
 });
 it("no celular: esperar, rolar e voltar para o início não passam pelo cérebro", async () => {
+  expect(gestoNoCelular("bloqueia a tela")?.acao).toBe("bloquear"); expect(gestoNoCelular("bloqueia o pc")).toBeNull();
   expect(gestoNoCelular("volta pro início")?.acao).toBe("inicio"); expect(gestoNoCelular("desce mais um pouco")?.acao).toBe("rolar_baixo"); expect(gestoNoCelular("espera 10 segundos")?.acao).toBe("esperar_10000");
   const foi: string[] = [], maos = { pedir: async (c: string, d: Record<string, unknown> = {}) => { foi.push(`${c} ${d.passos ?? ""}`.trim()); return {} as never; } } as never;
   let ms = 0; expect((await fazerNoCelular(maos, gestoNoCelular("espera 10 segundos")!, async (x) => { ms = x; }))?.fim).toBe("Esperei 10 segundos."); expect(ms).toBe(10_000); expect(foi).toEqual([]);

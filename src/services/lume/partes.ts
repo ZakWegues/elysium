@@ -81,7 +81,7 @@ function completar(parte: string, i: number, l: string[], conhece: (nome: string
   if (/^deix\w* (?:el[ea] )?tocando$/.test(n) && /\b(?:youtube|yt)\b/.test(semAcento(l.slice(0, i).join(" ")))) return ["clica no primeiro vídeo dos resultados"];
   const logo = /^(\w+) (?:depois de|daqui a|apos|em) (\d{1,3} (?:segundos?|minutos?))$/.exec(n);
   if (logo && /^(?:lig|deslig|ativ|desativ|fech|paus|volt|minimiz)/.test(logo[1])) return [`espera ${logo[2]}`, /^volt/.test(logo[1]) ? "volta" : `${logo[1]} ${antes.replace(/^\S+ /, "")}`];
-  const pasta = /^abr\w* (?:ela|essa pasta|a pasta)$/.test(n) && /\bpasta (?:chamada |com o nome (?:de )?)(.+?)(?= n[ao] |$)/i.exec(antes);
+  const pasta = /^abr\w* (?:ela|essa pasta|a pasta)$/.test(n) && /\bpasta (?:chamada |com o nome (?:de )?)(.+?)(?= n[ao] |$)/i.exec(antes) || /^abr\w* (?:ela|essa pasta|a pasta)$/.test(n) && /\b(?:pra|para) (?:a )?pasta (?:d[aoe] )?(.+)$/i.exec(antes);
   if (pasta) return [`abre a pasta ${pasta[1]}`];
   if (/^copi\w* e col[ae] n[oa] /.test(n)) return ["copia", ...completar(parte.replace(/^\S+ e /, ""), i, l, conhece)];
   const cola = /^col[ae]r? (?:el[ea] |iss[oa] )?n[oa] (.+)$/.exec(n);
@@ -129,7 +129,9 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
     if (NEGA.test(resto) && (!ESCREVER.test(atual) || /^(?:mas )?(?:nao|sem) (?:(?:me|precisa) )?(?:envi|mand|salv|public|post|fech|apert|clic|confirm|apag)/.test(resto))) corta = negaAgora = true;
     else if (VERBO.test(resto) || /^(?:maximiz|minimiz|fech|instal|baix|resum|salv|imprim|esvazi|copi)\w*[.!]?$|^deix\w* [^,;.]*\b(?:lado a lado|esquerda|direita|minimizad[oa]|maximizad[oa]|tocando)\b/.test(resto)) {
       const ditado = ESCREVER.test(atual);
-      corta = !ditado || (/:/.test(atual) ? /[a-z]/.test(m[0].replace(/\be\b/g, "")) && forte : forte || !FIM_DO_TEXTO.test(resto));
+      // "Clica em salvar e fechar", "anota que preciso abrir a conta e fechar o contrato": só é outra ordem se a primeira também veio assim ("quero fechar X e abrir Y").
+      const solto = !forte && /^[a-z]+[aei]r\b/.test(resto) && !/^[a-z]+[aei]r\b/.test(atual);
+      corta = solto ? false : !ditado || (/:/.test(atual) ? /[a-z]/.test(m[0].replace(/\be\b/g, "")) && forte : forte || !FIM_DO_TEXTO.test(resto));
     } else if (verbo && !nega && !/ (?:menos|exceto|tirando) /.test(atual)) {
       // "abre X, Y e Z": o próximo pedaço é outro nome.
       const prox = resto.slice(0, (cortes[i + 1]?.index ?? n.length) - depois).trim(), nome = prox.replace(/^(?:o|a|os|as|meu|minha) /, "").replace(/ (?:na|no lado|pra|a) (?:esquerd[ao]|direit[ao])$/, "");

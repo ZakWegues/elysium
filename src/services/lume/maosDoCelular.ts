@@ -89,6 +89,7 @@ const GESTOS: [RegExp, string, string][] = [
   [/^(?:abr\w*|mostr\w*|pux\w*|abaix\w*|desc\w*) (?:a |as |minhas )?(?:barra de |central de )?notificac(?:ao|oes)$/, "notificacoes", "Abri as notificações."],
   [/^(?:abr\w*|mostr\w*|pux\w*|abaix\w*) (?:os |as |a )?(?:(?:ajustes|atalhos|configuracoes|controles) rapid[oa]s|central de controle)$/, "rapidos", "Abri os atalhos rápidos."],
   [/^(?:tir\w*|faz|bat\w*) (?:um |o |uma )?(?:print|screenshot|captura)(?: (?:da|dessa|desta) tela)?$/, "print", "Tirei o print: está nas suas fotos."],
+  [/^(?:bloque\w*|tranc\w*|apag\w*) (?:a )?tela$|^(?:bloque\w*|tranc\w*) (?:o )?(?:celular|telefone)$/, "bloquear", "Bloqueei a tela."],
   [/^(?:lig\w*|acend\w*) a (?:lanterna|luz)$/, "lanterna", "Liguei a lanterna."],
   [/^(?:deslig\w*|apag\w*) a (?:lanterna|luz)$/, "sem_lanterna", "Desliguei a lanterna."],
   [/^(?:aument\w*|sob\w*) (?:o )?(?:volume|som)$/, "volume_mais", "Aumentei o volume."],

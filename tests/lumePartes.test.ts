@@ -188,6 +188,9 @@ it("falas no meio da tarefa entram na fila", () => {
   for (const t of ["não, o outro", "mais pra baixo", "clica no outro", "agora não", "a de cima também"]) expect(a(t, "abre o paint")).toBeNull();
 });
 it("texto ditado continua inteiro", () => {
+  for (const t of ["anota que eu preciso abrir a conta e fechar o contrato", "clica em salvar e fechar", "manda pra Ana: cheguei, abre a porta e desce", "pesquisa romeu e julieta no youtube", "escreve um texto sobre cães e gatos", "seleciona a opção sim e não mostrar de novo", "clica no botão copiar e colar"]) expect(dividir(t, ["Paint"]).partes).toEqual([t]);
+  expect(dividir("escreve oi, tudo bem e aperta enter").partes).toEqual(["escreve oi, tudo bem", "aperta enter"]);
+  expect(dividir("move o arquivo prova pra pasta escola e abre a pasta").partes[1]).toBe("abre a pasta escola");
   for (const t of ["escreve: lista de compras, arroz, feijão e macarrão", "escreve quero ir mas não posso", "manda pra Ana: quero que você venha, traz o bolo e a bebida"]) expect(dividir(t).partes).toEqual([t]);
   expect(dividir("abre o bloco de notas e escreve quero ir mas não posso").partes[1]).toBe("escreve quero ir mas não posso");
   expect(dividir("abre o whatsapp e escreve oi pra Ana mas não envia")).toEqual({ partes: ["abre o whatsapp", "escreve oi pra Ana"], restricao: "não envia" });
