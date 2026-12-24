@@ -1,5 +1,6 @@
 import type { EstadoDoLume } from "../../main/lume";
 import { pacotesNaLoja } from "../acharApp";
+import { paginaDeAjustes } from "./janelas";
 import type { Atalho, Fim, Maos, Passo } from "./tipos";
 
 /**
@@ -68,7 +69,7 @@ export const semDizerCelular = (t: string): string => t.replace(/\s*\b(?:aqui )?
 
 /** "Abre o WhatsApp", e só isso: vai direto, sem pensar. Pura. */
 export function soAbrir(pedido: string): string {
-  const t = semDizerCelular(pedido).replace(/[.!?]+$/, ""), m = /^(?:(?:ei|oi|lume|por favor|pode|agora),? )*(?:abre|abra|abrir|entra n[oa]|entre n[oa]) (?:para mim |pra mim )?(?:(?:o|a|os|as) )?(?:(?:app|aplicativo) (?:do|da|de)? ?)?([^,;:]{2,40})$/i.exec(t);
+  const t = semDizerCelular(pedido).replace(/[.!?]+$/, ""), m = /^(?:(?:ei|oi|lume|por favor|pode|agora),? )*(?:abre|abra|abrir|entra n[oa]|entre n[oa]|(?:volta|vai) (?:pr[oa]|para [oa])) (?:para mim |pra mim )?(?:(?:o|a|os|as) )?(?:(?:app|aplicativo) (?:do|da|de)? ?)?([^,;:]{2,40})$/i.exec(t);
   return m && m[1].trim().split(/\s+/).length <= 4 && !/\b(e|depois|para|pra|com|que|conversa|aba|pagina|site|perfil|configurac\w+ d\w)\b/.test(norm(m[1])) ? m[1].trim() : "";
 }
 
@@ -78,6 +79,41 @@ export function perigoNoCelular(p: Passo, nomeNoPonto: string): string {
   const n = norm(nomeNoPonto || p.alvo || "");
   // "Ligar o Wi-Fi" é uma chave, não uma chamada.
   return /^(ligar|chamar|call)( para\b.*| agora)?$|\b(chamada|ligacao|video ?chamada|voice call|video call)\b/.test(n) ? `Tocar em "${(nomeNoPonto || p.alvo || "").slice(0, 60)}", que pode ligar para alguém` : "";
+}
+
+/** O que o próprio Android faz na hora, sem foto nem cérebro (24/12). */
+const GESTOS: [RegExp, string, string][] = [
+  [/^(?:volt\w*(?: (?:uma tela|uma vez|a tela))?|apert\w* (?:o |em )?(?:botao )?(?:de )?voltar)$/, "voltar", "Voltei."],
+  [/^(?:(?:vai|ir|volt\w*|abr\w*) )?(?:pra |para a |para o |pro |a |o )?(?:tela inicial|tela de inicio|inicio do celular|home)$|^(?:minimiz\w*(?: tudo| o app)?|(?:fech\w*|sai|sair) (?:o|do|desse|deste|esse) (?:app|aplicativo))$/, "inicio", "Fui para a tela inicial."],
+  [/^(?:abr\w*|mostr\w*|ve) (?:os |as )?(?:(?:apps |aplicativos )?recentes|(?:apps|aplicativos) abertos)$/, "recentes", "Abri os apps recentes."],
+  [/^(?:abr\w*|mostr\w*|pux\w*|abaix\w*|desc\w*) (?:a |as |minhas )?(?:barra de |central de )?notificac(?:ao|oes)$/, "notificacoes", "Abri as notificações."],
+  [/^(?:abr\w*|mostr\w*|pux\w*|abaix\w*) (?:os |as |a )?(?:(?:ajustes|atalhos|configuracoes|controles) rapid[oa]s|central de controle)$/, "rapidos", "Abri os atalhos rápidos."],
+  [/^(?:tir\w*|faz|bat\w*) (?:um |o |uma )?(?:print|screenshot|captura)(?: (?:da|dessa|desta) tela)?$/, "print", "Tirei o print: está nas suas fotos."],
+  [/^(?:lig\w*|acend\w*) a (?:lanterna|luz)$/, "lanterna", "Liguei a lanterna."],
+  [/^(?:deslig\w*|apag\w*) a (?:lanterna|luz)$/, "sem_lanterna", "Desliguei a lanterna."],
+  [/^(?:aument\w*|sob\w*) (?:o )?(?:volume|som)$/, "volume_mais", "Aumentei o volume."],
+  [/^(?:diminu\w*|abaix\w*|baix\w*) (?:o )?(?:volume|som)$/, "volume_menos", "Abaixei o volume."],
+  [/^(?:silenci\w*|mut\w*|tir\w* o som)(?: (?:o )?(?:celular|som|volume))?$/, "volume_zero", "Tirei o som da mídia."],
+];
+const AJUSTES_DO_ANDROID: Record<string, string> = {
+  bluetooth: "BLUETOOTH", "network-wifi": "WIFI", "network-status": "WIRELESS", sound: "SOUND", display: "DISPLAY", "personalization-background": "DISPLAY", "personalization-colors": "DISPLAY", powersleep: "BATTERY_SAVER", storagesense: "INTERNAL_STORAGE",
+  windowsupdate: "SYSTEM_UPDATE", notifications: "ALL_APPS_NOTIFICATION", appsfeatures: "APPLICATION", defaultapps: "MANAGE_DEFAULT_APPS", dateandtime: "DATE", regionlanguage: "LOCALE", privacy: "PRIVACY",
+};
+/** "Tira um print", "liga a lanterna", "abre as configurações de Wi-Fi": a ordem para o Android, ou null. Pura. */
+export function gestoNoCelular(pedido: string): { acao: string; fala: string } | null {
+  const t = norm(semDizerCelular(pedido)).replace(/[.!?]+$/, "").replace(/^(?:(?:lume|ei|agora|ai|por favor|pode)[, ]+)+/, "").replace(/(?:,? (?:ai|agora|por favor|pra mim))+$/, "").trim();
+  const g = GESTOS.find(([r]) => r.test(t)); if (g) return { acao: g[1], fala: g[2] };
+  const v = /^(?:(?:bot|coloc|deix|poe|ponh)\w* )?(?:o )?(?:volume|som) (?:no|em|a|pra|para) (maximo|metade|\d{1,3})(?: ?%| por cento)?$/.exec(t);
+  if (v) { const n = v[1] === "maximo" ? 100 : v[1] === "metade" ? 50 : Math.min(100, Number(v[1])); return { acao: `volume_${n}`, fala: `Volume em ${n}%.` }; }
+  const p = /^(?:abr\w*|vai (?:em|na|nas|pra|para)|entr\w* (?:em|na|nas)) /.test(t) ? paginaDeAjustes(t.replace(/^(?:abr\w*|vai \S+|entr\w* \S+) /, "")) : null, tela = p && AJUSTES_DO_ANDROID[p.uri.slice(12)];
+  return tela ? { acao: `ajustes_${tela}`, fala: `Abri as configurações de ${p!.nome}.` } : null;
+}
+/** Null: o APK ainda não sabe, e o cérebro faz do jeito dele. */
+export async function fazerNoCelular(m: Maos, g: { acao: string; fala: string }): Promise<Atalho | null> {
+  const r = await m.pedir<{ feito?: boolean }>("sistema", { acao: g.acao }).catch((e: Error & { parado?: string }) => { if (e.parado) throw e; return { feito: false }; });
+  if (!r.feito) return null;
+  await m.pedir("assentar", { max: 900 });
+  return { passos: [], fim: g.fala, feito: g.fala.toLowerCase().replace(/\.$/, "") };
 }
 
 /** A busca já no resultado, no app de lá (YouTube, Maps) ou no navegador. Null: o APK ainda não sabe. */

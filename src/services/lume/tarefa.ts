@@ -1,6 +1,6 @@
 // O ciclo de um pedido: olha a tela, pensa, faz, confere o que mudou, olha de novo.
 import { descreverPasso, ordemPara, parecidoCom, type Ensinada, type PassoEnsinado } from "./ensino";
-import { APONTA, jaFez, lerPassos, motivoParaConfirmar, peloNome, semAcento, semPedir } from "./regras";
+import { APONTA, jaFez, lerPassos, mensagemNaBusca, motivoParaConfirmar, peloNome, semAcento, semPedir } from "./regras";
 import { entender, iconeCerto } from "./rapido";
 import type { Atalho, Fim, Focado, Foto, Janela, Maos, OpcoesDaTarefa, Passo, Visto } from "./tipos";
 
@@ -240,6 +240,10 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     }
     if (p.acao === "escrever" && d.contexto && APONTA.test(semAcento(escrito).trim())) {
       passos.push(`não escrevi "${escrito}": o usuário quer o que essa palavra quer dizer, que está no que já ficou pronto. Escreva o valor de verdade`); p.corta = true; return null;
+    }
+    if (p.acao === "escrever" && focado && mensagemNaBusca(d.pedido, escrito, focado.nome)) {
+      const tem = await programas();
+      passos.push(`não escrevi: "${focado.nome}" é um campo de busca, e não uma conversa. Abra antes o programa de mensagens e a conversa da pessoa${tem ? `. Instalados: ${tem}` : ""}`); p.corta = true; return null;
     }
     // Num bloco de notas com coisa escrita, o texto novo vai na linha de baixo, e não grudado.
     if (p.acao === "escrever" && focado && /^(notepad|winword|wordpad|soffice)/i.test(focado.processo) && !focado.senha) {

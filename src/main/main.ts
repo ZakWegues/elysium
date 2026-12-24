@@ -83,7 +83,7 @@ import { quandoChegarImportante } from "../services/notificacoesDoCelular";
 import { olharIniciativa } from "../services/iniciativa";
 import { conferirVigias } from "../services/vigias";
 import { garantirDespertador } from "../services/despertadorApp";
-import { emJogo } from "../services/modoJogo";
+import { definirNossaCamada, emJogo } from "../services/modoJogo";
 import { problemasParaAvisar, textoDoAviso, verificarSaude } from "../services/saude";
 import { verificarConexoes } from "../services/conexoes";
 import { ligarSegundoPlano } from "../services/segundoPlano";
@@ -128,7 +128,7 @@ import { anexoAbreDireto } from "../services/anexos";
 import { marcarAcompanhado, pendentesDeAcompanhamento } from "../services/acompanhamento";
 import { lerHumor, type Humor } from "../services/humor";
 import { prepararBeats, registrarTocador, somRecente, tocarBeat, tocou } from "../services/vozStudioStream";
-import { abrirCamada, areaDaCamada, avisarAoVivo, criarCamada, enviarAoLume, ligarLumeAoVivo, lumeAoVivo, fecharCamada, camadaAberta, mudarAparencia, registrarIpcDoLume } from "./lumeCamada";
+import { abrirCamada, areaDaCamada, avisarAoVivo, criarCamada, enviarAoLume, ligarLumeAoVivo, lumeAoVivo, fecharCamada, camadaAberta, camadaVisivel, mudarAparencia, registrarIpcDoLume } from "./lumeCamada";
 import { aoMudarLume, apontarNoLume, atenderNoLume, nomesDoLume, podeRetomar, comecarAEnsinar, ehEnsinada, visitaDoCelular, tarefasEnsinadas, estadoDoLume, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
 import { abrirJanelaDoLume, ehDaJanela, enviarAJanela, porLumeNaAreaDeTrabalho, quandoFecharAJanela } from "./lumeJanela";
 import { falaDele, ouvirAvisos, seguirTarefa } from "../services/lume/aoVivo";
@@ -2425,6 +2425,7 @@ app.on("ready", async () => {
   });
   setTimeout(() => { void programasDoIniciar(); }, 12_000);
   criarCamada();
+  definirNossaCamada(camadaVisivel);
   // 14/11: o atalho do Lume lê o teclado (segurar × tocar) pelo host de janelas; sobe ele já,
   // senão o primeiro toque esperaria ~1,4 s pela partida do PowerShell.
   setTimeout(() => uiaHost.aquecer(), 5_000);

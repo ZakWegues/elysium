@@ -63,6 +63,13 @@ static class Maos
     [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
     [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr a, int x, int y, int w, int h, IntPtr b, int x2, int y2, int w2, int h2, int op);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
+    [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmCaixa(IntPtr h, int a, out RECT v, int s);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr depois, int x, int y, int w, int a, uint como);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint como);
+    [StructLayout(LayoutKind.Sequential)] struct MONITOR { public int Tam; public RECT Tudo, Util; public uint F; }
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITOR i);
 
     static readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
     static readonly BlockingCollection<Dictionary<string, object>> fila = new BlockingCollection<Dictionary<string, object>>();
@@ -164,6 +171,9 @@ static class Maos
             case "area": return Area();
             case "janelas": return Janelas(I(c, "ignorar", 0));
             case "trazer": Trazer(new IntPtr(Convert.ToInt64(c["h"]))); break;
+            case "gesto": Gesto(new IntPtr(Convert.ToInt64(c["h"])), S(c, "acao")); break;
+            case "area_util": return AreaUtil(new IntPtr(Convert.ToInt64(c["h"])));
+            case "por": Por(new IntPtr(Convert.ToInt64(c["h"])), I(c, "x", 0), I(c, "y", 0), I(c, "largura", 800), I(c, "altura", 600)); break;
             case "ponto": return Ponto(I(c, "x", 0), I(c, "y", 0));
             case "focado": return Focado();
             case "endereco": return Endereco();
@@ -321,6 +331,30 @@ static class Maos
             return true;
         }, IntPtr.Zero);
         return new Dictionary<string, object> { { "janelas", lista } };
+    }
+    /** Minimizar, maximizar, restaurar ou fechar (o mesmo do X: quem tem coisa por salvar pergunta). */
+    static void Gesto(IntPtr h, string acao)
+    {
+        if (Bloqueada(h)) throw new Exception("esse programa está bloqueado para o Lume");
+        if (simular) return;
+        if (acao == "fechar") { if (IsIconic(h)) ShowWindow(h, 9); PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
+        else ShowWindow(h, acao == "minimizar" ? 6 : acao == "maximizar" ? 3 : 9);
+        if (acao == "maximizar" || acao == "restaurar") Trazer(h);
+    }
+    static Dictionary<string, object> AreaUtil(IntPtr h)
+    {
+        var i = new MONITOR(); i.Tam = Marshal.SizeOf(i); GetMonitorInfo(MonitorFromWindow(h, 2), ref i);
+        return new Dictionary<string, object> { { "x", i.Util.L }, { "y", i.Util.T }, { "largura", i.Util.R - i.Util.L }, { "altura", i.Util.B - i.Util.T } };
+    }
+    /** Põe a janela num lugar, contando a borda invisível do Windows, para uma encostar na outra. */
+    static void Por(IntPtr h, int x, int y, int w, int a)
+    {
+        if (Bloqueada(h)) throw new Exception("esse programa está bloqueado para o Lume");
+        if (simular) return;
+        if (IsZoomed(h) || IsIconic(h)) { ShowWindow(h, 9); Thread.Sleep(120); }
+        RECT r, v; GetWindowRect(h, out r);
+        if (DwmCaixa(h, 9, out v, 16) == 0) { x -= v.L - r.L; y -= v.T - r.T; w += (v.L - r.L) + (r.R - v.R); a += (v.T - r.T) + (r.B - v.B); }
+        Trazer(h); SetWindowPos(h, IntPtr.Zero, x, y, w, a, 0x0040);
     }
     static void Trazer(IntPtr h)
     {

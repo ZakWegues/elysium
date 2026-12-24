@@ -39,6 +39,12 @@ export function ehDoPrograma(p: Programa, j: JanelaAberta): boolean {
   return junto(titulo) === nome || junto(titulo.split(/\s[-–—|]\s/).pop() ?? "") === nome;
 }
 
+/** O programa instalado que ele disse, com apelido e erro de digitação. Pura. */
+export function acharPrograma(dito: string, programas: readonly Programa[]): Programa | null {
+  const nomes = programas.map((p) => p.nome), achado = acharNome(dito, nomes) ?? acharNome(APELIDOS[junto(dito.replace(/^(?:o|a|os|as|meus?|minhas?) /i, ""))] ?? "", nomes);
+  return programas.find((x) => x.nome === achado) ?? null;
+}
+
 /**
  * Abre um programa e confere (24/12). Já está aberto: traz para a frente. Senão, abre pelo próprio
  * Windows e espera a janela dele aparecer de verdade; antes o "Mandei abrir" valia como aberto.
@@ -49,7 +55,7 @@ export async function abrirPrograma(o: {
   /** Logo depois vem outro programa: não precisa esperar este terminar de se desenhar. */
   comPressa?: boolean;
 }): Promise<Atalho | null> {
-  const nomes = o.programas.map((p) => p.nome), achado = acharNome(o.nome, nomes) ?? acharNome(APELIDOS[junto(o.nome.replace(/^(?:o|a|os|as|meus?|minhas?) /i, ""))] ?? "", nomes), p = o.programas.find((x) => x.nome === achado);
+  const p = acharPrograma(o.nome, o.programas);
   if (!p) return null;
   const janelas = async () => (await o.maos.pedir<{ janelas: JanelaAberta[] }>("janelas", { ignorar: o.pid })).janelas ?? [];
   const antes = await janelas(), aberta = antes.find((j) => ehDoPrograma(p, j) && !j.bloqueada);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { abrirNoCelular, MaosDoCelular, perigoNoCelular, semDizerCelular, soAbrir, type Entrega } from "../src/services/lume/maosDoCelular";
+import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, perigoNoCelular, semDizerCelular, soAbrir, type Entrega } from "../src/services/lume/maosDoCelular";
 import { rodar } from "../src/services/lume/tarefa";
 import type { Janela, OpcoesDaTarefa, Rodada } from "../src/services/lume/tipos";
 
@@ -88,5 +88,19 @@ describe("a tarefa inteira pelo celular", () => {
     expect(a.r.fim).toBe("parado"); expect(a.s.toques).toEqual([]);
     const b = await fazer("abre o zap, escreve oi mas não envia", [{ passos: [{ acao: "abrir", texto: "zap", fala: "" }] }, { passos: [{ acao: "escrever", id: 1, texto: "oi", fala: "" }] }, { passos: [{ acao: "clicar", id: 2, fala: "" }] }]);
     expect(b.s.enviados).toEqual([]); expect(b.s.campo).toBe("oi");
+  });
+});
+
+describe("o que o Android faz na hora", () => {
+  const g = (t: string) => gestoNoCelular(t)?.acao ?? null;
+  it("entende os pedidos do dia a dia", () => {
+    expect(["volta", "vai pra tela inicial", "fecha o app", "abre os recentes", "puxa as notificações", "tira um print", "liga a lanterna no celular", "apaga a lanterna", "aumenta o volume", "volume no máximo", "bota o volume em 30%"].map(g))
+      .toEqual(["voltar", "inicio", "inicio", "recentes", "notificacoes", "print", "lanterna", "sem_lanterna", "volume_mais", "volume_100", "volume_30"]);
+    expect(g("abre as configurações de wi-fi")).toBe("ajustes_WIFI"); expect(g("abre as configurações de bluetooth no celular")).toBe("ajustes_BLUETOOTH");
+  });
+  it("o que não é isso segue o caminho de sempre", () => { for (const t of ["volta pro whatsapp", "abre o whatsapp", "tira um print e manda pra Ana", "abre as configurações do whatsapp", "liga pra minha mãe", "apaga a foto", "fecha a conta"]) expect(g(t), t).toBeNull(); expect(soAbrir("volta pro whatsapp")).toBe("whatsapp"); });
+  it("APK antigo: não sabe a ordem, e o cérebro faz", async () => {
+    expect(await fazerNoCelular({ pedir: async () => { throw new Error("o celular não conhece a ordem sistema"); } }, { acao: "print", fala: "x" })).toBeNull();
+    expect((await fazerNoCelular({ pedir: async () => ({ feito: true }) as never }, { acao: "print", fala: "Tirei o print." }))?.fim).toBe("Tirei o print.");
   });
 });

@@ -32,7 +32,9 @@ let ultimo = { x: NaN, y: NaN };
 /** A área (monitor) que a camada cobre agora — as marcas na tela são relativas a ela. */
 export function areaDaCamada(): Area | null { return area; }
 
-export function camadaAberta(): boolean { return aberta && !!janela && !janela.isDestroyed() && janela.isVisible(); }
+/** Na tela, contando o instante em que está sumindo. */
+export function camadaVisivel(): boolean { return !!janela && !janela.isDestroyed() && janela.isVisible(); }
+export function camadaAberta(): boolean { return aberta && camadaVisivel(); }
 
 /** Manda um evento à cápsula e à janela do Lume, a que estiver aberta (o espelho do dashboard). */
 export function enviarAoLume(canal: string, ...args: unknown[]): void {

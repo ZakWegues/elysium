@@ -14,10 +14,14 @@ const OCUPADO = new Set([2, 3, 4]);
 /** Quem cobre a tela sem ser jogo: a área de trabalho, o próprio ELYSIUM. */
 const NAO_E_JOGO = /^(explorer|elysium|electron|applicationframehost|shellexperiencehost|searchhost|startmenuexperiencehost|lockapp)$/i;
 
-/** Pura: com o estado do Windows e a janela da frente, é jogo/tela cheia? */
-export function jogoNaFrente(quns: number, cobreMonitor: boolean, processo: string): boolean {
+/** A camada do Lume cobre a tela inteira e o Windows passa a dizer "ocupado": sem isto o Lume via um jogo e parava a si mesmo. */
+let nossaCamada: () => boolean = () => false;
+export const definirNossaCamada = (f: () => boolean): void => { nossaCamada = f; };
+
+/** Pura: com o estado do Windows e a janela da frente, é jogo/tela cheia? `camada`: a do Lume está aberta. */
+export function jogoNaFrente(quns: number, cobreMonitor: boolean, processo: string, camada = false): boolean {
   if (NAO_E_JOGO.test(processo.trim())) return false;
-  return OCUPADO.has(quns) || cobreMonitor;
+  return (OCUPADO.has(quns) && !(camada && quns === 2)) || cobreMonitor;
 }
 
 /** 22/12: navegador e player em tela cheia não são jogo, e ficam abertos o dia todo: sem "jogando há". Pura. */
@@ -65,11 +69,12 @@ let daFrente = "";
 let ultimoLog: boolean | null = null;
 
 function ler(): Promise<boolean> {
+  const camada = nossaCamada();
   return new Promise((resolve) => {
     execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT], { windowsHide: true, timeout: 8000 }, (erro, saida) => {
       if (erro) { resolve(false); return; }
       const [s, cobre, nome, ini] = String(saida).trim().split("\t");
-      const jogo = jogoNaFrente(Number(s) || 0, /true/i.test(cobre ?? ""), nome ?? "");
+      const jogo = jogoNaFrente(Number(s) || 0, /true/i.test(cobre ?? ""), nome ?? "", camada || nossaCamada());
       daFrente = (nome ?? "").trim();
       desde = desdeQuando(jogo, nome ?? "", Number(ini) || 0);
       resolve(jogo);

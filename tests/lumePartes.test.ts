@@ -4,7 +4,7 @@ import { acrescimo, dividir, emPartes, resumir } from "../src/services/lume/part
 import { entender, pesquisaDireta } from "../src/services/lume/rapido";
 import { parteDaEly } from "../src/services/lume/ponte";
 import { contaDe } from "../src/services/lume/conta";
-import { jaFez } from "../src/services/lume/regras";
+import { jaFez, mensagemNaBusca, motivoParaConfirmar } from "../src/services/lume/regras";
 import type { Fim } from "../src/services/lume/tipos";
 
 const p = (t: string, programas: string[] = []) => dividir(t, programas).partes;
@@ -137,4 +137,15 @@ it("contas do jeito que se fala", () => {
   expect(c("faz 12x8 na calculadora")).toBe("96"); expect(c("10 dividido por 4")).toBe("2,5"); expect(contaDe("faz 12 vezes 8")!.mostra).toBe("12 × 8");
   expect(contaDe("1.250,50 mais 2 vezes 3")!.digitar).toBe("2*3+1250,50"); expect(contaDe("2 vezes 3 mais 4 vezes 5")).toMatchObject({ digitar: "", valor: "26" });
   for (const t of ["faz 3 flexões", "faz um bolo", "liga para 3333-4444 e fala oi", "10 dividido por 0"]) expect(c(t), t).toBeNull();
+});
+
+it("mensagem não vai em campo de busca; o nome da pessoa vai", () => {
+  expect(mensagemNaBusca("manda um oi pra Ana", "oi ana", "Pesquisar na internet")).toBe(true); expect(mensagemNaBusca("manda um oi pra Ana", "Ana", "Pesquisar conversa")).toBe(false);
+  expect(mensagemNaBusca("manda um oi pra Ana", "oi", "Mensagem")).toBe(false); expect(mensagemNaBusca("pesquisa oi", "oi", "Pesquisar")).toBe(false);
+});
+it("Enter na Calculadora e no bloco de notas não pede licença; numa conversa pede", () => {
+  const enter = { acao: "tecla", tecla: "enter", fala: "", arriscado: false } as Parameters<typeof motivoParaConfirmar>[0];
+  expect(motivoParaConfirmar(enter, { escreveu: true, focado: { nome: "A exibição é 8", processo: "ApplicationFrameHost" } })).toBe("");
+  expect(motivoParaConfirmar(enter, { escreveu: true, focado: { nome: "Editor de texto", processo: "Notepad" } })).toBe("");
+  expect(motivoParaConfirmar(enter, { escreveu: true, focado: { nome: "Mensagem", processo: "Discord" } })).toContain("pode enviar");
 });

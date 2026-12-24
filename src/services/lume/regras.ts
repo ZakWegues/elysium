@@ -25,6 +25,8 @@ const MENU_INICIAR = /^(SearchHost|SearchApp|StartMenuExperienceHost)$/i;
 const ARQUIVOS = /^explorer$/i;
 const TERMINAL = /^(WindowsTerminal|cmd|powershell|pwsh|conhost|OpenConsole|mintty|wsl)$/i;
 
+const NAO_MANDA = /^(CalculatorApp|Calculator|calc|notepad|mspaint|wordpad|WINWORD|EXCEL|POWERPNT|soffice(\.bin)?|Obsidian)$/i;
+
 /** "Pesquisa ele", "escreve o resultado": é o que veio antes, e não a palavra. */
 export const APONTA = /^(?:ele|ela|isso|isto|esse|essa|(?:o|a) (?:resultado|resposta|valor|endereco|nome|numero|total|preco))$/;
 const so = (t: string): string => semAcento(t).replace(/[^\p{L}\p{N}+*/=-]/gu, "");
@@ -53,6 +55,12 @@ export function jaFez(pedido: string, passos: readonly string[]): string {
     if ([m[1], p.replace(/^\S+ (?:por |sobre )?/, "")].some((x) => so(x) === so(texto))) return `${fala} "${texto.trim()}".`;
   }
   return "";
+}
+
+/** "Manda um oi pra Ana", e o oi indo para um campo de busca: não é ali. O nome da Ana na busca do app é. Pura. */
+export function mensagemNaBusca(pedido: string, escrito: string, campo: string): boolean {
+  const m = /\b(?:mand|envi)\w* (?:um |uma )?(?:mensagem (?:dizendo |falando )?(?:que )?)?(.+?) (?:pra|para|pro|ao|no|na) ([^,;]+)/.exec(semAcento(pedido));
+  return !!m && CAMPO_DE_BUSCA.test(semAcento(campo)) && so(m[1]).length > 1 && so(escrito).includes(so(m[1])) && so(escrito) !== so(m[2]);
 }
 
 /** Marca o erro como resposta ruim do modelo, para o ciclo pedir de novo em vez de desistir. */
@@ -150,6 +158,8 @@ export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focad
       if (partes.length > 1) return `Apertar ${p.tecla}, que costuma enviar`;
       if (MENU_INICIAR.test(foco.processo ?? "")) return "";
       if (CAMPO_DE_BUSCA.test(semAcento(foco.nome))) return "";
+      // Calculadora, bloco de notas e planilha: Enter é conta, linha ou célula, nunca envio.
+      if (NAO_MANDA.test(foco.processo ?? "") || /^a exibicao e /.test(semAcento(foco.nome))) return "";
       // Dar nome a uma pasta ou arquivo e entrar com a senha não enviam nada a ninguém.
       if (/^(novo )?nome (da|do|de) (pasta|arquivo|item)|^renomear/.test(semAcento(foco.nome))) return "";
       if (foco.senha || (ARQUIVOS.test(foco.processo ?? "") && !DIFICIL_DE_DESFAZER.test(semAcento(foco.nome)))) return "";
