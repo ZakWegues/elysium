@@ -2,7 +2,7 @@ import { acharNaWeb } from "../services/pesquisa";
 
 /** "Abre o X" abre o site X (24/12), não a pesquisa por X. Os mais pedidos saem na hora; os outros, pela busca. */
 const CONHECIDOS: Record<string, string> = {
-  youtube: "youtube.com", youtubemusic: "music.youtube.com", google: "google.com", gmail: "mail.google.com", googledrive: "drive.google.com", drive: "drive.google.com",
+  youtube: "youtube.com", youtubemusic: "music.youtube.com", google: "google.com", gmail: "mail.google.com", email: "mail.google.com", meuemail: "mail.google.com", googledrive: "drive.google.com", drive: "drive.google.com",
   googledocs: "docs.google.com", googlemaps: "maps.google.com", maps: "maps.google.com", googletradutor: "translate.google.com", tradutor: "translate.google.com",
   googleclassroom: "classroom.google.com", classroom: "classroom.google.com", googleagenda: "calendar.google.com", instagram: "instagram.com", twitter: "x.com", x: "x.com",
   facebook: "facebook.com", tiktok: "tiktok.com", whatsapp: "web.whatsapp.com", whatsappweb: "web.whatsapp.com", twitch: "twitch.tv", reddit: "reddit.com", pinterest: "pinterest.com",

@@ -690,7 +690,7 @@ static class Maos
     }
 
     static readonly Dictionary<string, int> teclas = new Dictionary<string, int> {
-        {"ctrl",0x11},{"shift",0x10},{"alt",0x12},{"win",0x5B},{"enter",0x0D},{"esc",0x1B},{"tab",9},{"espaco",0x20},{"space",0x20},
+        {"printscreen",0x2C},{"ctrl",0x11},{"shift",0x10},{"alt",0x12},{"win",0x5B},{"enter",0x0D},{"esc",0x1B},{"tab",9},{"espaco",0x20},{"space",0x20},
         {"backspace",8},{"delete",0x2E},{"home",0x24},{"end",0x23},{"pageup",0x21},{"pagedown",0x22},
         {"cima",0x26},{"baixo",0x28},{"esquerda",0x25},{"direita",0x27},{"up",0x26},{"down",0x28},{"left",0x25},{"right",0x27} };
 

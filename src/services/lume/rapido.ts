@@ -10,6 +10,7 @@ const NA_AREA = / (?:que (?:ta|esta|fica|tem) )?(?:ai |aqui )?(?:na|no|da|do) (?
 /** Entende o pedido, ou devolve null quando ele tem mais de uma parte ou não é abrir/clicar. */
 export function entender(pedido: string): { alvo: string; area: boolean; abrir: boolean; /** "Volta pras notas": se for um programa, é trazer para a frente. */ ir: boolean } | null {
   let t = limpo(pedido).replace(/^(?:(?:mano|cara|ei|o|lume|por favor|pode|consegue|quero que voce|voce) )+/, "").replace(/ (?:por favor|pra mim|para mim|ai)$/, "");
+  t = t.replace(/^(?:troc|mud|pass)\w* (?:de janela )?(?:pra|para) (?:o |a )?(?:(?:janela|tela) d[oa] )?(?!proxim|outr|aba)/, "volta pra ").replace(/^(?:traz|traga|coloc\w*|bot\w*|poe) (.+) (?:pra|para a|na) frente$/, "volta pra $1");
   const area = NA_AREA.test(t);
   t = t.replace(NA_AREA, "");
   const m = t.match(/^(abre|abrir|abra|entra|entrar|entre|clica|clicar|clique|acessa|acessar|vai|ir|volta|voltar|volte) (.+)$/);
@@ -17,13 +18,13 @@ export function entender(pedido: string): { alvo: string; area: boolean; abrir: 
   let alvo = m[2].replace(/^(?:em|no|na|nos|nas|pras?|para|pros?|ate|ao|a|o|as|os) /, "").replace(/^(?:em|as?|os?) /, "")
     .replace(/^(?:pasta|botao|aba|parte|icone|programa|aplicativo|app|arquivo|link|pagina|tela|menu|opcao) (?:(?:do|da|de|dos|das|chamad[oa]) )?/, "").trim();
   // Mais de uma ordem, ou uma descrição em vez de um nome: fica para o cérebro.
-  if (!alvo || alvo.split(" ").length > 5 || /\b(depois|entao|que|quando|escreve|escrever|manda|mandar|procura|pesquisa|e (?:clica|abre|entra|escreve|manda|vai|fecha|procura|pesquisa))\b/.test(alvo)) return null;
+  if (!alvo || alvo.split(" ").length > 5 || /^(?:el[ea]s?|iss[oa]|ess[ea]|est[ea]|de novo)$/.test(alvo) || /\b(depois|entao|que|quando|escreve|escrever|manda|mandar|procura|pesquisa|e (?:clica|abre|entra|escreve|manda|vai|fecha|procura|pesquisa))\b/.test(alvo)) return null;
   return { alvo, area, abrir: /^(abr|acess)/.test(m[1]), ir: /^(vai|ir|volt|entr)/.test(m[1]) };
 }
 
 // Onde a busca já cai no resultado pelo endereço.
 const BUSCAS: [RegExp, string][] = [
-  [/^(navegador|google|internet|web|chrome|brave|edge)$/, "https://www.google.com/search?q="], [/^google imagens|imagens( do google)?$/, "https://www.google.com/search?tbm=isch&q="],
+  [/^(navegador|google|internet|web|chrome|brave|edge)$/, "https://www.google.com/search?q="], [/^(?:google )?imagens(?: do google)?$/, "https://www.google.com/search?tbm=isch&q="],
   [/^(youtube|yt)$/, "https://www.youtube.com/results?search_query="], [/^youtube music$/, "https://music.youtube.com/search?q="], [/^(git ?hub)$/, "https://github.com/search?q="],
   [/^(google maps|maps|mapa)$/, "https://www.google.com/maps/search/"], [/^wikipedia$/, "https://pt.wikipedia.org/w/index.php?search="], [/^mercado livre$/, "https://lista.mercadolivre.com.br/"],
   [/^amazon$/, "https://www.amazon.com.br/s?k="], [/^steam$/, "https://store.steampowered.com/search/?term="], [/^twitch$/, "https://www.twitch.tv/search?term="], [/^tik ?tok$/, "https://www.tiktok.com/search?q="], [/^reddit$/, "https://www.reddit.com/search/?q="], [/^pinterest$/, "https://br.pinterest.com/search/pins/?q="],
@@ -37,6 +38,12 @@ export function pesquisaDireta(pedido: string, anterior = ""): { url: string; bu
   const p = pedido.normalize("NFC").trim().replace(/[.!]+$/, ""), n = p.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (n.length !== p.length) return null;
   const m = /^(?:me |pode |lume,? )*(pesquis[ae]r?|procur[ae]r?|busc[ae]r?|busque) (?:por |sobre )?/.exec(n); if (!m) return null;
+  // "Pesquisa no Google Imagens foto de gato": o lugar veio antes.
+  const cedo = /^n[oa] (.+)$/.exec(n.slice(m[0].length))?.[1].split(" ");
+  for (let k = Math.min(3, (cedo?.length ?? 0) - 1); cedo && k > 0; k--) {
+    const url = buscaEm(cedo.slice(0, k).join(" ")), inicio = m[0].length + 3 + cedo.slice(0, k).join(" ").length;
+    if (url) return pesquisaDireta(`pesquisa ${p.slice(inicio).trim().replace(/^(?:por|sobre) /i, "")} no ${cedo.slice(0, k).join(" ")}`);
+  }
   const onde = / (?:no|na|pelo|pela|do|la no) ((?:[\p{L}]+ ?){1,3})$/u.exec(n), ali = onde && buscaEm(onde[1]);
   const antes = /^(?:abr\w*|entr\w*|acess\w*|vai) (?:n?[oa] )?(.+)$/.exec(limpo(anterior))?.[1] ?? "";
   // "Procura" sem dizer onde costuma ser aqui na tela ou nos arquivos dele.

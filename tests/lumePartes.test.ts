@@ -143,6 +143,39 @@ it("mensagem não vai em campo de busca; o nome da pessoa vai", () => {
   expect(mensagemNaBusca("manda um oi pra Ana", "oi ana", "Pesquisar na internet")).toBe(true); expect(mensagemNaBusca("manda um oi pra Ana", "Ana", "Pesquisar conversa")).toBe(false);
   expect(mensagemNaBusca("manda um oi pra Ana", "oi", "Mensagem")).toBe(false); expect(mensagemNaBusca("pesquisa oi", "oi", "Pesquisar")).toBe(false);
 });
+it("entende o jeito que se fala", () => {
+  const nomes = ["Paint", "Calculadora", "Discord", "Spotify", "Google Chrome", "Fortnite"], d = (t: string) => dividir(t, nomes);
+  expect(d("primeiro abre o paint, depois a calculadora e por último o spotify").partes).toEqual(["abre o paint", "abre a calculadora", "abre o spotify"]);
+  expect(d("quero que você abra o discord e o spotify pra mim").partes).toEqual(["abra o discord", "abre o spotify"]);
+  expect(d("abre o paint a calculadora e o discord").partes).toEqual(["abre o paint", "abre a calculadora", "abre o discord"]);
+  expect(d("quero fechar o discord e abrir o paint").partes).toEqual(["fechar o discord", "abrir o paint"]);
+  expect(d("depois que abrir o discord, abre o spotify").partes).toEqual(["abrir o discord", "abre o spotify"]);
+  expect(d("abre 3 abas no chrome: youtube, gmail e github").partes).toEqual(["abre o chrome", "abre youtube", "abre gmail", "abre github"]);
+  expect(d("abre o discord e o chrome lado a lado").partes).toEqual(["abre o discord", "abre o chrome", "deixa os dois lado a lado"]);
+  expect(d("desliga o wifi e liga de novo").partes).toEqual(["desliga o wifi", "liga o wifi"]);
+  expect(d("cria uma pasta chamada Trabalho na área de trabalho e abre ela").partes[1]).toBe("abre a pasta Trabalho");
+  expect(d("tira um print e abre no paint").partes).toEqual(["tira um print", "abre o paint", "cola"]);
+  expect(d("coloca um vídeo de receita de bolo no youtube").partes).toEqual(["pesquisa receita de bolo no YouTube", "clica no primeiro vídeo dos resultados"]);
+  expect(d("abre o discord mas não entra em nenhuma call")).toEqual({ partes: ["abre o discord"], restricao: "não entra em nenhuma call" });
+});
+it("mais jeitos de falar: menos, para dois, copiar e colar, outra tela", () => {
+  const nomes = ["Paint", "Discord", "Google Chrome", "Bloco de Notas"], d = (t: string) => dividir(t, nomes).partes;
+  expect(d("fecha tudo menos o chrome e o discord")).toEqual(["fecha tudo menos o chrome e o discord"]);
+  expect(d("manda um oi pra Ana e pro Pedro no whatsapp")).toEqual(["manda um oi pra Ana no whatsapp", "manda um oi pro Pedro no whatsapp"]);
+  expect(d("manda oi pra Ana e tudo bem pro Pedro")).toEqual(["manda oi pra Ana", "manda tudo bem pro Pedro"]);
+  expect(d("manda pra Ana que eu fui pro mercado e volto pra casa")).toEqual(["manda pra Ana que eu fui pro mercado e volto pra casa"]);
+  expect(d("seleciona tudo, copia e cola no bloco de notas")).toEqual(["seleciona tudo", "copia", "abre o bloco de notas", "cola"]);
+  expect(d("abre o paint na outra tela")).toEqual(["abre o paint", "passa a janela pra outra tela"]);
+  expect(d("vai no youtube e coloca a última do Matuê")).toEqual(["vai no youtube", "pesquisa a última do Matuê no YouTube", "clica no primeiro vídeo dos resultados"]);
+  expect(d("vai no youtube e bota o segundo vídeo")).toEqual(["vai no youtube", "bota o segundo vídeo"]);
+  expect(pesquisaDireta("pesquisa no google imagens foto de gato")?.busca).toBe("foto de gato");
+  expect(entender("troca pra janela do discord")).toMatchObject({ alvo: "discord", ir: true }); expect(entender("abre ela")).toBeNull();
+});
+it("texto ditado continua inteiro", () => {
+  for (const t of ["escreve: lista de compras, arroz, feijão e macarrão", "escreve quero ir mas não posso", "manda pra Ana: quero que você venha, traz o bolo e a bebida"]) expect(dividir(t).partes).toEqual([t]);
+  expect(dividir("abre o bloco de notas e escreve quero ir mas não posso").partes[1]).toBe("escreve quero ir mas não posso");
+  expect(dividir("abre o whatsapp e escreve oi pra Ana mas não envia")).toEqual({ partes: ["abre o whatsapp", "escreve oi pra Ana"], restricao: "não envia" });
+});
 it("Enter na Calculadora e no bloco de notas não pede licença; numa conversa pede", () => {
   const enter = { acao: "tecla", tecla: "enter", fala: "", arriscado: false } as Parameters<typeof motivoParaConfirmar>[0];
   expect(motivoParaConfirmar(enter, { escreveu: true, focado: { nome: "A exibição é 8", processo: "ApplicationFrameHost" } })).toBe("");

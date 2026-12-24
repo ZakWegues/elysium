@@ -57,3 +57,14 @@ it("páginas de Configurações e pastas", () => {
   expect(paginaDeAjustes("configurações do discord")).toBeNull(); expect(paginaDeAjustes("bluetooth")).toBeNull();
   expect(pastaComum("a pasta de downloads")?.chave).toBe("downloads"); expect(pastaComum("documentos")?.chave).toBe("documents"); expect(pastaComum("musicas")).toBeNull(); expect(pastaComum("a pasta de fotos")?.chave).toBe("pictures");
 });
+it("\"menos o Discord\" deixa o Discord quieto; nome desconhecido não fecha nada", async () => {
+  expect(await fazer("fecha tudo menos o chrome e o discord")).toMatchObject({ texto: "Fechei tudo, menos chrome e discord.", foi: ["gesto 1 fechar"] });
+  expect((await fazer("minimiza tudo menos o discord")).foi).toEqual(["gesto 1 minimizar", "gesto 3 minimizar"]);
+  expect(await fazer("fecha tudo menos o photoshop")).toEqual({ texto: null, foi: [], pediu: [] });
+});
+it("outra tela, copiar, colar e rolar", async () => {
+  expect((await fazer("passa o discord pra outra tela")).foi).toEqual(["trazer 2", "tecla win+shift+direita"]);
+  expect((await fazer("copia")).foi).toEqual(["tecla ctrl+c"]); expect((await fazer("cola")).foi).toEqual(["tecla ctrl+v"]);
+  expect((await fazer("desce mais um pouco")).foi).toEqual(["tecla pagedown"]); expect((await fazer("sobe a página")).foi).toEqual(["tecla pageup"]);
+  for (const t of ["copia esse texto", "cola a foto no paint", "desce o volume", "sobe o arquivo"]) expect(gestoDeJanela(t)).toBeNull();
+});

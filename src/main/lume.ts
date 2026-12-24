@@ -323,7 +323,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
     const g = gestoDeJanela(parte), dormir = (ms: number) => new Promise<void>((ok) => { const t = setTimeout(ok, ms); meu.signal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
     if (g) {
       const apps = await appsInstalados().catch(() => []);
-      return fazerGesto(g, { maos: m, pid: process.pid, abrir: programa, nome: (x) => acharPrograma(x, apps), esperar: dormir, confirmar: async (motivo) => { mudar({ confirma: motivo }); o.aoPerguntar?.(motivo); return (await esperar<boolean>()) === true; } });
+      return fazerGesto(g, { telas: screen.getAllDisplays().length, maos: m, pid: process.pid, abrir: programa, nome: (x) => acharPrograma(x, apps), esperar: dormir, confirmar: async (motivo) => { mudar({ confirma: motivo }); o.aoPerguntar?.(motivo); return (await esperar<boolean>()) === true; } });
     }
     const q = entender(parte), alvo = q?.abrir && !q.area ? q.alvo : "", ajuste = paginaDeAjustes(alvo), pasta = pastaComum(alvo);
     if (!ajuste && !pasta) return null;

@@ -9,7 +9,8 @@ import { ehDoPrograma, ehNavegador, type JanelaAberta } from "./programas";
  */
 export type Gesto =
   | { op: "fechar" | "minimizar" | "maximizar" | "restaurar"; alvo: string }
-  | { op: "fechar_tudo" | "minimizar_tudo" }
+  | { op: "fechar_tudo" | "minimizar_tudo"; /** "Menos o Discord". */ menos?: string[] }
+  | { op: "outra_tela"; alvo: string }
   | { op: "lado_a_lado"; alvos: string[]; quantas?: number }
   | { op: "esperar"; ms: number }
   | { op: "lugar"; alvo: string; modo: ModoOrganizar }
@@ -24,6 +25,12 @@ const TECLAS: [RegExp, string, string, boolean][] = [
   [/^(?:atualiz\w*|recarreg\w*|f5)(?: (?:a |essa |esta )?(?:pagina|site|aba|tela))?$/, "f5", "Atualizei a página", true],
   [/^volt\w* (?:uma |a |pra |para )?(?:a )?pagina(?: anterior| de antes)?$/, "alt+esquerda", "Voltei uma página", true],
   [/^(?:avanc\w*|vai pra frente) (?:uma |a )?pagina$/, "alt+direita", "Avancei uma página", true],
+  [/^(?:tir\w*|faz|bat\w*) (?:um |uma )?(?:print|captura)(?: d[aoe] (?:tela|pc))?$/, "win+printscreen", "Tirei o print (fica em Imagens, Capturas de Tela)", false],
+  [/^selecion\w* tudo$/, "ctrl+a", "Selecionei tudo", false],
+  [/^copi[ae]r?(?: (?:iss[oa]|a selecao|o (?:texto )?selecionado))?$/, "ctrl+c", "Copiei", false],
+  [/^(?:desc|rol)\w*(?: a| mais| um pouco| pra baixo| para baixo)*(?: pagina| tela)?(?: mais| um pouco| pra baixo| para baixo)*$/, "pagedown", "Desci a página", false],
+  [/^(?:sob\w*|rol\w* (?:pra|para) cima)(?: a| mais| um pouco)*(?: pagina| tela)?(?: mais| um pouco)*$/, "pageup", "Subi a página", false],
+  [/^col[ae]r?(?: (?:aqui|ai|o print|a imagem))?$/, "ctrl+v", "Colei", false],
   [/^(?:vai |sob\w* |rol\w* )?(?:pro |para o |ate o )?(?:topo|comeco|inicio) (?:da pagina|do site)$/, "ctrl+home", "Fui para o topo", false],
   [/^(?:vai |desc\w* |rol\w* )?(?:pro |para o |ate o )?(?:fim|final) (?:da pagina|do site)$/, "ctrl+end", "Fui para o fim", false],
 ];
@@ -36,6 +43,10 @@ const TODAS = "(?:tudo|todas(?: as| essas)?(?: janelas)?|todos(?: os| esses)? (?
 export function gestoDeJanela(pedido: string): Gesto | null {
   const t = semAcento(pedido).trim().replace(/[.!?]+$/, "").replace(/^(?:(?:lume|ei|agora|ai|por favor|pode|me)[, ]+)+/, "").replace(/(?:,? (?:ai|agora|por favor|pra mim))+$/, "").trim();
   if (!t || t.length > 90) return null;
+  const menos = new RegExp(`^(fech|encerr|minimiz)\\w* ${TODAS},? (?:menos|exceto|tirando) (.+)$`).exec(t);
+  if (menos) return { op: menos[1] === "minimiz" ? "minimizar_tudo" : "fechar_tudo", menos: menos[2].split(/ e |, ?/).map((x) => semArtigo(x.trim())).filter(Boolean) };
+  const outra = /^(?:abr|pass|mand|jog|bot|coloc|poe|ponh|mov|lev|arrast)\w* (.+?) (?:n|pr|para |pra )[ao]? ?(?:outr[ao]|segund[ao]) (?:tela|monitor)$/.exec(t);
+  if (outra) return { op: "outra_tela", alvo: ESTA.test(outra[1]) ? "" : semArtigo(outra[1]) };
   if (new RegExp(`^(?:fech|encerr)\\w* ${TODAS}$`).test(t)) return { op: "fechar_tudo" };
   if (new RegExp(`^minimiz\\w* ${TODAS}$`).test(t) || /^(?:mostr\w*|vai pra|vai para|volta pra|ir para|abr\w*) (?:a )?(?:area de trabalho|desktop)$/.test(t)) return { op: "minimizar_tudo" };
   for (const [r, combo, fala, soNavegador] of TECLAS) if (r.test(t)) return { op: "tecla", combo, fala, soNavegador };
@@ -65,17 +76,24 @@ const curto = (j: JanelaAberta): string => (NAVEGA.test(j.processo) ? "o navegad
 export async function fazerGesto(g: Gesto, o: {
   maos: Maos; pid: number; confirmar(motivo: string): Promise<boolean>; abrir(nome: string): Promise<Atalho | null>;
   /** O nome certo do programa dito ("bloco" → "Bloco de notas"), ou null. */
-  nome(dito: string): { nome: string; appId: string; exe?: string } | null; esperar(ms: number): Promise<void>;
+  nome(dito: string): { nome: string; appId: string; exe?: string } | null; esperar(ms: number): Promise<void>; /** Quantos monitores. */ telas?: number;
 }): Promise<Atalho | null> {
   const janelas = async () => (await o.maos.pedir<{ janelas: JanelaAberta[] }>("janelas", { ignorar: o.pid })).janelas ?? [];
   const pronto = (fim: string, passos: Passo[] = []): Atalho => ({ passos, fim, feito: fim.toLowerCase().replace(/\.$/, "") });
-  const todas = await janelas(), livres = todas.filter((j) => !j.bloqueada);
+  const todas = await janelas(); let livres = todas.filter((j) => !j.bloqueada);
   const daqui = (alvo: string): JanelaAberta[] => {
     if (!alvo) { const f = todas.find((j) => j.frente) ?? todas[0]; return f && !f.bloqueada ? [f] : []; }
     if (ehNavegador(alvo)) return livres.filter((j) => NAVEGA.test(j.processo));
     const p = o.nome(alvo); return p ? livres.filter((j) => ehDoPrograma(p, j)) : [];
   };
   const agir = (j: JanelaAberta, acao: string) => o.maos.pedir("gesto", { h: j.h, acao });
+  if ("menos" in g && g.menos) {
+    const ficam = g.menos.map(daqui);
+    // Um nome que ele não reconhece fecharia justo o que era para ficar.
+    if (g.menos.some((x, i) => !ficam[i].length && !ehNavegador(x) && !o.nome(x))) return null;
+    livres = livres.filter((j) => !ficam.flat().some((f) => f.h === j.h));
+  }
+  const alem = "menos" in g && g.menos ? `, menos ${lista(g.menos)}` : "";
   switch (g.op) {
     case "esperar": await o.esperar(g.ms); return pronto(`Esperei ${g.ms >= 60_000 && g.ms % 60_000 === 0 ? `${g.ms / 60_000} min` : `${g.ms / 1000} segundos`}.`);
     case "tecla": {
@@ -83,15 +101,16 @@ export async function fazerGesto(g: Gesto, o: {
       const nav = g.soNavegador && !(f && NAVEGA.test(f.processo)) ? livres.find((j) => NAVEGA.test(j.processo)) : undefined;
       if (g.soNavegador && !nav && !(f && NAVEGA.test(f.processo))) return null;
       if (nav) await o.maos.pedir("trazer", { h: nav.h });
+      if (!g.soNavegador && !f) await o.maos.pedir("ativar", { ignorar: o.pid }); // a janela do próprio Lume estava na frente
       await o.maos.pedir("tecla", { combo: g.combo });
       return pronto(`${g.fala}.`);
     }
-    case "minimizar_tudo": for (const j of livres) await agir(j, "minimizar"); return pronto(livres.length ? "Minimizei tudo." : "Não tinha nenhuma janela aberta.");
+    case "minimizar_tudo": for (const j of livres) await agir(j, "minimizar"); return pronto(livres.length ? `Minimizei tudo${alem}.` : "Não tinha nenhuma janela aberta.");
     case "fechar_tudo": {
       if (!livres.length) return pronto("Não tinha nenhuma janela aberta.");
       if (!(await o.confirmar(`Fechar ${livres.length === 1 ? "a janela aberta" : `as ${livres.length} janelas abertas`}: ${lista([...new Set(livres.map(curto))])}`))) return pronto("Certo, não fechei nada.");
       for (const j of livres) await agir(j, "fechar");
-      return pronto(await sobrou(livres, "Fechei tudo."));
+      return pronto(await sobrou(livres, `Fechei tudo${alem}.`));
     }
     case "lado_a_lado": {
       const quem: JanelaAberta[] = [];
@@ -106,6 +125,14 @@ export async function fazerGesto(g: Gesto, o: {
       const lugares = grade(usar.length, a);
       for (let i = usar.length - 1; i >= 0; i--) await o.maos.pedir("por", { h: usar[i].h, ...lugares[i] });
       return pronto(`Deixei ${g.alvos.length ? lista(g.alvos) : "as janelas"} lado a lado.`);
+    }
+    case "outra_tela": {
+      if ((o.telas ?? 2) < 2) return pronto("Só achei um monitor ligado.");
+      let j = daqui(g.alvo)[0];
+      if (!j && g.alvo && (ehNavegador(g.alvo) || o.nome(g.alvo)) && await o.abrir(g.alvo)) j = (await janelas()).find((x) => x.frente && !x.bloqueada)!;
+      if (!j) return null;
+      await o.maos.pedir("trazer", { h: j.h }); await o.maos.pedir("tecla", { combo: "win+shift+direita" });
+      return pronto(`Passei ${g.alvo ? o.nome(g.alvo)?.nome ?? "o navegador" : "a janela"} para a outra tela.`);
     }
     case "lugar": {
       let j = daqui(g.alvo)[0];
