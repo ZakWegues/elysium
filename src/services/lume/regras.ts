@@ -42,13 +42,15 @@ export function jaFez(pedido: string, passos: readonly string[]): string {
   const p = semAcento(pedido).trim().replace(/[.!]+$/, "").replace(/, mas (?:nao|sem) .*$/, "");
   const escrito = (t?: string) => /^escrevi "([\s\S]*?)"(?: → |$)/.exec(t ?? "")?.[1] ?? "";
   for (const [r, comEnter, fala] of SIMPLES) {
-    if (!r.test(p)) continue;
+    const m = r.exec(p);
+    // "Escreve bom dia no texto e traduz": ainda falta a segunda metade, que ficou no lugar do destino.
+    if (!m || / e | depois | ai /.test(p.slice(p.indexOf(m[1]) + m[1].length))) continue;
     const texto = comEnter ? (/^apertei enter\b/.test(passos.at(-1) ?? "") ? escrito(passos.at(-2)) : "") : escrito(passos.at(-1));
     if (!texto) continue;
     // "Pesquisa ele", "escreve o resultado": o que é, veio da parte anterior.
-    if (APONTA.test(r.exec(p)![1].trim())) return `${fala} "${texto.trim()}".`;
+    if (APONTA.test(m[1].trim())) return `${fala} "${texto.trim()}".`;
     // Com ou sem o destino: "gatos no telhado" pode ser tudo o que se pesquisa.
-    if ([r.exec(p)![1], p.replace(/^\S+ (?:por |sobre )?/, "")].some((x) => so(x) === so(texto))) return `${fala} "${texto.trim()}".`;
+    if ([m[1], p.replace(/^\S+ (?:por |sobre )?/, "")].some((x) => so(x) === so(texto))) return `${fala} "${texto.trim()}".`;
   }
   return "";
 }

@@ -4,7 +4,7 @@ import { estaFalando, falar, interromperTudo } from "./fala";
 import { fichaParaUsar, limparFicha, limparSenhas, senhaPara } from "../services/lume/cofre";
 import { quemOcupaGpu } from "../services/gpuGuard";
 import { emJogoDeVerdade } from "../services/modoJogo";
-import { localizar, pensar, triar, ver } from "../services/lume/cerebro";
+import { acharValor, localizar, pensar, triar, ver } from "../services/lume/cerebro";
 import { jogar, type OpcoesDoJogo } from "../services/lume/jogos/jogar";
 import { abrirFoto, folha, motor, pedaco } from "../services/lume/jogos/olhos";
 import { COMO_SOLO, dicaDeJogo, falaDeJogo, jogoDaConversa, jogoDaTela, jogoDoPedido, NOME_DO_JOGO, querSolo, VALE_PONTOS } from "../services/lume/jogos/pedido";
@@ -381,7 +381,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       const r = partida ? await jogarNaTela(partida, p, narrar) : await rodar(p);
       return dica && r.fim !== "parado" ? { ...r, texto: `${r.texto} Esse jogo eu não treinei: foi uma tentativa.` } : r;
     };
-    r = (await emPartes({ fila: minhaFila, restricao: div.restricao, feitas, sinal: meu.signal, fazer, andou: (i, total, parte) => { if (total > 1) mudar({ parte: { de: i + 1, total, texto: parte } }); } })).fim;
+    r = (await emPartes({ fila: minhaFila, restricao: div.restricao, feitas, sinal: meu.signal, fazer, achar: (q, p, t) => acharValor(q, p, t, AbortSignal.any([meu.signal, AbortSignal.timeout(8_000)])), andou: (i, total, parte) => { if (total > 1) mudar({ parte: { de: i + 1, total, texto: parte } }); } })).fim;
   } catch (e) {
     r = { fim: "erro", texto: `Não consegui: ${e instanceof Error ? e.message : String(e)}` };
   } finally {

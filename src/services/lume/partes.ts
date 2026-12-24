@@ -107,18 +107,35 @@ export const contexto = (feitas: Feita[], i: number, total: number, restricao: s
   `Faça só o que está em PEDIDO e conclua assim que estiver feito${i + 1 < total ? ": depois disso ele ainda vai pedir outra coisa, em separado" : ""}. Se precisa de outro programa, use abrir. Ao concluir, diga em "fala" o que ficou pronto e, se ele pede para ver, ler ou calcular, o valor exato.`,
 ].filter(Boolean).join("\n");
 
+const NO_LUGAR = /^((?:me )?(?:pesquis|procur|busc|escrev|digit|anot)\S* (?:por |sobre )?)(ele|ela|isso|isto|esse|essa|(?:o|a|esse|essa) (?:resultado|resposta|valor|endereco|nome|numero|total|preco))(?= |$)/;
+/**
+ * "Pesquisa ele no navegador" vira "pesquisa Rua das Flores, 120 no navegador" antes de começar. O valor
+ * tem que estar escrito no que já ficou pronto: nada inventado. Sem certeza, a parte segue como veio.
+ */
+async function trocarPronome(parte: string, feitas: Feita[], achar?: (palavra: string, parte: string, texto: string) => Promise<string>): Promise<string> {
+  const limpa = semAcento(parte), m = NO_LUGAR.exec(limpa), fonte = feitas.filter((f) => !falhou(f)).map((f) => f.r.texto);
+  if (!m || !fonte.length || limpa.length !== parte.length) return parte;
+  const conta = /resultado|valor|total|isso/.test(m[2]) ? / = (-?[\d.,]*\d)\.?$/.exec(fonte.at(-1)!)?.[1] : "";
+  const v = (conta || await achar?.(m[2], parte, fonte.slice(-3).join("\n")).catch(() => "") || "").trim().replace(/^["“']+|["”'.]+$/g, "");
+  if (!v || v.length > 120 || !semAcento(fonte.join("\n")).includes(semAcento(v))) return parte;
+  return `${parte.slice(0, m[1].length)}${v}${parte.slice(m[0].length)}`;
+}
+
 /** Uma parte por vez. `fila` pode crescer no meio. `desde`: o que já estava pronto antes de uma interrupção. */
 export async function emPartes(o: {
   fila: string[]; restricao: string; feitas?: Feita[]; sinal: AbortSignal;
   fazer(parte: string, contexto: string, i: number): Promise<Fim>;
   andou?(i: number, total: number, parte: string): void;
+  /** O que "ele" quer dizer, lido do que já ficou pronto. */
+  achar?(palavra: string, parte: string, texto: string): Promise<string>;
 }): Promise<{ fim: Fim; feitas: Feita[] }> {
   const feitas = o.feitas ?? [];
   for (let i = feitas.length; i < o.fila.length; i++) {
-    const parte = o.fila[i], total = o.fila.length;
+    let parte = o.fila[i]; const total = o.fila.length;
     if (o.sinal.aborted) return { feitas, fim: { fim: "parado", texto: "Parei." } };
     const antes = feitas[i - 1];
     if (antes && falhou(antes) && DEPENDE.test(semAcento(parte))) { feitas.push({ parte, r: { fim: "erro", texto: "dependia da anterior" } }); continue; }
+    parte = await trocarPronome(parte, feitas, o.achar);
     o.andou?.(i, total, parte);
     const r = await o.fazer(parte, total > 1 ? contexto(feitas, i, total, o.restricao) : "", i);
     if (r.fim === "parado") return { feitas, fim: total > 1 && feitas.length ? { fim: "parado", texto: `${semPonto(r.texto)}. ${resumir(feitas, o.fila.slice(i))}` } : r };

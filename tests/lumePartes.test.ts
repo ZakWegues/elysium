@@ -76,6 +76,17 @@ describe("uma parte por vez", () => {
   });
 });
 
+it("\"ele\" vira o valor que já apareceu, nunca um inventado", async () => {
+  const rodar = async (fala: string, parte: string, valor: string) => {
+    const vistas: string[] = [];
+    await emPartes({ fila: ["vê a mensagem", parte], restricao: "", sinal: new AbortController().signal, achar: async () => valor, fazer: async (p) => { vistas.push(p); return { fim: "feito", texto: vistas.length === 1 ? fala : "ok" }; } });
+    return vistas[1];
+  };
+  expect(await rodar("A festa é na Rua das Flores, 120.", "pesquisa ele no navegador", "Rua das Flores, 120")).toBe("pesquisa Rua das Flores, 120 no navegador");
+  expect(await rodar("12 × 8 = 96.", "escreve o resultado nas notas", "")).toBe("escreve 96 nas notas");
+  expect(await rodar("A festa é na Rua das Flores, 120.", "pesquisa ele no navegador", "Rua Inventada, 9")).toBe("pesquisa ele no navegador");
+  expect(await rodar("Abri.", "fecha ele", "Abri")).toBe("fecha ele");
+});
 it("cada parte vai para quem sabe fazer", () => {
   expect(parteDaEly("coloca uma música")).toBe(true); expect(parteDaEly("me lembra de estudar às 8")).toBe(true); expect(parteDaEly("abre o whatsapp no celular")).toBe(true);
   expect(parteDaEly("coloca Linkin Park", "abre o spotify")).toBe(true); expect(parteDaEly("coloca o fone no carrinho", "abre a amazon")).toBe(false);
@@ -96,6 +107,7 @@ describe("o pedido simples já está feito", () => {
     expect(jaFez("pesquisa gatos", ['escrevi "cachorros"', "apertei enter"])).toBe("");
     expect(jaFez("escreve um texto sobre gatos", ['escrevi "um texto sobre gatos"'])).toBe("");
     expect(jaFez("escreve o resultado nas notas", ['escrevi "96"'])).toContain("96");
+    expect(jaFez("escreve bom dia no texto e traduz", ['escrevi "bom dia"'])).toBe(""); expect(jaFez("escreve o resultado nas notas e salva", ['escrevi "96"'])).toBe("");
     expect(jaFez("manda oi pra Ana", ['escrevi "oi"', "apertei enter"])).toBe("");
   });
 });

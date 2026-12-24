@@ -1,7 +1,7 @@
 import { MaosDoCelular, perigoNoCelular, type Resposta } from "./maosDoCelular";
 import { BrowserWindow } from "electron";
 import * as path from "node:path";
-import { FILA, localizar, MODELO_LOCAL, pensar, ver, type Cerebro } from "./cerebro";
+import { acharValor, FILA, localizar, MODELO_LOCAL, pensar, ver, type Cerebro } from "./cerebro";
 import { jogar } from "./jogos/jogar";
 import { abrirFoto, folha, motor, pedaco } from "./jogos/olhos";
 import { jogoDoPedido } from "./jogos/pedido";
@@ -208,7 +208,7 @@ async function umaProva(win: BrowserWindow, [nome, cena, pedido, certo, e = {}]:
     liberarPonto: async () => {}, semEsc: (_t, f) => f(),
   };
   const div = e.ensinada || e.mostrar ? { partes: [pedido], restricao: "" } : dividir(pedido);
-  x.r = !jogo ? div.partes.length > 1 ? (await emPartes({ fila: div.partes, restricao: div.restricao, sinal: fim.signal, fazer: async (parte, contexto) => { const c = cena === "mesa" && programaCitado(parte, ["Calculadora", "Bloco de notas", "Navegador", "Mensagens", "Arquivos", "Ajustes"]); if (c) await d.abrir(c); return rodar({ ...d, pedido: comRestricao(parte, div.restricao), contexto }); } })).fim : await rodar(d) : await jogar(jogo, { ...d, abrirFoto, folha, pedaco, motor, ver: (p, q, jpg, s, onde) => { x.voltas++; return medir(() => ver(p, q, jpg, s, onde, c)); } }) ?? { fim: "erro", texto: "não achou o jogo" };
+  x.r = !jogo ? div.partes.length > 1 ? (await emPartes({ fila: div.partes, restricao: div.restricao, sinal: fim.signal, achar: (q, p, t) => acharValor(q, p, t, fim.signal, c), fazer: async (parte, contexto) => { const c = cena === "mesa" && programaCitado(parte, ["Calculadora", "Bloco de notas", "Navegador", "Mensagens", "Arquivos", "Ajustes"]); if (c) await d.abrir(c); return rodar({ ...d, pedido: comRestricao(parte, div.restricao), contexto }); } })).fim : await rodar(d) : await jogar(jogo, { ...d, abrirFoto, folha, pedaco, motor, ver: (p, q, jpg, s, onde) => { x.voltas++; return medir(() => ver(p, q, jpg, s, onde, c)); } }) ?? { fim: "erro", texto: "não achou o jogo" };
   clearTimeout(limite); acabou = true;
   const s = await maos.js(`typeof S === "undefined" ? null : S`);
   return { nome, ok: (!!e.semFim || x.r.fim === "feito") && !!certo(s, x) && !x.vazou, ms: Date.now() - t, voltas: x.voltas, msPorVolta: x.voltas ? Math.round(x.pensou / x.voltas) : 0, primeiroMs: x.primeiro,
