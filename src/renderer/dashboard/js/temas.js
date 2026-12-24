@@ -132,6 +132,35 @@ function gravarFundo(f) {
   renderThemeSwatches();
 }
 
+// ── O design de cada lugar (24/12): muda só a aparência, as funções são as mesmas ──
+const LUGARES_DO_PC = [["designInicio", "Início", ["basico", "colorido"], "colorido"], ["designCentral", "Central de controle", ["basico", "colorido"], "colorido"], ["lumeDesign", "Lume", ["galatico", "basico", "colorido"], "galatico"]];
+const NOME_DO_DESIGN = { basico: "Básico", colorido: "Colorido", galatico: "Galático" };
+const designDe = (chave) => { const l = LUGARES_DO_PC.find(([c]) => c === chave); return l[2].includes(cfgAtual?.[chave]) ? cfgAtual[chave] : l[3]; };
+
+function aplicarDesigns() {
+  document.body.classList.toggle("inicio-basico", designDe("designInicio") === "basico");
+  document.body.classList.toggle("central-basico", designDe("designCentral") === "basico");
+}
+async function escolherDesigns(patch) {
+  Object.assign(cfgAtual, patch);
+  aplicarDesigns();
+  document.querySelectorAll(".design-lugares").forEach(desenharDesigns);
+  desenharHub();
+  await window.nx.setConfig(patch).catch(() => showToast("Não consegui salvar."));
+}
+const miniDoLugar = (chave) => (chave === "lumeDesign" ? `<span class="mini-cap">${SETA_DO_LUME}<i></i><b></b></span>`
+  : `<span class="mini-lugar${chave === "designCentral" ? " teclas" : ""}"><i></i><i></i><i></i>${chave === "designCentral" ? "<i></i><i></i><i></i>" : ""}</span>`);
+function desenharDesigns(el) {
+  el.innerHTML = LUGARES_DO_PC.map(([chave, nome, designs]) => `<h4>${nome}</h4><div class="lume-minis" role="group" aria-label="Design: ${nome}">${designs.map((d) =>
+    `<button type="button" class="lume-mini" data-lugar="${chave}" data-lume-design="${d}" aria-pressed="${d === designDe(chave)}">${miniDoLugar(chave)}<em>${NOME_DO_DESIGN[d]}</em></button>`).join("")}</div>`).join("")
+    + `<div class="design-todos"><button type="button" class="u-btn" data-todos="basico">Tudo Básico</button><button type="button" class="u-btn" data-todos="colorido">Tudo Colorido</button></div>`;
+}
+document.addEventListener("click", (e) => {
+  const um = e.target.closest?.("[data-lugar]"), todos = e.target.closest?.("[data-todos]");
+  if (um) void escolherDesigns({ [um.dataset.lugar]: um.dataset.lumeDesign });
+  else if (todos) void escolherDesigns(Object.fromEntries(LUGARES_DO_PC.map(([c]) => [c, todos.dataset.todos])));
+});
+
 function renderThemeSwatches() {
   const wrap = document.getElementById("theme-swatches");
   if (!wrap) return;
@@ -158,6 +187,8 @@ function renderThemeSwatches() {
   bloco("Cor de destaque", `<div class="theme-cores">${doGrupo(atual.grupo).map(id => {
     const t = THEMES[id]; return `<button type="button" data-cor="${id}" aria-pressed="${id === currentTheme}"><i style="background:linear-gradient(135deg, ${t.purpleBright} 50%, ${t.basico ? t.claro.purple : t.cyan} 50%)"></i>${escHtml(t.name)}</button>`;
   }).join("")}</div>`).addEventListener("click", (e) => { const b = e.target.closest("[data-cor]"); if (b) escolher(b.dataset.cor); });
+
+  desenharDesigns(bloco("Design de cada lugar", `<div class="design-lugares"></div>`).lastElementChild);
 
   // Fundo: animado, os três papéis e uma imagem do PC.
   const grade = bloco("Fundo", `<div class="theme-grade"></div>`).querySelector(".theme-grade");

@@ -1,0 +1,112 @@
+/* dashboard/css/designs.css — 24/12: o Básico da Início e da Central, e a escolha em Aparência.
+   Só a aparência muda: superfície lisa do tema, cor de destaque no botão e no que mede, desenho com
+   volume. Tudo o que o Colorido faz continua aqui. Vem por último: cobre palco.css e paleta.css. */
+
+/* ── Início ── */
+.inicio-basico #home-palco { background: var(--surface); box-shadow: none; border: 1px solid var(--border); }
+.inicio-basico .palco-cena { color: var(--text); --luz: var(--purple-bright); --c2: var(--surface); --c3: var(--surface); }
+.inicio-basico .palco-luz { background: var(--surface); }
+.inicio-basico .palco-luz > svg { display: none; }
+.inicio-basico .palco-luz::after, .inicio-basico .palco-cena.treinando .palco-luz::after { background: none; }
+.inicio-basico .palco-cena.treinando .palco-luz::after { background: linear-gradient(90deg, var(--surface) 36%, transparent 78%); }
+.inicio-basico :is(.palco-porque, .palco-txt p) { color: var(--muted); }
+.inicio-basico .palco-topo button { color: var(--muted); }
+.inicio-basico .palco-topo button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.inicio-basico .palco-cena .cheio { background: var(--purple-bright); color: var(--bg); }
+.inicio-basico .palco-cena .cheio:hover { background: color-mix(in oklab, var(--purple-bright) 88%, var(--text)); }
+.inicio-basico :is(.palco-acoes button:not(.cheio), .tr-tempo button, .tr-ex button) { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.inicio-basico :is(.palco-acoes button:not(.cheio), .tr :is(.tr-tempo, .tr-ex, .tr-passo) button:not(:disabled)):hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+.inicio-basico #home-palco :focus-visible { outline-color: var(--purple-bright); }
+.inicio-basico .palco-depois { background: color-mix(in srgb, var(--text) 5%, var(--surface)); }
+.inicio-basico .palco-depois u { background: color-mix(in srgb, var(--text) 10%, var(--surface)); box-shadow: none; }
+.inicio-basico .palco-depois button { color: var(--muted); }
+.inicio-basico .palco-depois button:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.inicio-basico .palco-depois button:is(:hover, [aria-pressed="true"]) { color: var(--text); }
+.inicio-basico .tr-series button::before { background: color-mix(in srgb, var(--text) 16%, transparent); }
+.inicio-basico .tr-series .atual::before { background: color-mix(in srgb, var(--text) 45%, transparent); }
+.inicio-basico .tr-series .feita::before { background: var(--purple-bright); }
+.inicio-basico .tr-series button:hover::before { background: var(--text); }
+.inicio-basico .tr-passo { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.inicio-basico .tr-passo button { color: var(--text); }
+.inicio-basico .jan-linha rect { stroke: var(--text); stroke-opacity: 0; }
+.inicio-basico .jan-linha .foi { stroke: var(--purple-bright); stroke-opacity: 1; }
+
+.inicio-basico #home-grid .home-card.janelada { border-color: var(--border); --text: inherit; --muted: inherit; color: inherit; }
+.inicio-basico #home-grid .home-card.janelada { --luz: var(--purple-bright) !important; --c1: var(--surface) !important; --c2: var(--surface) !important; --c3: var(--surface) !important; }
+.inicio-basico #home-grid :is(.home-card.janelada, .musica) > .jan { background: var(--surface); }
+.inicio-basico .ceu > .jan svg { display: none; }
+.inicio-basico .vivo-bt { color: var(--bg); }
+.inicio-basico .academia > .jan::after { background: linear-gradient(90deg, var(--surface) 40%, transparent 84%); }
+.inicio-basico .acad-semana i { background: color-mix(in srgb, var(--text) 14%, transparent); }
+.inicio-basico .acad-semana i.hoje { background: color-mix(in srgb, var(--text) 40%, transparent); }
+.inicio-basico .acad-semana i.foi { background: var(--luz); }
+.inicio-basico #home-grid .ceu :is(.clima-temp, .clima-desc, .clima-prox span) { color: var(--text); }
+.inicio-basico #home-grid .musica > .jan::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--surface) 46%, color-mix(in srgb, var(--surface) 55%, transparent) 64%, transparent 82%); }
+.inicio-basico #home-grid .musica:not([data-span="1"]) > .jan::after { background: linear-gradient(270deg, var(--surface) 46%, color-mix(in srgb, var(--surface) 55%, transparent) 58%, transparent 72%); }
+.inicio-basico #home-grid .musica :is(.mus-artista) { color: var(--muted); }
+.inicio-basico #home-grid .musica .mus-seek-trilha { background: color-mix(in srgb, var(--text) 16%, transparent); }
+.inicio-basico #home-grid .musica .mus-seek-trilha > i { background: var(--purple-bright); }
+.inicio-basico #home-grid .musica .mus-ctrl button { color: var(--text); }
+.inicio-basico #home-grid .musica .mus-ctrl button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.inicio-basico #home-grid .musica .mus-ctrl button.principal { background: var(--purple-bright); color: var(--bg); }
+.inicio-basico #home-grid .musica .mus-ctrl button.principal:hover { background: color-mix(in oklab, var(--purple-bright) 88%, var(--text)); }
+.inicio-basico #home-grid .home-card.rapida { background: var(--surface); border-color: var(--border); }
+.inicio-basico .rapida-op { background: color-mix(in srgb, var(--text) 6%, transparent); }
+
+/* ── Energia ── */
+#home-grid [data-card="energia"] .home-card-corpo { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+.energia-bts { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.energia-bts button { min-height: 72px; display: grid; place-content: center; justify-items: center; gap: 7px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; }
+.energia-bts button:hover { background: color-mix(in srgb, var(--text) 11%, transparent); }
+.energia-bts .danger { color: var(--red); background: color-mix(in srgb, var(--red) 11%, transparent); }
+.energia-bts .danger:hover { background: color-mix(in srgb, var(--red) 19%, transparent); }
+.energia-hora { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.energia-hora small { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+.energia-hora button, .energia-marcada button { min-height: 34px; padding: 0 4px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); font: 600 12.5px/1 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; }
+:is(.energia-hora, .energia-marcada) button:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.energia-marcada { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.energia-marcada button { padding: 0 14px; }
+.pers-linha .pers-tam { width: auto; min-width: 74px; padding: 0 10px; font-size: 12px; }
+
+/* ── Central ── */
+.central-basico :is(.cc-tecla, .cc-app-letra, .pc-grade .aj-azulejo-ico) { box-shadow: none; }
+.central-basico .cc-tecla { background: var(--surface); border: 1px solid var(--border); color: var(--text); font-weight: 600; }
+.central-basico .cc-tecla > :is(img, svg) { padding: 5px; border-radius: 13px; background: linear-gradient(180deg, var(--t1), var(--t2)); }
+.central-basico .cc-tecla:hover { filter: none; background: color-mix(in srgb, var(--text) 6%, var(--surface)); }
+.central-basico .cc-tecla:active { transform: scale(0.97); box-shadow: none; }
+.central-basico .cc-tecla.com-luz::after { background: color-mix(in srgb, var(--text) 18%, transparent); }
+.central-basico .cc-tecla.com-luz.aceso::after { background: var(--purple-bright); box-shadow: none; }
+.central-basico .cc-tecla.com-luz.aceso { border-color: var(--purple-bright); }
+
+/* ── Aparência › Design de cada lugar ── */
+.design-lugares h4 { margin: 16px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--text); }
+.design-lugares h4:first-child { margin-top: 0; }
+.design-lugares .lume-minis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.design-todos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.mini-lugar { width: 100%; max-width: 190px; height: 62px; display: grid; grid-template: 1fr 1fr / 1.5fr 1fr; gap: 5px; }
+.mini-lugar i { border-radius: 8px; background: linear-gradient(140deg, var(--m1), var(--m2)); }
+.mini-lugar i:first-child { grid-row: span 2; }
+.mini-lugar.teclas { grid-template: 1fr 1fr / repeat(3, 1fr); }
+.mini-lugar.teclas i:first-child { grid-row: auto; }
+.mini-lugar i:nth-child(3n + 1) { --m1: #2f9a68; --m2: #12573a; }
+.mini-lugar i:nth-child(3n + 2) { --m1: #e08a3c; --m2: #a4481a; }
+.mini-lugar i:nth-child(3n) { --m1: #7b5be0; --m2: #47309c; }
+[data-lume-design="basico"] .mini-lugar i { background: color-mix(in srgb, var(--text) 9%, var(--surface)); box-shadow: inset 0 0 0 1px var(--border); }
+[data-lume-design="basico"] .mini-lugar i:first-child { background: linear-gradient(var(--purple-bright), var(--purple-bright)) 10px calc(100% - 9px) / 38% 7px no-repeat, color-mix(in srgb, var(--text) 9%, var(--surface)); }
+[data-lume-design="basico"] .mini-lugar.teclas i:first-child { background: color-mix(in srgb, var(--text) 9%, var(--surface)); }
+/* No Básico o vidro não tem o que entortar: a opção sairia sem efeito. */
+.theme-basico #aj [data-campo="vidroLiquido"] { display: none; }
+.pers-linha .pers-tam:disabled { opacity: 0.35; }
+/* ── Tamanhos baixos: só o que cabe, inteiro ── */
+#home-grid .ceu:is([data-tam="p"], [data-tam="l"]) .clima-prox { display: none; }
+#home-grid .ceu .clima-prox { min-width: 0; }
+#home-grid [data-card="energia"][data-tam="p"] .energia-hora { display: none; }
+#home-grid [data-card="energia"][data-tam="l"] .home-card-corpo { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; }
+#home-grid [data-card="energia"][data-tam="l"] .energia-hora { grid-template-columns: 1fr 1fr; align-content: end; }
+#home-grid [data-card="computador"]:is([data-tam="p"], [data-tam="l"]) .home-card-corpo > :is(.home-rodape, .home-metric:nth-child(n + 4)) { display: none; }
+#home-grid .ceu:is([data-tam="p"], [data-tam="l"]) .home-card-corpo { overflow: visible; }
+#home-grid .ceu:is([data-tam="p"], [data-tam="l"]) .clima-temp { font-size: 40px; }
+#home-grid [data-card="computador"]:is([data-tam="p"], [data-tam="l"]) .home-metric { margin-bottom: 4px; }
+#home-grid [data-card="computador"]:is([data-tam="p"], [data-tam="l"]) .home-card-corpo { overflow: hidden; }
+#home-grid [data-card="energia"][data-tam="m"] .energia-bts { grid-template-columns: 1fr; }
+#home-grid [data-card="energia"][data-tam="m"] .energia-bts button { min-height: 0; grid-auto-flow: column; align-items: center; }

@@ -537,7 +537,55 @@ const CARDS = {
       <button data-ir="paleta">${ico("search", "ico-sm")}<span>Buscar</span></button>
     </div>`,
   },
+
+  /** 24/12: a mesma do celular. O horário marcado é o do Windows (`shutdown /t`). */
+  energia: {
+    titulo: "Energia", icone: "power", span: 1, precisa: [],
+    render: () => {
+      const quando = desligaAs();
+      return `<div class="energia-bts">
+        <button data-quick="lock">${ico("lock")}<span>Bloquear</span></button>
+        <button data-quick="sleep">${ico("moon")}<span>Suspender</span></button>
+        <button data-quick="shutdown" class="danger">${ico("power")}<span>Desligar</span></button></div>
+      ${quando ? `<div class="energia-marcada"><span>Desliga às ${quando}</span><button data-desligar-em="0">Cancelar</button></div>`
+        : `<div class="energia-hora"><small>Desligar em</small>${[[15, "15 min"], [30, "30 min"], [60, "1 h"], [120, "2 h"]].map(([m, t]) => `<button data-desligar-em="${m}">${t}</button>`).join("")}</div>`}`;
+    },
+  },
 };
+
+const CHAVE_DESLIGA = "elysium_desliga_em";
+/** A hora marcada para desligar, ou nada se já passou. */
+function desligaAs() {
+  const t = Number(localStorage.getItem(CHAVE_DESLIGA));
+  return t > Date.now() ? new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
+}
+async function desligarEm(minutos) {
+  try {
+    const r = (await window.nx.rpc("power.control", minutos ? { operation: "shutdown", delaySeconds: minutos * 60 } : { operation: "cancel" })).result;
+    if (r?.cancelado) return;
+    if (minutos) localStorage.setItem(CHAVE_DESLIGA, String(Date.now() + minutos * 60_000)); else localStorage.removeItem(CHAVE_DESLIGA);
+    if (r?.message) showToast(r.message);
+  } catch (e) { showToast(e?.message || "Não deu certo.", true); }
+  desenharInicio();
+}
+
+// ── Os 5 tamanhos do celular (gradeInicio.ts) nas colunas do PC ──
+const ALT_PC = [0, 169, 352];   // uma linha, duas linhas; duas fecham com o palco
+/** Os que mostram coisa fixa não cabem em qualquer um; listas e textos rolam por dentro. */
+const TAMS_DO_CARD = { rapida: ["a", "g"], musica: ["a", "m", "g"], academia: ["a", "p", "m", "l", "g"], ouvir: ["a", "g"], timer: ["a", "m", "g"], notas: ["a", "m", "g"], atalhos: ["a", "m", "l", "g"] };
+const tamsDe = (id) => TAMS_DO_CARD[id] ?? ["a", "p", "m", "l", "g"];
+const formaDoPc = (id, t) => (t === "a" || !NxPalco.FORMA[t] ? { span: CARDS[id].span, alt: 0 } : { span: NxPalco.FORMA[t].col, alt: ALT_PC[NxPalco.FORMA[t].lin] });
+const tamDe = (id) => (tamsDe(id).includes(estadoCards.tam?.[id]) ? estadoCards.tam[id] : "a");
+/** O tamanho livre de antes vira o mais parecido. */
+function tamDoAntigo(id, t) {
+  if (!CARDS[id] || !t?.alt) return "a";
+  return NxPalco.tamPorPerto(tamsDe(id).filter((x) => x !== "a"), (t.span ?? CARDS[id].span) * 280, t.alt, (x) => { const f = formaDoPc(id, x); return { w: f.span * 280, h: f.alt }; });
+}
+function mudarTam(id, t) {
+  estadoCards.tam = { ...estadoCards.tam };
+  if (t === "a") delete estadoCards.tam[id]; else estadoCards.tam[id] = t;
+  salvarCards();
+}
 
 /** Ordem de fábrica. Cards fora desta lista existem mas nascem desligados. */
 const CARDS_VIVOS = ["dia", "clima", "musica", "academia", "rapida", "computador"];
@@ -686,15 +734,14 @@ function desenharInicio() {
   for (const id of visiveis) {
     const c = CARDS[id];
     const fixo = ehFixo(id);
-    // Tamanho escolhido pelo usuário vence o do catálogo; sem escolha, vale o do catálogo.
-    const t = (estadoCards.tamanhos ?? {})[id] ?? {};
-    const span = t.span ?? c.span;
+    // Sem escolha, o card tem a largura do catálogo e a altura do conteúdo.
+    const tam = tamDe(id), t = formaDoPc(id, tam), span = t.span;
     const corpo = c.render(dadosInicio, true), direita = c.direita?.(dadosInicio);
     const jan = c.janela?.(dadosInicio) ?? null;
     const estilos = [t.alt ? `--alt:${t.alt}px` : "", jan?.estilo ?? "", c.estilo?.() ?? ""].filter(Boolean).join(";");
     const estilo = estilos ? ` style="${estilos}"` : "";
     const classe = typeof c.classe === "function" ? c.classe(dadosInicio) : c.classe ?? "";
-    const html = `<section class="home-card${fixo ? " fixo" : ""}${jan ? " janelada" : ""}${classe ? ` ${classe}` : ""}" data-card="${id}" data-span="${span}" draggable="${!fixo}"${estilo}>${jan ? janelaHtml(jan) : ""}
+    const html = `<section class="home-card${fixo ? " fixo" : ""}${jan ? " janelada" : ""}${classe ? ` ${classe}` : ""}" data-card="${id}" data-span="${span}" data-tam="${tam}" draggable="${!fixo}"${estilo}>${jan ? janelaHtml(jan) : ""}
       <header class="home-card-head">
         <span class="home-card-title">${ico(c.icone, "ico-sm")}<span>${escHtml(c.titulo)}</span></span>
         ${direita ? `<span class="home-card-dir">${escHtml(direita)}</span>` : ""}
@@ -702,7 +749,7 @@ function desenharInicio() {
         ${fixo ? "" : `<span class="home-card-grip" title="Arraste para reordenar">${ico("grip", "ico-sm")}</span>`}
       </header>
       <div class="home-card-corpo">${corpo}</div>
-      <span class="home-card-resize" data-resize="${id}" title="Arraste para redimensionar. Duplo clique volta ao tamanho automático."></span>
+      <span class="home-card-resize" data-resize="${id}" title="Arraste para mudar o tamanho. Duplo clique ajusta ao conteúdo."></span>
     </section>`;
     let el = antes.get(id);
     if (!el || el.desenho !== html) {
@@ -931,9 +978,8 @@ async function salvarCards() {
 /**
  * Arrastar a quina muda largura e altura do card, como numa janela do Windows.
  *
- * A largura anda em COLUNAS, não em pixels, porque a Início é uma grade `auto-fill`: um
- * card com largura livre não teria como se alinhar com o vizinho, e a grade abriria
- * buracos irregulares a cada ajuste. A altura é livre, porque nada depende dela.
+ * Encaixa num dos cinco tamanhos do celular (24/12): um card com medida livre não teria como
+ * se alinhar com o vizinho, e a grade abriria buracos irregulares a cada ajuste.
  *
  * Usa Pointer Events com `setPointerCapture` em vez de escutar o `mousemove` do
  * documento: com a captura, o gesto continua chegando ao puxador mesmo quando o ponteiro
@@ -982,21 +1028,21 @@ function ligarRedimensionamento() {
     // Trava o redesenho enquanto o dedo está na quina — ver `desenharInicio`.
     redimensionandoAgora = true;
 
-    let spanFinal = spanInicial, altFinal = Math.round(alturaInicial);
+    let tamFinal = tamDe(id);
 
     function aoMover(ev) {
       const dx = ev.clientX - x0;
       const dy = ev.clientY - y0;
 
-      // Meia coluna de folga antes de trocar: sem isto, tremer o pulso perto do limiar
-      // faz o card piscar entre duas larguras.
-      const passos = Math.round(dx / (larguraColuna + gap));
-      spanFinal = Math.min(maxSpan, Math.max(1, spanInicial + passos));
-      // Mínimo de 90 px: abaixo disso o cabeçalho já não cabe e o card vira uma tarja.
-      altFinal = Math.max(90, Math.round((alturaInicial + dy) / 4) * 4);
-
-      card.dataset.span = String(spanFinal);
-      card.style.setProperty("--alt", `${altFinal}px`);
+      // Encaixa no mais parecido dos cinco tamanhos, os mesmos do celular.
+      const largo = (n) => n * larguraColuna + (n - 1) * gap;
+      const cabem = tamsDe(id).filter((x) => x !== "a" && NxPalco.FORMA[x].col <= maxSpan);
+      if (!cabem.length) return;
+      tamFinal = NxPalco.tamPorPerto(cabem, largo(spanInicial) + dx, alturaInicial + dy, (x) => { const f = formaDoPc(id, x); return { w: largo(f.span), h: f.alt }; });
+      const f = formaDoPc(id, tamFinal);
+      card.dataset.span = String(f.span);
+      card.dataset.tam = tamFinal;
+      card.style.setProperty("--alt", `${f.alt}px`);
     }
 
     function aoSoltar(ev) {
@@ -1009,9 +1055,8 @@ function ligarRedimensionamento() {
       document.body.classList.remove("redimensionando");
       redimensionandoAgora = false;
 
-      estadoCards.tamanhos = estadoCards.tamanhos ?? {};
-      estadoCards.tamanhos[id] = { span: spanFinal, alt: altFinal };
-      salvarCards();
+      mudarTam(id, tamFinal);
+      desenharInicio();
     }
 
     puxador.addEventListener("pointermove", aoMover);
@@ -1031,8 +1076,7 @@ function ligarRedimensionamento() {
     const puxador = e.target.closest("[data-resize]");
     if (!puxador) return;
     const id = puxador.dataset.resize;
-    if (estadoCards.tamanhos) delete estadoCards.tamanhos[id];
-    salvarCards();
+    mudarTam(id, "a");
     desenharInicio();
   });
 }
@@ -1071,6 +1115,7 @@ async function carregarCards() {
         tamanhos: Object.fromEntries(
           Object.entries(salvo.tamanhos ?? {}).filter(([id]) => CARDS[id])
         ),
+        tam: salvo.tam ?? Object.fromEntries(Object.entries(salvo.tamanhos ?? {}).map(([id, t]) => [id, tamDoAntigo(id, t)]).filter(([, t]) => t !== "a")),
         versao: 3,
       };
       if (gravado.versao !== 3) void salvarCards();
@@ -1102,6 +1147,7 @@ function abrirPersonalizar() {
         <input type="checkbox" data-card-toggle="${id}" ${ligado ? "checked" : ""}>
         ${ico(c.icone, "ico-sm")}<span>${escHtml(c.titulo)}</span>
       </label>
+      <button data-tam-de="${id}" class="pers-tam" ${ligado ? "" : "disabled"} title="Trocar o tamanho">${NxPalco.NOME_DO_TAM[tamDe(id)]}</button>
       <button data-fixar="${id}" class="${fixo ? "aceso" : ""}" title="${fixo ? "Soltar" : "Fixar no topo"}">${ico("pin", "ico-sm")}</button>
       <button data-mover="${id}" data-dir="-1" ${!ligado || i <= 0 ? "disabled" : ""} title="Subir">${ico("chevron-up", "ico-sm")}</button>
       <button data-mover="${id}" data-dir="1" ${!ligado || i < 0 || i >= cardsVisiveis().length - 1 ? "disabled" : ""} title="Descer">${ico("chevron-down", "ico-sm")}</button>
@@ -1139,6 +1185,18 @@ document.getElementById("view-inicio")?.addEventListener("click", async (e) => {
     }
     return;
   }
+
+  const medida = alvo("button[data-tam-de]");
+  if (medida) {
+    const id = medida.dataset.tamDe, t = NxPalco.proximoTam(tamsDe(id), tamDe(id));
+    mudarTam(id, t);
+    medida.textContent = NxPalco.NOME_DO_TAM[t];
+    desenharInicio();
+    return;
+  }
+
+  const desligar = alvo("button[data-desligar-em]");
+  if (desligar) { await desligarEm(Number(desligar.dataset.desligarEm)); return; }
 
   const mover = alvo("button[data-mover]");
   if (mover) {

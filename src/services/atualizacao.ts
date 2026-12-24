@@ -501,6 +501,8 @@ interface RegistroNovidades {
   notas?: { versao: string; texto: string };
   /** A versão que rodou por último, e a de antes dela — para juntar as notas de versões puladas. */
   rodando?: string;
+  /** A versão que já tentou se instalar sozinha: uma vez só, para uma cópia fora do lugar não repetir sem fim. */
+  tentou?: string;
   anterior?: string;
 }
 
@@ -650,6 +652,9 @@ async function conferirMadrugada(): Promise<void> {
     if (!estado.desktop?.pronto || !app.isPackaged || getConfig().atualizarDeMadrugada === false) return;
     if (!horaDeInstalarSozinho(ocupado(), Date.now() - ultimoPedidoEm)) return;
     if (await emJogo()) return;
+    const r = lerNovidades(), { versao } = estado.desktop;
+    if (r.tentou === versao) return;
+    gravarNovidades({ ...r, tentou: versao });
     console.log("[atualizacao] versão nova baixada: instalando sozinho.");
     void instalarAtualizacaoDesktop();
   } catch (e) { console.warn("[atualizacao] instalar sozinho falhou:", e); }

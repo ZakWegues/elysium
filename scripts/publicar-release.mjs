@@ -104,6 +104,10 @@ if (existe) {
 }
 console.log(`✓ ${tag} publicada em https://github.com/${REPO}/releases/tag/${tag}`);
 
+// A cópia solta sai depois de publicar: o Windows "consertava" o atalho do Menu Iniciar para ela
+// durante a instalação, e o app reabria na versão velha.
+try { fs.rmSync(path.join(raiz, "release", "win-unpacked"), { recursive: true, force: true }); } catch { console.log("! release/win-unpacked está em uso; apague depois"); }
+
 // Poda (bloco 126): cada build deixava um instalador de ~76 MB em release/, e o disco C do
 // PC chegou a 94% com 23 deles parados lá (1,7 GB). Todos estão no GitHub; aqui ficam só a
 // versão publicada agora e a anterior, para um reinstalar rápido sem baixar.

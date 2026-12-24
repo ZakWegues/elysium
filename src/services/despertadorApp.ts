@@ -1,6 +1,7 @@
 import { app } from "electron";
 import { spawn } from "node:child_process";
 import * as net from "node:net";
+import { copiaDeBuild } from "../main/autoLaunch";
 import { PORTA_DESPERTADOR } from "../despertador/regras";
 
 /**
@@ -22,7 +23,8 @@ function despertadorDePe(): Promise<boolean> {
 /** Sobe o despertador se ele não estiver de pé, e o registra para subir com o Windows. */
 export async function garantirDespertador(): Promise<void> {
   // Em desenvolvimento, o `electron.exe` não é o ELYSIUM: nada de despertador nem de entrada no login.
-  if (!app.isPackaged) return;
+  // A cópia que o empacotador deixa em release/win-unpacked também não: ela tomava o lugar da instalada.
+  if (!app.isPackaged || copiaDeBuild()) return;
   try {
     app.setLoginItemSettings({ openAtLogin: true, path: process.execPath, args: ["--despertador"], name: "ELYSIUM Despertador" });
   } catch (e) { console.warn("[despertador] início com o Windows:", e instanceof Error ? e.message : e); }

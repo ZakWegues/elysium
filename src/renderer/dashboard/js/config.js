@@ -181,6 +181,7 @@ async function loadConfig() {
     if (atalhoSelecaoInput && cfg.atalhoSelecao) atalhoSelecaoInput.value = cfg.atalhoSelecao;
     if (atalhoFlutuanteInput && cfg.atalhoFlutuante) atalhoFlutuanteInput.value = cfg.atalhoFlutuante;
     aplicarFundo(cfg.fundoDash);
+    aplicarDesigns();
     aplicarBarra(cfg);
     modoDoTema = cfg.temaModo ?? "auto";
     applyTheme(cfg.theme);

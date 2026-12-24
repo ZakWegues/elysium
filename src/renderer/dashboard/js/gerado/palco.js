@@ -28,9 +28,11 @@ var NxPalco = (() => {
     COR_DA_MATERIA: () => COR_DA_MATERIA,
     DESENHOS: () => DESENHOS2,
     DESTAQUES: () => DESTAQUES,
+    FORMA: () => FORMA,
     LUZ_DA_CENA: () => LUZ_DA_CENA,
     MEMORIA_VAZIA: () => MEMORIA_VAZIA,
     NOME_DO_PALCO: () => NOME_DO_PALCO,
+    NOME_DO_TAM: () => NOME_DO_TAM,
     agendaDeHoje: () => agendaDeHoje,
     anelSvg: () => anelSvg,
     arteDoPalco: () => arteDoPalco,
@@ -42,6 +44,7 @@ var NxPalco = (() => {
     desenhoDoEmoji: () => desenhoDoEmoji,
     diasTreinados: () => diasTreinados,
     duracao: () => duracao,
+    encaixar: () => encaixar,
     escolherPalco: () => escolherPalco,
     faixaDe: () => faixaDe,
     faseDoCeu: () => faseDoCeu,
@@ -52,7 +55,9 @@ var NxPalco = (() => {
     horaDaChuva: () => horaDaChuva,
     iconeTempo: () => iconeTempo,
     layoutV3: () => layoutV3,
+    lerArranjo: () => lerArranjo,
     lerMemoria: () => lerMemoria,
+    levarPara: () => levarPara,
     linhaDoDia: () => linhaDoDia,
     luminancia: () => luminancia,
     manterOrdem: () => manterOrdem,
@@ -66,9 +71,11 @@ var NxPalco = (() => {
     pontoCardeal: () => pontoCardeal,
     pontosDoUso: () => pontosDoUso,
     posicaoDoSol: () => posicaoDoSol,
+    proximoTam: () => proximoTam,
     relogioArte: () => relogioArte,
     resumoDaInicio: () => resumoDaInicio,
     resumoDoTour: () => resumoDoTour,
+    tamPorPerto: () => tamPorPerto,
     teclaDe: () => teclaDe,
     tempoDaInicio: () => tempoDaInicio,
     toqueDoPalco: () => toqueDoPalco,
@@ -978,6 +985,59 @@ var NxPalco = (() => {
       let d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - doDia + i);
       return { treinou: feitos.has(chave2(d)), hoje: i === doDia };
     });
+  }
+
+  // ../elysium-m/src/lib/gradeInicio.ts
+  var FORMA = {
+    p: { col: 1, lin: 1 },
+    m: { col: 1, lin: 2 },
+    l: { col: 2, lin: 1 },
+    g: { col: 2, lin: 2 },
+    a: { col: 2, lin: 0 }
+  }, NOME_DO_TAM = { p: "pequeno", m: "alto", l: "largo", g: "grande", a: "completo" };
+  function encaixar(itens, vao) {
+    let fim = [0, 0], lugar = {};
+    for (let i of itens) {
+      let col = i.col === 1 && fim[1] < fim[0] ? 1 : 0, y = i.col === 2 ? Math.max(fim[0], fim[1]) : fim[col];
+      lugar[i.id] = { col, y, largo: i.col, alt: Math.max(0, i.alt) }, !(i.alt <= 0) && (i.col === 2 ? fim[0] = fim[1] = y + i.alt + vao : fim[col] = y + i.alt + vao);
+    }
+    return { lugar, altura: Math.max(0, Math.max(fim[0], fim[1]) - vao) };
+  }
+  var larguraDe = (l, m) => l === 2 ? m.largura : (m.largura - m.vao) / 2, centro = (l, m) => ({ x: l.col * ((m.largura + m.vao) / 2) + larguraDe(l.largo, m) / 2, y: l.y + l.alt / 2 });
+  function levarPara(itens, id, dedo, m) {
+    let eu = itens.find((i) => i.id === id), resto = itens.filter((i) => i.id !== id), hoje = itens.map((i) => i.id);
+    if (!eu) return hoje;
+    let longe = (ordem) => {
+      let c = centro(encaixar(ordem, m.vao).lugar[id], m);
+      return Math.hypot(c.x - dedo.x, c.y - dedo.y);
+    }, melhor = hoje, menor = longe(itens) - 14;
+    for (let n = 0; n <= resto.length; n++) {
+      let ordem = [...resto.slice(0, n), eu, ...resto.slice(n)], d = longe(ordem);
+      d < menor && (menor = d, melhor = ordem.map((i) => i.id));
+    }
+    return melhor;
+  }
+  function tamPorPerto(permitidos, w, h, medida) {
+    return permitidos.reduce((a, b) => {
+      let x = medida(a), y = medida(b);
+      return Math.hypot(y.w - w, y.h - h) < Math.hypot(x.w - w, x.h - h) ? b : a;
+    });
+  }
+  var proximoTam = (permitidos, t) => permitidos[(permitidos.indexOf(t) + 1) % permitidos.length] ?? t;
+  function lerArranjo(salvo, tams, padrao) {
+    let existe = (id) => id in tams, fixos = salvo.versao === 4 ? [] : (salvo.fixos ?? []).filter(existe), ordem = [.../* @__PURE__ */ new Set([...fixos, ...(salvo.ordem ?? []).filter(existe)])], novos = Object.keys(tams).filter((id) => !ordem.includes(id));
+    for (let id of novos) {
+      let i = padrao.indexOf(id), antes = i > 0 ? padrao.slice(0, i).reverse().find((v) => ordem.includes(v)) : void 0;
+      i < 0 ? ordem.push(id) : antes ? ordem.splice(ordem.indexOf(antes) + 1, 0, id) : ordem.unshift(id);
+    }
+    let tam = {};
+    for (let [id, t] of Object.entries(salvo.tam ?? {})) tams[id]?.includes(t) && (tam[id] = t);
+    if (salvo.versao !== 4)
+      for (let [id, t] of Object.entries(salvo.tamanhos ?? {})) {
+        let baixo = (t.alt ?? 200) < 150, quer = t.col === 0.5 ? baixo ? "p" : "m" : baixo ? "l" : "g";
+        tams[id]?.includes(quer) && (tam[id] = quer);
+      }
+    return { versao: 4, ordem, ocultos: [.../* @__PURE__ */ new Set([...(salvo.ocultos ?? []).filter(existe), ...novos.filter((id) => !padrao.includes(id))])], tam };
   }
 
   // ../elysium-m/src/lib/teclas.ts

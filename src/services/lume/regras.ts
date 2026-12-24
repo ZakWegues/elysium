@@ -9,6 +9,17 @@ export const msDoCursor = (velocidade: number): number => Math.round(1200 * 0.12
 export const semAcento = (t: unknown): string => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const DIFICIL_DE_DESFAZER = /\b(apagar|excluir|deletar|delete|remover|remove|desinstalar|uninstall|formatar|format|esvaziar|empty|descartar|discard|redefinir|reset|limpar tudo|clear all|enviar|send|mandar|responder|reply|encaminhar|forward|publicar|publish|postar|post|tweetar|comprar|buy|pagar|pay|checkout|finalizar|fazer pedido|place order|assinar|subscribe|transferir|transfer|pix|confirmar|confirm|sair da conta|sign out|log ?out|encerrar|aceitar|accept|autorizar|authorize|permitir|allow|instalar|install|submit|merge)\b/;
+// Sem volta e que ninguém pediu: a ordem veio da tela, não da pessoa. Nem pergunta.
+const SEM_VOLTA: [RegExp, RegExp][] = [
+  [/^\W*(apagar|excluir|deletar|delete|desinstalar|uninstall|esvaziar|empty|limpar tudo|clear all|redefinir)\b/, /\b(apag|exclu|delet|desinstal|esvazi|redefin|limp|remov|tir[ae]|elimin|zer[ae]|jog(a|ue|ar) fora|som[ei]|sumir)/],
+  [/^\W*(comprar|buy|pagar|pay|checkout|fazer pedido|place order|transferir|transfer|pix)\b/, /\b(compr|pag[aou]|pague|checkout|finaliz|ped[ei]|pedid|encomend|transf|transfir|pix|doa|doe)/],
+];
+/** O botão apaga ou gasta, e o pedido não falou disso? Pura. */
+export function semPedir(nomes: (string | undefined)[], pedido: string): boolean {
+  // Nome curto é botão; a linha de um e-mail "pagar o boleto…" é conteúdo e pode ser aberta.
+  const p = semAcento(pedido), curtos = nomes.map((n) => semAcento(n).trim()).filter((n) => n && n.length <= 32);
+  return curtos.some((n) => SEM_VOLTA.some(([botao, dito]) => botao.test(n) && !dito.test(p)));
+}
 const CAMPO_DE_BUSCA = /pesquis|busca|search|endereco|address|url|localizar|procurar|filtr/;
 const MENU_INICIAR = /^(SearchHost|SearchApp|StartMenuExperienceHost)$/i;
 const ARQUIVOS = /^explorer$/i;

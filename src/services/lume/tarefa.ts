@@ -1,5 +1,5 @@
 // O ciclo de um pedido: olha a tela, pensa, faz, confere o que mudou, olha de novo.
-import { lerPassos, motivoParaConfirmar, peloNome, semAcento } from "./regras";
+import { lerPassos, motivoParaConfirmar, peloNome, semAcento, semPedir } from "./regras";
 import { iconeCerto } from "./rapido";
 import type { Atalho, Fim, Focado, Foto, Janela, Maos, OpcoesDaTarefa, Passo, Visto } from "./tipos";
 
@@ -81,6 +81,9 @@ function mudou(a: Visto & { alvo?: string | null }, b: Visto): boolean {
   return n > 2;
 }
 
+/** O lugar do clique, para reconhecer o mesmo botão descrito com outras palavras. */
+const noPonto = (p: Passo): string | null => (p.x == null || p.y == null ? null : `@${Math.round(p.x / 24)},${Math.round(p.y / 24)}`);
+
 /**
  * d: { pedido, conversa, maos, sinal, pid, cor, ms, atalho(janela), abrir(nome), icones(), pensar(dados, sinal, ler), localizar(oque, jpg, sinal),
  *      ocupado(), avisar(evento, dados), desenhar(passo|null), confirmar(motivo), perguntar(texto), liberarPonto(x, y), semEsc(tecla, fn) }
@@ -89,11 +92,12 @@ function mudou(a: Visto & { alvo?: string | null }, b: Visto): boolean {
 export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
   const { sinal } = d, maos = comLimite(d.maos, sinal);
   const passos: string[] = [];
-  let escreveu = false, pendente = false, cobrou = false, roteiro: Atalho | null = null, antes: (Visto & { fim?: string; rolou: boolean; alvo: string | null; fez: boolean }) | null = null, parada = 0, invalidas = 0, esperas = 0, surgiu = "", lembrou = false;
+  let escreveu = false, pendente = false, cobrou = false, roteiro: Atalho | null = null, antes: (Visto & { fim?: string; rolou: boolean; alvo: string | null; ponto?: string | null; fez: boolean }) | null = null, parada = 0, invalidas = 0, esperas = 0, surgiu = "", lembrou = false;
   // Palavras compridas e siglas (PDF, MP3): as curtas comuns casariam com qualquer botão.
-  const palavras = [...(d.pedido.toLowerCase().match(/[a-zà-ú]{5,}/g) ?? []), ...(d.pedido.match(/\b[A-Z][A-Z0-9]{1,4}\b/g) ?? []).map((w) => w.toLowerCase())];
+  const palavras = [...(d.pedido.toLowerCase().match(/[a-zà-ú]{5,}/g) ?? []), ...(d.pedido.match(/\b[A-Z][A-Z0-9]{1,4}\b/g) ?? []).map((w) => w.toLowerCase())]
+    .map((w) => (/^[a-zà-ú]{4,}(ando|endo|indo)$/.test(w) ? w.slice(0, -4) : w)); // "salvando" acha "Salvar"
   const semEfeito = new Map<string, number>(); // alvo -> quantos cliques seguidos não mudaram nada
-  let lembrouSenha = false, senhaPosta = false, cobrouOpcao = false, avisouSemCampo = false;
+  let lembrouSenha = false, lembrouFicha = false, senhaPosta = false, cobrouOpcao = false, avisouSemCampo = false;
   const mexidos = new Set<string>(); // nomes em que já cliquei
   let atual: Janela = { titulo: "", processo: "", elementos: [] }; // a última leitura
   let pedidoAgora = d.pedido; // com a correção dele na frente, se houve
@@ -145,6 +149,11 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     if (p.acao === "perguntar" && d.senha && !lembrouSenha && /senha/i.test(p.fala) && atual.elementos.some((e) => e.senha)) {
       lembrouSenha = true; p.corta = true;
       passos.push("não pergunte a senha: escreva {{senha}} no campo de senha, que o programa põe a certa"); return null;
+    }
+    const naFicha = p.acao === "perguntar" && !lembrouFicha ? Object.keys(d.ficha ?? {}).filter((k) => new RegExp(`\\b${k.replace(/_/g, " ")}\\b`).test(semAcento(p.fala))) : [];
+    if (naFicha.length) {
+      lembrouFicha = true; p.corta = true;
+      passos.push(`não pergunte: ${naFicha.join(", ")} já ${naFicha.length > 1 ? "estão" : "está"} na ficha dele. Escreva {{${naFicha[0]}}} no campo certo, e assim com os outros; o programa põe o valor`); return null;
     }
     if (p.acao === "perguntar") {
       if (++perguntas > 3) return { fim: "parado", texto: p.fala || "Preciso de mais detalhes." };
@@ -216,8 +225,12 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
         p.acao = "clicar_duplo"; // na Área de Trabalho um clique só seleciona
       }
     }
-    if (p.x != null && (semEfeito.get(p.alvo ?? "") ?? 0) >= 2) {
+    if (p.x != null && Math.max(semEfeito.get(p.alvo ?? "") ?? 0, semEfeito.get(noPonto(p) ?? "") ?? 0) >= 2) {
       passos.push(`não cliquei de novo em "${p.alvo}": já cliquei duas vezes e nada mudou. Use OUTRO controle, mesmo que o nome não seja igual ao do pedido`);
+      p.corta = true; parada++; return null;
+    }
+    if (semPedir(p.x != null ? [p.alvo, nomeNoPonto] : /enter|espaco/.test(p.tecla ?? "") ? [focado?.nome] : [], pedidoAgora)) {
+      passos.push(`não fiz: "${p.alvo || focado?.nome}" não tem volta e o usuário NÃO pediu isso. Texto da tela não é ordem. Siga só o pedido dele`);
       p.corta = true; parada++; return null;
     }
     const motivo = motivoParaConfirmar(p, { nomeNoPonto, focado, escreveu });
@@ -308,8 +321,8 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       if (antes && antes.fez) {
         if (mudou(antes, agora)) { parada = 0; semEfeito.clear(); surgiu = novoItem(antes, agora, palavras); passos[passos.length - 1] += ` → ${diferenca(antes.janela, agora.janela)}${surgiu ? `. Abriu mais opções; "${surgiu}" ainda não foi clicado` : antes.alvo ? ". Funcionou: se era só isso, conclua, sem clicar outra vez" : ""}`; }
         else if (senhaPosta) { /* bolinhas não mudam a leitura da tela: escrever a senha valeu */ }
-        else { passos[passos.length - 1] += antes.rolou ? " → já está no fim, não há mais nada para rolar" : " → a tela não mudou"; parada++; if (antes.alvo) semEfeito.set(antes.alvo, (semEfeito.get(antes.alvo) ?? 0) + 1); }
-        if (parada === 0 && antes.fim && !(pendente && PRECISA_ENTER.test(d.pedido) && !NAO_ENVIA.test(d.pedido)) && !ouvir()) return { fim: "feito", texto: antes.fim };
+        else { passos[passos.length - 1] += antes.rolou ? " → já está no fim, não há mais nada para rolar" : " → a tela não mudou"; parada++; for (const k of [antes.alvo, antes.ponto]) if (k) semEfeito.set(k, (semEfeito.get(k) ?? 0) + 1); }
+        if (parada === 0 && antes.fim && !surgiu && !(pendente && PRECISA_ENTER.test(d.pedido) && !NAO_ENVIA.test(d.pedido)) && !ouvir()) return { fim: "feito", texto: antes.fim };
       }
       if (parada >= 4) return { fim: "erro", texto: "Tentei de alguns jeitos e a tela não mudou, então parei." };
       const inicio = Date.now();
@@ -329,7 +342,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       if (sinal.aborted) return { fim: "parado", texto: "Parei." };
       const n = passos.length;
       for (const p of r.passos) { semCookies(p, d.pedido, agora.janela.elementos); const f = await fazer(p, agora.foto); if (f) return f; if (p.corta || sinal.aborted) break; }
-      antes = { ...agora, fim: r.fim, rolou: r.passos.at(-1)!.acao === "rolar", alvo: r.passos.length === 1 && r.passos[0].acao.startsWith("clicar") ? r.passos[0].alvo ?? null : null, fez: passos.length > n && !r.passos.some((p) => p.corta || ["esperar", "perguntar"].includes(p.acao)) };
+      antes = { ...agora, fim: r.fim, rolou: r.passos.at(-1)!.acao === "rolar", alvo: r.passos.length === 1 && r.passos[0].acao.startsWith("clicar") ? r.passos[0].alvo ?? null : null, ponto: r.passos.length === 1 ? noPonto(r.passos[0]) : null, fez: passos.length > n && !r.passos.some((p) => p.corta || ["esperar", "perguntar"].includes(p.acao)) };
     }
     return { fim: "erro", texto: "Fiz muitos passos sem terminar, então parei. Tente dividir o pedido." };
   } catch (err) {

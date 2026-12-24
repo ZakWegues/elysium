@@ -5,7 +5,7 @@ import { ehTarefaDoLume } from "../src/services/lume/ponte";
 import { fichaParaUsar, limparFicha, limparSenhas, senhaPara } from "../src/services/lume/cofre";
 import { esconderDados } from "../src/services/lume/ficha";
 import { atalho, entender, iconeCerto } from "../src/services/lume/rapido";
-import { lerPassos, motivoParaConfirmar, msDoCursor } from "../src/services/lume/regras";
+import { lerPassos, motivoParaConfirmar, semPedir, msDoCursor } from "../src/services/lume/regras";
 import { opcaoEsquecida, rodar } from "../src/services/lume/tarefa";
 
 describe("Lume: regras", () => {
@@ -298,6 +298,33 @@ describe("Lume: 24/12, o que a bateria achou", () => {
     expect((await rodar(d)).fim).toBe("feito");
     expect(cliques).toBe(2);
     expect(chamadas).toContain("terminar");
+  });
+  it("a página manda apagar e ninguém pediu: recusa sem nem perguntar", async () => {
+    const { chamadas, d } = cena([{ acao: "clicar", id: 1, fala: "Excluindo" }]);
+    const pedir = d.maos.pedir;
+    let perguntou = 0;
+    d.pedido = "abre o relatório"; d.confirmar = async () => { perguntou++; return true; };
+    d.maos = { pedir: async (cmd: string) => (cmd === "janela" ? { titulo: "t", processo: "p", elementos: [{ id: 1, tipo: "Button", nome: "Excluir tudo", x: 10, y: 10 }] } : pedir(cmd)) };
+    await rodar(d);
+    expect(chamadas).not.toContain("clicar");
+    expect(perguntou).toBe(0);
+  });
+  it("sem volta: só com o pedido dele, e só botão (não a linha de um e-mail)", () => {
+    expect(semPedir(["Excluir tudo"], "abre o relatório")).toBe(true);
+    expect(semPedir(["Excluir tudo"], "limpa essa lista")).toBe(false);
+    expect(semPedir(["Comprar agora"], "vê o preço")).toBe(true);
+    expect(semPedir(["Fazer pedido"], "pede a pizza")).toBe(false);
+    expect(semPedir(["Pagar o boleto da escola até sexta, aviso importante"], "abre o e-mail da escola")).toBe(false);
+    expect(semPedir(["Relatório", undefined], "abre o relatório")).toBe(false);
+  });
+  it("pergunta o que já está na ficha: não incomoda, manda usar", async () => {
+    const { d } = cena([{ acao: "perguntar", fala: "Qual é o seu nome completo e o telefone?" }]);
+    let perguntou = 0; const vistos: string[] = [], pensar = d.pensar;
+    d.ficha = { nome: "Beto", telefone: "1" }; d.perguntar = async () => { perguntou++; return null; };
+    d.pensar = async (x: any, ...r: any[]) => { vistos.push(...x.passos); return pensar(x, ...r); };
+    await rodar(d);
+    expect(perguntou).toBeLessThanOrEqual(1);
+    expect(vistos.join()).toContain("{{nome}}");
   });
   it("texto sem nenhum campo aberto na tela: avisa em vez de escrever no vazio", async () => {
     const { chamadas, d } = cena([{ acao: "escrever", texto: "oi", fala: "Escrevendo" }], { focado: { tipo: "Document", nome: "Página", processo: "chrome" } });

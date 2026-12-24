@@ -1,16 +1,8 @@
-// dashboard/js/ajustes-lume.js — 24/12: os ajustes do Lume. O visual em miniatura fica só no ELYSIUM;
-// o cursor, os dados e as senhas são os mesmos aqui e na janela do Lume, que carrega este arquivo.
+// dashboard/js/ajustes-lume.js — 24/12: os ajustes do Lume. O visual fica em Aparência, só no
+// ELYSIUM; o cursor, os dados e as senhas são os mesmos aqui e na janela do Lume, que carrega este arquivo.
 // "Meus dados" (cifrada; só vale depois de conferida) e o cofre de senhas (a senha entra e não volta).
 
-const DESIGNS_DO_LUME = [["galatico", "Galático"], ["basico", "Básico"], ["colorido", "Colorido"]];
 const SETA_DO_LUME = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l16 7-7 2.5L10 20z"/></svg>`;
-
-function desenharDesignDoLume() {
-  const el = document.getElementById("lume-design");
-  if (!el) return;
-  const atual = cfgAtual?.lumeDesign ?? "galatico";
-  el.innerHTML = DESIGNS_DO_LUME.map(([id, nome]) => `<button type="button" class="lume-mini" data-lume-design="${id}" aria-pressed="${id === atual}"><span class="mini-cap">${SETA_DO_LUME}<i></i><b></b></span><em>${nome}</em></button>`).join("");
-}
 
 const CORES_DO_CURSOR = [["#f0b955", "Dourado"], ["#ff6b8b", "Rosa"], ["#ff8a3d", "Laranja"], ["#39d98a", "Verde"], ["#38bdf8", "Azul"], ["#a78bfa", "Violeta"], ["#ffffff", "Branco"]];
 let cursorDoLume = null;
@@ -89,13 +81,6 @@ async function desenharSenhasDoLume(op) {
 }
 
 document.addEventListener("click", async (e) => {
-  const d = e.target.closest?.("[data-lume-design]");
-  if (d) {
-    cfgAtual.lumeDesign = d.dataset.lumeDesign;
-    desenharDesignDoLume();
-    await window.nx.setConfig({ lumeDesign: d.dataset.lumeDesign }).catch(() => showToast("Não consegui salvar."));
-    return;
-  }
   const c = e.target.closest?.("[data-cursor-cor]");
   if (c) { salvarCursorDoLume({ lumeCor: c.dataset.cursorCor }); return; }
   const a = e.target.closest?.("[data-lume-senha-apagar]");

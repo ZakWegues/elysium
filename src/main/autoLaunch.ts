@@ -39,6 +39,9 @@ import * as path from "node:path";
 
 const CHAVE_RUN = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 
+/** Rodando da pasta do empacotador (release/win-unpacked), e não da instalação. */
+export const copiaDeBuild = (exe = process.execPath): boolean => /[\\/]win-unpacked[\\/]/i.test(exe);
+
 /** O mesmo nome que a biblioteca vai usar: basename do executável, sem o `.exe`. */
 function nomeRegistrado(): string {
   return path.basename(process.execPath).replace(/\.exe$/i, "");
@@ -122,6 +125,8 @@ export async function sincronizarInicioAutomatico(desejado: boolean): Promise<vo
     }
     return;
   }
+
+  if (copiaDeBuild()) return;
 
   const launcher = new AutoLaunch({ name: "ELYSIUM", isHidden: true });
 

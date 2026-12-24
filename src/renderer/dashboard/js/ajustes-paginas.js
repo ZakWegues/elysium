@@ -41,9 +41,9 @@ const PAGINAS_AJUSTES = [
     resumo: (c) => `${{ basico: "Básico", colorido: "Colorido" }[c.lumeDesign] ?? "Galático"} · ${c.atalhoFlutuante === "Control+Space" ? "Ctrl+Espaço" : c.atalhoFlutuante || "sem atalho"}`,
     abas: [["jeito", "Jeito"], ["dados", "Meus dados"], ["senhas", "Senhas"]],
     blocos: [
-      { aba: "jeito", titulo: "Visual", nos: ["#sec-lume-design"], aoAbrir: () => desenharDesignDoLume() },
       { aba: "jeito", titulo: "Cursor", nos: ["#sec-lume-cursor"], aoAbrir: () => desenharCursorDoLume() },
       { aba: "jeito", titulo: "Privacidade", campos: ["lumeBloqueados"] },
+      { aba: "jeito", link: { titulo: "Visual do Lume", detalhe: "Galático, Básico ou Colorido, em Aparência", icone: "droplet", abrir: () => abrirSecao("aparencia") } },
       { aba: "jeito", link: { titulo: "Abrir o Lume", detalhe: "A tela ao vivo, a conversa e os passos", icone: "maximize", abrir: () => window.nx.abrirLume() } },
       { aba: "dados", id: "meus-dados", nos: ["#sec-meus-dados"], aoAbrir: () => desenharMeusDados() },
       { aba: "senhas", id: "lume-senhas", nos: ["#sec-lume-senhas"], aoAbrir: () => desenharSenhasDoLume() },
@@ -53,7 +53,7 @@ const PAGINAS_AJUSTES = [
     blocos: [
       { nos: ["#theme-swatches"] },
       { titulo: "Barra de abas", nos: ["#barra-opcoes"] },
-      { titulo: "Movimento e vidro", campos: ["movimento", "vidroLiquido", "esferaChat"] },
+      { titulo: "Movimento e bateria", campos: ["movimento", "vidroLiquido", "esferaChat"] },
     ] },
   { id: "avisos", titulo: "Notificações", icone: "bell", area: "hoje",
     resumo: (c) => ((c.iniciativasPorDia ?? 4) ? `Ely puxa conversa até ${c.iniciativasPorDia ?? 4}× por dia` : "A Ely só responde"),
@@ -113,7 +113,7 @@ const PALAVRAS_AJUSTES = {
   _cota: "limite acabou gemini", somDeEscuta: "barulho som",
 };
 const EXTRAS_DA_BUSCA = [
-  ["lume", null, "Visual do Lume", "galatico basico colorido design capsula"],
+  ["aparencia", null, "Design de cada lugar", "visual do lume galatico basico colorido inicio central widgets capsula"],
   ["lume", null, "Velocidade do cursor", "ritmo rapido calmo devagar mouse lume"],
   ["lume", null, "Cor do cursor", "mouse seta pintar lume"],
   ["lume", "dados", "Meus dados", "formulario nome endereco cpf telefone preencher"],
