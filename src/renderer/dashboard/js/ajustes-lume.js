@@ -19,7 +19,8 @@ async function desenharCursorDoLume() {
     <div class="cfg-faixa"><input type="range" id="lume-vel" min="0" max="100" step="5" value="${c.lumeVelocidade}" aria-label="Velocidade do cursor e da escrita"></div>
     <div class="cursor-linha"><span>Cor do cursor</span></div>
     <div class="cursor-cores" role="group" aria-label="Cor do cursor">${CORES_DO_CURSOR.map(([h, n]) => `<button type="button" data-cursor-cor="${h}" style="--c:${h}" aria-label="${n}" title="${n}"></button>`).join("")}
-      <label class="outra" title="Outra cor"><input type="color" id="lume-cor-livre" value="${c.lumeCor}" aria-label="Outra cor"></label></div>`;
+      <label class="outra" title="Outra cor"><input type="color" id="lume-cor-livre" value="${c.lumeCor}" aria-label="Outra cor"></label></div>
+    <label class="lume-fala"><span class="lume-fala-txt">Explicar os jogos em voz alta<small>Por escrito ele sempre explica</small></span><div class="cfg-switch"><input type="checkbox" id="lume-fala-jogo" ${c.lumeFalaNoJogo ? "checked" : ""}><span></span></div></label>`;
   mostrarCursorDoLume();
 }
 /** Pinta o que está escolhido e faz a setinha andar no mesmo tempo que o cursor de verdade. */
@@ -44,6 +45,7 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("change", (e) => {
   if (e.target.id === "lume-vel") salvarCursorDoLume({ lumeVelocidade: Number(e.target.value) });
+  else if (e.target.id === "lume-fala-jogo") salvarCursorDoLume({ lumeFalaNoJogo: e.target.checked });
   else if (e.target.id === "lume-cor-livre") salvarCursorDoLume({ lumeCor: e.target.value });
 });
 

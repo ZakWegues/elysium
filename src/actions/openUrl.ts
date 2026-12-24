@@ -40,9 +40,11 @@ export function pediuNoPc(texto: string | undefined): boolean {
 }
 
 export async function openUrl(urlOrQuery: string): Promise<string> {
-  const { url, busca } = urlDoPedido(urlOrQuery);
+  let { url, busca } = urlDoPedido(urlOrQuery);
   // 14/12: pedido do celular abre no celular ("nada abre sozinho no PC"); só com "no PC" vai para lá.
   const { abrirNoCelularAtual, pedidoAtual } = await import("../services/contextoComando");
+  // "Abre o X" é o site, não a pesquisa por ele.
+  if (busca) { const { acharSite, querAbrir } = await import("./sites"), s = querAbrir(pedidoAtual() ?? "") ? await acharSite(urlOrQuery) : null; if (s) { url = s; busca = false; } }
   if (!pediuNoPc(pedidoAtual()) && abrirNoCelularAtual({ rotulo: busca ? `Pesquisa: ${urlOrQuery.slice(0, 40)}` : urlOrQuery.slice(0, 40), url })) {
     return busca ? `Abri a pesquisa de "${urlOrQuery}" aqui no celular.` : `Abrindo ${urlOrQuery} no celular.`;
   }

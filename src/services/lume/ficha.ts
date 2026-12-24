@@ -18,6 +18,13 @@ export function porDados(texto: string, ficha: Record<string, string>): { texto:
   return { texto: pronto, falta };
 }
 
+const TAMBEM: Record<string, RegExp> = { email: /\be-? ?mail\b|correio eletronico/, telefone: /\b(telefone|celular|whatsapp)\b/, nascimento: /\bnascimento\b|\baniversario\b|nasceu/, endereco: /\b(endereco|rua)\b/ };
+/** Os dados da ficha que a pergunta pede: ele já deu, então não se pergunta. Pura. */
+export function pedidosDaFicha(pergunta: string, ficha: Record<string, string>): string[] {
+  const t = semAcento(pergunta);
+  return Object.keys(ficha).filter((k) => ficha[k] && (TAMBEM[k]?.test(t) || new RegExp(`\\b${k.replace(/_/g, " ").replace(/[^\p{L}\p{N} ]/gu, ".")}\\b`).test(t)));
+}
+
 const plano = (t: string) => semAcento(t).replace(/[^\p{L}\p{N}]/gu, "");
 /**
  * Tira dos campos os valores da ficha (viram o apelido) e devolve os lugares a cobrir na foto.

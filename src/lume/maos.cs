@@ -172,9 +172,9 @@ static class Maos
                 Mover(I(c, "x", 0), I(c, "y", 0), 300); Arrastar(I(c, "x2", 0), I(c, "y2", 0), I(c, "ms", 600));
                 break;
             case "mover": Mover(I(c, "x", 0), I(c, "y", 0), I(c, "ms", 900)); break;
-            case "rolar": Vigiar(); Liberada(); Rolar(I(c, "passos", -3)); break;
-            case "escrever": Vigiar(); Liberada(); Escrever(S(c, "texto"), I(c, "ritmo", 14)); break;
-            case "tecla": Vigiar(); Tecla(S(c, "combo")); break;
+            case "rolar": Retomar(); Liberada(); Rolar(I(c, "passos", -3)); break;
+            case "escrever": Retomar(); Liberada(); Escrever(S(c, "texto"), I(c, "ritmo", 14)); break;
+            case "tecla": Retomar(); Tecla(S(c, "combo")); break;
             case "caixa": { RECT q; GetWindowRect(Alvo(I(c, "ignorar", 0)), out q); return new Dictionary<string, object> { { "l", q.L }, { "t", q.T }, { "w", q.R - q.L }, { "h", q.B - q.T } }; }
             case "gravar": Gravador.Ligar(I(c, "ignorar", 0), Lista(c, "bloqueados")); break;
             case "gravado": return Gravador.Ler(I(c, "max", 1000));
@@ -531,9 +531,25 @@ static class Maos
         if (Math.Abs(p.X - ultima.Value.X) > folga || Math.Abs(p.Y - ultima.Value.Y) > folga) throw new Parado("mouse");
     }
 
+    // Entre um passo e outro: esbarrão curto, com o mouse já parado, não interrompe. Mexer de verdade, sim.
+    static void Retomar()
+    {
+        if (ultima != null && !simular && !parar)
+        {
+            POINT a, b; GetCursorPos(out a);
+            int perto = 160 * GetDpiForSystem() / 96;
+            if (Math.Abs(a.X - ultima.Value.X) <= perto && Math.Abs(a.Y - ultima.Value.Y) <= perto && (a.X != ultima.Value.X || a.Y != ultima.Value.Y))
+            {
+                Thread.Sleep(300); GetCursorPos(out b);
+                if (a.X == b.X && a.Y == b.Y) ultima = b;
+            }
+        }
+        Vigiar();
+    }
+
     static void Mover(int x, int y, int ms)
     {
-        Vigiar();
+        Retomar();
         POINT p; GetCursorPos(out p);
         if (simular && ultima != null) p = ultima.Value;
         foreach (var q in Caminho(p, x, y, ms))

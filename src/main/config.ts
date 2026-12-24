@@ -34,6 +34,10 @@ export interface AppConfig {
   designCentral: "basico" | "colorido";
   /** A velocidade do cursor e da escrita, de 0 (devagar) a 100 (rápido). */
   lumeVelocidade: number;
+  /** Explica em voz alta por que joga assim (por escrito, sempre). */
+  lumeFalaNoJogo: boolean;
+  /** O ícone do Lume já foi posto na área de trabalho: se ele apagar, não volta. */
+  lumeNaAreaDeTrabalho: boolean;
   /** A cor do cursor enquanto ele trabalha (#rrggbb). */
   lumeCor: string;
   /** Programas e títulos que ele não vê nem toca, além dos bancos e guardadores de senha. */
@@ -315,6 +319,8 @@ export const DEFAULTS: AppConfig = {
   designInicio: "colorido",
   designCentral: "colorido",
   lumeVelocidade: 45,
+  lumeFalaNoJogo: true,
+  lumeNaAreaDeTrabalho: false,
   lumeCor: "#f0b955",
   lumeBloqueados: [],
   viaRapida: true,

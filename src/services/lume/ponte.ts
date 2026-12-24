@@ -6,6 +6,10 @@ import type { Fim } from "./tipos";
 export interface PonteDoLume {
   /** `quieto`: pedido do celular; a pergunta aparece lá, sem falar em voz alta no PC. */
   usar(pedido: string, quieto?: boolean): Promise<Fim>;
+  /** Falou com o próprio Lume: ele entende, conversa ou faz. A conversa fica só com ele. */
+  atender(pedido: string): Promise<Fim>;
+  /** "Continua", com algo para continuar. */
+  retoma(texto: string): boolean;
   parar(): void;
   estado(): unknown;
   recado(texto: string): boolean;
@@ -33,13 +37,15 @@ const VERBO = /^(?:(?:ei|oi|lume|ely|mano|cara|por favor|pode|consegue|quero que
 /** O que não é da tela: a Ely já faz na hora ou é conversa. */
 const DA_ELY = /\b(lembrete|lembra|alarme|timer|cronometro|musica|playlist|spotify|toca\b|volume|treino|serie|plano|tarefa|rotina|celular|pro meu telefone|luz(?:es)? do quarto|deslig\w* o (?:pc|computador)|reinici)\b/;
 const NA_TELA = /\b(?:na|nessa|nesta|da|dessa) (?:minha )?(?:tela|janela|pagina|aba)\b/;
+/** Música, lembrete, volume…: a Ely resolve, sem precisar pensar nem mexer na tela. Pura. */
+export const ehDaEly = (texto: string): boolean => DA_ELY.test(norm(texto));
 /**
  * Pedido feito na cápsula ou na janela do Lume que é para ele fazer com o mouse (e não conversa com a
  * Ely). Fora dali, quem decide é a ferramenta `usar_o_pc`. Pura.
  */
 export function ehTarefaDoLume(texto: string): boolean {
   const t = norm(texto).replace(/[!?.]+$/, "");
-  if (jogoDoPedido(texto) || pediuParaEnsinar(texto) || pediuSoMostrar(texto) || ponte?.ensinada(texto)) return true;
+  if (jogoDoPedido(texto) || pediuParaEnsinar(texto) || pediuSoMostrar(texto) || ponte?.ensinada(texto) || ponte?.retoma(texto)) return true;
   if (!t || DA_ELY.test(t)) return false;
   return VERBO.test(t) || (NA_TELA.test(t) && /^(o que|qual|quais|quant|tem|le|leia|resume)\b/.test(t));
 }

@@ -71,6 +71,8 @@ export interface OpcoesDaTarefa {
   mostrar?: boolean;
   /** Uma tarefa que ele ensinou: repete os passos; o que não achar, o cérebro resolve ou pergunta. */
   ensinada?: Ensinada | null;
+  /** Passos de antes da interrupção: ele disse "continua". */
+  feitos?: string[];
   /** O que a pessoa disse no meio da tarefa ("não, o outro"), desde a última vez. */
   recados?(): string[];
 }

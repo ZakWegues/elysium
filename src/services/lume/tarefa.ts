@@ -14,7 +14,8 @@ const soPagina = (f: Focado, j: Janela): boolean => f.tipo === "Document" && !/^
 const pausa = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((ok) => { const t = setTimeout(ok, ms); sinal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
 const NAO_ESCREVE = ["Button", "ListItem", "TabItem", "Hyperlink", "CheckBox", "RadioButton", "MenuItem", "Slider"];
 
-import { esconderDados, porDados } from "./ficha";
+import { querAbrir } from "../../actions/sites";
+import { esconderDados, pedidosDaFicha, porDados } from "./ficha";
 
 type Erro = Error & { parado?: string; invalida?: boolean };
 
@@ -92,15 +93,19 @@ const noPonto = (p: Passo): string | null => (p.x == null || p.y == null ? null 
  *      ocupado(), avisar(evento, dados), desenhar(passo|null), confirmar(motivo), perguntar(texto), liberarPonto(x, y), semEsc(tecla, fn) }
  * Devolve { fim: "feito" | "parado" | "erro", texto }.
  */
+/** Pediu para abrir um site e a tela ainda é a da pesquisa? Pura. */
+export const ficouNaPesquisa = (pedido: string, titulo: string): boolean => querAbrir(pedido) && /(pesquisa (do )?google|google search|- (busca |pesquisa )?(bing|yahoo)|duckduckgo)\b/i.test(titulo);
+
 export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
   const { sinal } = d, maos = comLimite(d.maos, sinal);
-  const passos: string[] = [];
+  const passos: string[] = d.feitos?.length ? [...d.feitos, "aqui o usuário interrompeu e agora mandou continuar: veja na tela o que já ficou pronto e siga só com o que falta"] : [];
   let escreveu = false, pendente = false, cobrou = false, roteiro: Atalho | null = null, antes: (Visto & { fim?: string; rolou: boolean; alvo: string | null; ponto?: string | null; fez: boolean }) | null = null, parada = 0, invalidas = 0, esperas = 0, surgiu = "", lembrou = false;
   // Palavras compridas e siglas (PDF, MP3): as curtas comuns casariam com qualquer botão.
   const palavras = [...(d.pedido.toLowerCase().match(/[a-zà-ú]{5,}/g) ?? []), ...(d.pedido.match(/\b[A-Z][A-Z0-9]{1,4}\b/g) ?? []).map((w) => w.toLowerCase())]
     .map((w) => (/^[a-zà-ú]{4,}(ando|endo|indo)$/.test(w) ? w.slice(0, -4) : w)); // "salvando" acha "Salvar"
   const semEfeito = new Map<string, number>(); // alvo -> quantos cliques seguidos não mudaram nada
-  let lembrouSenha = false, lembrouFicha = false, cobrouResposta = false, senhaPosta = false, cobrouOpcao = 0, avisouSemCampo = false;
+  const lembrados = new Set<string>();
+  let lembrouSenha = false, cobrouPesquisa = 0, cobrouResposta = false, senhaPosta = false, cobrouOpcao = 0, avisouSemCampo = false;
   const mexidos = new Set<string>(); // nomes em que já cliquei
   let atual: Janela = { titulo: "", processo: "", elementos: [] }; // a última leitura
   let pedidoAgora = d.pedido; // com a correção dele na frente, se houve
@@ -152,15 +157,20 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       cobrouResposta = true; p.corta = true;
       passos.push("antes de concluir: o usuário fez uma pergunta. Responda na fala do concluir, com o que está na tela"); return null;
     }
+    if (p.acao === "concluir" && cobrouPesquisa < 2 && ficouNaPesquisa(d.pedido, atual.titulo)) {
+      cobrouPesquisa++; p.corta = true;
+      passos.push("ainda NÃO terminou: isto é só a página de pesquisa. Clique no resultado do site oficial"); return null;
+    }
     if (p.acao === "concluir" && ouvir()) { p.corta = true; return null; }
     if (p.acao === "concluir") return { fim: "feito", texto: p.fala || "Pronto." };
     if (p.acao === "perguntar" && d.senha && !lembrouSenha && /senha/i.test(p.fala) && atual.elementos.some((e) => e.senha)) {
       lembrouSenha = true; p.corta = true;
       passos.push("não pergunte a senha: escreva {{senha}} no campo de senha, que o programa põe a certa"); return null;
     }
-    const naFicha = p.acao === "perguntar" && !lembrouFicha ? Object.keys(d.ficha ?? {}).filter((k) => new RegExp(`\\b${k.replace(/_/g, " ")}\\b`).test(semAcento(p.fala))) : [];
+    const naFicha = p.acao === "perguntar" ? pedidosDaFicha(p.fala, d.ficha ?? {}).filter((k) => !lembrados.has(k)) : [];
     if (naFicha.length) {
-      lembrouFicha = true; p.corta = true;
+      for (const k of naFicha) lembrados.add(k);
+      p.corta = true;
       passos.push(`não pergunte: ${naFicha.join(", ")} já ${naFicha.length > 1 ? "estão" : "está"} na ficha dele. Escreva {{${naFicha[0]}}} no campo certo, e assim com os outros; o programa põe o valor`); return null;
     }
     if (p.acao === "perguntar") {
@@ -430,8 +440,8 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     return { fim: "erro", texto: "Fiz muitos passos sem terminar, então parei. Tente dividir o pedido." };
   } catch (err) {
     const e = err as Erro;
-    if (e.parado === "mouse") return { fim: "parado", texto: "Você mexeu no mouse, então parei e devolvi o controle." };
-    if (e.parado === "toque") return { fim: "parado", texto: "Você mexeu na tela, então parei e devolvi o controle." };
+    if (e.parado === "mouse") return { fim: "parado", texto: 'Você mexeu no mouse, então parei. Diga "continua" que eu sigo de onde parei.' };
+    if (e.parado === "toque") return { fim: "parado", texto: 'Você mexeu na tela, então parei. Diga "continua" que eu sigo de onde parei.' };
     if (e.parado || sinal.aborted) return { fim: "parado", texto: "Parei." };
     return { fim: "erro", texto: e.message };
   } finally {

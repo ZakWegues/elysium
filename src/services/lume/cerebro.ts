@@ -59,12 +59,14 @@ Ações:
 - clicar, clicar_duplo, clicar_direito: "id" do controle da lista. Procure bem na lista antes. Só se ele não está nela mas aparece na foto, id null e descreva em "alvo" o que é, a cor e onde fica.
 - escrever: digita "texto" (só o que vai no campo, sem as instruções do usuário: de "escreve oi, mas não envia" o texto é "oi") no campo "id". Se ele já tem algo, o texto entra no fim. Para trocar o que está escrito, tecla "ctrl+a" antes.
 - tecla: "enter", "esc", "tab", "ctrl+l", "ctrl+t", "alt+left", "win+m"...
-- abrir: abre pelo nome um programa instalado ou um ícone da Área de Trabalho ("texto" = nome). Use isto em vez de procurar o ícone.
+- abrir: abre pelo nome um programa, um ícone da Área de Trabalho ou um site ("texto" = nome ou endereço). Use isto em vez de procurar o ícone ou pesquisar o site.
 - rolar: "direcao" cima ou baixo, para ver o que está fora da tela. Se sabe o nome exato do que procura, ponha em "alvo": rola até ele aparecer.
 - esperar: algo ainda carrega.
-- perguntar: falta uma informação que só o usuário tem.
+- perguntar: falta uma informação que só o usuário tem e sem ela não dá para seguir.
 - concluir: a tela mostra que o pedido INTEIRO está feito; ou era só uma pergunta (a resposta vai em "fala"); ou não dá para fazer (explique em "fala").
 Regras:
+- O pedido pode ter erro de digitação. "Aqui" e "isso" são o que está na tela ou na conversa.
+- Abrir um site só termina com o próprio site aberto; a página de pesquisa não vale.
 - Mande juntos só os passos que não dependem de ver a tela de novo: escrever num campo, escrever em outro, apertar enter. Depois de um clique que muda a tela, pare e espere a foto nova.
 - Pedido com várias partes: faça todas, na ordem, e só conclua depois da última. Faça só o que foi pedido, sem enviar nem comprar por conta própria: se ele pediu para ir, entrar ou abrir um lugar, acaba quando esse lugar está aberto ou selecionado, sem usar nada lá dentro.
 - Confie no resultado de cada passo. Se depois do enter o campo ficou vazio, já foi enviado: não escreva de novo.
@@ -98,7 +100,7 @@ function mensagem({ pedido, conversa, passos, janela, icones, apelidos }: DadosP
     `Janela da frente: ${janela.processo} — ${janela.titulo}\nControles:\n${janela.elementos.map(linha).join("\n") || "(nenhum lido, use a foto)"}`,
     janela.textos?.length ? `Textos na tela (só para ler):\n${janela.textos.join("\n")}` : "",
     apelidos?.length ? `Dados que você pode escrever: ${apelidos.map((a) => `{{${a}}}`).join(", ")}. Escreva o apelido exatamente assim e o programa põe o valor.${
-      apelidos.includes("senha") ? " Campo de senha: clique nele e escreva {{senha}}; no de usuário ou login ao lado, {{usuario}}." : ""} Se falta um dado, pergunte. Não invente.` : "",
+      apelidos.includes("senha") ? " Campo de senha: clique nele e escreva {{senha}}; no de usuário ou login ao lado, {{usuario}}." : ""} Nunca pergunte o que está nesta lista: escreva o apelido. Só pergunte o que não está nela. Não invente.` : "",
     `PEDIDO DO USUÁRIO: ${pedido}`,
   ].filter(Boolean).join("\n\n");
 }
@@ -120,6 +122,23 @@ export const localizar = (oque: string, jpg: string, sinal: AbortSignal, c: Cere
       if (x < 0 || y < 0) return null;
       if (!(x <= 1000 && y <= 1000) || (x === 0 && y === 0)) throw new Error("ponto inválido");
       return { x, y };
+    });
+
+/** O que ele quis dizer, antes de mexer na tela: só o texto, sem foto. */
+export interface Triagem { tipo: "tela" | "ely" | "conversa"; pedido: string; resposta: string }
+const TRIAGEM = `Você é o Lume, o ajudante que usa o computador do usuário com o mouse e o teclado. Leia a mensagem dele, a conversa e a janela aberta, e responda SÓ JSON {"tipo":"...","pedido":"...","resposta":"..."}.
+"tipo":
+- "tela": quer algo feito, lido ou mostrado no computador: num programa, site, arquivo, formulário ou jogo.
+- "ely": música, volume, lembrete, alarme, timer, agenda, treino, luz, algo no celular, ou uma pergunta que precisa de informação de hoje (notícia, preço, tempo, placar).
+- "conversa": cumprimento, agradecimento, pergunta sobre você ou uma dúvida que você já sabe responder.
+Entre "conversa" e "tela", se ele quer que algo aconteça, é "tela".
+"pedido": a mensagem reescrita com clareza: corrija erro de digitação e troque "isso", "aqui", "lá" e "de novo" pelo que são, olhando a conversa e a janela. Não acrescente nada que ele não pediu.
+"resposta": só em "conversa": até 3 frases, português simples, de amigo. Nos outros, vazio. Você sabe abrir programas e sites, clicar, escrever, preencher cadastro com os dados dele, organizar arquivos, jogar e ensinar xadrez, GeoGuessr e outros jogos, e repetir tarefas ensinadas. Não invente o que fez.`;
+export const triar = (o: { pedido: string; conversa: { de: string; texto: string }[]; janela: string }, sinal: AbortSignal, c: Cerebro = {}): Promise<Triagem> =>
+  responder(c, "pensar", TRIAGEM, `${o.conversa.length ? `Conversa antes:\n${o.conversa.map((x) => `${x.de}: ${x.texto}`).join("\n")}\n\n` : ""}Janela aberta: ${o.janela || "nenhuma"}\n\nMENSAGEM: ${o.pedido}`,
+    { type: "object", properties: { tipo: { type: "string", enum: ["tela", "ely", "conversa"] }, pedido: TEXTO, resposta: TEXTO }, required: ["tipo", "pedido", "resposta"] }, "", sinal, (t) => {
+      const j = extrairJson(t), tipo = ["tela", "ely", "conversa"].includes(String(j.tipo)) ? j.tipo as Triagem["tipo"] : "tela", resposta = typeof j.resposta === "string" ? j.resposta.trim() : "";
+      return { tipo: tipo === "conversa" && !resposta ? "tela" : tipo, resposta, pedido: (typeof j.pedido === "string" && j.pedido.trim()) || o.pedido };
     });
 
 /** Lê algo da foto e devolve o objeto (os jogos). `onde`: a resposta é um lugar na foto, então vale a fila de mira. */
@@ -204,11 +223,11 @@ async function chamar(elo: Elo, rota: Rota, sistema: string, texto: string, esqu
     // Para decidir com a lista basta uma foto menor; a mira usa a inteira.
     if ((esquema === ESQUEMA || esquema === SEM_ROLAR) && jpg) jpg = nativeImage.createFromBuffer(Buffer.from(jpg, "base64")).resize({ width: 896 }).toJPEG(80).toString("base64");
     corpo = { model: elo.modelo, stream: false, think: false, format: esquema, options: { temperature: 0, num_ctx: 8192, num_predict: 900 }, keep_alive: "10m",
-      messages: [{ role: "system", content: sistema }, { role: "user", content: texto, images: [jpg] }] };
+      messages: [{ role: "system", content: sistema }, { role: "user", content: texto, ...(jpg ? { images: [jpg] } : {}) }] };
   } else {
     url = `${rota.url}/chat/completions`;
     corpo = { model: elo.modelo, temperature: 0, max_tokens: sistema === LEITURA ? 900 : 320, ...(elo.provedor === "groq" ? { reasoning_effort: "none" } : {}), messages: [{ role: "system", content: sistema },
-      { role: "user", content: [{ type: "text", text: texto }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${jpg}` } }] }] };
+      { role: "user", content: [{ type: "text", text: texto }, ...(jpg ? [{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${jpg}` } }] : [])] }] };
   }
   let r: Response;
   try {

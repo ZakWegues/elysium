@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeTheme, screen, type WebContents } from "electron";
+import { app, BrowserWindow, nativeTheme, screen, shell, type WebContents } from "electron";
 import * as path from "node:path";
 import { ajustarAoVivo, desligarAoVivo, ligarAoVivo } from "../services/telaAoVivo";
 import { msDoCursor } from "../services/lume/regras";
@@ -26,16 +26,26 @@ function previa(ligar: boolean): void {
   ajustarAoVivo({ largura: 1120, fps: 12 });
 }
 
+/** O ícone dele, num arquivo de verdade: o Windows não lê ícone de dentro do pacote do app. */
+const icone = (): string => path.join(app.getAppPath().replace(/app\.asar$/, "app.asar.unpacked"), "build", "lume.ico");
+const NO_WINDOWS = "com.zak.elysium.lume";
+/** Um atalho próprio na área de trabalho, que abre só o Lume. */
+export function porLumeNaAreaDeTrabalho(): boolean {
+  try { return shell.writeShortcutLink(path.join(app.getPath("desktop"), "Lume.lnk"), { target: process.execPath, args: "--lume", icon: icone(), iconIndex: 0, appUserModelId: NO_WINDOWS, description: "Abre só o Lume" }); } catch { return false; }
+}
+
 export function abrirJanelaDoLume(ensinadas = false): void {
   if (ensinadas && viva()) enviarAJanela("lume:tarefas");
   if (viva()) { guardada = false; if (janela!.isMinimized()) janela!.restore(); janela!.show(); janela!.focus(); return; }
   const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   janela = new BrowserWindow({
-    width: Math.min(1160, wa.width - 40), height: Math.min(700, wa.height - 40), minWidth: 420, minHeight: 420, show: false, title: "Lume",
+    width: Math.min(1160, wa.width - 40), height: Math.min(700, wa.height - 40), minWidth: 420, minHeight: 420, show: false, title: "Lume", icon: icone(),
     backgroundColor: "#0a0f2a", titleBarStyle: "hidden", titleBarOverlay: { color: "#00000000", symbolColor: aparenciaDoLume().claro ? "#2a2150" : "#e8ebff", height: 44 },
     webPreferences: { preload: path.join(__dirname, "../renderer/preload-lume.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, devTools: !app.isPackaged },
   });
   janela.setMenu(null);
+  // Na barra de tarefas ele fica separado do ELYSIUM, com o ícone dele.
+  janela.setAppDetails({ appId: NO_WINDOWS, appIconPath: icone(), relaunchCommand: `"${process.execPath}" --lume`, relaunchDisplayName: "Lume" });
   janela.setContentProtection(true); // não aparece na própria prévia nem na foto que vai para o cérebro
   janela.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   janela.webContents.on("will-navigate", (e) => e.preventDefault());

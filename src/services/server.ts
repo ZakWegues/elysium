@@ -1031,7 +1031,7 @@ function handleUpgrade(
 
   // 31/10: o celular novo anuncia o próximo áudio (`{type:"audio", id, telas}`) antes do frame
   // binário — aí o áudio vira pedido com id (retomada, tela, oferta), como o texto.
-  let audioAnunciado: { id: string; telas: boolean; abre: boolean } | null = null;
+  let audioAnunciado: { id: string; telas: boolean; abre: boolean; soOuvir: boolean } | null = null;
 
   /**
    * Pedido com id (texto, ou áudio já transcrito): a resposta fica guardada para retomar se o
@@ -1071,7 +1071,7 @@ function handleUpgrade(
 
   function handleTextFrame(text: string): void {
     try {
-      const msg = JSON.parse(text) as { type?: string; text?: string; canal?: string; refazer?: boolean; ev?: unknown; id?: unknown; telas?: unknown; abre?: unknown; estadoApp?: unknown; pergunta?: unknown; resposta?: unknown; programa?: unknown; vars?: unknown; ligado?: unknown };
+      const msg = JSON.parse(text) as { type?: string; text?: string; canal?: string; refazer?: boolean; ev?: unknown; id?: unknown; telas?: unknown; abre?: unknown; soOuvir?: unknown; estadoApp?: unknown; pergunta?: unknown; resposta?: unknown; programa?: unknown; vars?: unknown; ligado?: unknown };
       // 21/10: batimento do celular — sem resposta em 2 tentativas ele reabre o socket.
       if (msg.type === "semTelemetria") { client.semTelemetria = true; return; }
       // 25/11: o Modo Mesa abriu (ou fechou) no celular: o que toca e o volume vêm ao vivo, só quando mudam.
@@ -1127,7 +1127,7 @@ function handleUpgrade(
         return;
       }
       if (msg.type === "audio") {
-        audioAnunciado = idValido(msg.id) ? { id: msg.id, telas: msg.telas === true, abre: msg.abre === true } : null;
+        audioAnunciado = idValido(msg.id) ? { id: msg.id, telas: msg.telas === true, abre: msg.abre === true, soOuvir: msg.soOuvir === true } : null;
         return;
       }
       if (msg.type === "aoVivo") {
@@ -1206,6 +1206,8 @@ function handleUpgrade(
         if (!text) { terminar(p, { type: "error", error: "Não ouvi nada nesse áudio." }); return; }
         p.texto = text;
         p.destino?.(JSON.stringify({ type: "transcript", text, id: p.id }));
+        // O Lume do celular só quer saber o que foi dito: o pedido é com ele, não com o Chat.
+        if (anuncio.soOuvir) { terminar(p, { type: "reply", reply: "" }); return; }
         responderPedido(p, text, "voz", anuncio.telas, false, anuncio.abre);
       } catch (e) {
         console.error("[WS] falha ao transcrever áudio:", e);

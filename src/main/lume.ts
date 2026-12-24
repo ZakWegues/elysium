@@ -1,22 +1,26 @@
 import { execFile } from "node:child_process";
-import { app, globalShortcut, screen } from "electron";
+import { app, globalShortcut, screen, shell } from "electron";
 import { getConfig, gravarCofre, lerCofre } from "./config";
+import { estaFalando, falar, interromperTudo } from "./fala";
 import { fichaParaUsar, limparFicha, limparSenhas, senhaPara } from "../services/lume/cofre";
 import { quemOcupaGpu } from "../services/gpuGuard";
-import { emJogo } from "../services/modoJogo";
-import { localizar, pensar, ver } from "../services/lume/cerebro";
-import { jogar } from "../services/lume/jogos/jogar";
+import { emJogoDeVerdade } from "../services/modoJogo";
+import { localizar, pensar, triar, ver } from "../services/lume/cerebro";
+import { jogar, type OpcoesDoJogo } from "../services/lume/jogos/jogar";
 import { abrirFoto, folha, motor, pedaco } from "../services/lume/jogos/olhos";
-import { dicaDeJogo, jogoDoPedido, NOME_DO_JOGO } from "../services/lume/jogos/pedido";
+import { dicaDeJogo, falaDeJogo, jogoDaTela, jogoDoPedido, NOME_DO_JOGO } from "../services/lume/jogos/pedido";
 import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
 import { abrirNoCelular, MaosDoCelular, perigoNoCelular, semDizerCelular, soAbrir, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
-import { ehTarefaDoLume } from "../services/lume/ponte";
-import { abrir, atalho } from "../services/lume/rapido";
+import { ehDaEly, ehTarefaDoLume } from "../services/lume/ponte";
+import { acharSite } from "../actions/sites";
+import { semAcento } from "../services/texto";
+import { abrir, atalho, entender } from "../services/lume/rapido";
 import { msDoCursor } from "../services/lume/regras";
 import { rodar } from "../services/lume/tarefa";
-import type { Elemento, Fim, OpcoesDaTarefa, Passo } from "../services/lume/tipos";
+import type { Atalho, Elemento, Fim, OpcoesDaTarefa, Passo } from "../services/lume/tipos";
 import { abrirCamada, areaDaCamada, enviarAoLume, protegerCamada } from "./lumeCamada";
+import type { Janela } from "../services/lume/tipos";
 import { abrirJanelaDoLume, devolverJanela, recolherJanela } from "./lumeJanela";
 
 /**
@@ -34,7 +38,8 @@ export const SEMPRE_BLOQUEADOS = [
   "picpay", "mercado pago", "pagbank", "btg pactual", "xp investimentos", "neon", "binance", "paypal",
 ];
 
-export interface PassoVisto { texto: string; em: number }
+/** `voz`: é para falar no celular, que foi quem pediu. */
+export interface PassoVisto { texto: string; em: number; voz?: true }
 export interface EstadoDoLume { trabalhando: boolean; pedido: string; agora: string; passos: PassoVisto[]; pergunta: string; confirma: string; fim: Fim | null; gravando?: boolean; /** A tarefa é nos apps do celular. */ celular?: boolean }
 let estado: EstadoDoLume = { trabalhando: false, pedido: "", agora: "", passos: [], pergunta: "", confirma: "", fim: null };
 const ouvintes = new Set<(e: EstadoDoLume) => void>();
@@ -51,6 +56,11 @@ let tarefa: AbortController | null = null, maos: MaosDoWindows | MaosDoCelular |
 let resposta: ((v: string | boolean | null) => void) | null = null;
 let recados: string[] = [];
 const conversa: { de: string; texto: string }[] = [];
+/** O último pedido na tela, para "continua" e "tenta de novo"; `passos`, só quando ele não terminou. */
+let ultimo: { pedido: string; passos: string[] | null } | null = null;
+const CONTINUA = /^(?:(?:lume|agora|ta|ok|pode|vai|isso|mano|entao),? )*(?:continu[ae]r?|segue|retoma|termina|(?:(?:tenta|faz|vai) )?(de novo|outra vez))(?: (?:ai|agora|isso|por favor|de onde parou))?[.!]*$/;
+const dizContinua = (t: string): RegExpExecArray | null => (ultimo ? CONTINUA.exec(semAcento(t).trim()) : null);
+export const podeRetomar = (t: string): boolean => !!dizContinua(t);
 
 let programas: Promise<string[]> | null = null;
 /** Os nomes do menu Iniciar, para abrir direto. Lidos uma vez, logo depois da abertura. */
@@ -101,6 +111,8 @@ export interface OpcoesDoPedido {
   /** Falso = outro pedido tomou a vez. */
   vale?: () => boolean;
   aoPerguntar?: (texto: string) => void;
+  /** Pedido do celular: nada fala no PC, e as explicações vão marcadas para ele falar. */
+  quieto?: boolean;
   /** As mãos do celular: a tarefa é na tela de lá e nada aparece no PC. */
   celular?: MaosDoCelular;
 }
@@ -168,18 +180,37 @@ export function tarefasEnsinadas(op?: { apagar?: unknown; salvar?: unknown }): {
   return l.map((t) => ({ id: t.id, nome: t.nome, passos: t.passos.map((p) => ({ texto: descreverPasso(p), escreve: p.acao === "escrever" && p.texto !== "{{senha}}" ? p.texto ?? "" : null })) }));
 }
 
+const lembrar = (pedido: string, texto: string): void => { conversa.push({ de: "Usuário", texto: pedido }, { de: "Lume", texto }); conversa.splice(0, Math.max(0, conversa.length - 12)); };
+
+const NAO_E_SITE = /\b(pasta|arquivo|programa|aplicativo|app|botao|aba|menu|janela|configurac\w*|ajustes?|documento|planilha|foto|video)\b/;
+/** Abre o site no navegador dele e espera a página aparecer na frente. */
+async function abrirSite(m: Pick<MaosDoWindows, "pedir">, nome: string): Promise<Atalho | null> {
+  const url = await acharSite(nome); if (!url) return null;
+  const casa = new URL(url).hostname.replace(/^www\./, "");
+  await shell.openExternal(url);
+  for (const fim = Date.now() + 8_000; Date.now() < fim;) {
+    await new Promise((ok) => setTimeout(ok, 300));
+    await m.pedir("ativar", { ignorar: process.pid }).catch(() => {});
+    if ((await m.pedir<{ url: string }>("endereco").catch(() => ({ url: "" }))).url?.includes(casa.split(".").slice(-2).join("."))) break;
+  }
+  await m.pedir("assentar", { max: 1500 }).catch(() => {});
+  return { passos: [], fim: `Abri ${casa}.`, feito: `Abri o site ${casa}` };
+}
+
 /** O jogo está aberto: joga. Não está: o Lume abre e tenta mais uma vez. */
-async function jogarNaTela(q: NonNullable<ReturnType<typeof jogoDoPedido>>, d: OpcoesDaTarefa): Promise<Fim> {
-  const o = { ...d, ver, abrirFoto, folha, pedaco, motor }, r = await jogar(q, o); if (r) return r;
-  const nome = NOME_DO_JOGO[q.jogo];
+async function jogarNaTela(q: NonNullable<ReturnType<typeof jogoDoPedido>>, d: OpcoesDaTarefa, narrar?: OpcoesDoJogo["narrar"]): Promise<Fim> {
+  const o = { ...d, ver, abrirFoto, folha, pedaco, motor, narrar }, r = await jogar(q, o); if (r) return r;
+  const nome = q.jogo === "geoguessr" ? "GeoGuessr; se pedir conta, use openguessr.com, que é igual e abre sem conta, em World" : NOME_DO_JOGO[q.jogo];
   const a = await rodar({ ...d, pedido: `Pedido dele: "${d.pedido}". Por enquanto só abra o jogo (${nome}) no navegador ou no programa, contra o computador ou sozinho, e comece uma partida nova. Se já está aberto, só feche o aviso, a ajuda ou a propaganda que tampa e role até o tabuleiro aparecer inteiro; aviso de cookies, escolha recusar ou só o essencial. Conclua assim que o tabuleiro ou a mesa aparecer inteiro na tela. Não faça nenhuma jogada, não crie conta e não aposte dinheiro.` });
   if (a.fim !== "feito") return a;
-  return await jogar(q, o) ?? { fim: "erro", texto: `Não achei o ${nome} na tela. Deixe o jogo aberto na frente, com o tabuleiro inteiro aparecendo, e peça de novo.` };
+  return await jogar(q, o) ?? { fim: "erro", texto: q.jogo === "geoguessr" ? "Não achei a foto da rua na tela. Comece a partida, deixe a rua aparecendo e peça de novo." : `Não achei o ${nome} na tela. Deixe o jogo aberto na frente, com o tabuleiro inteiro aparecendo, e peça de novo.` };
 }
 
 /** Faz o pedido na tela. Se já há uma tarefa, o texto vira um recado para ela. */
 export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> {
   if (recadoAoLume(pedido)) return { fim: "feito", texto: "Certo, anotei e continuo." };
+  const volta = dizContinua(pedido), feitos = volta && !volta[1] ? ultimo!.passos ?? undefined : undefined;
+  if (volta) pedido = ultimo!.pedido;
   if (process.platform !== "win32") return { fim: "erro", texto: "O Lume só funciona no Windows." };
   if (gravador) return { fim: "erro", texto: "Estou vendo você me ensinar. Aperte Parar para guardar e me peça de novo." };
   const cel = o.celular ?? null, aula = pediuParaEnsinar(pedido), ensinada = aula || cel ? null : acharEnsinada(pedido, ensinadas()), mostrar = !ensinada && pediuSoMostrar(pedido);
@@ -203,20 +234,36 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   };
   const vigia = setInterval(() => { if ((o.vale && !o.vale()) || cel?.sumiu) pararLume(); }, 120);
   // Jogo em tela cheia na frente: não disputa o mouse. A leitura demora; a tarefa já vai andando.
-  let jogando = false; const jogo = ensinada ? null : jogoDoPedido(pedido);
-  if (!jogo && !cel) void emJogo().then((v) => { if (v && tarefa === meu) { jogando = true; pararLume(); } });
-  let primeiro = 0, r: Fim;
+  let jogando = false, jogo = ensinada ? null : jogoDoPedido(pedido);
+  // "Me ajuda nessa partida": o jogo é o que está na tela.
+  if (!jogo && !ensinada && !cel && falaDeJogo(pedido)) {
+    await m.pedir("ativar", { ignorar: process.pid }).catch(() => {});
+    const [j, e] = await Promise.all([m.pedir<Janela>("janela", { ignorar: process.pid }), m.pedir<{ url: string }>("endereco")].map((p) => p.catch(() => null))) as [Janela | null, { url: string } | null];
+    if (j && !j.bloqueada) jogo = jogoDaTela(pedido, j.titulo, e?.url ?? "");
+  }
+  if (!jogo && !cel) void emJogoDeVerdade().then((v) => { if (v && tarefa === meu) { jogando = true; pararLume(); } });
+  let primeiro = 0, r: Fim, narrou = false, livreEm = 0;
+  /** A explicação do jogo: aqui, na voz da Ely; pedida pelo celular, é ele que fala. */
+  const narrar = async (texto: string, esperar: boolean): Promise<void> => {
+    if (!cfg.lumeFalaNoJogo) return;
+    const falando = () => (o.quieto ? Date.now() < livreEm : estaFalando());
+    if (falando() && !esperar) return;
+    for (const fim = Date.now() + 12_000; falando() && Date.now() < fim && !meu.signal.aborted;) await new Promise((ok) => setTimeout(ok, 80));
+    if (meu.signal.aborted) return;
+    if (o.quieto) { livreEm = Date.now() + 700 + texto.length * 62; mudar({ passos: estado.passos.map((p, i, l) => (i === l.length - 1 ? { ...p, voz: true as const } : p)) }); return; }
+    narrou = true; void falar(texto).catch(() => {});
+  };
   try {
     const d: OpcoesDaTarefa = {
       pedido, conversa: conversa.slice(-6), maos: m, sinal: meu.signal, pid: process.pid, cor: cfg.lumeCor, ms: msDoCursor(cfg.lumeVelocidade),
       bloqueados: [...SEMPRE_BLOQUEADOS, ...cfg.lumeBloqueados], ficha: fichaParaUsar(limparFicha(lerCofre("meusDados"))), senha: (onde) => senhaPara(limparSenhas(lerCofre("lumeSenhas")), onde),
       celular: !!cel, perigo: cel ? perigoNoCelular : undefined,
-      atalho: async (janela) => { if (!cel) return atalho(pedido, janela, lerArea, await nomes); const q = soAbrir(pedido); return q ? abrirNoCelular(cel, q) : null; },
-      abrir: async (nome) => (cel ? abrirNoCelular(cel, nome) : abrir(nome, lerArea, await nomes)),
+      atalho: async (janela) => { if (!cel) { const q = entender(pedido); return await atalho(pedido, janela, lerArea, await nomes) ?? (q?.abrir && !q.area && !NAO_E_SITE.test(semAcento(pedido)) ? abrirSite(m, q.alvo) : null); } const q = soAbrir(pedido); return q ? abrirNoCelular(cel, q) : null; },
+      abrir: async (nome) => (cel ? abrirNoCelular(cel, nome) : await abrir(nome, lerArea, await nomes) ?? abrirSite(m, nome)),
       icones: async () => cel ? [] : (await m.pedir<{ elementos: Elemento[] }>("area")).elementos.map((e) => e.nome),
       ocupado: async () => { const q = await quemOcupaGpu(); return q ? `${q} está usando a placa de vídeo.` : ""; },
       pensar, localizar,
-      recados: () => recados.splice(0), mostrar, ensinada,
+      recados: () => recados.splice(0), mostrar, ensinada, feitos,
       avisar: (evento, d) => {
         if (evento === "estado") mudar({ agora: String(d ?? "").slice(0, 160) || estado.agora });
         else if (evento === "passo") {
@@ -237,7 +284,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       },
     };
     const dica = jogo || ensinada || mostrar ? "" : dicaDeJogo(pedido);
-    r = jogo ? await jogarNaTela(jogo, d) : await rodar(dica ? { ...d, pedido: pedido + dica } : d);
+    r = jogo ? await jogarNaTela(jogo, d, narrar) : await rodar(dica ? { ...d, pedido: pedido + dica } : d);
     if (dica && r.fim !== "parado") r = { ...r, texto: `${r.texto} Esse jogo eu não treinei: foi uma tentativa.` };
   } catch (e) {
     r = { fim: "erro", texto: `Não consegui: ${e instanceof Error ? e.message : String(e)}` };
@@ -248,12 +295,39 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
     if (tarefa === meu) { tarefa = null; maos = null; resposta = null; }
     if (!cel) { desenhar(null); protegerCamada(false); devolverJanela(); }
   }
+  if (narrou && r.fim === "parado") interromperTudo();
+  // Quem pediu por voz já ouve o resultado de quem chamou.
+  else if (narrou && !o.aoPerguntar) void falar(r.texto).catch(() => {});
   if (jogando) r = { fim: "parado", texto: "Tem um jogo em tela cheia, então não mexi no mouse. Me peça de novo quando sair dele." };
-  conversa.push({ de: "Usuário", texto: pedido }, { de: "Lume", texto: r.texto });
-  conversa.splice(0, Math.max(0, conversa.length - 12));
+  lembrar(pedido, r.texto);
+  ultimo = { pedido, passos: r.fim === "feito" ? null : [...(feitos ?? []), ...estado.passos.map((p) => p.texto)].slice(-14) };
   mudar({ trabalhando: false, agora: "", fim: r });
   console.log(`[lume] ${r.fim} em ${Date.now() - t0} ms, ${estado.passos.length} passo(s), primeiro em ${primeiro} ms`);
   return r;
+}
+
+/**
+ * Ele falou com o próprio Lume (janela, cápsula ou celular). Pedido claro vai direto para a tela; o
+ * resto o Lume entende primeiro: conversa ele responde, música e lembrete a Ely faz por trás.
+ */
+export async function atenderNoLume(pedido: string, o: OpcoesDoPedido & { janela?: () => Promise<string>; ely?: (pedido: string) => Promise<string> } = {}): Promise<Fim> {
+  if (tarefa || gravador || ehTarefaDoLume(pedido)) return pedirAoLume(pedido, o);
+  const meu = tarefa = new AbortController(), t0 = Date.now(); recados = [];
+  mudar({ trabalhando: true, pedido, agora: "Pensando", passos: [], pergunta: "", confirma: "", fim: null, celular: false });
+  const janela = await o.janela?.().catch(() => "") ?? "";
+  const t = o.ely && ehDaEly(pedido) ? { tipo: "ely" as const, pedido, resposta: "" } : await triar({ pedido, conversa: conversa.slice(-6), janela }, AbortSignal.any([meu.signal, AbortSignal.timeout(7_000)])).catch(() => null);
+  console.log(`[lume] entendeu "${t?.tipo ?? "nada"}" em ${Date.now() - t0} ms`);
+  const acabar = (r: Fim): Fim => { tarefa = null; if (r.fim !== "parado") lembrar(pedido, r.texto); mudar({ trabalhando: false, agora: "", fim: r }); return r; };
+  if (meu.signal.aborted || (o.vale && !o.vale())) return acabar({ fim: "parado", texto: "Parei." });
+  if (t?.tipo === "conversa") return acabar({ fim: "feito", texto: t.resposta });
+  if (t?.tipo === "ely" && o.ely) {
+    mudar({ agora: "Fazendo" });
+    return acabar(await o.ely(t.pedido).then((texto): Fim => ({ fim: "feito", texto }), (e: Error): Fim => ({ fim: "erro", texto: `Não consegui: ${e.message}` })));
+  }
+  const mais = recados.splice(0).join(". "); tarefa = null;
+  // "Não envia", senha e número: o que ele escreveu vale mais que a versão arrumada.
+  const claro = !t || t.pedido === pedido ? pedido : /\b(nao|sem|senha)\b|\d/.test(semAcento(pedido)) || falaDeJogo(pedido) ? `${pedido} (ou seja: ${t.pedido})` : t.pedido;
+  return pedirAoLume(mais ? `${claro}. ${mais}` : claro, o);
 }
 
 /**

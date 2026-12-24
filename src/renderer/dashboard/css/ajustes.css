@@ -488,6 +488,9 @@
 .cursor-demo path { fill: var(--c); stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
 .cursor-linha { display: flex; justify-content: space-between; align-items: center; min-height: 32px; font-size: 14px; }
 .cursor-linha b { font-weight: 600; color: var(--purple-bright); }
+.lume-fala { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; margin-top: 12px; cursor: pointer; }
+.lume-fala-txt { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.lume-fala small { font-size: 12px; opacity: .65; }
 #aj#aj #lume-cursor .cfg-faixa { width: 100%; max-width: none; margin-bottom: 14px; }
 .cursor-cores { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
 #aj#aj .cursor-cores button, .cursor-cores .outra { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 3px solid transparent; background: var(--c) content-box; cursor: pointer; box-shadow: none; }

@@ -60,6 +60,8 @@ let cache: { em: number; v: boolean } | null = null;
 let lendo: Promise<boolean> | null = null;
 /** Desde quando o jogo da frente está aberto (na última leitura). */
 let desde: number | null = null;
+/** O programa da frente, na última leitura. */
+let daFrente = "";
 let ultimoLog: boolean | null = null;
 
 function ler(): Promise<boolean> {
@@ -68,11 +70,15 @@ function ler(): Promise<boolean> {
       if (erro) { resolve(false); return; }
       const [s, cobre, nome, ini] = String(saida).trim().split("\t");
       const jogo = jogoNaFrente(Number(s) || 0, /true/i.test(cobre ?? ""), nome ?? "");
+      daFrente = (nome ?? "").trim();
       desde = desdeQuando(jogo, nome ?? "", Number(ini) || 0);
       resolve(jogo);
     });
   });
 }
+
+/** Só jogo mesmo: vídeo ou site em tela cheia não conta (o Lume pode mexer neles quando ele pede). */
+export async function emJogoDeVerdade(): Promise<boolean> { return (await emJogo()) && !DE_VIDEO.test(daFrente); }
 
 /** Tem jogo/tela cheia na frente agora? Fora do Windows, nunca. */
 export function emJogo(): Promise<boolean> {

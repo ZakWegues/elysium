@@ -45,6 +45,8 @@ export function limparAlvo(resto: string): string {
 /** "Circula o símbolo do YouTube", "onde está o botão salvar?", "sublinha todos os links". null = não é marcar. Pura. */
 export function pedidoDeMarca(texto: string): PedidoDeMarca | null {
   let t = norm(texto).replace(/^(ely|eli|ei ely),?\s*/, "").replace(/^(me|por favor,?)\s+/, "").replace(/[?!.]+$/, "");
+  // "Marca a Coreia no mapa" é o palpite do jogo, não um desenho na tela.
+  if (/\bno (mapa|globo)\b/.test(t)) return null;
   const todos = /\b(todos|todas|cada)\b/.test(t);
   // "Onde está / onde fica / cadê X" → anel.
   const onde = /^(?:onde (?:esta|fica|tem)|cade|em que lugar (?:esta|fica))\s+(.+)$/.exec(t);

@@ -1,9 +1,10 @@
 import { peloNome, semAcento } from "../regras";
 import type { Fim, Foto, Janela, OpcoesDaTarefa } from "../tipos";
 import { naoPodeJogar, type NomeDoJogo, type PedidoDeJogo } from "./pedido";
-import { campoMinado, damas, fazerDamas, jogar2048, lancesDeDamas, mover2048, poker, quemGanhouVelha, sudoku, termo, velha, type Cor, type Damas, type LanceDeDamas } from "./cabecas";
+import { cabemNoTermo, campoMinado, damas, fazerDamas, jogar2048, lancesDeDamas, mover2048, poker, quemGanhouVelha, sudoku, termo, velha, type Cor, type Damas, type LanceDeDamas } from "./cabecas";
 import { acharQuadriculado, acharXadrezado, aprenderInicio, agrupar, assinatura, centro, corDoFundo, diferenca, ehClara, endireitarGrade, Leitor, type Grade, type Imagem } from "./grade";
 import { PALAVRAS } from "./palavras";
+import { explicar2048, explicarDamas, explicarMinado, explicarPoker, explicarTermo, explicarVelha, explicarXadrez, passosDoSudoku } from "./explicar";
 import type { Stockfish } from "./stockfish";
 import { chaveDaPosicao, deFen, emXeque, fazer, INICIO, lances, melhorLance, nomeDaCasa, porque, textoDoLance, type Lance, type Posicao } from "./xadrez";
 
@@ -16,6 +17,8 @@ export interface OpcoesDoJogo extends OpcoesDaTarefa {
   pedaco(im: Imagem, g: { x: number; y: number; w: number; h: number }): string;
   /** Motor de xadrez mais forte, se houver um neste PC. */
   motor?(): Stockfish | null;
+  /** Fala a explicação. `esperar`: deixa a anterior terminar; sem isso, a nova só sai se houver silêncio. */
+  narrar?(texto: string, esperar: boolean): Promise<void>;
 }
 
 const espera = (ms: number, sinal: AbortSignal) => new Promise<void>((ok, nao) => { const t = setTimeout(ok, ms); sinal.addEventListener("abort", () => { clearTimeout(t); nao(Object.assign(new Error("parado"), { parado: "parar" })); }, { once: true }); });
@@ -28,6 +31,18 @@ class Mesa {
   async olhar(): Promise<Vista> { const f = await this.d.maos.pedir<Foto>("foto", { largura: 1920 }), im = this.d.abrirFoto(f.jpg); return { im, f, e: f.w / im.w }; }
   janela() { return this.d.maos.pedir<Janela>("janela", { ignorar: this.d.pid }); }
   dizer(fala: string) { this.d.avisar("passo", { texto: fala }); }
+  private mudo = false; private ultima = "";
+  /** Conta por que está jogando assim, por escrito e por voz. "Para de falar" e "explica" no meio da partida valem. */
+  async explicar(texto: string, esperar = true): Promise<void> {
+    for (const r of this.d.recados?.() ?? []) {
+      const t = semAcento(r);
+      if (/\b(para de (falar|explicar)|sem (falar|explicar)|nao (fala|explica)|quiet[oa]|calad[oa]|cala|silencio)\b/.test(t)) this.mudo = true;
+      else if (/\b(explic\w*|fala|por que|porque)\b/.test(t)) { this.mudo = false; if (this.ultima) await this.d.narrar?.(this.ultima, true); }
+    }
+    const nova = texto !== this.ultima; this.ultima = texto; this.dizer(texto);
+    if (nova && !this.mudo && !this.q.quieto) await this.d.narrar?.(texto, esperar);
+    if (this.d.sinal.aborted) throw Object.assign(new Error("parado"), { parado: "parar" });
+  }
   private mostrar(v: Vista, g: Grade, casa: number, fala: string) {
     const c = centro(g, casa), cw = g.w / g.col, ch = g.h / g.lin, x = Math.round(c.x * v.e), y = Math.round(c.y * v.e);
     this.d.desenhar({ acao: "clicar", fala, arriscado: false, x, y, caixa: { l: (c.x - cw / 2) * v.e, t: (c.y - ch / 2) * v.e, w: cw * v.e, h: ch * v.e } });
@@ -110,7 +125,7 @@ async function xadrez(m: Mesa, forte: Stockfish | null): Promise<Fim> {
     pos = deFen(Array.from({ length: 8 }, (_, i) => t.slice(i * 8, i * 8 + 8).join("").replace(/\.+/g, (x) => String(x.length))).join("/") + ` ${brancas ? "w" : "b"} ${roq || "-"} - 0 1`);
     vez = true;
   }
-  const vistas: string[] = [], casa = (c: number) => (brancas ? c : 63 - c); let meus = 0;
+  const vistas: string[] = [], casa = (c: number) => (brancas ? c : 63 - c); let meus = 0, antes: { pos: Posicao; nota: number } | null = null;
   /** Só vale o que continua igual na foto seguinte: no meio da animação a peça está entre duas casas. */
   const firme = async (w: Vista, f: (x: Vista) => Posicao | null): Promise<Posicao | null> => {
     const a = f(w); if (!a) return null; await m.dormir(110);
@@ -128,9 +143,10 @@ async function xadrez(m: Mesa, forte: Stockfish | null): Promise<Fim> {
     m.d.avisar("estado", "Pensando no lance"); vistas.push(chaveDaPosicao(pos));
     const e = await forte?.lance(pos, 500) ?? await melhorLance(pos, m.q.facil ? 60 : 1100, vistas, m.q.facil ? 2 : 30); if (!e) continue;
     const l = e.lance, depois = fazer(pos, l), fala = `${nomeDaCasa(l.de)} para ${nomeDaCasa(l.para)}. ${porque(pos, e)}`;
+    await m.explicar(explicarXadrez(pos, e, antes)); antes = { pos: depois, nota: e.nota };
     const saiu = (w: Vista): Posicao | null => { const t = ver(w); if (igual(t, depois, [l.de, l.para])) return depois; const r = achar(t, depois); return r ? fazer(depois, r) : null; };
     if (m.q.ensinar) {
-      await m.casa(v, g, casa(l.de), `Pegue a peça de ${nomeDaCasa(l.de)}`, false); m.dizer(fala); await m.dormir(1500);
+      await m.casa(v, g, casa(l.de), `Pegue a peça de ${nomeDaCasa(l.de)}`, false); await m.dormir(1500);
       await m.casa(v, g, casa(l.para), `Leve para ${nomeDaCasa(l.para)}. ${porque(pos, e)}`, false);
       // Ele pode preferir outro lance: vale o que ele jogar.
       const n = await m.ate((w) => { const s = saiu(w); if (s) return s; const x = achar(ver(w), pos); return x ? fazer(pos, x) : null; }, 600_000, 400);
@@ -139,7 +155,7 @@ async function xadrez(m: Mesa, forte: Stockfish | null): Promise<Fim> {
     }
     let foi: Posicao | null = null;
     for (let t = 0; t < 3 && !foi; t++) {
-      if (t < 2) { await m.casa(v, g, casa(l.de), fala, t === 0); await m.casa(v, g, casa(l.para), fala, false); } else await m.arrastar(v, g, casa(l.de), casa(l.para));
+      if (t < 2) { await m.casa(v, g, casa(l.de), fala, false); await m.casa(v, g, casa(l.para), fala, false); } else await m.arrastar(v, g, casa(l.de), casa(l.para));
       if (l.promo) { await m.dormir(500); await m.casa(v, g, casa(l.para), "Escolhendo a dama", false); }
       foi = await m.ate((w) => firme(w, saiu), 3000, 120);
     }
@@ -171,13 +187,14 @@ async function jogarDamas(m: Mesa): Promise<Fim> {
   const guardar = (w: Vista, t: Damas) => leitor.aprender(cs(w), t.map((x) => LETRAS[x]));
   // Quem começa: se o outro lado ainda não jogou, espera um pouco antes de tentar.
   if (comeco) { const r = await m.ate((w) => achar(ver(w), b, -1), 3000); if (r) b = fazerDamas(b, r); }
-  for (let meus = 0; ; meus++) {
+  for (let meus = 0, tinha = 0; ; meus++) {
     let ls = lancesDeDamas(b, 1); if (!ls.length) return feito("Fiquei sem lance: perdi essa.");
     m.d.avisar("estado", "Pensando no lance");
     let foi: Damas | null = null, l: LanceDeDamas | null = damas(b, m.q.facil ? 30 : 900);
     for (let t = 0; t < 3 && l && !foi; t++) {
-      const x: LanceDeDamas = l, depois = fazerDamas(b, x), fala = x.comidas.length ? `Capturando ${x.comidas.length}` : "Avançando";
-      for (const c of x.caminho) { await m.casa(v, g, c, m.q.ensinar ? (c === x.caminho[0] ? "Pegue esta peça" : "Leve para cá") : fala, c === x.caminho[0]); await m.dormir(m.q.ensinar ? 1200 : 220); }
+      const x: LanceDeDamas = l, depois = fazerDamas(b, x), fala = x.comidas.length ? `Capturando ${x.comidas.length}` : "Avançando", minhas = (y: Damas) => y.filter((z) => z > 0).length;
+      if (!t) await m.explicar(explicarDamas(b, x, tinha ? Math.max(0, tinha - minhas(b)) : 0)); tinha = minhas(depois);
+      for (const c of x.caminho) { await m.casa(v, g, c, m.q.ensinar ? (c === x.caminho[0] ? "Pegue esta peça" : "Leve para cá") : fala, false); await m.dormir(m.q.ensinar ? 1200 : 220); }
       foi = await m.ate((w) => { const l1 = ver(w); if (igual(l1, depois, x.caminho.at(-1)!)) { guardar(w, depois); return depois; } const r = achar(l1, depois, -1); return r ? fazerDamas(depois, r) : null; }, m.q.ensinar ? 300_000 : 3000, 250);
       if (!foi) { ls = ls.filter((y) => y !== x); l = ls[0] ?? null; } // a regra deste site pode ser outra
     }
@@ -202,7 +219,7 @@ async function jogarVelha(m: Mesa): Promise<Fim> {
     const ganhou = quemGanhouVelha(t); if (ganhou) return feito(ganhou === eu ? "Ganhei!" : eu ? "Perdi essa." : "Essa partida já acabou. Comece outra e me chame.");
     if (t.every(Boolean)) return feito("Deu velha.");
     const x = t.filter((y) => y === "X").length, o = t.filter((y) => y === "O").length; eu ??= x > o ? "O" : "X";
-    const c = velha(t, eu); await m.casa(v, g, c, m.q.ensinar ? "Jogue aqui" : "Jogando aqui");
+    const c = velha(t, eu); await m.explicar(explicarVelha(t, c, eu)); await m.casa(v, g, c, m.q.ensinar ? "Jogue aqui" : "Jogando aqui", false);
     const antes = t, eu1 = eu;
     // Espera a minha marca e, se a partida continua, a resposta.
     const n = await m.ate(async (w) => { await m.dormir(150); const y = await ler(await m.olhar().then((z) => (v = z))); void w; if (!y[c]) return null; eu = y[c] as "X" | "O"; return y.filter(Boolean).length >= antes.filter(Boolean).length + 2 || quemGanhouVelha(y) || y.every(Boolean) ? y : null; }, m.q.ensinar ? 300_000 : 15_000, 250);
@@ -222,7 +239,7 @@ async function jogar2048NaTela(m: Mesa): Promise<Fim> {
   let t = (await m.ler(v, g, leitor, "um jogo 2048", PEDRAS, true)).map(deLetra), parado = 0, n = 0;
   for (; n < 6000; n++) {
     const d = jogar2048(t); if (!d) return feito(`Acabaram os movimentos. Cheguei no ${Math.max(...t)}.`);
-    const esperado = mover2048(t, d); if (n % 10 === 0) m.dizer(`Maior peça: ${Math.max(...t)}`);
+    const esperado = mover2048(t, d); if (n % 15 === 0 || (Math.max(...esperado) > Math.max(...t) && Math.max(...t) > 31)) await m.explicar(explicar2048(t, esperado), false);
     m.d.desenhar({ acao: "tecla", tecla: SETA[d], fala: `Para ${SETA[d]}`, arriscado: false });
     if (!m.q.ensinar) await m.tecla(d);
     let certo: number[] | null = null;
@@ -248,8 +265,9 @@ async function jogarSudoku(m: Mesa): Promise<Fim> {
   for (let i = 0; i < 3 && !r; i++) { t = (await m.ler(v, g, new Leitor(), "um sudoku", NUMEROS)).map((x) => Number(x) || 0); r = sudoku(t); }
   if (!r) return erro("Li algum número errado neste sudoku e não quis chutar. Aumente o tamanho dele na tela e peça de novo.");
   const vagas = t.flatMap((x, i) => (x ? [] : [i])); if (!vagas.length) return feito("Esse sudoku já está completo.");
-  for (const [k, c] of vagas.entries()) {
-    await m.casa(v, g, c, `${r[c]} na linha ${Math.floor(c / 9) + 1}, coluna ${(c % 9) + 1}`); await m.dormir(60);
+  for (const [k, { casa: c, porque }] of passosDoSudoku(t, r).entries()) {
+    const onde = `${r[c]} na linha ${Math.floor(c / 9) + 1}, coluna ${(c % 9) + 1}`;
+    await m.explicar(`${onde}: ${porque}.`, m.q.ensinar); await m.casa(v, g, c, onde, false); await m.dormir(60);
     if (m.q.ensinar) { const a = assinatura(v.im, g, c); if (!await m.ate((w) => (diferenca(a, assinatura(w.im, g, c)) > 5 ? true : null), 600_000, 400)) return { fim: "parado", texto: "Parei de esperar." }; continue; }
     await m.tecla(String(r[c]));
     if (k === 0) { await m.dormir(300); if (diferenca(assinatura(v.im, g, c), assinatura((await m.olhar()).im, g, c)) < 5) return erro("Cliquei na casa e digitei, mas o número não apareceu. Este sudoku pode não aceitar o teclado."); }
@@ -273,7 +291,8 @@ async function jogarMinado(m: Mesa): Promise<Fim> {
     if (r.risco > 0.9 || t.filter((x) => x < 0).length === r.minas.length) return feito("Campo limpo.");
     if (r.risco) chutes++;
     const c = r.seguras[0], antes = assinatura(v.im, g, c, true);
-    await m.casa(v, g, c, r.risco ? `Sem certeza: ${Math.round(r.risco * 100)}% de risco aqui` : "Aqui é seguro");
+    await m.explicar(explicarMinado(t, g.col, c, r.minas, r.risco), m.q.ensinar || r.risco > 0);
+    await m.casa(v, g, c, r.risco ? `Sem certeza: ${Math.round(r.risco * 100)}% de risco aqui` : "Aqui é seguro", false);
     const w = await m.ate((x) => (diferenca(antes, assinatura(x.im, g, c, true), true) > 6 ? x : null), m.q.ensinar ? 600_000 : 2500, 150);
     m.d.desenhar(null);
     if (!w) return t.filter((x) => x < 0).length <= r.minas.length + 1 ? feito("Campo limpo.") : erro("Cliquei e a casa não abriu. A partida pode ter acabado.");
@@ -305,7 +324,7 @@ async function jogarTermo(m: Mesa): Promise<Fim> {
       const novas = (Array.isArray(r.palavras) ? r.palavras : []).map((x) => semAcento(x)).filter((x) => /^[a-z]{5}$/.test(x) && !feitos.some((f) => f.palavra === x));
       p = termo(novas, feitos, 6 - l); if (!p) return erro("Não achei palavra que caiba nessas pistas."); lista = [...novas];
     }
-    m.dizer(`Tentando ${p.toUpperCase()}`);
+    await m.explicar(`Tentando ${p.toUpperCase()}. ${!feitos.length ? "Tem letras que aparecem em muitas palavras." : lista.includes(p) && cabemNoTermo([p], feitos).length ? "Combina com todas as pistas." : "Não é a resposta: serve para testar letras novas."}`);
     if (m.q.ensinar) m.d.desenhar({ acao: "escrever", texto: p.toUpperCase(), fala: `Tente ${p.toUpperCase()}`, arriscado: false });
     else { for (const c of p) { await m.tecla(c); await m.dormir(70); } await m.dormir(150); }
     const antes = ass(await m.olhar(), l); if (!m.q.ensinar) await m.tecla("enter");
@@ -316,6 +335,7 @@ async function jogarTermo(m: Mesa): Promise<Fim> {
       for (let i = 0; i < 5; i++) await m.tecla("backspace"); lista = lista.filter((x) => x !== p); continue;
     }
     await m.dormir(600); v = await m.olhar(); feitos.push({ palavra: p, cores: cores(v, l) });
+    if (!feitos[l].cores.every((c) => c === "certa")) await m.explicar(explicarTermo(p, feitos[l].cores, cabemNoTermo(lista, feitos).length));
   }
   return feitos.at(-1)!.cores.every((c) => c === "certa") ? feito(`Acertei na última: ${feitos.at(-1)!.palavra.toUpperCase()}.`) : feito("Não acertei desta vez.");
 }
@@ -332,10 +352,11 @@ async function jogarPoker(m: Mesa): Promise<Fim> {
     const r = await m.d.ver(`Mesa de pôquer Texas Hold'em. Leia a foto e responda só JSON: {"minhaVez":true se os botões de ação (desistir, pagar, aumentar) estão ativos para mim,"minhas":[minhas 2 cartas],"mesa":[cartas abertas no meio],"pote":número,"pagar":quanto custa pagar agora (0 se posso passar),"rivais":quantos adversários ainda estão na mão,"dinheiroReal":true se a mesa vale dinheiro de verdade}. Cartas em inglês, valor e naipe: "As" é ás de espadas, "Td" é dez de ouros, "9h" é nove de copas, "Kc" é rei de paus.`,
       { type: "object", properties: { minhaVez: { type: "boolean" }, minhas: cs, mesa: cs, pote: n, pagar: n, rivais: n, dinheiroReal: { type: "boolean" } }, required: ["minhaVez", "minhas", "mesa", "pote", "pagar", "rivais", "dinheiroReal"] }, v.f.jpg, m.d.sinal);
     if (r.dinheiroReal === true && r.minhaVez === true) return { fim: "parado", texto: "Essa mesa parece valer dinheiro. Pôquer eu só jogo com fichas de mentira." };
-    const lista = (x: unknown) => (Array.isArray(x) ? x.map(String) : []), jogada = r.minhaVez === true ? poker({ minhas: lista(r.minhas), mesa: lista(r.mesa), pote: Number(r.pote) || 0, pagar: Number(r.pagar) || 0, rivais: Number(r.rivais) || 1 }) : null;
+    const lista = (x: unknown) => (Array.isArray(x) ? x.map(String) : []), mesa = { minhas: lista(r.minhas), mesa: lista(r.mesa), pote: Number(r.pote) || 0, pagar: Number(r.pagar) || 0, rivais: Number(r.rivais) || 1 }, jogada = r.minhaVez === true ? poker(mesa) : null;
     if (!jogada) { quietos++; await m.dormir(1500); continue; }
     quietos = 0;
     const mao = lista(r.minhas).join(); if (mao !== ultima) { if (maos >= m.q.vezes && m.q.vezes > 1) return feito(`Joguei ${maos} mãos.`); maos++; ultima = mao; }
+    await m.explicar(explicarPoker(mesa, jogada));
     const NOME: Record<string, string> = { desistir: "Desistindo", passar: "Passando", pagar: "Pagando", aumentar: "Aumentando" };
     const ordem = jogada.acao === "aumentar" ? ["aumentar", "pagar", "passar"] as const : jogada.acao === "pagar" ? ["pagar"] as const : jogada.acao === "passar" ? ["passar"] as const : ["desistir"] as const;
     let foi = false; for (const a of ordem) if (!foi) foi = await m.botao([...BOTOES[a]], `${m.q.ensinar ? a[0].toUpperCase() + a.slice(1) : NOME[a]}. ${jogada.porque}`, j);
@@ -352,15 +373,15 @@ async function jogarGeo(m: Mesa): Promise<Fim> {
     let pistas = "", r: Record<string, unknown> = {};
     for (let giro = 0; giro < 3; giro++) {
       m.d.avisar("estado", giro ? "Olhando em volta" : "Procurando pistas"); const v = await m.olhar();
-      r = await m.d.ver(`GeoGuessr: descubra onde foi tirada esta foto de rua. Repare em idioma e letras das placas, lado em que dirigem, placas de carro, postes, linhas da rua, sol, solo e plantas.${pistas ? ` Já vi antes, olhando para outros lados: ${pistas}.` : ""} Responda só JSON: {"rua":true se aparece uma imagem de rua ou paisagem, mesmo com um mapa pequeno por cima,"pais":"em português","regiao":"cidade ou região mais provável","lat":,"lon":,"certeza":0 a 100,"pistas":"o que entregou o lugar, em uma frase curta"}`,
+      r = await m.d.ver(`Jogo de adivinhar o lugar (GeoGuessr, OpenGuessr e parecidos): descubra onde foi tirada esta foto de rua. Pedido dele: "${m.d.pedido.slice(0, 200)}". Se ele já disse o lugar, responda com esse. Ignore propaganda e menus. Repare em idioma e letras das placas, lado em que dirigem, placas de carro, postes, linhas da rua, sol, solo e plantas.${pistas ? ` Já vi antes, olhando para outros lados: ${pistas}.` : ""} Responda só JSON: {"rua":true se aparece uma imagem de rua ou paisagem, mesmo com um mapa pequeno por cima,"pais":"em português","regiao":"cidade ou região mais provável","lat":,"lon":,"certeza":0 a 100,"pistas":"o que entregou o lugar, em uma frase curta"}`,
         { type: "object", properties: { rua: { type: "boolean" }, pais: s, regiao: s, lat: n, lon: n, certeza: n, pistas: s }, required: ["rua", "pais", "regiao", "lat", "lon", "certeza", "pistas"] }, v.f.jpg, m.d.sinal);
       if (r.rua === false) { if (k) return feito(conta); throw new SemJogo(); }
-      m.dizer(`${r.pais}? ${r.pistas}`); if (Number(r.certeza) >= 70 || giro === 2 || m.q.ensinar) break;
+      await m.explicar(`Parece ${r.pais}. ${r.pistas}`); if (Number(r.certeza) >= 70 || giro === 2 || m.q.ensinar) break;
       pistas += `${pistas ? "; " : ""}${r.pistas} (pensei em ${r.pais})`;
       const y = Math.round(v.f.h * 0.45); await m.d.maos.pedir("arrastar", { x: Math.round(v.f.w * 0.75), y, x2: Math.round(v.f.w * 0.2), y2: y, ms: 500 }); await m.dormir(900);
     }
     const lugar = `${r.regiao}, ${r.pais}`; conta = `Chutei ${lugar}. ${r.pistas}`;
-    if (m.q.ensinar) return feito(`Parece ${lugar} (${Math.round(Number(r.certeza))}% de certeza). ${r.pistas}`);
+    if (m.q.ensinar) return feito(`Parece ${lugar} (${Math.round(Number(r.certeza))}% de certeza). ${r.pistas} Se quiser que eu marque, diga "marca no mapa".`);
     // O mapa pequeno cresce quando o cursor passa em cima.
     const v = await m.olhar(), mapa = await m.d.localizar("o mapa pequeno no canto de baixo, onde se marca o palpite", v.f.jpg, m.d.sinal); if (!mapa) return erro(`Acho que é ${lugar}, mas não achei o mapa para marcar.`);
     await m.d.maos.pedir("mover", { x: Math.round((mapa.x / 1000) * v.f.w), y: Math.round((mapa.y / 1000) * v.f.h), ms: m.d.ms }); await m.dormir(900);
@@ -396,7 +417,7 @@ export async function jogar(q: PedidoDeJogo, d: OpcoesDoJogo): Promise<Fim | nul
   } catch (e) {
     if (e instanceof SemJogo) return null;
     const p = (e as { parado?: string }).parado;
-    if (p === "mouse") return { fim: "parado", texto: "Você mexeu no mouse, então parei e devolvi o controle." };
+    if (p === "mouse") return { fim: "parado", texto: 'Você mexeu no mouse, então parei. Diga "continua" que eu sigo de onde parei.' };
     if (p || d.sinal.aborted) return { fim: "parado", texto: "Parei." };
     return erro((e as Error).message);
   } finally { d.desenhar(null); await d.maos.pedir("terminar").catch(() => {}); }

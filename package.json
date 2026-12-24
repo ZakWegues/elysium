@@ -1,6 +1,6 @@
 {
   "name": "elysium",
-  "version": "2.110.2",
+  "version": "2.111.0",
   "description": "ELYSIUM — assistente pessoal para Windows, por voz e texto",
   "author": "Zak",
   "license": "MIT",
@@ -26,6 +26,7 @@
       "dist/**/*",
       "package.json",
       "build/icon.ico",
+      "build/lume.ico",
       "build/icon.png"
     ],
     "win": {
@@ -54,7 +55,8 @@
     ],
     "asarUnpack": [
       "node_modules/sherpa-onnx-*/**",
-      "dist/lume/**"
+      "dist/lume/**",
+      "build/lume.ico"
     ]
   },
   "dependencies": {

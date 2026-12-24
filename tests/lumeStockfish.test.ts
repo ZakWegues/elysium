@@ -21,7 +21,7 @@ describe("motor de xadrez de fora", () => {
   it("lê o lance e a nota, e conta os lances já feitos", async () => {
     const m = falso(diz("info depth 9 score cp 31 nodes 1 pv e2e4\ninfo depth 12 seldepth 20 score mate 3 pv e2e4\nbestmove e2e4 ponder e7e5\n"));
     const p = deFen(INICIO), e = await m.lance(p, 50);
-    expect(textoDoLance(e!.lance)).toBe("e2e4"); expect(e!.nota).toBe(99_997); expect(e!.fundo).toBe(12);
+    expect(textoDoLance(e!.lance)).toBe("e2e4"); expect(e!.nota).toBe(99_995); expect(e!.fundo).toBe(12);
     const de = (q: typeof p, a: string, b: string) => fazer(q, lances(q).find((l) => l.de === casaDe(a) && l.para === casaDe(b))!);
     // Este motor só sabe dizer e2e4, que já não vale: null, e o motor próprio joga.
     expect(await m.lance(de(de(p, "e2", "e4"), "e7", "e5"), 50)).toBeNull();

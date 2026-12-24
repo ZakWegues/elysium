@@ -1,0 +1,48 @@
+import { beforeEach, expect, it, vi } from "vitest";
+const v = vi.hoisted(() => ({ url: "", aberto: [] as string[], triar: null as unknown as (o: { pedido: string }) => Promise<unknown>, rodou: [] as { pedido: string; feitos?: string[] }[], fim: { fim: "feito", texto: "Feito." }, passo: "" }));
+vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getAppPath: () => "", isPackaged: false, on: () => {} }, globalShortcut: { register: () => true, unregister: () => {} }, nativeTheme: {}, safeStorage: {}, screen: {}, shell: { openExternal: async (u: string) => { v.aberto.push(u); v.url = u; } }, ipcMain: { on: () => {} }, BrowserWindow: class {} }));
+vi.mock("node:child_process", async (o) => ({ ...(await o<object>()), execFile: (_a: unknown, _b: unknown, _c: unknown, f: (e: null, s: string) => void) => f(null, "Calculadora\n") }));
+vi.mock("../src/main/config", () => ({ getConfig: () => ({ lumeBloqueados: [], lumeCor: "#fff", lumeVelocidade: 50, lumeFalaNoJogo: true }), lerCofre: () => null, gravarCofre: () => {} }));
+vi.mock("../src/main/fala", () => ({ estaFalando: () => false, falar: async () => {}, interromperTudo: () => {} }));
+vi.mock("../src/main/lumeCamada", () => ({ abrirCamada: () => {}, areaDaCamada: () => null, enviarAoLume: () => {}, protegerCamada: () => {} }));
+vi.mock("../src/main/lumeJanela", () => ({ abrirJanelaDoLume: () => {}, devolverJanela: () => {}, recolherJanela: () => {} }));
+vi.mock("../src/services/modoJogo", () => ({ emJogoDeVerdade: async () => false }));
+vi.mock("../src/services/lume/cerebro", () => ({ pensar: null, localizar: null, ver: null, triar: (o: { pedido: string }) => v.triar(o) }));
+vi.mock("../src/services/lume/maos", () => ({ MaosDoWindows: class { ligar(): void {} fechar(): void {} async pedir(c: string): Promise<unknown> { return c === "endereco" ? { url: v.url } : c === "area" ? { elementos: [] } : { titulo: "Bloco", processo: "x", elementos: [] }; } } }));
+vi.mock("../src/services/lume/tarefa", () => ({ rodar: async (d: { pedido: string; feitos?: string[]; atalho(j: unknown): Promise<{ fim: string } | null>; avisar(e: string, d: unknown): void }) => {
+  v.rodou.push({ pedido: d.pedido, feitos: d.feitos }); if (v.passo) d.avisar("passo", { texto: v.passo });
+  const a = await d.atalho({ titulo: "", processo: "", elementos: [] }); return a ? { fim: "feito", texto: a.fim } : v.fim; } }));
+import { atenderNoLume, estadoDoLume, pararLume, pedirAoLume, podeRetomar } from "../src/main/lume";
+import { definirLume, type PonteDoLume } from "../src/services/lume/ponte";
+
+beforeEach(() => { v.url = ""; v.aberto = []; v.rodou = []; v.passo = ""; v.fim = { fim: "feito", texto: "Feito." }; v.triar = async () => { throw new Error("não era para pensar"); }; definirLume({ ensinada: () => false, retoma: podeRetomar } as unknown as PonteDoLume); });
+
+it("conversa: responde sem mexer na tela", async () => {
+  v.triar = async () => ({ tipo: "conversa", pedido: "oi", resposta: "Oi!" });
+  expect(await atenderNoLume("oi")).toEqual({ fim: "feito", texto: "Oi!" });
+  expect(v.rodou).toEqual([]); expect(estadoDoLume()).toMatchObject({ trabalhando: false, fim: { texto: "Oi!" } });
+});
+it("lembrete e música vão para a Ely sem gastar a triagem", async () => {
+  const ely = vi.fn(async () => "Anotei.");
+  expect((await atenderNoLume("me lembra de estudar às 8", { ely })).texto).toBe("Anotei."); expect(ely).toHaveBeenCalledWith("me lembra de estudar às 8"); expect(v.rodou).toEqual([]);
+});
+it("abre o GeoGuessr: abre o site, sem pesquisar", async () => {
+  expect(await atenderNoLume("abre o GeoGuessr")).toEqual({ fim: "feito", texto: "Abri geoguessr.com." }); expect(v.aberto).toEqual(["https://geoguessr.com"]);
+});
+it("pedido torto: vai arrumado; com \"não\", o original vai junto", async () => {
+  v.triar = async () => ({ tipo: "tela", pedido: "Aumente o zoom da página", resposta: "" }); await atenderNoLume("ta pequeno isso aumenta");
+  expect(v.rodou.at(-1)!.pedido).toBe("Aumente o zoom da página");
+  v.triar = async () => ({ tipo: "tela", pedido: "Responda o e-mail", resposta: "" }); await atenderNoLume("ela ta esperando resposta mas nao manda");
+  expect(v.rodou.at(-1)!.pedido).toBe("ela ta esperando resposta mas nao manda (ou seja: Responda o e-mail)");
+});
+it("sem cérebro para entender, tenta fazer do jeito que veio", async () => { await atenderNoLume("isso aqui ta estranho"); expect(v.rodou.at(-1)!.pedido).toBe("isso aqui ta estranho"); });
+it("parou no meio: \"continua\" retoma com o que já foi feito, \"tenta de novo\" recomeça", async () => {
+  v.passo = "Abrindo o formulário"; v.fim = { fim: "parado", texto: "Você mexeu no mouse" };
+  await pedirAoLume("preenche o formulário da escola"); await atenderNoLume("continua");
+  expect(v.rodou.at(-1)).toEqual({ pedido: "preenche o formulário da escola", feitos: ["Abrindo o formulário"] });
+  await atenderNoLume("tenta de novo"); expect(v.rodou.at(-1)).toEqual({ pedido: "preenche o formulário da escola", feitos: undefined });
+});
+it("Parar enquanto ele pensa: não mexe em nada", async () => {
+  v.triar = async () => { pararLume(); return { tipo: "tela", pedido: "x", resposta: "" }; };
+  expect((await atenderNoLume("isso aqui ta estranho")).fim).toBe("parado"); expect(v.rodou).toEqual([]);
+});

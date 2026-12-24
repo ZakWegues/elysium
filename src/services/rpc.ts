@@ -128,7 +128,7 @@ import { apagarEpisodio, apagarTodosEpisodios, definirAnonimo, listarEpisodios, 
 import { marcarAcompanhado, pendentesDeAcompanhamento } from "./acompanhamento";
 import { adiarTarefaPor, concluirTarefaCompleta } from "./operacoes";
 import { registrarFalaDaEly } from "./brain";
-import { ehTarefaDoLume, lume } from "./lume/ponte";
+import { lume } from "./lume/ponte";
 import { aplicarDespejo, dataValida, interpretarFala, validarItens } from "./despejo";
 import {
   listSessions as listChatSessions, getSession as getChatSession,
@@ -1266,9 +1266,8 @@ const METHODS: Record<string, MethodDef> = {
     handler: async (p) => {
       const pedido = String((p as { pedido?: unknown })?.pedido ?? "").trim();
       if (!pedido) throw new RpcError(400, "Faltou dizer o que fazer.");
-      // `decidir`: conversa e pedido que a Ely resolve sozinha voltam para o Chat, como na cápsula do PC.
-      if ((p as { decidir?: unknown }).decidir === true && !ehTarefaDoLume(pedido)) return { ok: true, lume: false };
-      void lume().usar(pedido.slice(0, 2000), true).catch((e) => console.error("[lume]", e));
+      // `decidir`: ele falou com o próprio Lume, que entende, conversa ou faz.
+      void ((p as { decidir?: unknown }).decidir === true ? lume().atender(pedido.slice(0, 2000)) : lume().usar(pedido.slice(0, 2000), true)).catch((e) => console.error("[lume]", e));
       return { ok: true, lume: true };
     },
   },

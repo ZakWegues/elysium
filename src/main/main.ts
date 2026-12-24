@@ -63,7 +63,7 @@ import { aCada, esperarOcioso, pararIntervalos } from "./proativo";
 import { notify } from "./notify";
 import { createTray, refreshTray, updateLastCommand, buildIcon as iconePadrao, aoInterromperFala, marcarFalaNaBandeja } from "./tray";
 import { registrarDecodificador, transcribe } from "../services/stt";
-import { conversaRecente, clearHistory, desfazerUltimoTurno, registrarEstadoDaTela, registrarFalaDaEly, ultimaConversaEm, registrarTelaMostrada, telaMostrada } from "../services/brain";
+import { conversaRecente, clearHistory, desfazerTurno, desfazerUltimoTurno, registrarEstadoDaTela, registrarFalaDaEly, ultimaConversaEm, registrarTelaMostrada, telaMostrada } from "../services/brain";
 import { modelosDaGroq, testarChaveGroq } from "../services/catalogoGroq";
 import { desligarPalavraDeAtivacao, escutarDuranteFala, ligarPalavraDeAtivacao, Ouvido, podeInterromper } from "../services/palavraAtivacao";
 
@@ -129,8 +129,8 @@ import { marcarAcompanhado, pendentesDeAcompanhamento } from "../services/acompa
 import { lerHumor, type Humor } from "../services/humor";
 import { prepararBeats, registrarTocador, somRecente, tocarBeat, tocou } from "../services/vozStudioStream";
 import { abrirCamada, areaDaCamada, criarCamada, enviarAoLume, fecharCamada, camadaAberta, mudarAparencia, registrarIpcDoLume } from "./lumeCamada";
-import { comecarAEnsinar, ehEnsinada, visitaDoCelular, tarefasEnsinadas, estadoDoLume, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
-import { abrirJanelaDoLume, ehDaJanela } from "./lumeJanela";
+import { atenderNoLume, podeRetomar, comecarAEnsinar, ehEnsinada, visitaDoCelular, tarefasEnsinadas, estadoDoLume, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
+import { abrirJanelaDoLume, ehDaJanela, porLumeNaAreaDeTrabalho } from "./lumeJanela";
 import { definirLume, ehTarefaDoLume } from "../services/lume/ponte";
 import { CAMPOS_DA_FICHA, limparFicha, limparSenhas, lugarDaSenha } from "../services/lume/cofre";
 import { desenharRapido, pediuDesenho } from "../services/desenhoRapido";
@@ -183,11 +183,18 @@ function mandarAoCelular(
   if (opcoes.push) void sendPush(opcoes.push, titulo, corpo, opcoes.dados ?? {}).catch(() => { /* best-effort */ });
 }
 
-/** 12/11: o que a cápsula do Lume também recebe (o resto é só do dashboard). */
-const ESPELHO_DO_LUME = new Set(["voice:action-label", "voice:state", "voice:transcript", "voice:reply", "voice:error", "voice:audio-level", "chat:chunk", "chat:reply", "chat:error", "chat:busy", "chat:tela", "tts:falando"]);
+/** A conversa: vai para o Lume quando o pedido nasceu lá, senão só para o dashboard. */
+const ESPELHO_DO_LUME = new Set(["voice:action-label", "voice:transcript", "voice:reply", "voice:error", "chat:chunk", "chat:reply", "chat:error", "chat:busy", "chat:tela", "chat:extras"]);
+
+/** O planeta e a voz são um só; o resto é conversa. */
+const DOS_DOIS = new Set(["voice:state", "voice:audio-level", "tts:falando"]);
+/** O turno que nasceu no Lume (janela, cápsula ou a voz de lá): a conversa fica só nele, fora do Chat. */
+let turnoDoLume = -1;
+const ehDoLume = (): boolean => turnoDoLume === turnoAtual();
 
 function enviarAoDash(canal: string, ...args: unknown[]): void {
-  if (ESPELHO_DO_LUME.has(canal)) enviarAoLume(canal, ...args);
+  if (DOS_DOIS.has(canal)) enviarAoLume(canal, ...args);
+  else if (ESPELHO_DO_LUME.has(canal) && ehDoLume()) { enviarAoLume(canal, ...args); return; }
   const w = dashWin;
   if (!w || w.isDestroyed()) return;
   try { w.webContents.send(canal, ...args); } catch { /* fechando */ }
@@ -591,7 +598,10 @@ async function perguntarComoFoi(): Promise<void> {
 
 // ── recording flow ────────────────────────────────────────────────────────────
 
-async function startListening(opcoes: { esperarFalaMs?: number; segurar?: boolean } = {}): Promise<void> {
+/** Esta escuta foi aberta pelo Lume (atalho, cápsula ou janela dele). */
+let escutaDoLume = false;
+async function startListening(opcoes: { esperarFalaMs?: number; segurar?: boolean; doLume?: boolean } = {}): Promise<void> {
+  escutaDoLume = opcoes.doLume === true;
   if (!recorderWin || recorderWin.isDestroyed()) {
     recorderWin = createRecorderWindow();
     await new Promise<void>((res) => recorderWin!.webContents.once("did-finish-load", res));
@@ -771,7 +781,7 @@ function abrirLume(): boolean {
 function ouvirNoLume(): void {
   setTimeout(() => {
     if (!conversaContinua || !camadaAberta() || !state.is("idle") || estaFalando()) return;
-    startListening({ esperarFalaMs: SILENCIO_LIVE_MS }).catch((e) => console.error("[lume] não consegui ouvir de novo:", e));
+    startListening({ esperarFalaMs: SILENCIO_LIVE_MS, doLume: true }).catch((e) => console.error("[lume] não consegui ouvir de novo:", e));
   }, 350);
 }
 
@@ -798,7 +808,7 @@ async function alternarLume(): Promise<void> {
     // Trabalhando: segurar corrige o caminho falando; um toque para.
     if (estadoDoLume().trabalhando) {
       if (!(await aindaSegurando(SEGURAR_MS))) { pararLume(); return; }
-      await startListening({ segurar: true }).catch((e) => console.error("[lume] não consegui ouvir:", e));
+      await startListening({ segurar: true, doLume: true }).catch((e) => console.error("[lume] não consegui ouvir:", e));
       await esperarSoltar();
       terminarFala();
       return;
@@ -812,12 +822,12 @@ async function alternarLume(): Promise<void> {
       conversaContinua = false;
       if (ouvindo) { cancelarGravacao(); state.set("idle"); }
       else if (!state.is("idle")) { interruptAll(); interromperHermes(); state.set("idle"); }
-      await startListening({ segurar: true }).catch((e) => console.error("[lume] não consegui ouvir:", e));
+      await startListening({ segurar: true, doLume: true }).catch((e) => console.error("[lume] não consegui ouvir:", e));
       await esperarSoltar();
       terminarFala();
       return;
     }
-    if (!aberta) { conversaContinua = true; await startListening().catch((e) => console.error("[lume] não consegui ouvir:", e)); return; }
+    if (!aberta) { conversaContinua = true; await startListening({ doLume: true }).catch((e) => console.error("[lume] não consegui ouvir:", e)); return; }
     if (ouvindo) { terminarFala(); return; }
     calarLume();
     fecharCamada();
@@ -827,18 +837,25 @@ async function alternarLume(): Promise<void> {
   }
 }
 
-/** Pedido digitado no Lume: o guia de tela, senão o caminho de sempre (com o desenho). */
-async function digitadoNoLume(texto: string): Promise<void> {
+/** Falou com o Lume, por texto ou voz: marca, escreve ou faz na tela; o que não for isso, ele entende e responde. */
+async function atenderPedidoDoLume(texto: string): Promise<void> {
   if (estadoDoLume().trabalhando) { recadoAoLume(texto); return; }
-  if (ehTarefaDoLume(texto) || pedidoDeMarca(texto) || pediuNaTela(texto) || pediuParaEscrever(texto) || pediuAcaoNaTela(texto) || literalParaAqui(texto) || (pendente && insistiu(texto))) {
-    if (!state.is("idle")) { interruptAll(); state.set("idle"); }
-    const meu = novoTurno();
-    state.set("processing");
-    try { if (await agirDireto(texto, meu, true)) return; }
-    finally { if (turnoAtual() === meu) state.set("idle"); }
-  }
-  desenharNoLume(texto);
-  void enviarTexto(texto);
+  if (!state.is("idle")) { interruptAll(); state.set("idle"); }
+  const meu = turnoDoLume = novoTurno();
+  state.set("processing");
+  try {
+    if (await agirDireto(texto, meu, true) || turnoAtual() !== meu) return;
+    desenharNoLume(texto);
+    const r = await atenderNoLume(texto, { vale: () => turnoAtual() === meu, aoPerguntar: (t) => { void speak(t).catch(() => {}); }, janela: tituloDaFrente, ely: peloLume });
+    if (turnoAtual() === meu) await responderAcao(texto, r.texto, "");
+  } finally { if (turnoAtual() === meu) state.set("idle"); }
+}
+const tituloDaFrente = async (): Promise<string> => { const j = janelaDaFrente(await listarJanelas().catch(() => [])); return j ? `${j.titulo}`.slice(0, 160) : ""; };
+/** Música, lembrete, notícia… pedidos ao Lume: a Ely faz e a conversa dela não guarda. */
+async function peloLume(pedido: string): Promise<string> {
+  const { reply } = await executarComando(pedido, { canal: "texto", deFundo: true });
+  desfazerTurno(pedido, reply);
+  return reply;
 }
 
 // ── agir nos programas (13/11, como o Roamies: ler → fazer → conferir) ────────────────────
@@ -847,9 +864,7 @@ let pendente: { pedido: string; em: number } | null = null;
 
 /** Fecha o turno de uma ação: memória, resposta e fala. */
 async function responderAcao(pedido: string, fala: string, memoria: string, desfazer?: string): Promise<void> {
-  registrarTurnoUsuario(pedido);
-  recordAssistantReply(fala);
-  registrarForaDoHermes(pedido, memoria);
+  if (!ehDoLume()) { registrarTurnoUsuario(pedido); recordAssistantReply(fala); registrarForaDoHermes(pedido, memoria); }
   enviarAoDash("voice:reply", fala);
   if (desfazer) enviarAoDash("chat:extras", { desfazer });
   state.set("speaking");
@@ -986,7 +1001,7 @@ async function agirDireto(texto: string, meuToken: number, noLume = false): Prom
   if (literal && (camadaAberta() || /\b(aqui|onde (eu )?(estou|to))\b/i.test(pedido)) && await escreverAqui(pedido, literal, meuToken)) return true;
   // "Onde fica…" / "me mostra" e os atalhos (fechar guia, voltar) seguem no guia de tela.
   const pergunta = /\b(onde (fica|esta|eu clico|clico|tem|acho)|me mostra|mostra onde|aponta|como (eu )?(faco|uso|mudo|ativo|desativo|acho|configuro))\b/i.test(semAcento(pedido));
-  if (!pergunta && !atalhoDeTela(pedido) && (literal || pediuParaEscrever(pedido) || pediuAcaoNaTela(pedido) || (noLume && ehTarefaDoLume(pedido)))) {
+  if (!pergunta && !atalhoDeTela(pedido) && (noLume ? ehTarefaDoLume(pedido) : literal || pediuParaEscrever(pedido) || pediuAcaoNaTela(pedido))) {
     if (await agirComOLume(pedido, meuToken)) return true;
   }
   if (camadaAberta() && pediuNaTela(pedido) && await guiarNaTela(pedido, meuToken)) return true;
@@ -1041,7 +1056,8 @@ ipcMain.on("audio-data", async (_event, buffer: Buffer) => {
     else if (dito) recadoAoLume(dito);
     return;
   }
-  const meuToken = novoTurno();
+  const meuToken = novoTurno(), doLume = !liveLigado && (escutaDoLume || camadaAberta());
+  if (doLume) turnoDoLume = meuToken;
   state.set("processing");
   let perguntou = false;
   try {
@@ -1073,9 +1089,8 @@ ipcMain.on("audio-data", async (_event, buffer: Buffer) => {
 
     enviarAoDash("voice:transcript", text);
     // 13/11: pedido sobre a tela que ele está vendo ("onde fica…", "clica em…") → o guia de tela.
-    if (await agirDireto(text, meuToken, camadaAberta())) return;
-    // 12/11: pedido feito pela cápsula do Lume que pede explicação → o desenho já vai saindo junto.
-    desenharNoLume(text);
+    if (doLume && !ehEntradaDoLive(text)) { await atenderPedidoDoLume(text); return; }
+    if (await agirDireto(text, meuToken)) return;
 
     // Fase 21: entrar e sair do modo live são do PC (microfone), não do cérebro.
     if (liveLigado && ehSaidaDoLive(text)) {
@@ -1931,8 +1946,9 @@ if (!souPrincipal) {
   app.quit();
 } else {
   abrirSessao();
-  app.on("second-instance", () => {
-    openDashboard();
+  // O ícone do Lume na área de trabalho abre só a janela dele.
+  app.on("second-instance", (_e, argv) => {
+    if (argv.includes("--lume")) abrirJanelaDoLume(); else openDashboard();
   });
 }
 
@@ -2297,7 +2313,7 @@ app.on("ready", async () => {
   }
   // 12/11: a cápsula do Lume ao lado do cursor (janela já criada, escondida).
   registrarIpcDoLume({
-    digitar: (texto) => { void digitadoNoLume(texto); },
+    digitar: (texto) => { void atenderPedidoDoLume(texto).catch((e) => { console.error("[lume]", e); enviarAoLume("voice:error", "Tive um problema. Tenta de novo?"); }); },
     confirmar: (id, sim) => {
       if (id === "tarefa") { responderAoLume(sim); return; }
       // A pergunta de licença do cérebro (Hermes, ferramentas): a pílula responde como se ele falasse.
@@ -2317,7 +2333,7 @@ app.on("ready", async () => {
     ouvir: () => {
       if (state.is("listening")) { terminarFala(); return; }
       if (!estadoDoLume().trabalhando) { if (!state.is("idle")) { interruptAll(); interromperHermes(); } void lembrarJanelaDaFrente(); }
-      startListening().catch((e) => console.error("[lume] não consegui ouvir:", e));
+      startListening({ doLume: true }).catch((e) => console.error("[lume] não consegui ouvir:", e));
     },
     janela: () => { fecharCamada(); abrirJanelaDoLume(); },
   });
@@ -2327,10 +2343,10 @@ app.on("ready", async () => {
   const daqui = (e: Electron.IpcMainInvokeEvent) => { if (!ehDaJanela(e.sender) && e.sender !== dashWin?.webContents) throw new Error("Só pelos Ajustes."); };
   const ajustesDoLume = async (novo?: Record<string, unknown>) => {
     const patch: Record<string, unknown> = {};
-    for (const k of ["lumeVelocidade", "lumeCor", "lumeBloqueados"]) if (novo && typeof novo === "object" && k in novo) patch[k] = novo[k];
+    for (const k of ["lumeVelocidade", "lumeCor", "lumeBloqueados", "lumeFalaNoJogo"]) if (novo && typeof novo === "object" && k in novo) patch[k] = novo[k];
     if (Object.keys(patch).length) await aplicarConfig(patch as Partial<AppConfig>);
     const c = getConfig();
-    return { lumeVelocidade: c.lumeVelocidade, lumeCor: c.lumeCor, lumeBloqueados: c.lumeBloqueados };
+    return { lumeVelocidade: c.lumeVelocidade, lumeCor: c.lumeCor, lumeBloqueados: c.lumeBloqueados, lumeFalaNoJogo: c.lumeFalaNoJogo };
   };
   ipcMain.handle("lume:ajustes", (e, novo?: Record<string, unknown>) => { daqui(e); return ajustesDoLume(novo); });
   const dadosDoLume = (novo?: unknown) => {
@@ -2356,10 +2372,12 @@ app.on("ready", async () => {
     return { erro, lista: lista.map(({ onde, usuario }) => ({ onde, usuario })) };
   });
   ipcMain.on("lume:abrir-janela", () => abrirJanelaDoLume());
+  if (app.isPackaged && !getConfig().lumeNaAreaDeTrabalho && porLumeNaAreaDeTrabalho()) setOverride({ lumeNaAreaDeTrabalho: true });
   // A ferramenta (Chat, voz, Ao vivo e celular): devolve o que aconteceu para o cérebro contar.
   definirLume({
     ajustes: ajustesDoLume, dados: dadosDoLume, ensinada: ehEnsinada, celular: visitaDoCelular, tarefas: (op) => tarefasEnsinadas(op as { apagar?: unknown } | undefined),
-    usar: (pedido, quieto) => pedirAoLume(pedido, quieto ? {} : { aoPerguntar: (t) => { void speak(t).catch(() => {}); } }),
+    atender: (pedido) => atenderNoLume(pedido, { quieto: true, janela: tituloDaFrente, ely: peloLume }), retoma: podeRetomar,
+    usar: (pedido, quieto) => pedirAoLume(pedido, quieto ? { quieto: true } : { aoPerguntar: (t) => { void speak(t).catch(() => {}); } }),
     parar: pararLume, estado: estadoDoLume, recado: recadoAoLume, responder: responderAoLume,
   });
   setTimeout(() => { void programasDoIniciar(); }, 12_000);
@@ -2392,6 +2410,7 @@ app.on("ready", async () => {
   // 08/12: aberto pelo celular (o despertador passa `--pelo-celular`), sobe quieto na bandeja: sem
   // aviso nem fala de abertura — o dono pode estar jogando ou longe do PC.
   if (process.argv.includes("--pelo-celular")) { console.log("[inicio] aberto pelo celular, quieto na bandeja"); return; }
+  if (process.argv.includes("--lume")) { abrirJanelaDoLume(); return; }
   notify("ELYSIUM", "Sistemas no ar. Ctrl+Shift+J para falar.");
   // Fase 16, a persona FRIDAY: a fala de arranque é um status curto, com o tratamento.
   const tratamento = tratamentoSorteado(getConfig().tratamento ?? "");

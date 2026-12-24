@@ -138,9 +138,10 @@ export function avaliar(p: Posicao): number {
   return Math.round(p.brancas ? nota : -nota);
 }
 
-const MATE = 100_000;
+export const MATE = 100_000;
 const chave = (p: Posicao): string => String.fromCharCode(...p.casas.map((v) => v + 7), p.passante + 2, p.roques + 1, p.brancas ? 1 : 2);
-export interface Escolha { lance: Lance; nota: number; fundo: number }
+/** `seguida`: como o motor acha que a partida continua, a começar por este lance. */
+export interface Escolha { lance: Lance; nota: number; fundo: number; seguida?: Lance[] }
 
 /**
  * O melhor lance em até `ms`. Cede a vez entre um lance da raiz e outro, para o app não travar.

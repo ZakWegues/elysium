@@ -52,6 +52,14 @@ const FUNDO = svg(CEU + escala(0.68, ESTRELAS));
 const TAMANHOS_ICO = [16, 24, 32, 48, 64, 128, 256];
 const celular = path.join(raiz, "..", "elysium-m", "assets");
 
+// 24/12: o do Lume, para o atalho que abre só ele: a seta dourada na noite galática.
+const LUME = (miudo) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs>
+<linearGradient id="n" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1236"/><stop offset=".55" stop-color="#2a2272"/><stop offset="1" stop-color="#5a2f86"/></linearGradient>
+<radialGradient id="d" cx=".36" cy=".28" r=".9"><stop offset="0" stop-color="#fff3cf"/><stop offset=".45" stop-color="#f0b955"/><stop offset="1" stop-color="#c9762a"/></radialGradient>
+<radialGradient id="h"><stop offset=".55" stop-color="#f0b955" stop-opacity=".55"/><stop offset="1" stop-color="#f0b955" stop-opacity="0"/></radialGradient></defs>
+<rect width="200" height="200" rx="46" fill="url(#n)"/>${miudo ? "" : `<circle cx="100" cy="100" r="96" fill="url(#h)"/><g fill="#fff"><circle cx="34" cy="42" r="4"/><circle cx="166" cy="34" r="3"/><circle cx="172" cy="150" r="4.5"/><circle cx="30" cy="156" r="3"/></g>`}
+<circle cx="100" cy="100" r="${miudo ? 82 : 66}" fill="url(#d)"/><g transform="translate(100 100) scale(${miudo ? 5.4 : 4.3}) translate(-11.2 -11.2)"><path d="M4 3l16 7-7 2.5L10 20z" fill="#2b1a4d" stroke="#2b1a4d" stroke-width="1.4" stroke-linejoin="round"/></g></svg>`;
+
 // ── ICO: os quadros em PNG, aceitos do Windows Vista em diante ────────────────
 
 function paraIco(quadros) {
@@ -93,6 +101,9 @@ async function gerar() {
   const quadros = [];
   for (const tamanho of TAMANHOS_ICO) quadros.push({ tamanho, png: await desenhar(tamanho <= 32 ? MIUDO : INTEIRO, tamanho) });
   gravar(path.join(raiz, "build", "icon.ico"), paraIco(quadros));
+  const doLume = [];
+  for (const tamanho of TAMANHOS_ICO) doLume.push({ tamanho, png: await desenhar(LUME(tamanho <= 32), tamanho) });
+  gravar(path.join(raiz, "build", "lume.ico"), paraIco(doLume));
   gravar(path.join(raiz, "build", "icon.png"), await desenhar(INTEIRO, 512));
   if (fs.existsSync(celular)) {
     gravar(path.join(celular, "icon.png"), await desenhar(INTEIRO, 1024));

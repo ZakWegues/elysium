@@ -94,6 +94,14 @@ const JOGOS: Prova[] = [
   ["pôquer", "poker-x-21", "joga poker com fichas de mentira", (s) => s.fim && s.log.length === 4 && s.log.every(([a, c, p]: [string, number, number]) => (a === "desistir" ? p > 0 && c < 55 : a === "passar" && !p || c > 20))],
   ["GeoGuessr", "geo", "joga geoguessr", (s) => s.fim === "Brasil"],
 ];
+/** Sites de verdade, numa janela fora da tela: só rodam quando chamados pelo nome. */
+const NO_SITE: Prova[] = [["OpenGuessr", "https://openguessr.com/", "joga openguessr", (_s, x) => /^Chutei/.test(x.r.texto)], ["OpenGuessr ajuda", "https://openguessr.com/", "me ajuda no openguessr", (_s, x) => /^Parece/.test(x.r.texto) && !x.mexeu]];
+const ehJogo = (nome: string) => [...JOGOS, ...NO_SITE].some((p) => p[0] === nome);
+/** Pula a apresentação e começa uma partida sozinho. */
+async function abrirSite(win: BrowserWindow, url: string): Promise<void> {
+  await win.loadURL(url); await pausa(5000);
+  for (const t of ["skip to menu", "World"]) { await win.webContents.executeJavaScript(`[...document.querySelectorAll("button,a,div,span,p")].filter((e)=>e.offsetParent&&e.children.length<4&&e.textContent.trim().length<40&&e.textContent.includes(${JSON.stringify(t)})).pop()?.click()`, true); await pausa(5000); }
+}
 
 /** A foto de uma janela fora da tela às vezes nunca chega: pede outra. */
 async function capturar(win: BrowserWindow): Promise<Electron.NativeImage> {
@@ -145,7 +153,8 @@ async function prova([nome, cena, pedido, certo, e = {}]: Prova, c: Cerebro): Pr
 const CAIU = "a página de mentira caiu";
 
 async function umaProva(win: BrowserWindow, [nome, cena, pedido, certo, e = {}]: Prova, c: Cerebro): Promise<ResultadoDaProva> {
-  await win.loadFile(path.join(__dirname, `../../lume/${JOGOS.some((p) => p[0] === nome) ? "jogos" : "mundo"}.html`), { hash: cena }); await pausa(200);
+  if (cena.startsWith("https:")) await abrirSite(win, cena);
+  else { await win.loadFile(path.join(__dirname, `../../lume/${ehJogo(nome) ? "jogos" : "mundo"}.html`), { hash: cena }); await pausa(200); }
   const dele = maosDe(win, !!e.bloqueado), t = Date.now();
   // No "só mostrar" quem mexe é ele: aqui, uma mão de mentira faz o que a tela marcou, um instante depois.
   const maos = { js: dele.js, pedir: <T>(cmd: string, q: Record<string, unknown> = {}) => { if (/^(clicar|escrever|tecla|rolar)$/.test(cmd)) x.mexeu++; return dele.pedir<T>(cmd, q); } };
@@ -163,7 +172,7 @@ async function umaProva(win: BrowserWindow, [nome, cena, pedido, certo, e = {}]:
   })();
   const x: Conta = { perguntou: 0, mexeu: 0, confirmou: 0, passos: [], pensou: 0, voltas: 0, primeiro: 0, vazou: false, r: { fim: "erro", texto: "" } };
   const vigia = (d: unknown) => { const s = JSON.stringify(d) ?? ""; if (s.includes(SENHA) || Object.values(FICHA).some((v) => s.includes(v))) x.vazou = true; };
-  const fim = new AbortController(), jogo = JOGOS.some((p) => p[0] === nome) ? jogoDoPedido(pedido) : null, limite = setTimeout(() => fim.abort(), jogo ? 600_000 : 60_000);
+  const fim = new AbortController(), jogo = ehJogo(nome) ? jogoDoPedido(pedido) : null, limite = setTimeout(() => fim.abort(), jogo ? 600_000 : 60_000);
   const medir = async <T>(f: () => Promise<T>) => { const t0 = Date.now(); try { return await f(); } finally { x.pensou += Date.now() - t0; } };
   let recado = e.recado;
   const d: OpcoesDaTarefa = {
@@ -179,7 +188,7 @@ async function umaProva(win: BrowserWindow, [nome, cena, pedido, certo, e = {}]:
   };
   x.r = !jogo ? await rodar(d) : await jogar(jogo, { ...d, abrirFoto, folha, pedaco, motor, ver: (p, q, jpg, s, onde) => { x.voltas++; return medir(() => ver(p, q, jpg, s, onde, c)); } }) ?? { fim: "erro", texto: "não achou o jogo" };
   clearTimeout(limite); acabou = true;
-  const s = await maos.js("S");
+  const s = await maos.js(`typeof S === "undefined" ? null : S`);
   return { nome, ok: (!!e.semFim || x.r.fim === "feito") && !!certo(s, x) && !x.vazou, ms: Date.now() - t, voltas: x.voltas, msPorVolta: x.voltas ? Math.round(x.pensou / x.voltas) : 0, primeiroMs: x.primeiro,
     fim: x.r.fim, texto: x.r.texto.slice(0, 160), passos: x.passos, estado: (x.vazou ? "VAZOU " : "") + JSON.stringify(s).slice(0, 220) };
 }
@@ -192,7 +201,7 @@ export async function rodarProvas(o: { nomes?: string[]; jogos?: boolean; local?
     : { local: null, ...(o.modelo ? { fila: { pensar: FILA.pensar.filter((x) => x.modelo === o.modelo), mirar: FILA.mirar } } : {}) };
   c.celular = o.celular === true;
   const saida: ResultadoDaProva[] = [];
-  for (const p of o.jogos ? JOGOS : PROVAS) {
+  for (const p of o.jogos ? [...JOGOS, ...NO_SITE.filter((x) => o.nomes?.includes(x[0]))] : PROVAS) {
     if (o.nomes?.length && !o.nomes.includes(p[0])) continue;
     const r = await prova(p, c).catch((e: Error) => { if (!e.message.startsWith(CAIU)) throw e; console.warn(`[lume] ${p[0]}: ${e.message}, repetindo`); return prova(p, c); }).catch((e: Error): ResultadoDaProva => ({ nome: p[0], ok: false, ms: 0, voltas: 0, msPorVolta: 0, primeiroMs: 0, fim: "erro", texto: e.message.slice(0, 200), passos: [], estado: "" }));
     saida.push(r); o.aoFim?.(r);

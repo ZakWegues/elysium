@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { chaveDaPosicao, fazer, lances, paraFen, textoDoLance, type Escolha, type Lance, type Posicao } from "./xadrez";
+import { chaveDaPosicao, fazer, lances, MATE, paraFen, textoDoLance, type Escolha, type Lance, type Posicao } from "./xadrez";
 
 /**
  * O Stockfish, programa grátis à parte (GPL), quando o dono o colocou em `motores/`. Vive só enquanto
@@ -31,21 +31,24 @@ export class Stockfish {
     if (!this.p) return null;
     this.seguir(p);
     const texto = await new Promise<string | null>((ok) => {
-      let nota = 0, fundo = 0;
+      let nota = 0, fundo = 0, linha = "";
       // A primeira resposta espera o programa abrir.
-      const limite = setTimeout(() => { this.fechar(); }, ms + 8000), fim = (t: string | null) => { clearTimeout(limite); this.ouvir = null; this.aoCair = null; ok(t === null ? null : `${t} ${nota} ${fundo}`); };
+      const limite = setTimeout(() => { this.fechar(); }, ms + 8000), fim = (t: string | null) => { clearTimeout(limite); this.ouvir = null; this.aoCair = null; ok(t === null ? null : `${t} ${nota} ${fundo} ${linha}`); };
       this.aoCair = () => fim(null);
       this.ouvir = (l) => {
-        const n = /^info .*\bdepth (\d+).* score (cp|mate) (-?\d+)/.exec(l);
-        if (n) { fundo = Number(n[1]); const v = Number(n[3]); nota = n[2] === "cp" ? v : v > 0 ? 100_000 - v : -100_000 - v; return; }
+        const n = /^info .*?\bdepth (\d+).* score (cp|mate) (-?\d+)(?:.* pv (.+))?/.exec(l);
+        if (n) { fundo = Number(n[1]); const v = Number(n[3]); linha = n[4] ?? "";
+          // Mate em lances vira meios-lances, como no motor próprio.
+          nota = n[2] === "cp" ? v : v > 0 ? MATE - 2 * v + 1 : -MATE - 2 * v; return; }
         const b = /^bestmove (\S+)/.exec(l); if (b) fim(b[1]);
       };
       this.dizer(`position fen ${this.base}${this.feitos.length ? ` moves ${this.feitos.join(" ")}` : ""}`); this.dizer(`go movetime ${ms}`);
     });
     if (!texto) return null;
-    const [nome, nota, fundo] = texto.split(" "), lance = lances(p).find((l) => textoDoLance(l) === nome);
+    const [nome, nota, fundo, ...linha] = texto.split(" "), lance = lances(p).find((l) => textoDoLance(l) === nome), seguida: Lance[] = [];
+    let q = p; for (const t of linha.slice(0, 3)) { const l = lances(q).find((x) => textoDoLance(x) === t); if (!l) break; seguida.push(l); q = fazer(q, l); }
     // Na tela a promoção é sempre dama; se ele quis outra peça, o motor próprio escolhe.
-    return !lance || (lance.promo && !nome.endsWith("q")) ? null : { lance, nota: Number(nota), fundo: Number(fundo) };
+    return !lance || (lance.promo && !nome.endsWith("q")) ? null : { lance, nota: Number(nota), fundo: Number(fundo), ...(linha[0] === nome ? { seguida } : {}) };
   }
   fechar(): void { const p = this.p; this.p = null; p?.kill(); this.aoCair?.(); }
 }
