@@ -909,7 +909,7 @@
     if (!e.trabalhando && trabalhando) { toque = null; arrastando = false; voltarAoLugar(); if (e.fim?.texto) respostaFinal(e.fim.texto); }
     trabalhando = !!e.trabalhando;
     ely.classList.toggle("trabalhando", trabalhando);
-    if (trabalhando) mostrarStatus(e.agora || "Olhando a tela");
+    if (trabalhando) mostrarStatus((e.parte ? `${e.parte.de}/${e.parte.total} · ` : "") + (e.agora || "Olhando a tela"));
     if (e.confirma) pedirConfirmacao({ id: "tarefa", texto: e.confirma });
     else if (pilulaId === "tarefa") esconderPilula();
     if (e.pergunta) { const r = cartaoResposta(); r.bruto = e.pergunta; r.fechado = true; pintarTexto(r.t, r.bruto, false); if (e.apontar) fecharCampo(); else abrirCampo(); }

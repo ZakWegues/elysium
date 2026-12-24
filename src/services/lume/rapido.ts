@@ -8,18 +8,46 @@ const semExtensao = (n: string): string => n.replace(/\.(lnk|url|exe|txt|pdf|doc
 const NA_AREA = / (?:que (?:ta|esta|fica|tem) )?(?:ai |aqui )?(?:na|no|da|do) (?:minha |meu )?(?:area de trabalho|aba de trabalho|desktop)$/;
 
 /** Entende o pedido, ou devolve null quando ele tem mais de uma parte ou não é abrir/clicar. */
-export function entender(pedido: string): { alvo: string; area: boolean; abrir: boolean } | null {
+export function entender(pedido: string): { alvo: string; area: boolean; abrir: boolean; /** "Volta pras notas": se for um programa, é trazer para a frente. */ ir: boolean } | null {
   let t = limpo(pedido).replace(/^(?:(?:mano|cara|ei|o|lume|por favor|pode|consegue|quero que voce|voce) )+/, "").replace(/ (?:por favor|pra mim|para mim|ai)$/, "");
   const area = NA_AREA.test(t);
   t = t.replace(NA_AREA, "");
-  const m = t.match(/^(abre|abrir|abra|entra|entrar|entre|clica|clicar|clique|acessa|acessar|vai|ir) (.+)$/);
+  const m = t.match(/^(abre|abrir|abra|entra|entrar|entre|clica|clicar|clique|acessa|acessar|vai|ir|volta|voltar|volte) (.+)$/);
   if (!m) return null;
-  let alvo = m[2].replace(/^(?:em|no|na|nos|nas|pra|para|pro|a|o|as|os) /, "").replace(/^(?:em|a|o) /, "")
+  let alvo = m[2].replace(/^(?:em|no|na|nos|nas|pras?|para|pros?|ate|ao|a|o|as|os) /, "").replace(/^(?:em|as?|os?) /, "")
     .replace(/^(?:pasta|botao|aba|parte|icone|programa|aplicativo|app|arquivo|link|pagina|tela|menu|opcao) (?:(?:do|da|de|dos|das|chamad[oa]) )?/, "").trim();
   // Mais de uma ordem, ou uma descrição em vez de um nome: fica para o cérebro.
   if (!alvo || alvo.split(" ").length > 5 || /\b(depois|entao|que|quando|escreve|escrever|manda|mandar|procura|pesquisa|e (?:clica|abre|entra|escreve|manda|vai|fecha|procura|pesquisa))\b/.test(alvo)) return null;
-  return { alvo, area, abrir: /^(abr|acess)/.test(m[1]) };
+  return { alvo, area, abrir: /^(abr|acess)/.test(m[1]), ir: /^(vai|ir|volt|entr)/.test(m[1]) };
 }
+
+// Onde a busca já cai no resultado pelo endereço.
+const BUSCAS: [RegExp, string][] = [
+  [/^(navegador|google|internet|web|chrome|brave|edge)$/, "https://www.google.com/search?q="], [/^google imagens|imagens( do google)?$/, "https://www.google.com/search?tbm=isch&q="],
+  [/^(youtube|yt)$/, "https://www.youtube.com/results?search_query="], [/^youtube music$/, "https://music.youtube.com/search?q="], [/^(git ?hub)$/, "https://github.com/search?q="],
+  [/^(google maps|maps|mapa)$/, "https://www.google.com/maps/search/"], [/^wikipedia$/, "https://pt.wikipedia.org/w/index.php?search="], [/^mercado livre$/, "https://lista.mercadolivre.com.br/"],
+  [/^amazon$/, "https://www.amazon.com.br/s?k="], [/^steam$/, "https://store.steampowered.com/search/?term="], [/^twitch$/, "https://www.twitch.tv/search?term="], [/^tik ?tok$/, "https://www.tiktok.com/search?q="], [/^reddit$/, "https://www.reddit.com/search/?q="], [/^pinterest$/, "https://br.pinterest.com/search/pins/?q="],
+];
+const buscaEm = (onde: string): string | undefined => { const t = limpo(onde).replace(/^(?:o|a|site d[oa]|app d[oa]) /, ""); return BUSCAS.find(([r]) => r.test(t))?.[1]; };
+/**
+ * "Pesquisa gatos no YouTube": o endereço já com a resposta, ou null. `anterior`: a parte que veio antes
+ * ("abre o YouTube"), que diz onde quando esta não diz. Pura.
+ */
+export function pesquisaDireta(pedido: string, anterior = ""): { url: string; busca: string; /** Ele disse onde. Senão, a busca do programa aberto vale mais. */ disse: boolean } | null {
+  const p = pedido.normalize("NFC").trim().replace(/[.!]+$/, ""), n = p.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (n.length !== p.length) return null;
+  const m = /^(?:me |pode |lume,? )*(pesquis[ae]r?|procur[ae]r?|busc[ae]r?|busque) (?:por |sobre )?/.exec(n); if (!m) return null;
+  const onde = / (?:no|na|pelo|pela|do|la no) ((?:[\p{L}]+ ?){1,3})$/u.exec(n), ali = onde && buscaEm(onde[1]);
+  const antes = /^(?:abr\w*|entr\w*|acess\w*|vai) (?:n?[oa] )?(.+)$/.exec(limpo(anterior))?.[1] ?? "";
+  // "Procura" sem dizer onde costuma ser aqui na tela ou nos arquivos dele.
+  const base = ali ?? (m[1].startsWith("pesquis") || antes ? (antes ? buscaEm(antes) : onde && !/ (?:do|pela|pelo) /.test(onde[0]) ? undefined : anterior ? undefined : BUSCAS[0][1]) : undefined);
+  const busca = p.slice(m[0].length, ali ? onde!.index : undefined).trim().replace(/^["“']|["”']$/g, "");
+  if (!base || !busca || busca.length > 120 || /\b(ele|ela|isso|isto|esse|essa|resultado|resposta|arquivo|pasta|documento|e-?mail|conversa|mensagem|tela|pagina|botao|aqui|ness[ea]|nest[ea]|dess[ea])\b/.test(limpo(busca))) return null;
+  return { url: base + encodeURIComponent(busca), busca, disse: !!ali };
+}
+
+/** O programa da frente tem a própria caixa de busca (a barra de endereço não conta)? Pura. */
+export const temBusca = (j: Janela): boolean => j.elementos.some((e) => ["Edit", "ComboBox"].includes(e.tipo) && /pesquis|busc|procur|search/.test(limpo(e.nome)) && !/endereco|address|url/.test(limpo(e.nome)));
 
 const unico = (els: Elemento[], alvo: string): Elemento | null => {
   const iguais = els.filter((e) => limpo(e.nome) === alvo || limpo(semExtensao(e.nome)) === alvo);
@@ -30,7 +58,7 @@ const clique = (e: Elemento, acao: Passo["acao"], fala: string): Passo => ({ aca
 /** Os passos prontos e a frase do fim, ou null. `lerArea` lê os ícones da Área de Trabalho. */
 export async function atalho(pedido: string, janela: Janela, lerArea: LerArea, programas: string[]): Promise<Atalho | null> {
   const q = entender(pedido);
-  if (!q) return null;
+  if (!q || q.ir && /^volt/.test(limpo(pedido))) return null; // "volta" num botão "Voltar" quem decide é o cérebro
   if (!q.area) {
     const e = unico(janela.elementos.filter((e) => !["Edit", "Document"].includes(e.tipo)), q.alvo);
     const duplo = e && q.abrir && janela.processo === "explorer" && ["ListItem", "DataItem"].includes(e.tipo);

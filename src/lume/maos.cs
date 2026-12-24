@@ -47,6 +47,8 @@ static class Maos
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int como);
+    [DllImport("user32.dll")] static extern void keybd_event(byte tecla, byte scan, uint como, UIntPtr extra);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr p);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
@@ -160,6 +162,8 @@ static class Maos
             case "janela": return Janela(I(c, "ignorar", 0), I(c, "max", 140));
             case "ativar": return Ativar(I(c, "ignorar", 0));
             case "area": return Area();
+            case "janelas": return Janelas(I(c, "ignorar", 0));
+            case "trazer": Trazer(new IntPtr(Convert.ToInt64(c["h"]))); break;
             case "ponto": return Ponto(I(c, "x", 0), I(c, "y", 0));
             case "focado": return Focado();
             case "endereco": return Endereco();
@@ -300,6 +304,35 @@ static class Maos
         var h = Alvo(ignorar);
         if (h != IntPtr.Zero && !simular) SetForegroundWindow(h);
         return new Dictionary<string, object> { { "titulo", h == IntPtr.Zero ? "" : Titulo(h) } };
+    }
+
+    // As janelas abertas, como no Alt+Tab, da frente para trás.
+    static Dictionary<string, object> Janelas(int ignorar)
+    {
+        var lista = new List<object>(); var f = GetForegroundWindow();
+        EnumWindows(delegate(IntPtr h, IntPtr p)
+        {
+            int oculta; var t = Titulo(h);
+            if (!IsWindowVisible(h) || t == "" || Pid(h) == ignorar || EhArea(h) || (GetWindowLong(h, -20) & 0x08000080) != 0) return true;
+            DwmGetWindowAttribute(h, 14, out oculta, 4);
+            if (oculta != 0) return true;
+            bool b = Bloqueada(h);
+            lista.Add(new Dictionary<string, object> { { "h", h.ToInt64() }, { "titulo", b ? "" : t }, { "processo", Processo(Pid(h)) }, { "frente", h == f }, { "bloqueada", b } });
+            return true;
+        }, IntPtr.Zero);
+        return new Dictionary<string, object> { { "janelas", lista } };
+    }
+    static void Trazer(IntPtr h)
+    {
+        if (Bloqueada(h)) throw new Exception("esse programa está bloqueado para o Lume");
+        if (simular) return;
+        if (IsIconic(h)) ShowWindow(h, 9);
+        for (int i = 0; i < 3 && GetForegroundWindow() != h; i++)
+        {
+            // O Windows só deixa trocar a janela da frente logo depois de uma tecla.
+            if (i > 0) { keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); }
+            SetForegroundWindow(h); Thread.Sleep(80);
+        }
     }
 
     static readonly ControlType[] uteis = {

@@ -60,7 +60,7 @@
     if (!e) return;
     document.body.classList.toggle("trabalhando", !!e.trabalhando);
     if (e.trabalhando && document.body.classList.contains("ajustando")) ajustar(false);
-    $("agora").textContent = e.trabalhando ? e.agora : "";
+    $("agora").textContent = e.trabalhando ? (e.parte && e.agora ? `${e.parte.de} de ${e.parte.total}: ` : "") + e.agora : "";
     if (e.fim?.texto && e.gravando === false && gravava) falar(e.fim.texto);
     gravava = e.gravando === true;
     if (e.confirma) perguntar("tarefa", e.confirma); else if (idDaDuvida === "tarefa") perguntar("", "");

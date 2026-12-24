@@ -25,6 +25,34 @@ const MENU_INICIAR = /^(SearchHost|SearchApp|StartMenuExperienceHost)$/i;
 const ARQUIVOS = /^explorer$/i;
 const TERMINAL = /^(WindowsTerminal|cmd|powershell|pwsh|conhost|OpenConsole|mintty|wsl)$/i;
 
+/** "Pesquisa ele", "escreve o resultado": é o que veio antes, e não a palavra. */
+export const APONTA = /^(?:ele|ela|isso|isto|esse|essa|(?:o|a) (?:resultado|resposta|valor|endereco|nome|numero|total|preco))$/;
+const so = (t: string): string => semAcento(t).replace(/[^\p{L}\p{N}+*/=-]/gu, "");
+const DESTINO = "(?: (?:em baixo|embaixo|aqui|la|ali|nel[ea]))?(?: (?:em|no|na|nos|nas|dentro d[oa]) [^,;]{2,40})?(?: (?:em baixo|embaixo|aqui|la|ali))?$";
+const SIMPLES: [RegExp, boolean, string][] = [
+  [new RegExp(`^(?:me )?(?:pesquis\\w*|procur\\w*|busc\\w*) (?:por |sobre )?(.+?)${DESTINO}`), true, "Pesquisei"],
+  [new RegExp(`^(?:me )?(?:escrev\\w*|digit\\w*|anot\\w*) (?!uma? |algo|pr[oa]s? |para )(.+?)${DESTINO}`), false, "Escrevi"],
+  [new RegExp(`^cri\\w* (?:uma )?(?:nova )?pasta (?:nova )?(?:chamad\\w |com (?:o )?nome (?:de )?|de nome )(.+?)${DESTINO}`), true, "Criei a pasta"],
+];
+/**
+ * "Pesquisa gatos", com "gatos" escrito e Enter apertado, já está feito: não precisa perguntar ao cérebro
+ * se acabou (24/12). Só vale quando o que foi escrito é exatamente o que ele disse. Pura.
+ */
+export function jaFez(pedido: string, passos: readonly string[]): string {
+  const p = semAcento(pedido).trim().replace(/[.!]+$/, "").replace(/, mas (?:nao|sem) .*$/, "");
+  const escrito = (t?: string) => /^escrevi "([\s\S]*?)"(?: → |$)/.exec(t ?? "")?.[1] ?? "";
+  for (const [r, comEnter, fala] of SIMPLES) {
+    if (!r.test(p)) continue;
+    const texto = comEnter ? (/^apertei enter\b/.test(passos.at(-1) ?? "") ? escrito(passos.at(-2)) : "") : escrito(passos.at(-1));
+    if (!texto) continue;
+    // "Pesquisa ele", "escreve o resultado": o que é, veio da parte anterior.
+    if (APONTA.test(r.exec(p)![1].trim())) return `${fala} "${texto.trim()}".`;
+    // Com ou sem o destino: "gatos no telhado" pode ser tudo o que se pesquisa.
+    if ([r.exec(p)![1], p.replace(/^\S+ (?:por |sobre )?/, "")].some((x) => so(x) === so(texto))) return `${fala} "${texto.trim()}".`;
+  }
+  return "";
+}
+
 /** Marca o erro como resposta ruim do modelo, para o ciclo pedir de novo em vez de desistir. */
 export function lerPassos(bruto: unknown, elementos: Elemento[]): Rodada {
   try { return conferir(bruto, elementos); } catch (e) { (e as { invalida?: boolean }).invalida = true; throw e; }
@@ -39,7 +67,7 @@ function conferir(bruto: unknown, elementos: Elemento[]): Rodada {
   const o: any = typeof bruto === "string" ? extrairJson(bruto) : bruto;
   const lista = Array.isArray(o?.passos) ? o.passos : o?.acao ? [o] : [];
   if (!lista.length) throw new Error("resposta sem passos");
-  const sai: Passo[] = [];
+  const sai: Passo[] = []; let jaEsta = "";
   for (const q of lista.slice(0, 4)) {
     // Só o primeiro passo pode mexer na tela às cegas; depois dele, só teclado.
     if (sai.length && q?.acao === "concluir") {
@@ -58,11 +86,11 @@ function conferir(bruto: unknown, elementos: Elemento[]): Rodada {
     if (campo?.valor && campo.valor !== p.texto && /pesquis|busca|procur|search|endere[cç]o|address|url/i.test(campo.nome) && sai.at(-1)?.tecla !== "ctrl+a") {
       sai.push({ acao: "tecla", tecla: "ctrl+a", fala: "Selecionando o texto antigo", arriscado: false });
     }
-    if (campo?.valor && campo.valor === p.texto) continue; // já está escrito
+    if (campo?.valor && campo.valor === p.texto) { jaEsta = p.texto; continue; } // já está escrito
     sai.push(p);
     if (["abrir", "rolar", "esperar", "perguntar", "concluir"].includes(p.acao)) break;
   }
-  if (!sai.length) throw new Error("o texto já está no campo; siga para o próximo passo");
+  if (!sai.length) throw Object.assign(new Error(`não escrevi: "${jaEsta}" JÁ está no campo. Se o pedido era isso, conclua dizendo o que ficou lá; se não, siga para o próximo passo`), { jaEsta });
   return { vejo: String(o.vejo ?? "").slice(0, 300), passos: sai };
 }
 

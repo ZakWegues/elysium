@@ -58,7 +58,11 @@ const UMA_HORA = 60 * 60_000;
 
 /** Lista com cache de 1 h (`forcar` relê, que é o "puxar para atualizar" do celular). */
 export async function appsInstalados(forcar = false): Promise<AppInstalado[]> {
-  if (!forcar && cache && Date.now() - cache.em < UMA_HORA) return cache.lista;
+  if (!forcar && cache) {
+    // Velha: serve agora e se atualiza por trás, para ninguém esperar o PowerShell.
+    if (Date.now() - cache.em >= UMA_HORA) { cache.em = Date.now(); void appsInstalados(true); }
+    return cache.lista;
+  }
   const r = await rodarPs(SCRIPT, {}, { timeoutMs: 20_000 });
   try {
     const brutos = JSON.parse(r.saida || "[]");

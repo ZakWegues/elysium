@@ -80,9 +80,18 @@ export function perigoNoCelular(p: Passo, nomeNoPonto: string): string {
   return /^(ligar|chamar|call)( para\b.*| agora)?$|\b(chamada|ligacao|video ?chamada|voice call|video call)\b/.test(n) ? `Tocar em "${(nomeNoPonto || p.alvo || "").slice(0, 60)}", que pode ligar para alguém` : "";
 }
 
+/** A busca já no resultado, no app de lá (YouTube, Maps) ou no navegador. Null: o APK ainda não sabe. */
+export async function pesquisarNoCelular(m: Maos, b: { url: string; busca: string }): Promise<Atalho | null> {
+  const r = await m.pedir<{ aberto?: string }>("abrir", { nome: "", url: b.url }).catch(() => ({ aberto: "" }));
+  if (!r.aberto) return null;
+  await m.pedir("assentar", { max: 2500 });
+  return { passos: [], fim: `Pesquisei "${b.busca}".`, feito: `pesquisei "${b.busca}" no ${r.aberto}: os resultados estão na tela` };
+}
+
 /** Abrir um app pelo nome: o celular acha e abre; o motor só anota. */
-export async function abrirNoCelular(m: Maos, nome: string): Promise<Atalho | null> {
-  let r = await m.pedir<{ aberto?: string }>("abrir", { nome });
+export async function abrirNoCelular(m: Maos, nome: string, aoNaoAchar?: (instalados: string[]) => void): Promise<Atalho | null> {
+  let r = await m.pedir<{ aberto?: string; instalados?: string[] }>("abrir", { nome });
+  if (!r.aberto && r.instalados?.length) aoNaoAchar?.(r.instalados);
   // "GG Poker" pode estar instalado como "GGPoker"; e a loja sabe o código do app.
   if (!r.aberto && /[\s-]/.test(nome)) r = await m.pedir<{ aberto?: string }>("abrir", { nome: nome.replace(/[\s-]+/g, "") });
   if (!r.aberto) { const pacotes = await pacotesNaLoja(nome); if (pacotes.length) r = await m.pedir<{ aberto?: string }>("abrir", { nome, pacotes }); }

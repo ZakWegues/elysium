@@ -9,9 +9,9 @@ vi.mock("../src/main/lumeJanela", () => ({ abrirJanelaDoLume: () => {}, devolver
 vi.mock("../src/services/modoJogo", () => ({ emJogoDeVerdade: async () => false }));
 vi.mock("../src/services/lume/cerebro", () => ({ pensar: null, localizar: null, ver: null, triar: (o: { pedido: string }) => v.triar(o) }));
 vi.mock("../src/services/lume/maos", () => ({ MaosDoWindows: class { ligar(): void {} fechar(): void {} async pedir(c: string): Promise<unknown> { return c === "endereco" ? { url: v.url } : c === "area" ? { elementos: [] } : { titulo: "Bloco", processo: "x", elementos: [] }; } } }));
-vi.mock("../src/services/lume/tarefa", () => ({ rodar: async (d: { pedido: string; feitos?: string[]; atalho(j: unknown): Promise<{ fim: string } | null>; avisar(e: string, d: unknown): void }) => {
+vi.mock("../src/services/lume/tarefa", () => ({ rodar: async (d: { pedido: string; feitos?: string[]; atalho(j: unknown, pedido: string): Promise<{ fim: string } | null>; avisar(e: string, d: unknown): void }) => {
   v.rodou.push({ pedido: d.pedido, feitos: d.feitos }); if (v.passo) d.avisar("passo", { texto: v.passo });
-  const a = await d.atalho({ titulo: "", processo: "", elementos: [] }); return a ? { fim: "feito", texto: a.fim } : v.fim; } }));
+  const a = await d.atalho({ titulo: "", processo: "", elementos: [] }, d.pedido); return a ? { fim: "feito", texto: a.fim } : v.fim; } }));
 import { atenderNoLume, estadoDoLume, pararLume, pedirAoLume, podeRetomar } from "../src/main/lume";
 import { definirLume, type PonteDoLume } from "../src/services/lume/ponte";
 
@@ -45,4 +45,22 @@ it("parou no meio: \"continua\" retoma com o que já foi feito, \"tenta de novo\
 it("Parar enquanto ele pensa: não mexe em nada", async () => {
   v.triar = async () => { pararLume(); return { tipo: "tela", pedido: "x", resposta: "" }; };
   expect((await atenderNoLume("isso aqui ta estranho")).fim).toBe("parado"); expect(v.rodou).toEqual([]);
+});
+
+it("várias coisas: a tela com ele, a música com a Ely, e o fim conta as duas", async () => {
+  const ely = vi.fn(async () => "Tocando Numb.");
+  const r = await atenderNoLume("escreve oi nesse campo e depois coloca uma música", { ely });
+  expect(v.rodou.map((x) => x.pedido)).toEqual(["escreve oi nesse campo"]); expect(ely).toHaveBeenCalledWith("coloca uma música");
+  expect(r).toEqual({ fim: "feito", texto: "Feito. Tocando Numb." });
+});
+it("\"e depois…\" no meio entra na fila; correção continua sendo correção", async () => {
+  const feito = pedirAoLume("escreve oi nesse campo"); expect((await pedirAoLume("e depois clica em salvar")).texto).toContain("anotei");
+  await feito; expect(v.rodou.map((x) => x.pedido)).toEqual(["escreve oi nesse campo", "clica em salvar"]);
+});
+it("parou na segunda parte: \"continua\" não refaz a primeira", async () => {
+  let n = 0; Object.defineProperty(v, "fim", { configurable: true, get: () => (++n === 2 ? { fim: "parado", texto: "Você mexeu no mouse" } : { fim: "feito", texto: "Feito." }), set: () => {} });
+  expect((await pedirAoLume("escreve oi nesse campo, depois clica em salvar e depois fecha a janela")).texto).toContain("Faltou: clica em salvar e fecha a janela");
+  v.rodou = []; await pedirAoLume("continua");
+  expect(v.rodou.map((x) => x.pedido)).toEqual(["clica em salvar", "fecha a janela"]);
+  Object.defineProperty(v, "fim", { configurable: true, writable: true, value: { fim: "feito", texto: "Feito." } });
 });

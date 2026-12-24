@@ -42,6 +42,14 @@ const DA_ELY = /\b(lembrete|lembra|alarme|timer|cronometro|musica|playlist|spoti
 const NA_TELA = /\b(?:na|nessa|nesta|da|dessa) (?:minha )?(?:tela|janela|pagina|aba)\b/;
 /** Música, lembrete, volume…: a Ely resolve, sem precisar pensar nem mexer na tela. Pura. */
 export const ehDaEly = (texto: string): boolean => DA_ELY.test(norm(texto));
+/** Num pedido de várias coisas, esta parte é da Ely? "Abre o Spotify" é da tela; "coloca Linkin Park", logo depois, não. Pura. */
+export function parteDaEly(parte: string, anterior = "", noCelular = false): boolean {
+  const t = norm(parte);
+  // A parte é no outro aparelho: "abre a calculadora e o WhatsApp no celular".
+  if (noCelular ? /\b(?:no|do|pelo) (?:meu )?(?:pc|computador|notebook)\b/.test(t) : /\b(?:no|pelo) (?:meu )?(?:celular|telefone)\b/.test(t)) return true;
+  if (/^(?:me )?(abr|escrev|digit|anot|clic|entr|acess|pesquis|procur|cri[ae]|fech|marc)/.test(t)) return false;
+  return DA_ELY.test(t) || (/^(?:toca|coloc|bot|poe)/.test(t) && !/\b(na|no|nas|nos|em) /.test(t) && /\b(spotify|musica|som)\b/.test(norm(anterior)));
+}
 /**
  * Pedido feito na cápsula ou na janela do Lume que é para ele fazer com o mouse (e não conversa com a
  * Ely). Fora dali, quem decide é a ferramenta `usar_o_pc`. Pura.

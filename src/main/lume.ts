@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import { app, globalShortcut, screen, shell } from "electron";
 import { getConfig, gravarCofre, lerCofre } from "./config";
 import { estaFalando, falar, interromperTudo } from "./fala";
@@ -11,11 +10,16 @@ import { abrirFoto, folha, motor, pedaco } from "../services/lume/jogos/olhos";
 import { COMO_SOLO, dicaDeJogo, falaDeJogo, jogoDaConversa, jogoDaTela, jogoDoPedido, NOME_DO_JOGO, querSolo, VALE_PONTOS } from "../services/lume/jogos/pedido";
 import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
-import { abrirNoCelular, MaosDoCelular, perigoNoCelular, semDizerCelular, soAbrir, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
-import { ehDaEly, ehTarefaDoLume } from "../services/lume/ponte";
+import { abrirNoCelular, MaosDoCelular, perigoNoCelular, pesquisarNoCelular, semDizerCelular, soAbrir, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
+import { ehDaEly, ehTarefaDoLume, parteDaEly } from "../services/lume/ponte";
+import { acrescimo, comRestricao, dividir, emPartes, type Feita } from "../services/lume/partes";
+import { abrirPrograma, ehNavegador, programaCitado, type JanelaAberta } from "../services/lume/programas";
+import { appsInstalados, abrirInstalado } from "../actions/appsInstalados";
+import { acharNome } from "../services/acharApp";
 import { acharSite } from "../actions/sites";
 import { semAcento } from "../services/texto";
-import { abrir, atalho, entender } from "../services/lume/rapido";
+import { contaNaCalculadora } from "../services/lume/conta";
+import { abrir, atalho, entender, pesquisaDireta, temBusca } from "../services/lume/rapido";
 import { msDoCursor } from "../services/lume/regras";
 import { rodar } from "../services/lume/tarefa";
 import type { Atalho, Elemento, Fim, Mostrado, OpcoesDaTarefa, Passo } from "../services/lume/tipos";
@@ -40,7 +44,7 @@ export const SEMPRE_BLOQUEADOS = [
 
 /** `voz`: é para falar no celular, que foi quem pediu. */
 export interface PassoVisto { texto: string; em: number; voz?: true }
-export interface EstadoDoLume { trabalhando: boolean; pedido: string; agora: string; passos: PassoVisto[]; pergunta: string; confirma: string; fim: Fim | null; gravando?: boolean; /** Espera ele clicar no lugar que o Lume não achou. */ apontar?: boolean; /** Tocou num lugar da prévia, para o próximo pedido. */ mostrou?: boolean; /** A tarefa é nos apps do celular. */ celular?: boolean }
+export interface EstadoDoLume { trabalhando: boolean; pedido: string; agora: string; passos: PassoVisto[]; pergunta: string; confirma: string; fim: Fim | null; gravando?: boolean; /** Espera ele clicar no lugar que o Lume não achou. */ apontar?: boolean; /** Tocou num lugar da prévia, para o próximo pedido. */ mostrou?: boolean; /** A tarefa é nos apps do celular. */ celular?: boolean; /** Num pedido de várias coisas, em qual está. */ parte?: { de: number; total: number; texto: string } }
 let estado: EstadoDoLume = { trabalhando: false, pedido: "", agora: "", passos: [], pergunta: "", confirma: "", fim: null };
 const ouvintes = new Set<(e: EstadoDoLume) => void>();
 export const estadoDoLume = (): EstadoDoLume => estado;
@@ -58,23 +62,19 @@ let mostrado: { x: number; y: number; em: number } | null = null;
 let recados: string[] = [];
 const conversa: { de: string; texto: string }[] = [];
 /** O último pedido na tela, para "continua" e "tenta de novo"; `passos`, só quando ele não terminou. */
-let ultimo: { pedido: string; passos: string[] | null } | null = null;
+let ultimo: { pedido: string; passos: string[] | null; partes?: { fila: string[]; restricao: string; feitas: Feita[] } } | null = null;
+/** As partes do pedido de agora; "e depois abre o YouTube" entra no fim. */
+let fila: string[] | null = null;
 const CONTINUA = /^(?:(?:lume|agora|ta|ok|pode|vai|isso|mano|entao),? )*(?:continu[ae]r?|segue|retoma|termina|(?:(?:tenta|faz|vai) )?(de novo|outra vez))(?: (?:ai|agora|isso|por favor|de onde parou))?[.!]*$/;
 const dizContinua = (t: string): RegExpExecArray | null => (ultimo ? CONTINUA.exec(semAcento(t).trim()) : null);
 export const podeRetomar = (t: string): boolean => !!dizContinua(t);
 
-let programas: Promise<string[]> | null = null;
-/** Os nomes do menu Iniciar, para abrir direto. Lidos uma vez, logo depois da abertura. */
-export function programasDoIniciar(): Promise<string[]> {
-  return programas ??= new Promise((ok) => {
-    execFile("powershell.exe", ["-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-StartApps).Name"], { windowsHide: true, encoding: "utf8", timeout: 20_000 },
-      (e, s) => {
-        if (e) programas = null;
-        const l = e ? [] : s.split(/\r?\n/).filter(Boolean);
-        nomesDoPc = l.filter((n) => n.length < 22 && !/\d|uninstall|desinstal|windows|microsoft|console|manual|help|readme|site/i.test(n)).slice(0, 26);
-        ok(l);
-      });
-  });
+let nomesLidos: string[] = [];
+/** Os nomes do menu Iniciar, para abrir direto. */
+export async function programasDoIniciar(): Promise<string[]> {
+  const l = nomesLidos = (await appsInstalados().catch(() => [])).map((a) => a.nome);
+  nomesDoPc = l.filter((n) => n.length < 22 && !/\d|windows|microsoft|console/i.test(n)).slice(0, 26);
+  return l;
 }
 
 /** O que ele costuma dizer aqui, para a transcrição não trocar os nomes: jogos, sites e os programas deste PC. */
@@ -96,7 +96,10 @@ export function recadoAoLume(texto: string): boolean {
   if (!tarefa || !texto.trim()) return false;
   if (mandouParar(texto)) { pararLume(); return true; }
   if (resposta && estado.pergunta) resposta(texto.trim());
-  else recados.push(texto.trim().slice(0, 500));
+  else {
+    const mais = fila && acrescimo(texto);
+    if (mais) { fila!.push(...mais); mudar({ agora: `Anotei para depois: ${mais.join(", ")}` }); } else recados.push(texto.trim().slice(0, 500));
+  }
   return true;
 }
 export function responderAoLume(sim: boolean): boolean {
@@ -159,6 +162,8 @@ export interface OpcoesDoPedido {
   quieto?: boolean;
   /** As mãos do celular: a tarefa é na tela de lá e nada aparece no PC. */
   celular?: MaosDoCelular;
+  /** Música, lembrete, volume: a parte do pedido que não é na tela. */
+  ely?: (pedido: string) => Promise<string>;
 }
 
 // ── Ensinar e repetir ─────────────────────────────────────────────────────────────────────
@@ -226,10 +231,15 @@ export function tarefasEnsinadas(op?: { apagar?: unknown; salvar?: unknown }): {
 
 const lembrar = (pedido: string, texto: string): void => { conversa.push({ de: "Usuário", texto: pedido }, { de: "Lume", texto }); conversa.splice(0, Math.max(0, conversa.length - 12)); };
 
+/** Existe no Windows e dentro de quase todo programa: depois de abrir um, "abre as configurações" é a dele. */
+const NOME_COMUM = /\b(configuracoes|ajustes|fotos|email|calendario|relogio|camera|contatos|mensagens|ajuda|terminal|loja)$/;
+const NAVEGADOR = /^(google chrome|brave|microsoft edge|mozilla firefox|firefox|opera)$/i;
 const NAO_E_SITE = /\b(pasta|arquivo|programa|aplicativo|app|botao|aba|menu|janela|configurac\w*|ajustes?|documento|planilha|foto|video)\b/;
 /** Abre o site no navegador dele e espera a página aparecer na frente. */
 async function abrirSite(m: Pick<MaosDoWindows, "pedir">, nome: string): Promise<Atalho | null> {
-  const url = await acharSite(nome); if (!url) return null;
+  const url = await acharSite(nome); return url ? irPara(m, url) : null;
+}
+async function irPara(m: Pick<MaosDoWindows, "pedir">, url: string, fim = ""): Promise<Atalho> {
   const casa = new URL(url).hostname.replace(/^www\./, "");
   await shell.openExternal(url);
   for (const fim = Date.now() + 8_000; Date.now() < fim;) {
@@ -238,7 +248,7 @@ async function abrirSite(m: Pick<MaosDoWindows, "pedir">, nome: string): Promise
     if ((await m.pedir<{ url: string }>("endereco").catch(() => ({ url: "" }))).url?.includes(casa.split(".").slice(-2).join("."))) break;
   }
   await m.pedir("assentar", { max: 1500 }).catch(() => {});
-  return { passos: [], fim: `Abri ${casa}.`, feito: `Abri o site ${casa}` };
+  return { passos: [], fim: fim || `Abri ${casa}.`, feito: fim || `Abri o site ${casa}` };
 }
 
 /** O jogo está aberto: joga. Não está, ou falta começar: o Lume abre, começa e tenta de novo. */
@@ -260,7 +270,7 @@ async function jogarNaTela(q: NonNullable<ReturnType<typeof jogoDoPedido>>, d: O
 /** Faz o pedido na tela. Se já há uma tarefa, o texto vira um recado para ela. */
 export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> {
   if (recadoAoLume(pedido)) return { fim: "feito", texto: "Certo, anotei e continuo." };
-  const volta = dizContinua(pedido), feitos = volta && !volta[1] ? ultimo!.passos ?? undefined : undefined;
+  const volta = dizContinua(pedido), retomada = volta && !volta[1] ? ultimo! : null, feitos = retomada?.passos ?? undefined;
   if (volta) pedido = ultimo!.pedido;
   if (process.platform !== "win32") return { fim: "erro", texto: "O Lume só funciona no Windows." };
   if (gravador) return { fim: "erro", texto: "Estou vendo você me ensinar. Aperte Parar para guardar e me peça de novo." };
@@ -270,7 +280,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   if (aula) return comecarAEnsinar(aula.nome);
   const cfg = getConfig(), meu = tarefa = new AbortController(), t0 = Date.now();
   recados = [];
-  mudar({ trabalhando: true, pedido, agora: "Olhando a tela", passos: [], pergunta: "", confirma: "", fim: null, celular: !!cel, mostrou: false, apontar: false });
+  mudar({ trabalhando: true, pedido, agora: "Olhando a tela", passos: [], pergunta: "", confirma: "", fim: null, celular: !!cel, mostrou: false, apontar: false, parte: undefined });
   if (!cel) {
     recolherJanela();
     abrirCamada();
@@ -279,23 +289,35 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   }
   const m = maos = cel ?? new MaosDoWindows();
   if (m instanceof MaosDoWindows) m.ligar();
-  const nomes = programasDoIniciar();
+  void programasDoIniciar();
+  const div = retomada?.partes ?? (ensinada || mostrar ? { partes: [pedido], restricao: "" } : dividir(pedido, nomesLidos));
+  const minhaFila = fila = "fila" in div ? div.fila : [...div.partes], feitas: Feita[] = [...(retomada?.partes?.feitas ?? [])], jaFeitas = feitas.length;
+  const varias = minhaFila.length > 1; let desde = 0;
   const lerArea = async (alvo: string, unico: (els: Elemento[], alvo: string) => Elemento | null) => {
     const { elementos } = await m.pedir<{ elementos: Elemento[] }>("area");
     return { elementos, coberto: !!unico(elementos, alvo)?.coberto };
   };
   const vigia = setInterval(() => { if ((o.vale && !o.vale()) || cel?.sumiu) pararLume(); }, 120);
   // Jogo em tela cheia na frente: não disputa o mouse. A leitura demora; a tarefa já vai andando.
-  let jogando = false, jogo = ensinada ? null : jogoDoPedido(pedido);
+  let jogando = false, jogo = ensinada || varias ? null : jogoDoPedido(pedido);
   // "Me ajuda nessa partida": o jogo é o que está na tela.
-  if (!jogo && !ensinada && !cel && falaDeJogo(pedido)) {
+  if (!jogo && !ensinada && !varias && !cel && falaDeJogo(pedido)) {
     await m.pedir("ativar", { ignorar: process.pid }).catch(() => {});
     const [j, e] = await Promise.all([m.pedir<Janela>("janela", { ignorar: process.pid }), m.pedir<{ url: string }>("endereco")].map((p) => p.catch(() => null))) as [Janela | null, { url: string } | null];
     if (j && !j.bloqueada) jogo = jogoDaTela(pedido, j.titulo, e?.url ?? "");
     // "Joga aí", com outra coisa na frente: é o jogo de que falavam.
     jogo ??= jogoDaConversa(pedido, conversa);
   }
-  if (!jogo && !cel) void emJogoDeVerdade().then((v) => { if (v && tarefa === meu) { jogando = true; pararLume(); } });
+  if (!jogo && !cel && !minhaFila.some(jogoDoPedido)) void emJogoDeVerdade().then((v) => { if (v && tarefa === meu) { jogando = true; pararLume(); } });
+  /** Programa instalado: abre pelo Windows e confere a janela dele. */
+  const programa = async (nome: string, comPressa = false): Promise<Atalho | null> => {
+    if (!ehNavegador(nome)) return abrirPrograma({ comPressa, nome, programas: await appsInstalados().catch(() => []), maos: m, pid: process.pid, sinal: meu.signal, lancar: abrirInstalado, esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)) });
+    const aberto = (await m.pedir<{ janelas: JanelaAberta[] }>("janelas", { ignorar: process.pid })).janelas.find((j) => /^(chrome|msedge|firefox|brave|opera|vivaldi)$/i.test(j.processo) && !j.bloqueada);
+    if (!aberto) return irPara(m, "https://www.google.com", "Abri o navegador.");
+    await m.pedir("trazer", { h: aberto.h });
+    return { passos: [], fim: "Abri o navegador.", feito: "trouxe o navegador, que já estava aberto, para a frente" };
+  };
+  let noAparelho: string[] = []; // os apps do celular, quando ele não achou o que foi dito
   let primeiro = 0, r: Fim, narrou = false, livreEm = 0;
   /** A explicação do jogo: aqui, na voz da Ely; pedida pelo celular, é ele que fala. */
   const narrar = async (texto: string, esperar: boolean): Promise<void> => {
@@ -312,8 +334,9 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       pedido, conversa: conversa.slice(-6), maos: m, sinal: meu.signal, pid: process.pid, cor: cfg.lumeCor, ms: msDoCursor(cfg.lumeVelocidade),
       bloqueados: [...SEMPRE_BLOQUEADOS, ...cfg.lumeBloqueados], ficha: fichaParaUsar(limparFicha(lerCofre("meusDados"))), senha: (onde) => senhaPara(limparSenhas(lerCofre("lumeSenhas")), onde),
       celular: !!cel, perigo: cel ? perigoNoCelular : undefined,
-      atalho: async (janela) => { if (!cel) { const q = entender(pedido); return await atalho(pedido, janela, lerArea, await nomes) ?? (q?.abrir && !q.area && !NAO_E_SITE.test(semAcento(pedido)) ? abrirSite(m, q.alvo) : null); } const q = soAbrir(pedido); return q ? abrirNoCelular(cel, q) : null; },
-      abrir: async (nome) => (cel ? abrirNoCelular(cel, nome) : await abrir(nome, lerArea, await nomes) ?? abrirSite(m, nome)),
+      atalho: async (janela, pedido) => { if (cel) { const q = soAbrir(pedido), b = pesquisaDireta(pedido); return q ? abrirNoCelular(cel, q) : b && (b.disse || !temBusca(janela)) ? pesquisarNoCelular(cel, b) : null; } const c = contaNaCalculadora(pedido, janela); if (c) return c; if (feitas.length && NOME_COMUM.test(semAcento(pedido))) return null; const b = pesquisaDireta(pedido); if (b && (b.disse || !temBusca(janela))) return irPara(m, b.url, `Pesquisei "${b.busca}".`); const q = entender(pedido); if (q?.ir) return /^entr/.test(semAcento(pedido)) ? await atalho(pedido, janela, lerArea, []) ?? programa(q.alvo) : await programa(q.alvo) ?? atalho(pedido, janela, lerArea, []); return await atalho(pedido, janela, lerArea, []) ?? (q?.abrir && !q.area ? await programa(q.alvo) ?? (NAO_E_SITE.test(semAcento(pedido)) ? null : abrirSite(m, q.alvo)) : null); },
+      abrir: async (nome) => (cel ? abrirNoCelular(cel, nome, (l) => { noAparelho = l; }) : await abrir(nome, lerArea, []) ?? await programa(nome) ?? abrirSite(m, nome)),
+      programas: cel ? async () => noAparelho : async () => (await programasDoIniciar()).filter((n) => n.length < 30),
       icones: async () => cel ? [] : (await m.pedir<{ elementos: Elemento[] }>("area")).elementos.map((e) => e.nome),
       ocupado: async () => { const q = await quemOcupaGpu(); return q ? `${q} está usando a placa de vídeo.` : ""; },
       pensar, localizar,
@@ -339,16 +362,33 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       },
     };
     if (mostrado && !cel) apontou = await lugarMostrado(m);
-    const dica = jogo || ensinada || mostrar ? "" : dicaDeJogo(pedido);
-    r = jogo ? await jogarNaTela(jogo, d, narrar) : await rodar(dica || apontou ? { ...d, pedido: pedido + dica + (apontou ? `. (${apontou})` : "") } : d);
-    if (dica && r.fim !== "parado") r = { ...r, texto: `${r.texto} Esse jogo eu não treinei: foi uma tentativa.` };
+    const fazer = async (parte: string, contexto: string, i: number): Promise<Fim> => {
+      desde = estado.passos.length;
+      if (varias && o.ely && parteDaEly(parte, minhaFila[i - 1], !!cel) && !(cel && /\b(toca|musica|spotify|playlist|volume)\b/.test(semAcento(parte)))) {
+        d.avisar("passo", { texto: parte });
+        return o.ely(parte).then((texto): Fim => ({ fim: "feito", texto }), (e: Error): Fim => ({ fim: "erro", texto: e.message }));
+      }
+      const aprendida = ensinada ?? (varias && !cel ? acharEnsinada(parte, ensinadas()) : null), partida = jogo ?? (varias && !aprendida ? jogoDoPedido(parte) : null);
+      // Num pedido de várias coisas, "abre X" não precisa nem olhar a tela: é o programa X.
+      const q = varias && !cel && !partida && !aprendida && !(i && NOME_COMUM.test(semAcento(parte))) ? entender(parte) : null, anterior = i ? minhaFila[i - 1] : "", b = varias && !cel && !partida && !aprendida && !acharNome(entender(anterior)?.alvo ?? "", nomesLidos.filter((n) => !NAVEGADOR.test(n))) ? pesquisaDireta(parte, anterior) : null;
+      const pronto = b ? await irPara(m, b.url, `Pesquisei "${b.busca}".`) : (q?.abrir || q?.ir) && !q.area ? await programa(q.alvo, !!entender(minhaFila[i + 1] ?? "")?.abrir) : null;
+      if (pronto) { d.avisar("passo", { texto: pronto.fim }); return { fim: "feito", texto: pronto.fim }; }
+      // "Escreve o resultado nas notas": primeiro o programa citado, para não escrever no que estava na frente.
+      const citado = cel || partida || aprendida || mostrar || pesquisaDireta(parte)?.disse ? null : programaCitado(parte, nomesLidos);
+      if (citado) await programa(citado);
+      const dica = partida || aprendida || mostrar ? "" : dicaDeJogo(parte);
+      const p = { ...d, contexto: contexto || undefined, ensinada: aprendida, feitos: i === jaFeitas ? feitos : undefined, pedido: comRestricao(parte, div.restricao) + dica + (apontou && !i ? `. (${apontou})` : "") };
+      const r = partida ? await jogarNaTela(partida, p, narrar) : await rodar(p);
+      return dica && r.fim !== "parado" ? { ...r, texto: `${r.texto} Esse jogo eu não treinei: foi uma tentativa.` } : r;
+    };
+    r = (await emPartes({ fila: minhaFila, restricao: div.restricao, feitas, sinal: meu.signal, fazer, andou: (i, total, parte) => { if (total > 1) mudar({ parte: { de: i + 1, total, texto: parte } }); } })).fim;
   } catch (e) {
     r = { fim: "erro", texto: `Não consegui: ${e instanceof Error ? e.message : String(e)}` };
   } finally {
     clearInterval(vigia);
     if (!cel) globalShortcut.unregister("Escape");
     m.fechar();
-    if (tarefa === meu) { tarefa = null; maos = null; resposta = null; }
+    if (tarefa === meu) { tarefa = null; maos = null; resposta = null; fila = null; }
     if (!cel) { desenhar(null); protegerCamada(false); devolverJanela(); }
   }
   if (narrou && r.fim === "parado") interromperTudo();
@@ -356,18 +396,26 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   else if (narrou && !o.aoPerguntar) void falar(r.texto).catch(() => {});
   if (jogando) r = { fim: "parado", texto: "Tem um jogo em tela cheia, então não mexi no mouse. Me peça de novo quando sair dele." };
   lembrar(pedido, r.texto);
-  ultimo = { pedido, passos: r.fim === "feito" ? null : [...(feitos ?? []), ...estado.passos.map((p) => p.texto)].slice(-14) };
+  ultimo = { pedido, passos: r.fim === "feito" ? null : [...(feitos ?? []), ...estado.passos.slice(desde).map((p) => p.texto)].slice(-14), ...(minhaFila.length > 1 ? { partes: { fila: minhaFila, restricao: div.restricao, feitas } } : {}) };
   mudar({ trabalhando: false, agora: "", fim: r });
   console.log(`[lume] ${r.fim} em ${Date.now() - t0} ms, ${estado.passos.length} passo(s), primeiro em ${primeiro} ms`);
   return r;
+}
+
+/** Um pedido de várias coisas em que pelo menos uma é na tela. */
+function temParteDaTela(pedido: string): boolean {
+  const { partes } = dividir(pedido, nomesLidos);
+  return partes.length > 1 && partes.some((p, i) => ehTarefaDoLume(p) && !parteDaEly(p, partes[i - 1]));
 }
 
 /**
  * Ele falou com o próprio Lume (janela, cápsula ou celular). Pedido claro vai direto para a tela; o
  * resto o Lume entende primeiro: conversa ele responde, música e lembrete a Ely faz por trás.
  */
-export async function atenderNoLume(pedido: string, o: OpcoesDoPedido & { janela?: () => Promise<string>; ely?: (pedido: string) => Promise<string> } = {}): Promise<Fim> {
+export async function atenderNoLume(pedido: string, o: OpcoesDoPedido & { janela?: () => Promise<string> } = {}): Promise<Fim> {
   if (tarefa || gravador || estado.mostrou || ehTarefaDoLume(pedido)) return pedirAoLume(pedido, o);
+  // "Abre o GitHub e coloca uma música": cada parte vai para quem sabe.
+  if (temParteDaTela(pedido)) return pedirAoLume(pedido, o);
   const meu = tarefa = new AbortController(), t0 = Date.now(); recados = [];
   mudar({ trabalhando: true, pedido, agora: "Pensando", passos: [], pergunta: "", confirma: "", fim: null, celular: false });
   const janela = await o.janela?.().catch(() => "") ?? "";
@@ -390,19 +438,19 @@ export async function atenderNoLume(pedido: string, o: OpcoesDoPedido & { janela
  * O celular fala com o Lume por aqui. `comecar`: uma tarefa nos apps dele; responde `{ id }`, ou
  * `{ lume: false }` quando é conversa. Depois ele volta com o `id` e as respostas até vir o `fim`.
  */
-export async function visitaDoCelular(p: Record<string, unknown>): Promise<{ id: string } | { lume: false } | { erro: string } | Entrega> {
+export async function visitaDoCelular(p: Record<string, unknown>, ely?: OpcoesDoPedido["ely"]): Promise<{ id: string } | { lume: false } | { erro: string } | Entrega> {
   const pedido = typeof p.comecar === "string" ? semDizerCelular(p.comecar).slice(0, 2000) : "";
   if (pedido) {
     if (tarefa || gravador) return { erro: "Estou no meio de outra tarefa. Pare aquela ou espere terminar." };
-    if (p.decidir === true && !ehTarefaDoLume(pedido)) return { lume: false };
+    if (p.decidir === true && !ehTarefaDoLume(pedido) && !temParteDaTela(pedido)) return { lume: false };
     const cel = noCelular = new MaosDoCelular();
-    void pedirAoLume(pedido, { celular: cel }).then((fim) => { if (estado.fim !== fim) mudar({ trabalhando: false, celular: true, fim }); });
+    void pedirAoLume(pedido, { celular: cel, ely }).then((fim) => { if (estado.fim !== fim) mudar({ trabalhando: false, celular: true, fim }); });
     return { id: cel.id };
   }
   const cel = noCelular;
   if (!cel || p.id !== cel.id) return { cmds: [], estado: { agora: "", pergunta: "", confirma: "" }, fim: { fim: "parado", texto: "Parei." } };
   const respostas = Array.isArray(p.respostas) ? (p.respostas as Resposta[]).filter((r) => r && typeof r.n === "number").slice(0, 50) : [];
-  return cel.visita(respostas, () => ({ estado: { agora: estado.agora, pergunta: estado.pergunta, confirma: estado.confirma }, fim: estado.trabalhando ? null : estado.fim }));
+  return cel.visita(respostas, () => ({ estado: { agora: estado.parte && estado.agora ? `${estado.parte.de} de ${estado.parte.total}: ${estado.agora}` : estado.agora, pergunta: estado.pergunta, confirma: estado.confirma }, fim: estado.trabalhando ? null : estado.fim }));
 }
 
 app.on("before-quit", () => pararLume());

@@ -32,6 +32,8 @@ export interface DadosParaPensar {
   noFim?: boolean;
   /** A tela é a do celular: toque, Voltar e apps. */
   celular?: boolean;
+  /** Num pedido de várias partes: o pedido inteiro, o que já ficou pronto e qual é a parte de agora. */
+  contexto?: string;
   /** Os apelidos da ficha ("nome", "endereco"): o valor nunca vai no pedido. */
   apelidos?: string[];
 }
@@ -46,8 +48,11 @@ export interface OpcoesDaTarefa {
   pid: number;
   cor: string;
   ms: number;
-  atalho(janela: Janela): Promise<Atalho | null>;
+  atalho(janela: Janela, pedido: string): Promise<Atalho | null>;
+  contexto?: string;
   abrir(nome: string): Promise<Atalho | null>;
+  /** Os programas instalados, para o cérebro escolher quando o nome que ele pensou não existe aqui. */
+  programas?(): Promise<string[]>;
   icones(): Promise<string[]>;
   pensar(dados: DadosParaPensar, sinal: AbortSignal, ler: (texto: string) => Rodada): Promise<Rodada>;
   localizar(oque: string, jpg: string, sinal: AbortSignal): Promise<{ x: number; y: number } | null>;

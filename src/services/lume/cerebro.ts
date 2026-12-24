@@ -92,7 +92,7 @@ const NO_CELULAR = SISTEMA
   .replace("- Se o lugar abriu mas está vazio", "- Escrever numa busca ou dar um nome não confirma nada: mande a tecla enter junto, ou toque no botão de confirmar.\n- Lista com páginas: siga em Próxima até achar ou até acabar o botão.\n- Se o lugar abriu mas está vazio");
 const linha = (e: Elemento): string => `${e.id}|${e.tipo}|${e.nome}${e.valor ? ` = "${e.valor}"` : ""}${e.estado ? ` (${e.estado})` : ""}${e.foco ? " (foco)" : ""}`;
 
-function mensagem({ pedido, conversa, passos, janela, icones, apelidos }: DadosParaPensar): string {
+function mensagem({ pedido, conversa, passos, janela, icones, apelidos, contexto }: DadosParaPensar): string {
   return [
     conversa.length ? `Conversa antes:\n${conversa.map((c) => `${c.de}: ${c.texto}`).join("\n")}` : "",
     `Já feito:\n${passos.length ? passos.slice(-14).map((p, i) => `${i + 1}. ${p}`).join("\n") : "nada ainda"}`,
@@ -101,6 +101,7 @@ function mensagem({ pedido, conversa, passos, janela, icones, apelidos }: DadosP
     janela.textos?.length ? `Textos na tela (só para ler):\n${janela.textos.join("\n")}` : "",
     apelidos?.length ? `Dados que você pode escrever: ${apelidos.map((a) => `{{${a}}}`).join(", ")}. Escreva o apelido exatamente assim e o programa põe o valor.${
       apelidos.includes("senha") ? " Campo de senha: clique nele e escreva {{senha}}; no de usuário ou login ao lado, {{usuario}}." : ""} Nunca pergunte o que está nesta lista: escreva o apelido. Só pergunte o que não está nela. Não invente.` : "",
+    contexto ?? "",
     `PEDIDO DO USUÁRIO: ${pedido}`,
   ].filter(Boolean).join("\n\n");
 }

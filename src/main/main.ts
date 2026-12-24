@@ -2418,7 +2418,7 @@ app.on("ready", async () => {
   if (app.isPackaged && !getConfig().lumeNaAreaDeTrabalho && porLumeNaAreaDeTrabalho()) setOverride({ lumeNaAreaDeTrabalho: true });
   // A ferramenta (Chat, voz, Ao vivo e celular): devolve o que aconteceu para o cérebro contar.
   definirLume({
-    ajustes: ajustesDoLume, dados: dadosDoLume, ensinada: ehEnsinada, nomes: nomesDoLume, celular: visitaDoCelular, tarefas: (op) => tarefasEnsinadas(op as { apagar?: unknown } | undefined),
+    ajustes: ajustesDoLume, dados: dadosDoLume, ensinada: ehEnsinada, nomes: nomesDoLume, celular: (p) => visitaDoCelular(p, peloLume), tarefas: (op) => tarefasEnsinadas(op as { apagar?: unknown } | undefined),
     atender: (pedido) => atenderNoLume(pedido, { quieto: true, janela: tituloDaFrente, ely: peloLume }), retoma: podeRetomar,
     usar: (pedido, quieto) => pedirAoLume(pedido, quieto ? { quieto: true } : { aoPerguntar: (t) => { void speak(t).catch(() => {}); } }),
     parar: pararLume, estado: estadoDoLume, recado: recadoAoLume, responder: responderAoLume,
