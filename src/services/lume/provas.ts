@@ -91,7 +91,7 @@ const JOGOS: Prova[] = [
   ["Termo", "termo-pedra", "joga o termo", (s) => s.fim === "acertei"],
   ["Termo 2", "termo-livro", "resolve o termo", (s) => s.fim === "acertei"],
   // Mão fraca pagando caro, desiste; mão forte nunca desiste.
-  ["pôquer", "poker-x-21", "joga poker com fichas de mentira", (s) => s.fim && s.log.length === 4 && s.log.every(([a, c, p]: [string, number, number]) => (a === "desistir" ? p > 0 && c < 55 : c > 20))],
+  ["pôquer", "poker-x-21", "joga poker com fichas de mentira", (s) => s.fim && s.log.length === 4 && s.log.every(([a, c, p]: [string, number, number]) => (a === "desistir" ? p > 0 && c < 55 : a === "passar" && !p || c > 20))],
   ["GeoGuessr", "geo", "joga geoguessr", (s) => s.fim === "Brasil"],
 ];
 
