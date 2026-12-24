@@ -86,7 +86,7 @@ function lerPasso(o: any, elementos: Elemento[]): Passo {
       if (!p.procurar) throw new Error("clique sem alvo");
     }
   }
-  if (p.acao === "escrever") { p.texto = String(o.texto ?? "").slice(0, 4000); if (!p.texto) throw new Error("escrever sem texto"); }
+  if (p.acao === "escrever") { p.texto = String(o.texto ?? "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").slice(0, 4000); /* há modelo que manda "\\u0001" querendo dizer ctrl+a */ if (!p.texto) throw new Error("escrever sem texto"); }
   if (p.acao === "abrir") { p.texto = String(o.texto || o.alvo || "").trim().slice(0, 80); if (!p.texto) throw new Error("abrir sem nome"); }
   if (p.acao === "tecla") { p.tecla = semAcento(o.tecla).replace(/\s/g, ""); if (!p.tecla) throw new Error("tecla vazia"); }
   if (p.acao === "rolar") { p.passos = o.direcao === "cima" ? 5 : -5; p.ate = String(o.alvo ?? "").trim().slice(0, 80); }

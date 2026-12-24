@@ -19,6 +19,8 @@ type Erro = Error & { parado?: string; invalida?: boolean };
 
 const SENHA_DITA = /\bsenha\s+(?:é\s+|eh\s+|:\s*)?["“']?([^\s"”']+)/i;
 const NAO_ENVIA = /\brascunho\b|\bn[ãa]o\s+(\S+\s+)?(envi|mand|public|post)|\bsem\s+(envi|mand|public|post)/i;
+/** Pergunta, e não ordem: "Concluído" não responde. */
+const PEDE_RESPOSTA = /\?\s*$|^(o que|qual|quais|quant|quem|onde|quando|por que|como (esta|foi|ficou)|me (fala|diz|conta|explica))\b/;
 const PRECISA_ENTER = /\b(mand|envi|respond|pesquis|busc|procur)/i;
 
 /** Depois de um clique, um item novo (de menu, de lista) com uma palavra do pedido: talvez falte clicar nele. */
@@ -97,7 +99,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
   const palavras = [...(d.pedido.toLowerCase().match(/[a-zà-ú]{5,}/g) ?? []), ...(d.pedido.match(/\b[A-Z][A-Z0-9]{1,4}\b/g) ?? []).map((w) => w.toLowerCase())]
     .map((w) => (/^[a-zà-ú]{4,}(ando|endo|indo)$/.test(w) ? w.slice(0, -4) : w)); // "salvando" acha "Salvar"
   const semEfeito = new Map<string, number>(); // alvo -> quantos cliques seguidos não mudaram nada
-  let lembrouSenha = false, lembrouFicha = false, senhaPosta = false, cobrouOpcao = false, avisouSemCampo = false;
+  let lembrouSenha = false, lembrouFicha = false, cobrouResposta = false, senhaPosta = false, cobrouOpcao = false, avisouSemCampo = false;
   const mexidos = new Set<string>(); // nomes em que já cliquei
   let atual: Janela = { titulo: "", processo: "", elementos: [] }; // a última leitura
   let pedidoAgora = d.pedido; // com a correção dele na frente, se houve
@@ -143,6 +145,10 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     if (esquecida) {
       cobrouOpcao = true; p.corta = true;
       passos.push(`antes de concluir: o pedido fala de "${esquecida}" e você ainda não mexeu nela. Confira na lista como ela está; se falta, clique; se já está certa, conclua`); return null;
+    }
+    if (p.acao === "concluir" && !cobrouResposta && (p.fala ?? "").trim().length < 16 && PEDE_RESPOSTA.test(semAcento(d.pedido))) {
+      cobrouResposta = true; p.corta = true;
+      passos.push("antes de concluir: o usuário fez uma pergunta. Responda na fala do concluir, com o que está na tela"); return null;
     }
     if (p.acao === "concluir" && ouvir()) { p.corta = true; return null; }
     if (p.acao === "concluir") return { fim: "feito", texto: p.fala || "Pronto." };

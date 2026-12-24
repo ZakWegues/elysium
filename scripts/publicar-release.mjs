@@ -106,7 +106,11 @@ console.log(`✓ ${tag} publicada em https://github.com/${REPO}/releases/tag/${t
 
 // A cópia solta sai depois de publicar: o Windows "consertava" o atalho do Menu Iniciar para ela
 // durante a instalação, e o app reabria na versão velha.
-try { fs.rmSync(path.join(raiz, "release", "win-unpacked"), { recursive: true, force: true }); } catch { console.log("! release/win-unpacked está em uso; apague depois"); }
+// Muda o nome antes: com um programa rodando dali o Windows recusa, e nada é apagado pela metade.
+{
+  const solta = path.join(raiz, "release", "win-unpacked");
+  try { if (fs.existsSync(solta)) { fs.renameSync(solta, `${solta}-velho`); fs.rmSync(`${solta}-velho`, { recursive: true, force: true }); } } catch { console.log("! release/win-unpacked está em uso; apague depois"); }
+}
 
 // Poda (bloco 126): cada build deixava um instalador de ~76 MB em release/, e o disco C do
 // PC chegou a 94% com 23 deles parados lá (1,7 GB). Todos estão no GitHub; aqui ficam só a

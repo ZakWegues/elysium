@@ -2,11 +2,16 @@ import type { Fim } from "./tipos";
 
 /** O Lume mora no processo principal (janelas, atalhos); as ferramentas e o RPC chegam nele por aqui. */
 export interface PonteDoLume {
-  usar(pedido: string): Promise<Fim>;
+  /** `quieto`: pedido do celular; a pergunta aparece lá, sem falar em voz alta no PC. */
+  usar(pedido: string, quieto?: boolean): Promise<Fim>;
   parar(): void;
   estado(): unknown;
   recado(texto: string): boolean;
   responder(sim: boolean): boolean;
+  /** Velocidade, cor e bloqueados; com `novo`, muda antes de ler. */
+  ajustes(novo?: Record<string, unknown>): Promise<unknown>;
+  /** A ficha "Meus dados"; com `novo`, grava antes de ler. As senhas não passam por aqui. */
+  dados(novo?: unknown): unknown;
 }
 let ponte: PonteDoLume | null = null;
 export function definirLume(p: PonteDoLume): void { ponte = p; }

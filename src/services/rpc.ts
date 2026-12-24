@@ -128,7 +128,7 @@ import { apagarEpisodio, apagarTodosEpisodios, definirAnonimo, listarEpisodios, 
 import { marcarAcompanhado, pendentesDeAcompanhamento } from "./acompanhamento";
 import { adiarTarefaPor, concluirTarefaCompleta } from "./operacoes";
 import { registrarFalaDaEly } from "./brain";
-import { lume } from "./lume/ponte";
+import { ehTarefaDoLume, lume } from "./lume/ponte";
 import { aplicarDespejo, dataValida, interpretarFala, validarItens } from "./despejo";
 import {
   listSessions as listChatSessions, getSession as getChatSession,
@@ -1266,14 +1266,18 @@ const METHODS: Record<string, MethodDef> = {
     handler: async (p) => {
       const pedido = String((p as { pedido?: unknown })?.pedido ?? "").trim();
       if (!pedido) throw new RpcError(400, "Faltou dizer o que fazer.");
-      void lume().usar(pedido.slice(0, 2000)).catch((e) => console.error("[lume]", e));
-      return { ok: true };
+      // `decidir`: conversa e pedido que a Ely resolve sozinha voltam para o Chat, como na cápsula do PC.
+      if ((p as { decidir?: unknown }).decidir === true && !ehTarefaDoLume(pedido)) return { ok: true, lume: false };
+      void lume().usar(pedido.slice(0, 2000), true).catch((e) => console.error("[lume]", e));
+      return { ok: true, lume: true };
     },
   },
   "lume.estado": { handler: async () => lume().estado() },
   "lume.parar": { handler: async () => { lume().parar(); return { ok: true }; } },
   "lume.recado": { destructive: true, handler: async (p) => ({ ok: lume().recado(String((p as { texto?: unknown })?.texto ?? "").trim().slice(0, 1000)) }) },
   "lume.responder": { destructive: true, handler: async (p) => ({ ok: lume().responder((p as { sim?: unknown })?.sim === true) }) },
+  "lume.ajustes": { destructive: true, handler: async (p) => lume().ajustes(p && typeof p === "object" && Object.keys(p).length ? p as Record<string, unknown> : undefined) },
+  "lume.dados": { destructive: true, handler: async (p) => lume().dados((p as { ficha?: unknown } | undefined)?.ficha) },
   // A bateria do Lume em telas de mentira (não mexe no mouse): começa e depois se lê o resultado.
   "lume.provas": {
     handler: async (p) => {

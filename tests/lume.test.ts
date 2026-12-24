@@ -326,6 +326,15 @@ describe("Lume: 24/12, o que a bateria achou", () => {
     expect(perguntou).toBeLessThanOrEqual(1);
     expect(vistos.join()).toContain("{{nome}}");
   });
+  it("tecla escondida no texto não é digitada", () => {
+    const r = lerPassos({ passos: [{ acao: "escrever", texto: "\u0001gatos\nsiameses" }] }, []);
+    expect(r.passos[0].texto).toBe("gatos\nsiameses");
+  });
+  it("pergunta não termina com um Concluído seco", async () => {
+    const { d } = cena([{ acao: "concluir", fala: "Concluído" }, { acao: "concluir", fala: "A tela mostra o seu e-mail aberto." }]);
+    d.pedido = "o que tem na minha tela?";
+    expect((await rodar(d)).texto).toContain("e-mail");
+  });
   it("texto sem nenhum campo aberto na tela: avisa em vez de escrever no vazio", async () => {
     const { chamadas, d } = cena([{ acao: "escrever", texto: "oi", fala: "Escrevendo" }], { focado: { tipo: "Document", nome: "Página", processo: "chrome" } });
     await rodar(d);

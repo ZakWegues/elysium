@@ -2325,19 +2325,19 @@ app.on("ready", async () => {
   // "Meus dados" e senhas: só a tela do PC mexe. A senha entra e não volta: a lista mostra onde e o usuário.
   // Os Ajustes do ELYSIUM e os da janela do Lume são os mesmos; a cápsula não chega aqui.
   const daqui = (e: Electron.IpcMainInvokeEvent) => { if (!ehDaJanela(e.sender) && e.sender !== dashWin?.webContents) throw new Error("Só pelos Ajustes."); };
-  ipcMain.handle("lume:ajustes", async (e, novo?: Record<string, unknown>) => {
-    daqui(e);
+  const ajustesDoLume = async (novo?: Record<string, unknown>) => {
     const patch: Record<string, unknown> = {};
     for (const k of ["lumeVelocidade", "lumeCor", "lumeBloqueados"]) if (novo && typeof novo === "object" && k in novo) patch[k] = novo[k];
     if (Object.keys(patch).length) await aplicarConfig(patch as Partial<AppConfig>);
     const c = getConfig();
     return { lumeVelocidade: c.lumeVelocidade, lumeCor: c.lumeCor, lumeBloqueados: c.lumeBloqueados };
-  });
-  ipcMain.handle("lume:dados", (e, novo?: unknown) => {
-    daqui(e);
+  };
+  ipcMain.handle("lume:ajustes", (e, novo?: Record<string, unknown>) => { daqui(e); return ajustesDoLume(novo); });
+  const dadosDoLume = (novo?: unknown) => {
     if (novo !== undefined) gravarCofre("meusDados", limparFicha(novo));
     return { ficha: limparFicha(lerCofre("meusDados")), campos: CAMPOS_DA_FICHA, sugestoes: { nome: getConfig().nomeDoUsuario, cidade: getConfig().climaCidade } };
-  });
+  };
+  ipcMain.handle("lume:dados", (e, novo?: unknown) => { daqui(e); return dadosDoLume(novo); });
   ipcMain.handle("lume:senhas", (e, op?: { onde?: unknown; usuario?: unknown; senha?: unknown; apagar?: unknown }) => {
     daqui(e);
     let lista = limparSenhas(lerCofre("lumeSenhas")), erro = "";
@@ -2352,7 +2352,8 @@ app.on("ready", async () => {
   ipcMain.on("lume:abrir-janela", () => abrirJanelaDoLume());
   // A ferramenta (Chat, voz, Ao vivo e celular): devolve o que aconteceu para o cérebro contar.
   definirLume({
-    usar: (pedido) => pedirAoLume(pedido, { aoPerguntar: (t) => { void speak(t).catch(() => {}); } }),
+    ajustes: ajustesDoLume, dados: dadosDoLume,
+    usar: (pedido, quieto) => pedirAoLume(pedido, quieto ? {} : { aoPerguntar: (t) => { void speak(t).catch(() => {}); } }),
     parar: pararLume, estado: estadoDoLume, recado: recadoAoLume, responder: responderAoLume,
   });
   setTimeout(() => { void programasDoIniciar(); }, 12_000);
