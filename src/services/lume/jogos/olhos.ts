@@ -1,5 +1,14 @@
-import { nativeImage } from "electron";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { app, nativeImage } from "electron";
 import type { Grade, Imagem } from "./grade";
+import { Stockfish } from "./stockfish";
+
+/** O Stockfish, se o dono o pôs na pasta de dados do app. */
+export function motor(): Stockfish | null {
+  const exe = path.join(app.getPath("userData"), "motores", "stockfish.exe");
+  return fs.existsSync(exe) ? new Stockfish(exe) : null;
+}
 
 /** A foto em pixels, e o pedaço do tabuleiro ampliado para a IA ler. */
 export function abrirFoto(jpg: string): Imagem {

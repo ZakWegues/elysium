@@ -4,6 +4,7 @@ import { naoPodeJogar, type NomeDoJogo, type PedidoDeJogo } from "./pedido";
 import { campoMinado, damas, fazerDamas, jogar2048, lancesDeDamas, mover2048, poker, quemGanhouVelha, sudoku, termo, velha, type Cor, type Damas, type LanceDeDamas } from "./cabecas";
 import { acharQuadriculado, acharXadrezado, aprenderInicio, agrupar, assinatura, centro, corDoFundo, diferenca, ehClara, endireitarGrade, Leitor, type Grade, type Imagem } from "./grade";
 import { PALAVRAS } from "./palavras";
+import type { Stockfish } from "./stockfish";
 import { chaveDaPosicao, deFen, emXeque, fazer, INICIO, lances, melhorLance, nomeDaCasa, porque, textoDoLance, type Lance, type Posicao } from "./xadrez";
 
 /** O Lume jogando (24/12): cada jogo com a conta própria; a IA só lê o que é novo na tela. */
@@ -13,6 +14,8 @@ export interface OpcoesDoJogo extends OpcoesDaTarefa {
   /** Uma folha só com estas casas, ampliadas e numeradas, para a IA ler. */
   folha(im: Imagem, g: Grade, casas: number[]): string;
   pedaco(im: Imagem, g: { x: number; y: number; w: number; h: number }): string;
+  /** Motor de xadrez mais forte, se houver um neste PC. */
+  motor?(): Stockfish | null;
 }
 
 const espera = (ms: number, sinal: AbortSignal) => new Promise<void>((ok, nao) => { const t = setTimeout(ok, ms); sinal.addEventListener("abort", () => { clearTimeout(t); nao(Object.assign(new Error("parado"), { parado: "parar" })); }, { once: true }); });
@@ -92,7 +95,7 @@ const feito = (texto: string): Fim => ({ fim: "feito", texto }), erro = (texto: 
 const LETRA = ".PNBRQK";
 const letras = (p: Posicao): string[] => [...p.casas].map((v) => (v === 0 ? "." : v > 0 ? LETRA[v] : LETRA[-v].toLowerCase()));
 const PECAS: Record<string, string> = { vazia: ".", "peão": "P", cavalo: "N", bispo: "B", torre: "R", dama: "Q", rei: "K" };
-async function xadrez(m: Mesa): Promise<Fim> {
+async function xadrez(m: Mesa, forte: Stockfish | null): Promise<Fim> {
   let v = await m.olhar(); const g = acharXadrezado(v.im); if (!g) throw new SemJogo();
   const leitor = new Leitor(); let brancas = aprenderInicio(v.im, g, leitor), pos: Posicao, vez: boolean;
   const ver = (w: Vista): (string | null)[] => { const l = leitor.ler(Array.from({ length: 64 }, (_, i) => assinatura(w.im, g, i)), true); return brancas ? l : l.reverse(); };
@@ -123,7 +126,7 @@ async function xadrez(m: Mesa): Promise<Fim> {
       pos = n; continue;
     }
     m.d.avisar("estado", "Pensando no lance"); vistas.push(chaveDaPosicao(pos));
-    const e = await melhorLance(pos, m.q.facil ? 60 : 1100, vistas, m.q.facil ? 2 : 30); if (!e) continue;
+    const e = await forte?.lance(pos, 500) ?? await melhorLance(pos, m.q.facil ? 60 : 1100, vistas, m.q.facil ? 2 : 30); if (!e) continue;
     const l = e.lance, depois = fazer(pos, l), fala = `${nomeDaCasa(l.de)} para ${nomeDaCasa(l.para)}. ${porque(pos, e)}`;
     const saiu = (w: Vista): Posicao | null => { const t = ver(w); if (igual(t, depois, [l.de, l.para])) return depois; const r = achar(t, depois); return r ? fazer(depois, r) : null; };
     if (m.q.ensinar) {
@@ -375,7 +378,10 @@ async function jogarGeo(m: Mesa): Promise<Fim> {
   return feito(conta);
 }
 
-const JOGADORES: Record<NomeDoJogo, (m: Mesa) => Promise<Fim>> = { xadrez, damas: jogarDamas, velha: jogarVelha, "2048": jogar2048NaTela, sudoku: jogarSudoku, minado: jogarMinado, termo: jogarTermo, poker: jogarPoker, geoguessr: jogarGeo };
+/** O motor forte só existe durante a partida, e não entra na partida fácil. */
+async function jogarXadrez(m: Mesa): Promise<Fim> { const forte = m.q.facil ? null : m.d.motor?.() ?? null; try { return await xadrez(m, forte); } finally { forte?.fechar(); } }
+
+const JOGADORES: Record<NomeDoJogo, (m: Mesa) => Promise<Fim>> = { xadrez: jogarXadrez, damas: jogarDamas, velha: jogarVelha, "2048": jogar2048NaTela, sudoku: jogarSudoku, minado: jogarMinado, termo: jogarTermo, poker: jogarPoker, geoguessr: jogarGeo };
 
 /** Joga o que está na tela. null = o jogo não está aberto (quem chamou abre e tenta de novo). */
 export async function jogar(q: PedidoDeJogo, d: OpcoesDoJogo): Promise<Fim | null> {

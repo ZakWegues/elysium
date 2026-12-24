@@ -1,5 +1,5 @@
 /**
- * Xadrez do Lume (24/12): regras completas e um motor próprio, sem programa de fora.
+ * Xadrez do Lume (24/12): regras completas e um motor próprio, que joga quando não há o Stockfish.
  * Tabuleiro de 0 a 63, a8 = 0 e h1 = 63. Peças brancas positivas, pretas negativas.
  */
 export const P = 1, C = 2, B = 3, T = 4, D = 5, R = 6;
@@ -25,6 +25,10 @@ export function deFen(fen: string): Posicao {
   }
   if (i !== 64) throw new Error("posição inválida");
   return { casas, brancas: vez !== "b", roques: (roq.includes("K") ? 1 : 0) | (roq.includes("Q") ? 2 : 0) | (roq.includes("k") ? 4 : 0) | (roq.includes("q") ? 8 : 0), passante: pas === "-" ? -1 : casaDe(pas), lances50: Number(c50) || 0 };
+}
+export function paraFen(p: Posicao): string {
+  const t = Array.from({ length: 8 }, (_, l) => Array.from(p.casas.slice(l * 8, l * 8 + 8), (v) => (v === 0 ? "." : v > 0 ? LETRAS[v] : LETRAS[-v].toLowerCase())).join("").replace(/\.+/g, (x) => String(x.length))).join("/");
+  return `${t} ${p.brancas ? "w" : "b"} ${"KQkq".split("").filter((_, i) => p.roques & (1 << i)).join("") || "-"} ${p.passante < 0 ? "-" : nomeDaCasa(p.passante)} ${p.lances50} 1`;
 }
 export const copiar = (p: Posicao): Posicao => ({ ...p, casas: p.casas.slice() });
 

@@ -6,7 +6,7 @@ import { quemOcupaGpu } from "../services/gpuGuard";
 import { emJogo } from "../services/modoJogo";
 import { localizar, pensar, ver } from "../services/lume/cerebro";
 import { jogar } from "../services/lume/jogos/jogar";
-import { abrirFoto, folha, pedaco } from "../services/lume/jogos/olhos";
+import { abrirFoto, folha, motor, pedaco } from "../services/lume/jogos/olhos";
 import { dicaDeJogo, jogoDoPedido, NOME_DO_JOGO } from "../services/lume/jogos/pedido";
 import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
@@ -170,7 +170,7 @@ export function tarefasEnsinadas(op?: { apagar?: unknown; salvar?: unknown }): {
 
 /** O jogo está aberto: joga. Não está: o Lume abre e tenta mais uma vez. */
 async function jogarNaTela(q: NonNullable<ReturnType<typeof jogoDoPedido>>, d: OpcoesDaTarefa): Promise<Fim> {
-  const o = { ...d, ver, abrirFoto, folha, pedaco }, r = await jogar(q, o); if (r) return r;
+  const o = { ...d, ver, abrirFoto, folha, pedaco, motor }, r = await jogar(q, o); if (r) return r;
   const nome = NOME_DO_JOGO[q.jogo];
   const a = await rodar({ ...d, pedido: `Pedido dele: "${d.pedido}". Por enquanto só abra o jogo (${nome}) no navegador ou no programa, contra o computador ou sozinho, e comece uma partida nova. Se já está aberto, só feche o aviso, a ajuda ou a propaganda que tampa e role até o tabuleiro aparecer inteiro; aviso de cookies, escolha recusar ou só o essencial. Conclua assim que o tabuleiro ou a mesa aparecer inteiro na tela. Não faça nenhuma jogada, não crie conta e não aposte dinheiro.` });
   if (a.fim !== "feito") return a;

@@ -3,7 +3,7 @@ import { BrowserWindow } from "electron";
 import * as path from "node:path";
 import { FILA, localizar, MODELO_LOCAL, pensar, ver, type Cerebro } from "./cerebro";
 import { jogar } from "./jogos/jogar";
-import { abrirFoto, folha, pedaco } from "./jogos/olhos";
+import { abrirFoto, folha, motor, pedaco } from "./jogos/olhos";
 import { jogoDoPedido } from "./jogos/pedido";
 import { atalho } from "./rapido";
 import type { PassoEnsinado } from "./ensino";
@@ -177,7 +177,7 @@ async function umaProva(win: BrowserWindow, [nome, cena, pedido, certo, e = {}]:
     recados: () => { if (!recado || !x.passos.length) return []; const r = [recado]; recado = undefined; return r; },
     liberarPonto: async () => {}, semEsc: (_t, f) => f(),
   };
-  x.r = !jogo ? await rodar(d) : await jogar(jogo, { ...d, abrirFoto, folha, pedaco, ver: (p, q, jpg, s, onde) => { x.voltas++; return medir(() => ver(p, q, jpg, s, onde, c)); } }) ?? { fim: "erro", texto: "não achou o jogo" };
+  x.r = !jogo ? await rodar(d) : await jogar(jogo, { ...d, abrirFoto, folha, pedaco, motor, ver: (p, q, jpg, s, onde) => { x.voltas++; return medir(() => ver(p, q, jpg, s, onde, c)); } }) ?? { fim: "erro", texto: "não achou o jogo" };
   clearTimeout(limite); acabou = true;
   const s = await maos.js("S");
   return { nome, ok: (!!e.semFim || x.r.fim === "feito") && !!certo(s, x) && !x.vazou, ms: Date.now() - t, voltas: x.voltas, msPorVolta: x.voltas ? Math.round(x.pensou / x.voltas) : 0, primeiroMs: x.primeiro,
