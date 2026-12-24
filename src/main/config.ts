@@ -25,7 +25,7 @@ export interface AppConfig {
   shortcut: string;
   /** Fase 23: atalho global que leva o texto selecionado aos comandos de IA. Vazio = desligado. */
   atalhoSelecao: string;
-  /** Atalho global do Lume (Ctrl+Espaço). O nome é o de quando era a Ely flutuante: já está salvo no PC dele. */
+  /** Atalho global do Lume (Ctrl+Shift+Page Down). O nome é o de quando era a Ely flutuante: já está salvo no PC dele. */
   atalhoFlutuante: string;
   /** 24/12: o Lume, que usa o mouse e o teclado. */
   lumeDesign: "galatico" | "basico" | "colorido";
@@ -310,7 +310,7 @@ export interface AppConfig {
 export const DEFAULTS: AppConfig = {
   shortcut: "Control+Shift+J",
   atalhoSelecao: "Control+Shift+E",
-  atalhoFlutuante: "Control+Space",
+  atalhoFlutuante: "Control+Shift+PageDown",
   lumeDesign: "galatico",
   designInicio: "colorido",
   designCentral: "colorido",

@@ -38,7 +38,7 @@ const PAGINAS_AJUSTES = [
       { aba: "comandos", id: "recentes", titulo: "O que você mais pede", nos: ["#sec-recentes"] },
     ] },
   { id: "lume", titulo: "Lume", icone: "mouse", area: "hoje",
-    resumo: (c) => `${{ basico: "Básico", colorido: "Colorido" }[c.lumeDesign] ?? "Galático"} · ${c.atalhoFlutuante === "Control+Space" ? "Ctrl+Espaço" : c.atalhoFlutuante || "sem atalho"}`,
+    resumo: (c) => `${{ basico: "Básico", colorido: "Colorido" }[c.lumeDesign] ?? "Galático"} · ${(c.atalhoFlutuante || "sem atalho").replace("Control", "Ctrl").replace("Space", "Espaço").replace("PageDown", "Page Down")}`,
     abas: [["jeito", "Jeito"], ["dados", "Meus dados"], ["senhas", "Senhas"], ["ensinar", "Ensinar"]],
     blocos: [
       { aba: "jeito", titulo: "Cursor", nos: ["#sec-lume-cursor"], aoAbrir: () => desenharCursorDoLume() },

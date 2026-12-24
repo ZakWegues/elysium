@@ -254,7 +254,7 @@ class UiaHost {
   }
 
   /**
-   * 01/12: o leitor de janelas fica de pé enquanto é usado (o Ctrl+Espaço lê o teclado por ele) e
+   * 01/12: o leitor de janelas fica de pé enquanto é usado (o atalho do Lume lê o teclado por ele) e
    * desliga depois de 30 min parado (~75 MB); o primeiro uso depois disso leva ~1,5 s a mais.
    */
   private ocioso: NodeJS.Timeout | null = null;

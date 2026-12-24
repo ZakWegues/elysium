@@ -147,6 +147,7 @@ import { ditadoDoPedido, melhorarDitado } from "../services/ditado";
 import { apagarDitado, escreverNoCursor, literalParaAqui, pediuAcaoNaTela } from "../services/escreverNoCursor";
 import { acharAlvos, definirMarcadorNaTela, falaDaMarca, imagemConfere, pedidoDeMarca, type PedidoDeMarca } from "../services/marcarNaTela";
 import { acharCaixaNaTela } from "../services/olhos";
+import { teclaDoAtalho } from "../services/teclaDoAtalho";
 import { salvarTela } from "../services/telasSalvas";
 import { registrarForaDoHermes } from "../services/hermes/cerebro";
 import { semAcento } from "../services/texto";
@@ -741,7 +742,7 @@ async function guiarNaTela(pedido: string, meuToken: number): Promise<boolean> {
   }
 }
 
-// ── Ctrl+Espaço do Lume (14/11, o jeito que o dono pediu) ─────────────────────────────
+// ── O atalho do Lume, Ctrl+Shift+Page Down (14/11, o jeito que o dono pediu) ─────────────────────────────
 //   segurar        → ouve enquanto segura e manda ao soltar;
 //   toque, fechada → abre em voz contínua (depois de responder, volta a ouvir);
 //   toque ouvindo  → manda o que ele falou;
@@ -750,7 +751,6 @@ async function guiarNaTela(pedido: string, meuToken: number): Promise<boolean> {
 let conversaContinua = false;
 /** Um toque/segurada sendo tratado: as repetições do Windows enquanto ele segura não contam. */
 let atalhoEmCurso = false;
-const VK_ESPACO = 0x20;
 const SEGURAR_MS = 280;
 
 function terminarFala(): void {
@@ -775,18 +775,18 @@ function ouvirNoLume(): void {
   }, 350);
 }
 
-/** O Espaço ainda está apertado daqui a `ms`? (pela leitura do teclado no host de janelas) */
+/** A tecla do atalho ainda está apertada daqui a `ms`? (pela leitura do teclado no host de janelas) */
 async function aindaSegurando(ms: number): Promise<boolean> {
   const fim = Date.now() + ms;
   while (Date.now() < fim) {
-    if (!(await uiaHost.teclaApertada(VK_ESPACO).catch(() => false))) return false;
+    if (!(await uiaHost.teclaApertada(teclaDoAtalho(getConfig().atalhoFlutuante)).catch(() => false))) return false;
     await new Promise((r) => setTimeout(r, 35));
   }
   return true;
 }
 async function esperarSoltar(): Promise<void> {
   for (let i = 0; i < 1200; i++) { // até 60 s
-    if (!(await uiaHost.teclaApertada(VK_ESPACO).catch(() => false))) return;
+    if (!(await uiaHost.teclaApertada(teclaDoAtalho(getConfig().atalhoFlutuante)).catch(() => false))) return;
     await new Promise((r) => setTimeout(r, 50));
   }
 }
@@ -1571,7 +1571,7 @@ async function aplicarConfig(patchBruto: Partial<AppConfig>): Promise<void> {
     if (!ok) notify("Atalho ocupado", `O ${patch.shortcut} já é usado por outro programa. Escolha outro em Ajustes.`);
   }
 
-  // 12/11: o atalho da cápsula do Lume (Ctrl+Espaço) e o tema dela.
+  // 12/11: o atalho da cápsula do Lume e o tema dela.
   if (patch.atalhoFlutuante !== undefined && patch.atalhoFlutuante !== prev.atalhoFlutuante) {
     try { if (prev.atalhoFlutuante) globalShortcut.unregister(prev.atalhoFlutuante); } catch { /* não estava registrado */ }
     if (patch.atalhoFlutuante && !globalShortcut.register(patch.atalhoFlutuante, alternarLume)) {
@@ -2295,7 +2295,7 @@ app.on("ready", async () => {
   if (cfg.atalhoSelecao && !globalShortcut.register(cfg.atalhoSelecao, () => { void aoAtalhoDeSelecao(); })) {
     console.warn(`[selecao] atalho ${cfg.atalhoSelecao} ocupado por outro programa`);
   }
-  // 12/11: Ctrl+Espaço — a cápsula do Lume ao lado do cursor (janela já criada, escondida).
+  // 12/11: a cápsula do Lume ao lado do cursor (janela já criada, escondida).
   registrarIpcDoLume({
     digitar: (texto) => { void digitadoNoLume(texto); },
     confirmar: (id, sim) => {
@@ -2365,7 +2365,7 @@ app.on("ready", async () => {
   setTimeout(() => { void programasDoIniciar(); }, 12_000);
   criarCamada();
   // 14/11: o atalho do Lume lê o teclado (segurar × tocar) pelo host de janelas; sobe ele já,
-  // senão o primeiro Ctrl+Espaço esperaria ~1,4 s pela partida do PowerShell.
+  // senão o primeiro toque esperaria ~1,4 s pela partida do PowerShell.
   setTimeout(() => uiaHost.aquecer(), 5_000);
   if (cfg.atalhoFlutuante && !globalShortcut.register(cfg.atalhoFlutuante, alternarLume)) {
     console.warn(`[lume] atalho ${cfg.atalhoFlutuante} ocupado por outro programa`);

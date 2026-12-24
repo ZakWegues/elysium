@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { aparenciaDoLume, ehDaJanela, enviarAJanela } from "./lumeJanela";
 
 /**
- * O Lume por cima da tela (24/12): Ctrl+Espaço em qualquer programa e a cápsula aparece onde ele a
+ * O Lume por cima da tela (24/12): Ctrl+Shift+Page Down em qualquer programa e a cápsula aparece onde ele a
  * deixou, ouvindo. O caminho do cursor, as marcas e os cartões vão por cima dos programas.
  *
  * A janela é uma CAMADA TRANSPARENTE do tamanho da área de trabalho do monitor do cursor. O main lê a
