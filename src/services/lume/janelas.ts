@@ -59,6 +59,8 @@ export function gestoDeJanela(pedido: string): Gesto | null {
   if (e) return { op: "esperar", ms: Math.min(600, (Number(e[1]) || { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, cinco: 5, dez: 10 }[e[1]] || 1) * (e[2].startsWith("min") ? 60 : 1)) * 1000 };
   m = /^(?:deix|bot|jog|abr|coloc|poe|ponh|mand|pass)\w* (.+?) (?:na|no|pra|pro|para a|para o|a) (?:lado (?:da |de )?|metade (?:da |de )?)?(esquerda|direita)(?: da tela)?$/.exec(t);
   if (m) return { op: "lugar", alvo: ESTA.test(m[1]) ? "" : semArtigo(m[1]), modo: m[2] as ModoOrganizar };
+  m = /^deix\w* (.+?) (minimiz|maximiz)ad[oa]$/.exec(t);
+  if (m) return { op: `${m[2]}ar` as "minimizar" | "maximizar", alvo: ESTA.test(m[1]) ? "" : semArtigo(m[1]) };
   // "Abre o Paint e maximiza": o que está na frente.
   if (/^(?:minimiz|maximiz)\w*$/.test(t)) return { op: t.startsWith("min") ? "minimizar" : "maximizar", alvo: "" };
   // "Fecha isso" pode ser um aviso dentro da página: fechar a janela inteira, só se ele disse janela.

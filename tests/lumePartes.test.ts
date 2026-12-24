@@ -171,6 +171,16 @@ it("mais jeitos de falar: menos, para dois, copiar e colar, outra tela", () => {
   expect(pesquisaDireta("pesquisa no google imagens foto de gato")?.busca).toBe("foto de gato");
   expect(entender("troca pra janela do discord")).toMatchObject({ alvo: "discord", ir: true }); expect(entender("abre ela")).toBeNull();
 });
+it("\"no YouTube pesquisa X\", aba nova, deixar minimizado", () => {
+  const nomes = ["Paint", "Discord", "Spotify", "Google Chrome"], d = (t: string) => dividir(t, nomes).partes;
+  expect(d("no youtube pesquisa lofi")).toEqual(["abre o youtube", "pesquisa lofi"]); expect(d("no paint, desenha uma casa")).toEqual(["abre o paint", "desenha uma casa"]);
+  expect(d("abre uma aba nova e pesquisa receita de panqueca")).toEqual(["pesquisa receita de panqueca"]);
+  expect(d("abre o spotify e o discord mas deixa o spotify minimizado")).toEqual(["abre o spotify", "abre o discord", "deixa o spotify minimizado"]);
+  expect(d("abre o paint, desenha um círculo e salva")).toEqual(["abre o paint", "desenha um círculo", "salva"]);
+  expect(d("pesquisa lofi no youtube e deixa tocando")).toEqual(["pesquisa lofi no youtube", "clica no primeiro vídeo dos resultados"]);
+  expect(d("abre o chrome no site da etec e faz login")).toEqual(["abre o site da etec", "faz login"]);
+  expect(d("no campo nome escreve Ana")).toEqual(["no campo nome escreve Ana"]);
+});
 it("texto ditado continua inteiro", () => {
   for (const t of ["escreve: lista de compras, arroz, feijão e macarrão", "escreve quero ir mas não posso", "manda pra Ana: quero que você venha, traz o bolo e a bebida"]) expect(dividir(t).partes).toEqual([t]);
   expect(dividir("abre o bloco de notas e escreve quero ir mas não posso").partes[1]).toBe("escreve quero ir mas não posso");

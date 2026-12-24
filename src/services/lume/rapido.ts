@@ -16,7 +16,7 @@ export function entender(pedido: string): { alvo: string; area: boolean; abrir: 
   const m = t.match(/^(abre|abrir|abra|entra|entrar|entre|clica|clicar|clique|acessa|acessar|vai|ir|volta|voltar|volte) (.+)$/);
   if (!m) return null;
   let alvo = m[2].replace(/^(?:em|no|na|nos|nas|pras?|para|pros?|ate|ao|a|o|as|os) /, "").replace(/^(?:em|as?|os?) /, "")
-    .replace(/^(?:pasta|botao|aba|parte|icone|programa|aplicativo|app|arquivo|link|pagina|tela|menu|opcao) (?:(?:do|da|de|dos|das|chamad[oa]) )?/, "").trim();
+    .replace(/^(?:pasta|botao|aba|parte|icone|programa|aplicativo|app|arquivo|link|pagina|tela|menu|opcao|jogo) (?:(?:do|da|de|dos|das|chamad[oa]) )?/, "").trim();
   // Mais de uma ordem, ou uma descrição em vez de um nome: fica para o cérebro.
   if (!alvo || alvo.split(" ").length > 5 || /^(?:el[ea]s?|iss[oa]|ess[ea]|est[ea]|de novo)$/.test(alvo) || /\b(depois|entao|que|quando|escreve|escrever|manda|mandar|procura|pesquisa|e (?:clica|abre|entra|escreve|manda|vai|fecha|procura|pesquisa))\b/.test(alvo)) return null;
   return { alvo, area, abrir: /^(abr|acess)/.test(m[1]), ir: /^(vai|ir|volt|entr)/.test(m[1]) };
@@ -49,7 +49,7 @@ export function pesquisaDireta(pedido: string, anterior = ""): { url: string; bu
   const antes = /^(?:abr\w*|entr\w*|acess\w*|vai) (?:n?[oa] )?(.+)$/.exec(limpo(anterior))?.[1] ?? "";
   // "Procura" sem dizer onde costuma ser aqui na tela ou nos arquivos dele.
   const base = ali ?? (m[1].startsWith("pesquis") || antes ? (antes ? buscaEm(antes) : onde && !/ (?:do|pela|pelo) /.test(onde[0]) ? undefined : anterior ? undefined : BUSCAS[0][1]) : undefined);
-  const busca = p.slice(m[0].length, ali ? onde!.index : undefined).trim().replace(/^["“']|["”']$/g, "");
+  const busca = p.slice(m[0].length, ali ? onde!.index : undefined).trim().replace(/^["“']|["”']$/g, "").replace(/^(?:um|uma|uns|umas) (?=\S)/i, "");
   if (!base || !busca || busca.length > 120 || /\b(ele|ela|isso|isto|esse|essa|resultado|resposta|arquivo|pasta|documento|e-?mail|conversa|mensagem|tela|pagina|botao|aqui|ness[ea]|nest[ea]|dess[ea])\b/.test(limpo(busca))) return null;
   return { url: base + encodeURIComponent(busca), busca, disse: !!ali };
 }
