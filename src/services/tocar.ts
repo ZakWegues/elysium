@@ -7,6 +7,7 @@ import { abrirNoCelularAtual, aparelhoDoPedido } from "./contextoComando";
 import { alvoDoApp, lerPedido, pedidoDeJanela, urlDaBusca, type AlvoNoCelular, type Aparelho, type Pedido } from "./destino";
 import { corrigeMusica, type MusicaDita } from "./qualMusica";
 import { musicasParecidas, resolverPelaConversa } from "./musicaConversa";
+import { nomeEResto, pacotesNaLoja } from "./acharApp";
 import * as spotify from "./spotify";
 
 /**
@@ -234,11 +235,15 @@ export async function cuidarDoDestino(texto: string): Promise<{ fala: string } |
     const ja = noCelular({ rotulo: pedido.busca, url: urlDaBusca(pedido.site, pedido.busca) });
     return { fala: ja ? `Abrindo a busca por ${pedido.busca}.` : `Mandei a busca por ${pedido.busca} para o celular.` };
   }
-  const alvo = alvoDoApp(pedido.nome);
+  const { nome, resto } = nomeEResto(pedido.nome);
+  let alvo = alvoDoApp(nome);
   if (!alvo) {
     // Pediu do celular sem dizer onde, e o celular não conhece: o PC tenta (um programa do Windows).
-    return p.dito ? { fala: `Não sei abrir "${pedido.nome}" no celular.` } : null;
+    if (!p.dito) return null;
+    // Qualquer app instalado (24/12): o celular procura pelo nome; a loja dá o código do app.
+    const pacotes = await pacotesNaLoja(nome);
+    alvo = { rotulo: nome, nome, ...(pacotes.length ? { pacote: pacotes[0], pacotes, reserva: `https://play.google.com/store/apps/details?id=${pacotes[0]}` } : {}) };
   }
-  const ja = noCelular(alvo);
-  return { fala: ja ? `Abrindo ${alvo.rotulo}.` : `Mandei abrir ${alvo.rotulo} no celular.` };
+  const ja = noCelular(alvo), abriu = ja ? `Abrindo ${alvo.rotulo}.` : `Mandei abrir ${alvo.rotulo} no celular.`;
+  return { fala: resto ? `${abriu} Para eu fazer o resto lá dentro, ligue o Lume nos apps do celular em Ajustes, Lume, e peça de novo.` : abriu };
 }

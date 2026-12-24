@@ -41,6 +41,14 @@ export function enviarAoLume(canal: string, ...args: unknown[]): void {
   try { janela!.webContents.send(canal, ...args); } catch { /* fechando */ }
 }
 
+// ── ao vivo: a conversa mora na cápsula (está sempre criada) e a janela do Lume só liga e desliga ──
+let vivo = false;
+export const lumeAoVivo = (): boolean => vivo;
+function naCamada(canal: string, ...args: unknown[]): void { if (janela && !janela.isDestroyed()) janela.webContents.send(canal, ...args); }
+/** Um aviso da tarefa ou, com `dele`, algo que ele escreveu durante a conversa. */
+export const avisarAoVivo = (texto: string, dele = false): void => naCamada("lume:aovivo-aviso", texto, dele);
+export function ligarLumeAoVivo(sim: boolean): void { if (sim !== vivo) naCamada("lume:aovivo-ligar", sim); }
+
 /** Cria a camada escondida (na abertura do app) — chamar o atalho depois é instantâneo. */
 export function criarCamada(): BrowserWindow {
   if (janela && !janela.isDestroyed()) return janela;
@@ -58,6 +66,8 @@ export function criarCamada(): BrowserWindow {
       preload: path.join(__dirname, "../renderer/preload-lume.js"),
       contextIsolation: true, nodeIntegration: false, sandbox: true, devTools: !app.isPackaged,
       backgroundThrottling: false,
+      // A conversa ao vivo toca aqui, mesmo ligada pela janela do Lume (sem clique nesta).
+      autoplayPolicy: "no-user-gesture-required",
     },
   });
   janela.setAlwaysOnTop(true, "screen-saver");
@@ -65,7 +75,7 @@ export function criarCamada(): BrowserWindow {
   janela.setIgnoreMouseEvents(true, { forward: true });
   janela.loadFile(path.join(__dirname, "../renderer/lume.html"));
   janela.on("closed", () => { janela = null; aberta = false; pararDeSeguir(); });
-  janela.webContents.on("render-process-gone", () => { try { janela?.destroy(); } catch { /* já foi */ } janela = null; aberta = false; pararDeSeguir(); });
+  janela.webContents.on("render-process-gone", () => { try { janela?.destroy(); } catch { /* já foi */ } janela = null; aberta = false; vivo = false; pararDeSeguir(); });
   return janela;
 }
 
@@ -140,22 +150,43 @@ export interface AcoesDoLume {
   ouvir(): void;
   janela(): void;
   confirmar?(id: string, sim: boolean): void;
+  apontar?(x: number, y: number): void;
+  /** O ao vivo ligou, desligou ou não abriu (`falhou`). */
+  aoVivo?(ligado: boolean, falhou: boolean): void;
+  /** Uma fala da conversa ao vivo. */
+  fala?(dele: boolean, texto: string): void;
   telaGrande?(programa: string): void;
   salvarTela?(programa: string): void;
 }
 
 export function registrarIpcDoLume(acoes: AcoesDoLume): void {
-  const daCamada = (e: Electron.IpcMainEvent) => !!janela && !janela.isDestroyed() && e.sender === janela.webContents;
+  const daCamada = (e: { sender: Electron.WebContents }) => !!janela && !janela.isDestroyed() && e.sender === janela.webContents;
   const deLa = (e: Electron.IpcMainEvent) => daCamada(e) || ehDaJanela(e.sender);
   ipcMain.on("lume:ouvir", (e) => { if (deLa(e)) acoes.ouvir(); });
   ipcMain.on("lume:parar", (e) => { if (deLa(e)) acoes.parar(); });
+  ipcMain.on("lume:aovivo", (e) => { if (deLa(e)) ligarLumeAoVivo(!vivo); });
+  ipcMain.handle("lume:aovivo-config", async (e) => (daCamada(e) ? (await import("../services/liveGemini")).configDoAoVivo({ lume: true }) : null));
+  ipcMain.on("lume:aovivo-estado", (e, ligado: unknown, falhou: unknown) => {
+    if (!daCamada(e)) return;
+    vivo = ligado === true;
+    naCamada("lume:aovivo-estado", vivo); enviarAJanela("lume:aovivo-estado", vivo);
+    acoes.aoVivo?.(vivo, falhou === true);
+  });
+  ipcMain.on("lume:aovivo-fala", (e, dele: unknown, texto: unknown) => { if (daCamada(e) && typeof texto === "string" && texto.trim()) acoes.fala?.(dele === true, texto.trim().slice(0, 4000)); });
   ipcMain.on("lume:janela", (e) => { if (daCamada(e)) acoes.janela(); });
   // Cursor em cima de algo clicável (cápsula, cartão, campo): a camada recebe o mouse; fora, atravessa.
   ipcMain.on("lume:mouse", (e, dentro: unknown) => {
     if (daCamada(e)) janela!.setIgnoreMouseEvents(dentro !== true, { forward: true });
   });
   // O teclado da cápsula: agora sim pega o foco (para digitar).
-  ipcMain.on("lume:focar", (e) => { if (daCamada(e)) { janela!.setFocusable(true); janela!.setIgnoreMouseEvents(false); janela!.focus(); } });
+  // Só o teclado: com o mouse a camada continua como o renderer disse. Antes ela passava a receber o mouse
+  // na tela inteira, e uma pergunta do Lume deixava o PC sem responder a clique nenhum (24/12).
+  ipcMain.on("lume:focar", (e) => { if (daCamada(e)) { janela!.setFocusable(true); janela!.focus(); } });
+  ipcMain.on("lume:soltar", (e) => { if (daCamada(e)) soltarFoco(); });
+  // Um toque na prévia da janela: o lugar que ele está mostrando, de 0 a 1 da tela.
+  ipcMain.on("lume:apontar", (e, x: unknown, y: unknown) => {
+    if (ehDaJanela(e.sender) && typeof x === "number" && typeof y === "number" && x >= 0 && x <= 1 && y >= 0 && y <= 1) acoes.apontar?.(x, y);
+  });
   ipcMain.on("lume:fechar", (e) => { if (daCamada(e)) { acoes.fechar(); fecharCamada(); } });
   // 13/11: a resposta ao "posso fazer isso?" (ação destrutiva no guia de tela).
   ipcMain.on("lume:confirmacao", (e, id: unknown, sim: unknown) => {

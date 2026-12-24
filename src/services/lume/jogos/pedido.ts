@@ -14,7 +14,7 @@ export function jogoDoPedido(pedido: string): PedidoDeJogo | null {
   const t = semAcento(pedido), jogo = NOMES.find(([, r]) => r.test(t))?.[0];
   if (!jogo || /\b(regra|historia|o que e|quem inventou)\b/.test(t) || NAO_E_JOGAR.test(t)) return null;
   const ensinar = /\b(me )?(ensin|ajud|dic|aconselh|mostr|qual (o |e o )?(melhor )?lance|sem clicar)/.test(t);
-  if (!ensinar && !/\b(jog(a|ue|ar|ando)|resolv|ganh|venc|complet|termin|faz|faca|continu)/.test(t) && !(jogo === "geoguessr" && /\b(marc|clic|cliqu|localiz|chut|palpit|adivinh|descobr|onde)/.test(t))) return null;
+  if (!ensinar && !/\b(jog(a|ue|ar|ando)|resolv|ganh|venc|complet|termin|faz|faca|continu|inici|comec|entr\w* (?:em |n)?uma partida|bora|partiu)/.test(t) && !(jogo === "geoguessr" && /\b(marc|clic|cliqu|localiz|chut|palpit|adivinh|descobr|onde)/.test(t))) return null;
   return { ...(/\b(sem (falar|explicar|narrar)|quiet[oa]|calad[oa]|em silencio)\b/.test(t) ? { quieto: true } : {}), jogo, ensinar, facil: /\b(facil|devagar|leve|sem apelar|me deixa ganhar)\b/.test(t), vezes: Math.max(1, Math.min(10, Number(t.match(/\b(\d{1,2}) (partida|rodada|jogo|vez|mao)/)?.[1]) || 1)) };
 }
 
@@ -28,20 +28,45 @@ export function jogoDaTela(pedido: string, titulo: string, url: string): PedidoD
 }
 export const falaDeJogo = (pedido: string): boolean => FALA_DO_JOGO.test(semAcento(pedido)) && !NAO_E_JOGAR.test(semAcento(pedido));
 
-/** Partida valendo pontos contra gente é trapaça e derruba a conta dele. Devolve o motivo, ou "". Pura. */
+/** Já falou de um jogo há pouco e agora diz só "joga aí" ou "inicia uma partida": vale o último citado. Pura. */
+export function jogoDaConversa(pedido: string, antes: { texto: string }[]): PedidoDeJogo | null {
+  if (!falaDeJogo(pedido)) return null;
+  for (const c of [...antes].reverse()) { const jogo = NOMES.find(([, r]) => r.test(semAcento(c.texto)))?.[0]; if (jogo) return jogoDoPedido(`joga ${pedido} ${NOME_DO_JOGO[jogo]}`); }
+  return null;
+}
+const FICHA_DE_MENTIRA = /play money|play chips|free chips|fichas? (?:gratis|de (?:brincadeira|mentira)|fictici\w+)|(?:dinheiro|moedas?) (?:fictici\w+|de (?:mentira|brincadeira))/;
+/** Casa de pôquer que também tem mesa a dinheiro, sem nada na tela dizendo que esta é de brincadeira: pergunta antes. Pura. */
+export function podeValerDinheiro(j: Pick<Janela, "titulo" | "textos" | "elementos" | "processo">, url: string, pedido: string): boolean {
+  const t = semAcento([j.titulo, j.processo, url, ...(j.textos ?? []), ...j.elementos.map((e) => e.nome)].join(" | ")).replace(/\bgg ?poker\b/g, "ggpoker");
+  return /pokerstars|888poker|ggpoker|ggnet|partypoker|bodog|betfair|bet365|winamax|suprema/.test(t) && !FICHA_DE_MENTIRA.test(t) && !FICHA_DE_MENTIRA.test(semAcento(pedido));
+}
+/** Quer jogar sozinho: "pode ser solo", "single player", "contra o computador". Pura. */
+export const querSolo = (pedido: string): boolean => /\b(solo|sozinh[oa]|single ?player|um jogador|contra (o |a )?(computador|maquina|bot|robo|ia)|desafio diario|daily|treino|qualquer (partida|uma|jogo)|alguma partida)\b/.test(semAcento(pedido));
+/** Onde se joga sozinho em cada site: é o que o cérebro procura no menu. */
+export const COMO_SOLO: Partial<Record<NomeDoJogo, string>> = {
+  geoguessr: "No GeoGuessr: Single player, depois Classic ou Daily Challenge, e nunca Duels, Battle Royale ou Ranked. No OpenGuessr e no WorldGuessr: Singleplayer ou World.",
+  xadrez: "No Chess.com: chess.com/play/computer. No Lichess: Jogar contra o computador (Play with the computer).", poker: "Mesa com fichas de brincadeira (play money), nunca com dinheiro.",
+};
+
+/**
+ * Partida valendo pontos contra gente é trapaça e derruba a conta dele. Só conta a partida que está
+ * mesmo aberta: "Ranked" e "Duels" no menu do site não são uma (24/12). Devolve o motivo, ou "". Pura.
+ */
 export function naoPodeJogar(jogo: NomeDoJogo, j: Pick<Janela, "titulo" | "textos" | "elementos">, url: string): string {
   const t = semAcento([j.titulo, ...(j.textos ?? []), ...j.elementos.map((e) => e.nome)].join(" | ")), u = url.toLowerCase();
   if (jogo === "poker") {
-    if (/pokerstars|888poker|ggpoker|partypoker|bodog|betfair|bet365|winamax|suprema/.test(u + t) && !/play money|fichas? (gratis|de brincadeira)|dinheiro (ficticio|de mentira)/.test(t)) return "Pôquer eu só jogo com fichas de mentira, e aqui pode valer dinheiro.";
     if (/(r\$|us\$|€|£)\s?\d|\bdeposit(o|ar)?\b|\bsaque\b|\bcash ?out\b|dinheiro real|real money/.test(t)) return "Aparece dinheiro de verdade nesta mesa. Pôquer eu só jogo com fichas de mentira.";
   }
-  // A página inicial fala de partidas valendo pontos sem nenhuma estar aberta.
-  if (/^https?:\/\/[^/]+\/?([#?].*)?$/.test(u)) return "";
-  if (/duels|battle-royale|ranked/.test(u) || /\b(ranked|valendo (pontos|ranking)|ranqueada|rated|classificatoria)\b/.test(t) || /chess\.com\/(play\/online|game\/live|live)/.test(u)) {
-    if (!/\b(unrated|amistos|sem valer|casual)/.test(t)) return "Essa partida vale pontos contra outra pessoa. Isso é trapaça e o site pode banir a sua conta. Jogo contra o computador, sozinho ou com amigo que sabe.";
-  }
+  const casa = /^https?:\/\/([^/?#]+)(\/[^?#]*)?/.exec(u), site = casa?.[1] ?? "", caminho = casa?.[2] ?? "/";
+  // O endereço de uma partida tem o código dela: /duels/6f1c…, /game/live/123, lichess.org/AbCd1234.
+  const disputa = /\/(?:[a-z]+-)?(?:duels?|battle-royale(?:-[a-z]+)?|ranked[a-z-]*)\/(?=[\w-]*\d)[\w-]{6,}/.test(caminho) || (site.endsWith("chess.com") && /^\/(?:game\/(?:live\/)?\d{5,}|live\b|play\/online)/.test(caminho));
+  const partida = site.endsWith("lichess.org") ? /^\/[a-z0-9]{8,12}(\/(white|black))?$/i.test(caminho) : !site || /\/(game|match|play|partida)s?\/(?=[\w-]*\d)[\w-]{6,}/.test(caminho);
+  const lido = semAcento([j.titulo, ...(j.textos ?? [])].join(" | "));
+  if ((disputa || (partida && /\b(ranked (match|game|duel)|valendo (pontos|ranking)|partida ranqueada|rated|classificatoria)\b/.test(lido))) && !/\b(unrated|amistos|sem valer|casual)/.test(t)) return VALE_PONTOS;
   return "";
 }
+
+export const VALE_PONTOS = "A partida aberta vale pontos contra outra pessoa, e jogar por você nela pode banir a sua conta. Quando ela acabar, eu começo uma sozinho ou contra o computador.";
 
 /** Jogo sem regra própria (paciência e outros): o que dizer ao cérebro para tentar, ou "" se não é jogo. Pura. */
 export function dicaDeJogo(pedido: string): string {

@@ -3,6 +3,7 @@ import { getConfig, getGeminiKey } from "../main/config";
 import { buildMemoryBlock } from "./memoryStore";
 import type { DefinicaoDeFerramenta } from "./llm";
 import { vozGeminiValida } from "./vozGemini";
+import { falaDele, FERRAMENTAS_DO_LUME, ferramentaDoLume, INSTRUCOES_DO_LUME } from "./lume/aoVivo";
 
 /**
  * Voz ao vivo com o Gemini Live no PC (10/12): fala por cima, resposta na hora. A sessão roda no
@@ -51,6 +52,7 @@ export async function comPressa(feito: Promise<Feito>, ms: number): Promise<Feit
   try { return await Promise.race([feito, cedo]); } finally { clearTimeout(relogio); }
 }
 export async function ferramentaDoAoVivo(nome: string, args: Record<string, unknown>, ouvido: string): Promise<{ resultado: string; pergunta?: boolean }> {
+  if (nome.startsWith("lume_")) return ferramentaDoLume(nome, args ?? {}, ouvido);
   if (!FERRAMENTAS_DO_AO_VIVO.includes(nome)) return { resultado: "Isso não dá para fazer no ao vivo; peça no chat." };
   const { executarComPolitica } = await import("./agente");
   try {
@@ -64,6 +66,8 @@ export async function ferramentaDoAoVivo(nome: string, args: Record<string, unkn
 
 /** A fala dele depois de uma pergunta: "sim" executa. `null` = não era resposta. */
 export async function responderAoVivo(ouvido: string): Promise<string | null> {
+  const doLume = falaDele(ouvido);
+  if (doLume) return doLume;
   const { haConfirmacaoPendente, responderConfirmacao } = await import("./confirmacao");
   return haConfirmacaoPendente() ? responderConfirmacao(ouvido) : null;
 }
@@ -85,7 +89,9 @@ let cache: { chave: string; modelos: string[] } | null = null;
 /** Modelo que recusou (cota, nome antigo): fica de fora por uma hora. */
 const recusados = new Map<string, number>();
 
-export async function configDoAoVivo(): Promise<{ chave: string; modelo: string; sistema: string; voz: string; ferramentas: ReturnType<typeof declaracoesDoAoVivo> } | null> {
+/** Com quem é a conversa: a Ely (padrão) ou o Lume, no PC ou no celular. */
+export interface QuemFala { lume?: boolean; celular?: boolean }
+export async function configDoAoVivo(quem: QuemFala = {}): Promise<{ chave: string; modelo: string; sistema: string; voz: string; ferramentas: ReturnType<typeof declaracoesDoAoVivo> } | null> {
   const chave = getGeminiKey();
   if (!chave) return null;
   if (!cache || cache.chave !== chave) {
@@ -98,14 +104,14 @@ export async function configDoAoVivo(): Promise<{ chave: string; modelo: string;
   }
   const modelo = cache.modelos.find((m) => (recusados.get(m) ?? 0) < Date.now());
   if (!modelo) return null;
-  return { chave, modelo, voz: vozGeminiValida(getConfig().vozGemini), ...(await instrucoesDoAoVivo()) };
+  return { chave, modelo, voz: vozGeminiValida(getConfig().vozGemini), ...(await instrucoesDoAoVivo(quem)) };
 }
 
 /**
  * O que a sessão precisa saber do PC: as regras e as ferramentas. 22/12: separado porque o ao vivo do
  * celular roda lá (com a chave de lá) e só busca isto aqui. Chamado na largada da conversa.
  */
-export async function instrucoesDoAoVivo(): Promise<{ sistema: string; ferramentas: ReturnType<typeof declaracoesDoAoVivo> }> {
+export async function instrucoesDoAoVivo(quem: QuemFala = {}): Promise<{ sistema: string; ferramentas: ReturnType<typeof declaracoesDoAoVivo> }> {
   leuDeFora = false;
   const { definicoesDeFerramentas } = await import("./ferramentas");
   const sistema = [
@@ -113,12 +119,13 @@ export async function instrucoesDoAoVivo(): Promise<{ sistema: string; ferrament
     JEITO_CURTO,
     "Você mexe no PC dele pelas ferramentas: use-as na hora, sem anunciar antes, e só diga que fez depois do resultado. Nunca diga que fez algo sem chamar a ferramenta.",
     "Pediu para digitar ou escrever em algum lugar do PC: digitar_no_pc com o texto exato, na hora, sem perguntar onde — é no campo que já está aberto.",
-    "Pediu para clicar, preencher, mudar um ajuste ou fazer algo dentro de um programa ou site: usar_o_pc com o pedido inteiro.",
+    quem.lume ? INSTRUCOES_DO_LUME : "Pediu para clicar, preencher, mudar um ajuste ou fazer algo dentro de um programa ou site: usar_o_pc com o pedido inteiro.",
     "Algo atual (notícia, preço, placar, data recente): buscar_na_web antes de responder. Criar documento, planilha ou site: tarefa_no_hermes.",
     "Se o resultado for uma pergunta de confirmação, repita a pergunta e espere: quem confirma é ele, falando.",
     buildMemoryBlock(""),
   ].filter(Boolean).join("\n");
-  return { sistema, ferramentas: declaracoesDoAoVivo(definicoesDeFerramentas()) };
+  const daEly = declaracoesDoAoVivo(definicoesDeFerramentas());
+  return { sistema, ferramentas: quem.lume ? [...FERRAMENTAS_DO_LUME(quem.celular === true), ...daEly.filter((d) => d.name !== "usar_o_pc")] : daEly };
 }
 
 /** Uma ferramenta pedida no ao vivo do celular: o que abre em app (música, site) volta para abrir lá. */
@@ -141,12 +148,12 @@ export function esquecerModeloLive(modelo?: string): void {
  * Teste de ponta a ponta sem microfone (bancada, `node scripts/medirProvedores.mjs --aovivo`):
  * abre a sessão, manda "oi" em texto e mede quanto tempo até o primeiro pedaço de áudio.
  */
-export async function testarAoVivo(pedido = "Oi, Ely! Responde só: tudo certo."): Promise<{ ok: boolean; modelo?: string; ferramentas?: string[]; msSetup?: number; msPrimeiroAudio?: number; transcricao?: string; erro?: string }> {
-  const cfg = await configDoAoVivo();
+export async function testarAoVivo(pedido = "Oi, Ely! Responde só: tudo certo.", quem: QuemFala = {}, aviso = ""): Promise<{ ok: boolean; modelo?: string; ferramentas?: string[]; msSetup?: number; msPrimeiroAudio?: number; transcricao?: string; doAviso?: string; erro?: string }> {
+  const cfg = await configDoAoVivo(quem);
   if (!cfg) return { ok: false, erro: "sem chave do Gemini ou sem modelo ao vivo" };
   const t0 = Date.now();
   return await new Promise((ok) => {
-    let msSetup: number | undefined, msAudio: number | undefined, texto = "";
+    let msSetup: number | undefined, msAudio: number | undefined, texto = "", antesDoAviso = "";
     const usadas: string[] = [];
     const ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(cfg.chave)}`);
     const fim = (r: Awaited<ReturnType<typeof testarAoVivo>>) => { clearTimeout(prazo); try { ws.close(1000); } catch { /* */ } ok(r); };
@@ -156,7 +163,7 @@ export async function testarAoVivo(pedido = "Oi, Ely! Responde só: tudo certo."
       generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voz } } } },
       systemInstruction: { parts: [{ text: cfg.sistema }] },
       tools: [{ functionDeclarations: cfg.ferramentas }],
-      outputAudioTranscription: {},
+      outputAudioTranscription: {}, sessionResumption: {}, contextWindowCompression: { slidingWindow: {} },
     } }));
     ws.onmessage = async (ev) => {
       let j: { setupComplete?: unknown; toolCall?: { functionCalls?: { id?: string; name: string; args?: Record<string, unknown> }[] }; serverContent?: { modelTurn?: { parts?: { inlineData?: { data?: string } }[] }; outputTranscription?: { text?: string }; turnComplete?: boolean } };
@@ -176,7 +183,10 @@ export async function testarAoVivo(pedido = "Oi, Ely! Responde só: tudo certo."
       if (sc?.outputTranscription?.text) texto += sc.outputTranscription.text;
       if (msAudio === undefined && sc?.modelTurn?.parts?.some((p) => p.inlineData?.data)) msAudio = Date.now() - t0 - (msSetup ?? 0);
       // O turno que só chamou a ferramenta também "completa": o que vale é o da resposta falada.
-      if (sc?.turnComplete && (msAudio !== undefined || !usadas.length)) fim({ ok: msAudio !== undefined, modelo: cfg.modelo, msSetup, msPrimeiroAudio: msAudio, ferramentas: usadas, transcricao: texto.trim().slice(0, 200) });
+      if (!sc?.turnComplete || (msAudio === undefined && usadas.length)) return;
+      // Um aviso no meio da conversa, como os da tarefa do Lume: ele tem que falar de novo.
+      if (aviso && !antesDoAviso) { antesDoAviso = texto || " "; texto = ""; ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: aviso }] }], turnComplete: true } })); return; }
+      fim({ ok: msAudio !== undefined, modelo: cfg.modelo, msSetup, msPrimeiroAudio: msAudio, ferramentas: usadas, transcricao: (antesDoAviso || texto).trim().slice(0, 200), ...(aviso ? { doAviso: texto.trim().slice(0, 200) } : {}) });
     };
     ws.onclose = (ev) => { if (ev.code !== 1000) { esquecerModeloLive(cfg.modelo); fim({ ok: false, modelo: cfg.modelo, msSetup, erro: `fechou ${ev.code} ${ev.reason}`.slice(0, 200) }); } };
   });

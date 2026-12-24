@@ -8,7 +8,8 @@ import { getConfig } from "./config";
  * A janela do Lume (24/12): a tela do PC ao vivo com a mira, a conversa, os passos e Parar. Enquanto
  * ele trabalha no mesmo monitor, ela sai da frente e fica só a cápsula; no fim, volta.
  */
-let janela: BrowserWindow | null = null, guardada = false;
+let janela: BrowserWindow | null = null, guardada = false, aoFechar: (() => void) | null = null;
+export function quandoFecharAJanela(f: () => void): void { aoFechar = f; }
 const viva = (): boolean => !!janela && !janela.isDestroyed();
 
 export const ehDaJanela = (w: WebContents): boolean => viva() && janela!.webContents === w;
@@ -55,7 +56,7 @@ export function abrirJanelaDoLume(ensinadas = false): void {
   janela.on("show", () => previa(true));
   for (const e of ["hide", "minimize"] as const) janela.on(e as "hide", () => previa(false));
   janela.on("restore", () => previa(true));
-  janela.on("closed", () => { janela = null; guardada = false; previa(false); });
+  janela.on("closed", () => { janela = null; guardada = false; previa(false); aoFechar?.(); });
 }
 
 /** Começou uma tarefa: sai da frente, se está no monitor em que ele vai mexer. */

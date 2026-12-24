@@ -41,6 +41,10 @@ export function estaFalando(): boolean { return tocando; }
 /** Para tudo: cala, esvazia a fila (resolvendo quem esperava) e avança o turno. */
 export function interromperTudo(): void {
   turno++;
+  calar();
+}
+/** Só cala: o que está sendo feito continua. */
+export function calar(): void {
   geracao++;
   cancelSpeak();
   // Resolve quem esperava pelos pedaços que não vão mais tocar: a promessa do `falar` mora

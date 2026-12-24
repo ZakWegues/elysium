@@ -35,6 +35,8 @@ export interface DadosParaPensar {
   /** Os apelidos da ficha ("nome", "endereco"): o valor nunca vai no pedido. */
   apelidos?: string[];
 }
+/** O que ele mostrou: clicou no lugar (`clicou`: na tela de verdade, então já foi), ou explicou em palavras. */
+export interface Mostrado { x: number; y: number; nome: string; clicou: boolean }
 export interface OpcoesDaTarefa {
   pedido: string;
   conversa: { de: string; texto: string }[];
@@ -56,6 +58,8 @@ export interface OpcoesDaTarefa {
   confirmar(motivo: string): Promise<boolean | null>;
   perguntar(texto: string): Promise<string | null>;
   liberarPonto(x: number, y: number): Promise<void>;
+  /** Não achei: ele clica no lugar, ou diz onde é. null = parou ou não respondeu. */
+  mostreOnde?(texto: string): Promise<Mostrado | string | null>;
   semEsc(tecla: string, fn: () => Promise<unknown>): Promise<unknown>;
   /** Programas e títulos que ele não vê, não fotografa e não toca. */
   bloqueados?: string[];

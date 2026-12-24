@@ -42,6 +42,7 @@ import { NoncesVistos, verificarAssinatura } from "./assinatura";
 import type { Socket } from "node:net";
 import { transcribe } from "./stt";
 import { melhorarDitado } from "./ditado";
+import { nomesParaOLume } from "./lume/ponte";
 import { getSystemTelemetry } from "../actions/systemInfo";
 import { contadores } from "./contadoresVivos";
 import { uptime as tempoLigado, totalmem, freemem } from "node:os";
@@ -1202,7 +1203,7 @@ function handleUpgrade(
       if (!p) { retomar(anuncio.id, enviarAqui); return; }
       audiosEmCurso++;
       try {
-        const som = new Uint8Array(audio), text = await melhorarDitado(await transcribe(som), som);
+        const som = new Uint8Array(audio), text = await melhorarDitado(await transcribe(som, anuncio.soOuvir ? nomesParaOLume() : undefined), som);
         if (!text) { terminar(p, { type: "error", error: "Não ouvi nada nesse áudio." }); return; }
         p.texto = text;
         p.destino?.(JSON.stringify({ type: "transcript", text, id: p.id }));

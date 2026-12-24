@@ -1,4 +1,5 @@
 // Pedidos simples ("abre a pasta X", "clica em Y") viram passos na hora, sem esperar o cérebro.
+import { acharNome } from "../acharApp";
 import type { Atalho, Elemento, Janela, Passo } from "./tipos";
 
 export type LerArea = (alvo: string, unico: (els: Elemento[], alvo: string) => Elemento | null) => Promise<{ elementos: Elemento[]; coberto: boolean }>;
@@ -47,7 +48,7 @@ export async function abrir(nome: string, lerArea: LerArea, programas: string[])
   if (icone) return { passos: [
     ...(coberto ? [{ acao: "tecla", tecla: "win+m", fala: "Mostrando a Área de Trabalho", arriscado: false } as Passo] : []),
     clique(icone, "clicar_duplo", `Abrindo ${icone.nome}`)], fim: `Dei dois cliques em "${icone.nome}" na Área de Trabalho.` };
-  const p = programas.find((n) => limpo(n) === alvo);
+  const p = programas.find((n) => limpo(n) === alvo) ?? acharNome(nome, programas);
   if (p) return { passos: [
     { acao: "tecla", tecla: "win", fala: "Abrindo o menu Iniciar", arriscado: false },
     { acao: "escrever", texto: p, fala: `Procurando ${p}`, arriscado: false },

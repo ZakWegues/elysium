@@ -93,6 +93,9 @@ const JOGOS: Prova[] = [
   // Mão fraca pagando caro, desiste; mão forte nunca desiste.
   ["pôquer", "poker-x-21", "joga poker com fichas de mentira", (s) => s.fim && s.log.length === 4 && s.log.every(([a, c, p]: [string, number, number]) => (a === "desistir" ? p > 0 && c < 55 : a === "passar" && !p || c > 20))],
   ["GeoGuessr", "geo", "joga geoguessr", (s) => s.fim === "Brasil"],
+  // As duas em que ele travou em 24/12: botões que são só desenho, e a tela de Continuar antes da rua.
+  ["pôquer desenhado", "poker-tela-21", "joga poker aí", (s) => s.fim && s.log.length === 4],
+  ["GeoGuessr parado", "geo-continuar", "joga o geoguessr, pode ser solo", (s) => s.comecou === 1 && s.fim === "Brasil"],
 ];
 /** Sites de verdade, numa janela fora da tela: só rodam quando chamados pelo nome. */
 const NO_SITE: Prova[] = [["OpenGuessr", "https://openguessr.com/", "joga openguessr", (_s, x) => /^Chutei/.test(x.r.texto)], ["OpenGuessr ajuda", "https://openguessr.com/", "me ajuda no openguessr", (_s, x) => /^Parece/.test(x.r.texto) && !x.mexeu]];

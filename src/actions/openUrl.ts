@@ -39,10 +39,24 @@ export function pediuNoPc(texto: string | undefined): boolean {
   return /\b(n[oa]|pel[oa]|pr[oa]) (meu |minha )?(pc|computador|notebook|desktop)\b/i.test(texto ?? "");
 }
 
+/** "abre o GitHub" → "GitHub". Pediu o site, a aba ou o navegador, ou algo a mais: "". Pura. */
+export function programaDito(pedido: string | undefined): string {
+  const t = (pedido ?? "").trim().replace(/[.!?]+$/, "").replace(/[,\s]+(?:n[oa]|pel[oa]) (?:meu |minha )?(?:pc|computador|notebook|desktop)\b/i, "").replace(/[,\s]+(?:por favor|pra mim|para mim|a[íi]|agora)$/i, "");
+  const m = /^(?:(?:oi|ei|ely|elysium|por favor|agora|pode|consegue)[,\s]+)*(?:abre|abra|abrir|inicia|inicie|entra n[oa]|acessa)\s+(?:(?:o|a|os|as|meu|minha)\s+)?(?:(?:app|aplicativo|programa)\s+(?:d[oae]\s+)?)?(.{2,40})$/i.exec(t);
+  return m && m[1].split(/\s+/).length <= 4 && !/\b(site|p[aá]gina|aba|link|navegador|chrome|edge|firefox|brave|opera|e|com|pra|para|que)\b|[./:]/i.test(m[1]) ? m[1].trim() : "";
+}
+
 export async function openUrl(urlOrQuery: string): Promise<string> {
   let { url, busca } = urlDoPedido(urlOrQuery);
   // 14/12: pedido do celular abre no celular ("nada abre sozinho no PC"); só com "no PC" vai para lá.
   const { abrirNoCelularAtual, pedidoAtual } = await import("../services/contextoComando");
+  // 24/12: "abre o GitHub" com o programa instalado neste PC é o programa, não o site.
+  const { aparelhoDoPedido } = await import("../services/contextoComando"), dito = programaDito(pedidoAtual());
+  if (dito && (aparelhoDoPedido() === "pc" || pediuNoPc(pedidoAtual()))) {
+    const { abrirInstalado, appsInstalados } = await import("./appsInstalados"), { acharNome } = await import("../services/acharApp");
+    const lista = await appsInstalados().catch(() => []), nome = acharNome(dito, lista.map((a) => a.nome)), app = lista.find((a) => a.nome === nome);
+    if (app) return abrirInstalado(app.appId);
+  }
   // "Abre o X" é o site, não a pesquisa por ele.
   if (busca) { const { acharSite, querAbrir } = await import("./sites"), s = querAbrir(pedidoAtual() ?? "") ? await acharSite(urlOrQuery) : null; if (s) { url = s; busca = false; } }
   if (!pediuNoPc(pedidoAtual()) && abrirNoCelularAtual({ rotulo: busca ? `Pesquisa: ${urlOrQuery.slice(0, 40)}` : urlOrQuery.slice(0, 40), url })) {

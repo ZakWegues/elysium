@@ -42,12 +42,19 @@
   document.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); const t = campo.value.trim(); if (t) { campo.value = ""; pedir(t); } });
   $("ideias").addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") pedir(e.target.textContent); });
   $("mic").addEventListener("click", () => window.ely.ouvir());
+  $("vivo").addEventListener("click", () => window.ely.aoVivo());
+  window.ely.ao("lume:aovivo-estado", (v) => {
+    document.body.classList.toggle("vivo", v === true);
+    const b = $("vivo"); b.setAttribute("aria-pressed", v === true); b.title = v ? "Sair do ao vivo" : "Conversar ao vivo"; b.setAttribute("aria-label", b.title);
+    if (v) showToast("Ao vivo. Pode falar.");
+  });
   $("parar").addEventListener("click", () => window.ely.parar());
 
   // ── tarefa ─────────────────────────────────────────────────────────────────────────────
   let idDaDuvida = "", desenhados = 0;
   function perguntar(id, texto) { idDaDuvida = id; duvida.querySelector("span").textContent = texto; duvida.classList.toggle("ve", !!id); }
   for (const b of duvida.querySelectorAll("button")) b.addEventListener("click", () => { if (idDaDuvida) window.ely.confirmar(idDaDuvida, b.className === "sim"); perguntar("", ""); });
+  const ESCREVA = campo.placeholder;
   let ultimaPergunta = "", gravava = false;
   function tarefa(e) {
     if (!e) return;
@@ -58,6 +65,7 @@
     gravava = e.gravando === true;
     if (e.confirma) perguntar("tarefa", e.confirma); else if (idDaDuvida === "tarefa") perguntar("", "");
     if (e.pergunta && e.pergunta !== ultimaPergunta) { falar(e.pergunta); campo.focus(); }
+    campo.placeholder = e.mostrou && !e.trabalhando ? "O que faço nesse lugar que você mostrou?" : ESCREVA;
     ultimaPergunta = e.pergunta;
     if (e.passos.length < desenhados) { desenhados = 0; }
     if (!desenhados && e.passos.length) $("passos").textContent = "";
@@ -82,6 +90,16 @@
     } catch { /* quadro ruim: o próximo resolve */ }
     pintando = false;
   }
+
+  // Tocar na prévia mostra um lugar da tela: "é este botão".
+  previa.addEventListener("click", (e) => {
+    const r = previa.getBoundingClientRect(), k = Math.min(r.width / previa.width, r.height / previa.height), w = previa.width * k, h = previa.height * k;
+    const x = (e.clientX - r.left - (r.width - w) / 2) / w, y = (e.clientY - r.top - (r.height - h) / 2) / h;
+    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return;
+    const m = document.createElement("i"); m.className = "mostrou"; m.style.left = `${e.clientX}px`; m.style.top = `${e.clientY}px`;
+    document.body.appendChild(m); setTimeout(() => m.remove(), 900);
+    window.ely.apontar(x, y);
+  });
 
   // ── ajustes: os mesmos do ELYSIUM, menos a aparência ───────────────────────────────────
   const engrenagem = $("abrir-ajustes"), bloqueados = $("bloqueados");

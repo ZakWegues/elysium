@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; frame-src 'self' file:; img-src 'self' file: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src wss://generativelanguage.googleapis.com; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; frame-src 'self' file:; img-src 'self' file: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Lume</title>
 <!-- 24/12: o Lume por cima da tela (Ctrl+Shift+Page Down). Ver src/main/lumeCamada.ts e dashboard/js/lume.js. -->
 <style>
@@ -79,6 +79,12 @@
   #parar svg { fill: #fff; }
   #ely.trabalhando #parar { display: grid; }
   #ely.trabalhando #abrir { display: none; }
+  /* Ao vivo: o microfone já está aberto, então o botão dele sai e o da conversa acende. */
+  #ely.vivo #mic { display: none; }
+  #ely.vivo #vivo { background: var(--a); color: var(--sobre); animation: respira 2.4s ease-in-out infinite; }
+  @keyframes respira { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--a) 28%, transparent); } }
+  /* Esperando ele clicar no lugar: o contorno chama o olho para a pergunta. */
+  #ely.apontar .capsula { border-color: var(--a); }
 
   /* Em cima da cápsula (ou embaixo, quando ela está no alto): a pergunta e a resposta. */
   .lado { position: absolute; left: -220px; bottom: 40px; width: 440px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
@@ -290,6 +296,7 @@
         <input class="campo" id="campo" placeholder="Escreva o que fazer" maxlength="4000" spellcheck="false">
       </div>
       <button class="rb" id="mic" title="Falar" aria-label="Falar"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+      <button class="rb" id="vivo" title="Conversar ao vivo" aria-label="Conversar ao vivo" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3"/></svg></button>
       <button class="rb" id="abrir" title="Abrir a janela do Lume" aria-label="Abrir a janela do Lume"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
       <button class="rb" id="parar" title="Parar (Esc)" aria-label="Parar"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
     </div>
@@ -301,5 +308,7 @@
 </div>
 <script src="dashboard/js/temas-paleta.js"></script>
 <script src="dashboard/js/lume.js"></script>
+<script src="dashboard/js/aoVivo.js"></script>
+<script src="dashboard/js/lume-vivo.js"></script>
 </body>
 </html>

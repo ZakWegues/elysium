@@ -46,6 +46,12 @@ export async function openApp(appName: string): Promise<string> {
     await launch(command ?? appName);
     return `Abrindo ${appName}.`;
   } catch {
+    // Nome dito de outro jeito ("gg poker"); e, sem o programa neste PC, o site dele.
+    const { abrirInstalado, appsInstalados } = await import("./appsInstalados"), { acharNome } = await import("../services/acharApp"), { acharSite } = await import("./sites");
+    const lista = await appsInstalados().catch(() => []), nome = acharNome(appName, lista.map((a) => a.nome)), app = lista.find((a) => a.nome === nome);
+    if (app) return abrirInstalado(app.appId);
+    const site = await acharSite(appName).catch(() => null);
+    if (site) { await shell.openExternal(site); return `Não achei ${appName} instalado, então abri o site.`; }
     throw appNotFoundError(appName);
   }
 }

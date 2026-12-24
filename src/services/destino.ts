@@ -27,7 +27,8 @@ export interface PedidoComDestino {
 }
 
 /** O que o celular abre: endereço, pacote Android ou tela do sistema. */
-export interface AlvoNoCelular { rotulo: string; url?: string; reserva?: string; pacote?: string; acao?: string }
+/** `nome` e `pacotes`: um app fora da lista; o celular procura entre os instalados. */
+export interface AlvoNoCelular { rotulo: string; url?: string; reserva?: string; pacote?: string; pacotes?: string[]; nome?: string; acao?: string }
 
 const APARELHO = /[,\s]+(?:(?:aqui|l[aá]|direto)\s+)?(?:n[oa]|pel[oa]|pr[oa]|para [oa])\s+(?:meu |minha )?(celular|telefone|smartphone|cel|pc|computador|notebook|desktop)(?=[\s.!?,]|$)/i;
 

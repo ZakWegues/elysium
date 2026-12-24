@@ -19,7 +19,7 @@ const WHISPERS = ["whisper-large-v3-turbo", "whisper-large-v3"];
  * 21/12: antes era só a Groq, e o áudio do celular se perdia com ela fora. Agora: Whisper da Groq →
  * o de transcrição do Gemini → o Parakeet deste PC.
  */
-export async function transcribe(audio: Uint8Array): Promise<string> {
+export async function transcribe(audio: Uint8Array, nomes?: string[]): Promise<string> {
   if (!audio || audio.byteLength < 1024) {
     console.error(`[STT] áudio vazio/curto demais (${audio?.byteLength ?? 0} bytes) — tratando como silêncio`);
     // áudio vazio/curto demais — trata como fala não captada
@@ -33,11 +33,11 @@ export async function transcribe(audio: Uint8Array): Promise<string> {
     const escolhido = getConfig().sttModel;
     for (const modelo of [escolhido, ...WHISPERS.filter((m) => m !== escolhido)]) {
       if (modeloBloqueado("groq", modelo)) { falha = networkError(`${modelo} sem cota`); continue; }
-      try { return await pelaGroq(audio, modelo, mime, ext); }
+      try { return await pelaGroq(audio, modelo, mime, ext, nomes); }
       catch (e) { falha = e; if (e instanceof ElysiumError && e.kind === "api_key") break; }
     }
   }
-  const g = await peloGemini(audio, mime);
+  const g = await peloGemini(audio, mime, undefined, nomes);
   if (g !== null) return acertarNomes(g);
   try {
     const pcm = await decodificar(audio);
@@ -66,13 +66,13 @@ export function textoDaInteracao(j: unknown): string | null {
 }
 
 /** `null` = não deu (sem chave, sem cota, recusou); "" = não havia fala. */
-async function peloGemini(audio: Uint8Array, mime: string, limpo?: { nomes: string[]; prazoMs: number }): Promise<string | null> {
+async function peloGemini(audio: Uint8Array, mime: string, limpo?: { nomes: string[]; prazoMs: number }, vocabulario = limpo?.nomes ?? nomesParaOuvir()): Promise<string | null> {
   const chave = getGeminiKey();
   if (!chave || cotaEsgotada(MODELO_GEMINI) || audio.byteLength > 12 * 1024 * 1024) return null;
   try {
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST", headers: { "x-goog-api-key": chave, "Content-Type": "application/json" }, signal: AbortSignal.timeout(limpo?.prazoMs ?? 20_000),
-      body: JSON.stringify(corpoDoGemini(audio, mime, limpo?.nomes ?? nomesParaOuvir(), !!limpo)),
+      body: JSON.stringify(corpoDoGemini(audio, mime, vocabulario, !!limpo)),
     });
     const corpo = await r.text();
     registrarUsoGemini("escuta", MODELO_GEMINI, r.status, r.ok ? "" : corpo);
@@ -88,7 +88,7 @@ export function transcreverLimpo(audio: Uint8Array, nomes: string[]): Promise<st
   return peloGemini(audio, detectAudioType(audio).mime, { nomes, prazoMs: 5_000 + Math.min(10_000, Math.round(audio.byteLength / 50)) });
 }
 
-async function pelaGroq(audio: Uint8Array, modelo: string, mime: string, ext: string): Promise<string> {
+async function pelaGroq(audio: Uint8Array, modelo: string, mime: string, ext: string, vocabulario?: string[]): Promise<string> {
   const form = new FormData();
   const blob = new Blob([Buffer.from(audio)], { type: mime });
   form.append("file", blob, `audio.${ext}`);
@@ -99,7 +99,7 @@ async function pelaGroq(audio: Uint8Array, modelo: string, mime: string, ext: st
   form.append("temperature", "0");
   // 23/11: os artistas dele ajudam o nome em inglês a sair certo. Áudio curto fica sem: no silêncio
   // o Whisper repetiria a lista.
-  const nomes = audio.byteLength > 24_000 ? nomesParaOuvir() : [];
+  const nomes = audio.byteLength > 24_000 ? vocabulario ?? nomesParaOuvir() : [];
   if (nomes.length) form.append("prompt", `Pedido em português para a Ely. Pode citar: ${nomes.join(", ")}.`.slice(0, 600));
 
   let res: Response;

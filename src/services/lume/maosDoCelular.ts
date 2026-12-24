@@ -1,4 +1,5 @@
 import type { EstadoDoLume } from "../../main/lume";
+import { pacotesNaLoja } from "../acharApp";
 import type { Atalho, Fim, Maos, Passo } from "./tipos";
 
 /**
@@ -81,7 +82,10 @@ export function perigoNoCelular(p: Passo, nomeNoPonto: string): string {
 
 /** Abrir um app pelo nome: o celular acha e abre; o motor só anota. */
 export async function abrirNoCelular(m: Maos, nome: string): Promise<Atalho | null> {
-  const r = await m.pedir<{ aberto?: string }>("abrir", { nome });
+  let r = await m.pedir<{ aberto?: string }>("abrir", { nome });
+  // "GG Poker" pode estar instalado como "GGPoker"; e a loja sabe o código do app.
+  if (!r.aberto && /[\s-]/.test(nome)) r = await m.pedir<{ aberto?: string }>("abrir", { nome: nome.replace(/[\s-]+/g, "") });
+  if (!r.aberto) { const pacotes = await pacotesNaLoja(nome); if (pacotes.length) r = await m.pedir<{ aberto?: string }>("abrir", { nome, pacotes }); }
   if (!r.aberto) return null;
   await m.pedir("assentar", { max: 2500 });
   return { passos: [], fim: `Abri o ${r.aberto}.`, feito: `abri o app ${r.aberto}` };

@@ -1,6 +1,7 @@
 import { peloNome, semAcento } from "../regras";
 import type { Fim, Foto, Janela, OpcoesDaTarefa } from "../tipos";
-import { naoPodeJogar, type NomeDoJogo, type PedidoDeJogo } from "./pedido";
+import { naoPodeJogar, podeValerDinheiro, type NomeDoJogo, type PedidoDeJogo } from "./pedido";
+import { botaoDoPoker, ehBotaoDoPoker, NOMES_DO_POKER, type AcaoNoPoker } from "./botoes";
 import { cabemNoTermo, campoMinado, damas, fazerDamas, jogar2048, lancesDeDamas, mover2048, poker, quemGanhouVelha, sudoku, termo, velha, type Cor, type Damas, type LanceDeDamas } from "./cabecas";
 import { acharQuadriculado, acharXadrezado, aprenderInicio, agrupar, assinatura, centro, corDoFundo, diferenca, ehClara, endireitarGrade, Leitor, type Grade, type Imagem } from "./grade";
 import { PALAVRAS } from "./palavras";
@@ -24,6 +25,10 @@ export interface OpcoesDoJogo extends OpcoesDaTarefa {
 const espera = (ms: number, sinal: AbortSignal) => new Promise<void>((ok, nao) => { const t = setTimeout(ok, ms); sinal.addEventListener("abort", () => { clearTimeout(t); nao(Object.assign(new Error("parado"), { parado: "parar" })); }, { once: true }); });
 class SemJogo extends Error {}
 interface Vista { im: Imagem; f: Foto; e: number }
+interface Lugar { nome: string; rx: number; ry: number }
+/** Os botões que ele mostrou, por jogo: valem até fechar o app. */
+const aprendidos = new Map<string, Lugar>();
+export const esquecerBotoes = (): void => aprendidos.clear();
 
 class Mesa {
   constructor(readonly d: OpcoesDoJogo, readonly q: PedidoDeJogo) {}
@@ -60,13 +65,46 @@ class Mesa {
     await this.d.maos.pedir("arrastar", { x: Math.round(a.x * v.e), y: Math.round(a.y * v.e), x2: Math.round(b.x * v.e), y2: Math.round(b.y * v.e), ms: Math.round(this.d.ms * 0.7) });
   }
   async tecla(combo: string) { await this.d.semEsc(combo, () => this.d.maos.pedir("tecla", { combo })); }
-  /** Clica num botão pelo nome; sem ele na lista, procura na foto. */
-  async botao(nomes: string[], fala: string, j?: Janela): Promise<boolean> {
-    const els = (j ?? await this.janela()).elementos, e = nomes.map((n) => peloNome(n, els)).find(Boolean) ?? els.find((x) => nomes.some((n) => semAcento(x.nome).startsWith(semAcento(n))));
+  private caixa() { return this.d.maos.pedir<{ l: number; t: number; w: number; h: number }>("caixa", { ignorar: this.d.pid }); }
+  private naFoto(o: { x: number; y: number }, f: Foto) { const x = Math.round((o.x / 1000) * f.w), y = Math.round((o.y / 1000) * f.h); return { x, y, caixa: { l: x - 40, t: y - 20, w: 80, h: 40 } }; }
+  /**
+   * Não achei: ele clica no lugar (e eu aprendo) ou diz onde é. `true` = ele mesmo já clicou.
+   * O cursor fica com ele enquanto isso.
+   */
+  async mostreOnde(oque: string, chave: string): Promise<{ x: number; y: number } | true | null> {
+    if (!this.d.mostreOnde) return null;
+    await this.d.maos.pedir("terminar"); this.d.desenhar(null);
+    const r = await this.d.mostreOnde(`Não achei ${oque}. Clique nele que eu aprendo e continuo.`);
+    if (r === null) throw Object.assign(new Error("parado"), { parado: "parar" });
+    await this.d.maos.pedir("ativar", { ignorar: this.d.pid }); if (!this.q.ensinar) await this.d.maos.pedir("comecar", { cor: this.d.cor, bloqueados: this.d.bloqueados ?? [] });
+    if (typeof r === "string") { const v = await this.olhar(), o = await this.d.localizar(`${oque}. Quem usa o computador explicou: "${r.slice(0, 200)}"`, v.f.jpg, this.d.sinal); return o ? this.naFoto(o, v.f) : null; }
+    const c = await this.caixa().catch(() => null); if (c?.w && c.h) aprendidos.set(`${this.q.jogo}:${chave}`, { nome: r.nome, rx: (r.x - c.l) / c.w, ry: (r.y - c.t) / c.h });
+    this.dizer(r.nome ? `Aprendi: é o "${r.nome}"` : "Aprendi onde fica");
+    return r.clicou ? true : r;
+  }
+  /**
+   * Clica num botão: pelo nome na lista, onde ele já mostrou, ou na foto (duas, porque a tela muda).
+   * Nada disso, pergunta para ele. `oque`: como descrever o botão na foto.
+   */
+  async botao(nomes: string[], fala: string, j?: Janela, oque = `o botão ${nomes.map((n) => `"${n}"`).join(" ou ")}`, chave = nomes[0], perguntar = true): Promise<boolean> {
+    const els = (j ?? await this.janela()).elementos, comeca = (x: string, n: string) => ` ${semAcento(x)} `.replace(/[^\p{L}\p{N}]+/gu, " ").startsWith(` ${semAcento(n)} `);
+    const e = nomes.map((n) => peloNome(n, els)).find(Boolean) ?? els.find((x) => nomes.some((n) => comeca(x.nome, n)));
     let p = e ? { x: e.x, y: e.y, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } } : null;
+    const a = p ? undefined : aprendidos.get(`${this.q.jogo}:${chave}`);
+    if (a) {
+      const f = a.nome ? peloNome(a.nome, els) : null, c = f ? null : await this.caixa().catch(() => null);
+      if (f) p = { x: f.x, y: f.y, caixa: { l: f.l, t: f.t, w: f.w, h: f.h } };
+      else if (c?.w) { const x = Math.round(c.l + a.rx * c.w), y = Math.round(c.t + a.ry * c.h); p = { x, y, caixa: { l: x - 40, t: y - 20, w: 80, h: 40 } }; }
+    }
+    for (let k = 0; !p && k < 2; k++) {
+      if (k) await this.dormir(900);
+      const v = await this.olhar(), o = await this.d.localizar(oque, v.f.jpg, this.d.sinal).catch((x: Error) => { if (this.d.sinal.aborted) throw x; return null; });
+      if (o) p = this.naFoto(o, v.f);
+    }
     if (!p) {
-      const v = await this.olhar(), o = await this.d.localizar(`o botão "${nomes[0]}"`, v.f.jpg, this.d.sinal); if (!o) return false;
-      p = { x: Math.round((o.x / 1000) * v.f.w), y: Math.round((o.y / 1000) * v.f.h), caixa: { l: (o.x / 1000) * v.f.w - 40, t: (o.y / 1000) * v.f.h - 20, w: 80, h: 40 } };
+      if (!perguntar) return false;
+      const r = await this.mostreOnde(oque, chave); if (r === true) return true; if (!r) return false;
+      p = { x: r.x, y: r.y, caixa: { l: r.x - 40, t: r.y - 20, w: 80, h: 40 } };
     }
     this.d.desenhar({ acao: "clicar", fala, arriscado: false, ...p }); this.dizer(fala);
     if (this.q.ensinar) return true;
@@ -341,40 +379,68 @@ async function jogarTermo(m: Mesa): Promise<Fim> {
 }
 
 // ---------- pôquer ----------
-const BOTOES = { desistir: ["Desistir", "Fold", "Correr"], passar: ["Passar", "Check", "Mesa"], pagar: ["Pagar", "Call", "Igualar"], aumentar: ["Aumentar", "Raise", "Apostar", "Bet"] };
+const ORDEM: Record<AcaoNoPoker, AcaoNoPoker[]> = { aumentar: ["aumentar", "pagar", "passar"], pagar: ["pagar", "passar"], passar: ["passar", "desistir"], desistir: ["desistir", "passar"] };
+const NA_FOTO: Record<AcaoNoPoker, string> = {
+  desistir: 'o botão de desistir da mão no pôquer ("Desistir", "Fold")', passar: 'o botão de passar a vez no pôquer ("Passar", "Check", "Mesa")',
+  pagar: 'o botão de pagar a aposta no pôquer ("Pagar", "Call", "Igualar")', aumentar: 'o botão de aumentar a aposta no pôquer ("Aumentar", "Raise", "Apostar", "Bet")',
+};
 async function jogarPoker(m: Mesa): Promise<Fim> {
-  const n = { type: "number" }, cs = { type: "array", items: { type: "string" } }; let maos = 0, ultima = "", quietos = 0;
-  while (quietos < 40) {
-    const j = await m.janela(), nomes = j.elementos.map((e) => semAcento(e.nome)), tem = Object.values(BOTOES).flat().some((b) => nomes.some((x) => x.startsWith(semAcento(b))));
+  const n = { type: "number" }, cs = { type: "array", items: { type: "string" } }; let maos = 0, ultima = "", quietos = 0, feita = "", repetiu = 0, lida = "", comecos = 0, fora = 0, suspeita = 0;
+  while (quietos < 60) {
+    const j = await m.janela(), tem = j.elementos.some((e) => ehBotaoDoPoker(e.nome));
     const porque0 = naoPodeJogar("poker", j, ""); if (porque0) return { fim: "parado", texto: porque0 };
-    if (!tem && quietos % 5) { quietos++; await m.dormir(1200); continue; }
-    m.d.avisar("estado", "Lendo a mesa"); const v = await m.olhar();
-    const r = await m.d.ver(`Mesa de pôquer Texas Hold'em. Leia a foto e responda só JSON: {"minhaVez":true se os botões de ação (desistir, pagar, aumentar) estão ativos para mim,"minhas":[minhas 2 cartas],"mesa":[cartas abertas no meio],"pote":número,"pagar":quanto custa pagar agora (0 se posso passar),"rivais":quantos adversários ainda estão na mão,"dinheiroReal":true se a mesa vale dinheiro de verdade}. Cartas em inglês, valor e naipe: "As" é ás de espadas, "Td" é dez de ouros, "9h" é nove de copas, "Kc" é rei de paus.`,
-      { type: "object", properties: { minhaVez: { type: "boolean" }, minhas: cs, mesa: cs, pote: n, pagar: n, rivais: n, dinheiroReal: { type: "boolean" } }, required: ["minhaVez", "minhas", "mesa", "pote", "pagar", "rivais", "dinheiroReal"] }, v.f.jpg, m.d.sinal);
-    if (r.dinheiroReal === true && r.minhaVez === true) return { fim: "parado", texto: "Essa mesa parece valer dinheiro. Pôquer eu só jogo com fichas de mentira." };
+    const v = await m.olhar(), agora = v.f.mini ?? "";
+    // A mesa está parada e não apareceu botão: não gasta uma leitura à toa.
+    if (!tem && quietos % 4 && agora === lida) { quietos++; await m.dormir(1000); continue; }
+    lida = agora; m.d.avisar("estado", quietos ? "Esperando a sua vez" : "Lendo a mesa");
+    const r = await m.d.ver(`Mesa de pôquer Texas Hold'em. Leia a foto e responda só JSON: {"naMesa":true se é uma mesa de pôquer comigo sentado (e não o menu, a lista de mesas ou outra coisa),"botoes":[o texto exato de cada botão de ação que está ativo agora, como "Fold", "Check", "Call 40", "Pagar 40", "Raise"],"comecar":"texto do botão que falta clicar para eu entrar na mesa ou começar a mão (Jogar, Continuar, Sentar, Deal), ou vazio se a mão já está andando","minhaVez":true se os botões de ação (desistir, passar, pagar, aumentar) estão ativos para mim,"minhas":[minhas 2 cartas],"mesa":[cartas abertas no meio],"pote":número,"pagar":quanto custa pagar agora (0 se posso passar),"rivais":quantos adversários ainda estão na mão,"dinheiroReal":true se a mesa vale dinheiro de verdade}. Cartas em inglês, valor e naipe: "As" é ás de espadas, "Td" é dez de ouros, "9h" é nove de copas, "Kc" é rei de paus.`,
+      { type: "object", properties: { naMesa: { type: "boolean" }, botoes: cs, comecar: { type: "string" }, minhaVez: { type: "boolean" }, minhas: cs, mesa: cs, pote: n, pagar: n, rivais: n, dinheiroReal: { type: "boolean" } }, required: ["naMesa", "botoes", "comecar", "minhaVez", "minhas", "mesa", "pote", "pagar", "rivais", "dinheiroReal"] }, v.f.jpg, m.d.sinal);
+    if (r.naMesa === false && !maos && r.minhaVez !== true) { if (quietos >= 2) throw new SemJogo(); quietos++; lida = ""; await m.dormir(1500); continue; }
+    // Saiu da mesa ou o torneio acabou: três leituras seguidas sem mesa e sem cartas.
+    if (r.naMesa === false && r.minhaVez !== true) { if (++fora > 2) break; quietos++; lida = ""; await m.dormir(1500); continue; }
+    fora = 0;
+    // Depois de mãos jogadas com fichas, uma leitura só pode ser engano: olha de novo antes de parar.
+    if (r.dinheiroReal === true && maos && !suspeita++) { lida = ""; await m.dormir(700); continue; }
+    if (r.dinheiroReal !== true) suspeita = 0;
+    if (r.dinheiroReal === true) return { fim: "parado", texto: "Essa mesa parece valer dinheiro. Pôquer eu só jogo com fichas de mentira." };
     const lista = (x: unknown) => (Array.isArray(x) ? x.map(String) : []), mesa = { minhas: lista(r.minhas), mesa: lista(r.mesa), pote: Number(r.pote) || 0, pagar: Number(r.pagar) || 0, rivais: Number(r.rivais) || 1 }, jogada = r.minhaVez === true ? poker(mesa) : null;
-    if (!jogada) { quietos++; await m.dormir(1500); continue; }
+    const vistos = [...lista(r.botoes), ...j.elementos.map((e) => e.nome).filter(ehBotaoDoPoker)];
+    if (!jogada) {
+      const comecar = typeof r.comecar === "string" ? r.comecar.trim().slice(0, 40) : "";
+      if (comecar && !mesa.minhas.length && comecos < 4 && !m.q.ensinar) { comecos++; if (await m.botao([comecar], `Clicando em ${comecar}`, j, undefined, comecar, false)) { await m.dormir(2000); continue; } }
+      quietos++; await m.dormir(1500); continue;
+    }
     quietos = 0;
     const mao = lista(r.minhas).join(); if (mao !== ultima) { if (maos >= m.q.vezes && m.q.vezes > 1) return feito(`Joguei ${maos} mãos.`); maos++; ultima = mao; }
     await m.explicar(explicarPoker(mesa, jogada));
     const NOME: Record<string, string> = { desistir: "Desistindo", passar: "Passando", pagar: "Pagando", aumentar: "Aumentando" };
-    const ordem = jogada.acao === "aumentar" ? ["aumentar", "pagar", "passar"] as const : jogada.acao === "pagar" ? ["pagar"] as const : jogada.acao === "passar" ? ["passar"] as const : ["desistir"] as const;
-    let foi = false; for (const a of ordem) if (!foi) foi = await m.botao([...BOTOES[a]], `${m.q.ensinar ? a[0].toUpperCase() + a.slice(1) : NOME[a]}. ${jogada.porque}`, j);
-    if (!foi) return erro("Não achei os botões da mesa.");
+    // A melhor ação que está mesmo na mesa; nenhuma lida, procura a da conta.
+    const escolha = botaoDoPoker(ORDEM[jogada.acao], vistos), a = escolha?.acao ?? jogada.acao, nome = escolha?.nome ?? "";
+    // Cliquei e a mesa continua igual: o clique não pegou. Na terceira, quem mostra é ele.
+    const esta = `${mao}|${mesa.mesa.join()}|${mesa.pote}|${a}`; repetiu = esta === feita ? repetiu + 1 : 0; feita = esta;
+    let foi: boolean;
+    if (repetiu >= 2 && !m.q.ensinar) {
+      const onde = await m.mostreOnde(NA_FOTO[a], a); repetiu = 0; foi = !!onde;
+      if (onde && onde !== true) await m.d.maos.pedir("clicar", { x: onde.x, y: onde.y, ms: m.d.ms, botao: "esquerdo", vezes: 1 });
+    } else foi = await m.botao(nome ? [nome] : NOMES_DO_POKER[a], `${m.q.ensinar ? a[0].toUpperCase() + a.slice(1) : NOME[a]}. ${jogada.porque}`, j, nome ? `${NA_FOTO[a]}, escrito "${nome}"` : NA_FOTO[a], a);
+    if (!foi) return erro(`Não achei ${NA_FOTO[a]}. Deixe a mesa inteira aparecendo e diga "continua".`);
     const antes = v.f.mini; await m.ate((w) => (w.f.mini !== antes ? true : null), m.q.ensinar ? 120_000 : 5000, 500); await m.dormir(1200); m.d.desenhar(null);
   }
-  return feito(maos ? `Joguei ${maos} ${maos === 1 ? "mão" : "mãos"}. A mesa parou.` : "Não vi uma mão para jogar nesta mesa.");
+  return feito(maos ? `Joguei ${maos} ${maos === 1 ? "mão" : "mãos"}. A mesa parou ou acabou.` : "Não vi uma mão para jogar nesta mesa.");
 }
 
 // ---------- GeoGuessr ----------
 async function jogarGeo(m: Mesa): Promise<Fim> {
-  const n = { type: "number" }, s = { type: "string" }; let conta = "";
+  const n = { type: "number" }, s = { type: "string" }; let conta = "", comecos = 0;
   for (let k = 0; k < m.q.vezes; k++) {
     let pistas = "", r: Record<string, unknown> = {};
     for (let giro = 0; giro < 3; giro++) {
       m.d.avisar("estado", giro ? "Olhando em volta" : "Procurando pistas"); const v = await m.olhar();
-      r = await m.d.ver(`Jogo de adivinhar o lugar (GeoGuessr, OpenGuessr e parecidos): descubra onde foi tirada esta foto de rua. Pedido dele: "${m.d.pedido.slice(0, 200)}". Se ele já disse o lugar, responda com esse. Ignore propaganda e menus. Repare em idioma e letras das placas, lado em que dirigem, placas de carro, postes, linhas da rua, sol, solo e plantas.${pistas ? ` Já vi antes, olhando para outros lados: ${pistas}.` : ""} Responda só JSON: {"rua":true se aparece uma imagem de rua ou paisagem, mesmo com um mapa pequeno por cima,"pais":"em português","regiao":"cidade ou região mais provável","lat":,"lon":,"certeza":0 a 100,"pistas":"o que entregou o lugar, em uma frase curta"}`,
-        { type: "object", properties: { rua: { type: "boolean" }, pais: s, regiao: s, lat: n, lon: n, certeza: n, pistas: s }, required: ["rua", "pais", "regiao", "lat", "lon", "certeza", "pistas"] }, v.f.jpg, m.d.sinal);
+      r = await m.d.ver(`Jogo de adivinhar o lugar (GeoGuessr, OpenGuessr e parecidos): descubra onde foi tirada esta foto de rua. Pedido dele: "${m.d.pedido.slice(0, 200)}". Se ele já disse o lugar, responda com esse. Ignore propaganda e menus. Repare em idioma e letras das placas, lado em que dirigem, placas de carro, postes, linhas da rua, sol, solo e plantas.${pistas ? ` Já vi antes, olhando para outros lados: ${pistas}.` : ""} Responda só JSON: {"rua":true se aparece uma imagem de rua ou paisagem, mesmo com um mapa pequeno por cima,"clicar":"se há um aviso, uma explicação ou uma tela de início na frente do jogo, o texto do botão que falta clicar para a rodada começar (Continuar, Jogar, Play, Start, Pular); senão vazio","pais":"em português","regiao":"cidade ou região mais provável","lat":,"lon":,"certeza":0 a 100,"pistas":"o que entregou o lugar, em uma frase curta"}`,
+        { type: "object", properties: { rua: { type: "boolean" }, clicar: s, pais: s, regiao: s, lat: n, lon: n, certeza: n, pistas: s }, required: ["rua", "clicar", "pais", "regiao", "lat", "lon", "certeza", "pistas"] }, v.f.jpg, m.d.sinal);
+      // Entrou na partida, mas falta o "Continuar": clica e olha de novo.
+      const falta = typeof r.clicar === "string" ? r.clicar.trim().slice(0, 40) : "";
+      if (falta && comecos < 4 && !/palpite|guess|adivinh/i.test(falta) && !m.q.ensinar) { comecos++; if (await m.botao([falta], `Clicando em ${falta}`, undefined, undefined, falta, false)) { await m.dormir(2500); giro = -1; continue; } }
       if (r.rua === false) { if (k) return feito(conta); throw new SemJogo(); }
       await m.explicar(`Parece ${r.pais}. ${r.pistas}`); if (Number(r.certeza) >= 70 || giro === 2 || m.q.ensinar) break;
       pistas += `${pistas ? "; " : ""}${r.pistas} (pensei em ${r.pais})`;
@@ -383,8 +449,9 @@ async function jogarGeo(m: Mesa): Promise<Fim> {
     const lugar = `${r.regiao}, ${r.pais}`; conta = `Chutei ${lugar}. ${r.pistas}`;
     if (m.q.ensinar) return feito(`Parece ${lugar} (${Math.round(Number(r.certeza))}% de certeza). ${r.pistas} Se quiser que eu marque, diga "marca no mapa".`);
     // O mapa pequeno cresce quando o cursor passa em cima.
-    const v = await m.olhar(), mapa = await m.d.localizar("o mapa pequeno no canto de baixo, onde se marca o palpite", v.f.jpg, m.d.sinal); if (!mapa) return erro(`Acho que é ${lugar}, mas não achei o mapa para marcar.`);
-    await m.d.maos.pedir("mover", { x: Math.round((mapa.x / 1000) * v.f.w), y: Math.round((mapa.y / 1000) * v.f.h), ms: m.d.ms }); await m.dormir(900);
+    const v = await m.olhar(), mapa = await m.d.localizar("o mapa pequeno no canto de baixo, onde se marca o palpite", v.f.jpg, m.d.sinal);
+    const la = mapa ? { x: Math.round((mapa.x / 1000) * v.f.w), y: Math.round((mapa.y / 1000) * v.f.h) } : await m.mostreOnde("o mapa pequeno onde se marca o palpite", "mapa"); if (!la) return erro(`Acho que é ${lugar}, mas não achei o mapa para marcar.`);
+    if (la !== true) await m.d.maos.pedir("mover", { ...la, ms: m.d.ms }); await m.dormir(900);
     // Olha só o mapa, ampliado: no tamanho da tela inteira o ponto sai longe.
     const w = await m.olhar(), a = await m.d.ver('Onde está o mapa do mundo no canto desta tela? Responda só JSON com os cantos dele, de 0 a 1000 da largura e da altura da foto: {"x1":,"y1":,"x2":,"y2":}',
       { type: "object", properties: { x1: n, y1: n, x2: n, y2: n }, required: ["x1", "y1", "x2", "y2"] }, w.f.jpg, m.d.sinal, true);
@@ -394,7 +461,7 @@ async function jogarGeo(m: Mesa): Promise<Fim> {
     const p = o && { x: ((z.x + (o.x / 1000) * z.w) / w.im.w) * 1000, y: ((z.y + (o.y / 1000) * z.h) / w.im.h) * 1000 }; if (!p) return erro(`Acho que é ${lugar}, mas não achei o ponto no mapa.`);
     await m.d.maos.pedir("clicar", { x: Math.round((p.x / 1000) * w.f.w), y: Math.round((p.y / 1000) * w.f.h), ms: m.d.ms, botao: "esquerdo", vezes: 1 }); await m.dormir(500);
     if (!await m.botao(["Palpite", "Guess", "Adivinhar", "Fazer palpite"], `Marcando ${lugar}`)) return erro(`Marquei ${lugar}, mas não achei o botão do palpite.`);
-    if (k + 1 < m.q.vezes) { await m.dormir(2500); await m.botao(["Próxima rodada", "Next", "Next round", "Próximo", "Continuar"], "Próxima rodada"); await m.dormir(2500); }
+    if (k + 1 < m.q.vezes) { await m.dormir(2500); await m.botao(["Próxima rodada", "Next", "Next round", "Próximo", "Continuar"], "Próxima rodada", undefined, undefined, undefined, false); await m.dormir(2500); }
   }
   return feito(conta);
 }
@@ -411,6 +478,7 @@ export async function jogar(q: PedidoDeJogo, d: OpcoesDoJogo): Promise<Fim | nul
     await d.maos.pedir("ativar", { ignorar: d.pid });
     const j = await m.janela(); if (j.bloqueada) return { fim: "parado", texto: "Esse programa está na sua lista de bloqueados, então não olhei nem mexi." };
     const { url } = await d.maos.pedir<{ url: string }>("endereco").catch(() => ({ url: "" })), nao = naoPodeJogar(q.jogo, j, url ?? ""); if (nao) return { fim: "parado", texto: nao };
+    if (q.jogo === "poker" && podeValerDinheiro(j, url ?? "", d.pedido) && await d.confirmar("Esta mesa é de fichas de brincadeira?") !== true) return { fim: "parado", texto: "Então não jogo nesta. Abra uma mesa de fichas de brincadeira e me chame." };
     // Ensinando, o cursor continua sendo dele.
     if (!q.ensinar) await d.maos.pedir("comecar", { cor: d.cor, bloqueados: d.bloqueados ?? [] });
     return await JOGADORES[q.jogo](m);

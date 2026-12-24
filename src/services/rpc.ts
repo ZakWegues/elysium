@@ -128,7 +128,8 @@ import { apagarEpisodio, apagarTodosEpisodios, definirAnonimo, listarEpisodios, 
 import { marcarAcompanhado, pendentesDeAcompanhamento } from "./acompanhamento";
 import { adiarTarefaPor, concluirTarefaCompleta } from "./operacoes";
 import { registrarFalaDaEly } from "./brain";
-import { lume } from "./lume/ponte";
+import { lume, nomesParaOLume } from "./lume/ponte";
+import { transcribe } from "./stt";
 import { aplicarDespejo, dataValida, interpretarFala, validarItens } from "./despejo";
 import {
   listSessions as listChatSessions, getSession as getChatSession,
@@ -1273,6 +1274,15 @@ const METHODS: Record<string, MethodDef> = {
   },
   // O Lume nos apps do celular: o app começa a tarefa e volta para buscar cada ordem.
   "lume.celular": { destructive: true, handler: async (p) => lume().celular((p ?? {}) as Record<string, unknown>) },
+  // A bolota do celular grava lá e transcreve aqui, igual ao Chat.
+  "lume.ouvir": {
+    destructive: true,
+    handler: async (p) => {
+      const audio = requireString(p, "audioBase64");
+      if (audio.length > 6_000_000) throw new RpcError(400, "áudio grande demais");
+      return { texto: await transcribe(new Uint8Array(Buffer.from(audio, "base64")), nomesParaOLume()) };
+    },
+  },
   "lume.estado": { handler: async () => lume().estado() },
   "lume.parar": { handler: async () => { lume().parar(); return { ok: true }; } },
   "lume.recado": { destructive: true, handler: async (p) => ({ ok: lume().recado(String((p as { texto?: unknown })?.texto ?? "").trim().slice(0, 1000)) }) },
@@ -2317,12 +2327,16 @@ const METHODS: Record<string, MethodDef> = {
   },
   // 10/12: bancada do Gemini Live (liveGemini.ts) — a sessão toda, sem microfone.
   "aoVivo.testar": {
-    handler: async () => (await import("./liveGemini")).testarAoVivo(),
+    handler: async (p) => (await import("./liveGemini")).testarAoVivo(optionalString(p, "pedido"), { lume: p["lume"] === true }, optionalString(p, "aviso")),
   },
   // 22/12: o ao vivo do celular usando o PC. A sessão é de lá; daqui saem as regras, as ferramentas e
   // o resultado de cada uma, com a mesma política e as mesmas confirmações do PC.
   "aoVivo.instrucoes": {
-    handler: async () => (await import("./liveGemini")).instrucoesDoAoVivo(),
+    handler: async (p) => (await import("./liveGemini")).instrucoesDoAoVivo({ lume: p["lume"] === true, celular: p["celular"] === true }),
+  },
+  // O que o Lume tem para contar enquanto trabalha; sem nada novo, espera até 20 s.
+  "aoVivo.avisos": {
+    handler: async (p) => (await import("./lume/aoVivo")).avisosDesde(typeof p["desde"] === "number" ? p["desde"] : undefined),
   },
   "aoVivo.ferramenta": {
     handler: async (params) => {

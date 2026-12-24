@@ -88,7 +88,7 @@
     clearTimeout(timerFechar);
     timerFechar = setTimeout(() => {
       // Cartão fixado: a camada fica (com ele); a cápsula some sozinha só sem nada fixado.
-      if (dentro || ocupada || falando || trabalhando || pilulaId || document.activeElement === campo || cartoes.querySelector(".cartao.fixo")) { adiarFechar(); return; }
+      if (dentro || ocupada || falando || trabalhando || vivo || pilulaId || document.activeElement === campo || cartoes.querySelector(".cartao.fixo")) { adiarFechar(); return; }
       window.ely.fechar();
     }, ESPERA_FECHAR_MS);
   }
@@ -97,7 +97,9 @@
   const ROTULOS = { listening: "Ouvindo…", processing: "Pensando…", speaking: "", idle: "" };
   let estadoAtual = "idle", ultimoStatus = "";
   /** Troca o texto do chip com um esmaecer curto (o texto novo entra por cima). */
+  let vivo = false;
   function mostrarStatus(texto) {
+    if (!texto && vivo && !resposta) texto = "Ao vivo, pode falar";
     if (texto === ultimoStatus) return;
     ultimoStatus = texto;
     estadoEl.classList.toggle("ve", !!texto);
@@ -111,7 +113,7 @@
   function mostrarEstado(s) {
     estadoAtual = s;
     ocupada = s === "listening" || s === "processing";
-    nivelEl.classList.toggle("ve", s === "listening");
+    nivelEl.classList.toggle("ve", s === "listening" || vivo);
     ely.classList.toggle("ouvindo", s === "listening");
     if (s === "listening") { clearTimeout(timerFala); falaParcial(""); }
     // "Pensando…" não apaga um estado mais específico que acabou de chegar ("Pesquisando…").
@@ -238,6 +240,7 @@
     };
     cab.addEventListener("pointerup", soltar);
     cab.addEventListener("pointercancel", soltar);
+    cab.addEventListener("lostpointercapture", soltar);
   }
 
   /** Pergunta nova: some o que não está fixado. */
@@ -830,7 +833,10 @@
     setTimeout(() => campo.focus(), 30);
     adiarFechar();
   }
-  function fecharCampo() { ely.classList.remove("escrevendo"); campo.value = ""; campo.blur(); }
+  // O teclado volta para o programa dele; senão a camada invisível ficava com ele.
+  function fecharCampo() { if (ely.classList.contains("escrevendo")) window.ely.soltar(); ely.classList.remove("escrevendo"); campo.value = ""; campo.blur(); }
+  // Clicou fora e voltou: a camada tinha soltado o teclado.
+  campo.addEventListener("pointerdown", () => window.ely.focar());
   // Arrastar pela cápsula inteira (menos os botões); clique no texto = escrever.
   let toque = null;
   bola.addEventListener("pointerdown", (e) => {
@@ -855,7 +861,9 @@
   };
   bola.addEventListener("pointerup", soltar);
   bola.addEventListener("pointercancel", soltar);
+  bola.addEventListener("lostpointercapture", soltar);
   $("mic").addEventListener("click", () => window.ely.ouvir());
+  $("vivo").addEventListener("click", () => window.ely.aoVivo());
   $("abrir").addEventListener("click", () => window.ely.janela());
   $("parar").addEventListener("click", () => window.ely.parar());
   campo.addEventListener("keydown", (e) => {
@@ -897,13 +905,16 @@
   function mostrarTarefa(e) {
     if (!e) return;
     if (e.trabalhando && !trabalhando) { limpar(); fecharCampo(); }
+    // Acabou: volta para o lugar dela (tinha saído da frente do clique) e nada fica preso.
+    if (!e.trabalhando && trabalhando) { toque = null; arrastando = false; voltarAoLugar(); if (e.fim?.texto) respostaFinal(e.fim.texto); }
     trabalhando = !!e.trabalhando;
     ely.classList.toggle("trabalhando", trabalhando);
     if (trabalhando) mostrarStatus(e.agora || "Olhando a tela");
     if (e.confirma) pedirConfirmacao({ id: "tarefa", texto: e.confirma });
     else if (pilulaId === "tarefa") esconderPilula();
-    if (e.pergunta) { const r = cartaoResposta(); r.bruto = e.pergunta; r.fechado = true; pintarTexto(r.t, r.bruto, false); abrirCampo(); }
+    if (e.pergunta) { const r = cartaoResposta(); r.bruto = e.pergunta; r.fechado = true; pintarTexto(r.t, r.bruto, false); if (e.apontar) fecharCampo(); else abrirCampo(); }
     else if (trabalhando && resposta) esconderBalao();
+    ely.classList.toggle("apontar", !!e.apontar);
     adiarFechar();
   }
 
@@ -914,6 +925,8 @@
     aplicarTema(o);
     if (o?.tela) { telaW = o.tela.w; telaH = o.tela.h; }
     if (o?.cursor) { cursor.x = o.cursor.x; cursor.y = o.cursor.y; }
+    // O main acabou de mandar o mouse atravessar: os dois recomeçam iguais.
+    dentro = false; toque = null; arrastando = false;
     voltarAoLugar();
     if (palco.classList.contains("aberto") && !palco.classList.contains("fechando")) { adiarFechar(); return; }
     // Os cartões fixados ficam; o resto da vez anterior sai.
@@ -957,6 +970,17 @@
     palco.classList.add("fechando");
     setTimeout(() => { if (palco.classList.contains("fechando")) palco.classList.remove("aberto", "fechando"); }, 200);
   });
+  window.ely.ao("lume:aovivo-estado", (v) => {
+    vivo = v === true;
+    ely.classList.toggle("vivo", vivo);
+    const b = $("vivo"); b.setAttribute("aria-pressed", vivo); b.title = vivo ? "Sair do ao vivo" : "Conversar ao vivo"; b.setAttribute("aria-label", b.title);
+    nivelEl.classList.toggle("ve", vivo);
+    if (vivo) esconderBalao(); else ultimoStatus = "?";
+    if (!trabalhando) mostrarStatus("");
+    adiarFechar();
+  });
+  // O que ele disse e o que o Lume respondeu na conversa ao vivo (lume-vivo.js).
+  window.capsula = { ouviu: (t) => falaFinal(t), disse: (t) => respostaFinal(t), nivel: nivelDaVoz };
   window.ely.ao("lume:tema", (id) => aplicarTema(id));
   window.ely.ao("voice:state", (s) => mostrarEstado(String(s)));
   window.ely.ao("voice:audio-level", (v) => { const n = Number(v) || 0; nivelDaVoz(n); });

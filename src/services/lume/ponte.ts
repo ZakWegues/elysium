@@ -19,6 +19,8 @@ export interface PonteDoLume {
   /** As tarefas que ele ensinou; com `op`, muda antes de ler. */
   tarefas(op?: unknown): unknown;
   ensinada(texto: string): boolean;
+  /** Nomes que a transcrição precisa acertar: jogos, sites e os programas deste PC. */
+  nomes(): string[];
   /** O Lume nos apps do celular: começar uma tarefa lá, ou uma visita do celular buscando ordens. */
   celular(p: Record<string, unknown>): Promise<unknown>;
   /** A ficha "Meus dados"; com `novo`, grava antes de ler. As senhas não passam por aqui. */
@@ -27,6 +29,7 @@ export interface PonteDoLume {
 let ponte: PonteDoLume | null = null;
 export function definirLume(p: PonteDoLume): void { ponte = p; }
 export const lume = (): PonteDoLume => { if (!ponte) throw new Error("O Lume ainda não está pronto."); return ponte; };
+export const nomesParaOLume = (): string[] => ponte?.nomes() ?? [];
 export async function usarOLume(pedido: string): Promise<Fim> {
   if (!pedido.trim()) return { fim: "erro", texto: "Faltou dizer o que fazer." };
   return ponte ? ponte.usar(pedido.trim().slice(0, 2000)) : { fim: "erro", texto: "O Lume ainda não está pronto." };
