@@ -12,7 +12,7 @@ import type { Atalho, Fim, Maos, Passo } from "./tipos";
  */
 export interface Ordem { n: number; cmd: string; dados: Record<string, unknown> }
 export interface Resposta { n: number; ok?: unknown; erro?: string; parado?: string }
-export interface Entrega { cmds: Ordem[]; estado: Pick<EstadoDoLume, "agora" | "pergunta" | "confirma">; fim: Fim | null }
+export interface Entrega { cmds: Ordem[]; estado: Pick<EstadoDoLume, "agora" | "pergunta" | "opcoes" | "confirma">; fim: Fim | null }
 
 const SUMIU = 40_000;
 

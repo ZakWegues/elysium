@@ -21,6 +21,9 @@ export function semPedir(nomes: (string | undefined)[], pedido: string): boolean
   return curtos.some((n) => SEM_VOLTA.some(([botao, dito]) => botao.test(n) && !dito.test(p)));
 }
 const CAMPO_DE_BUSCA = /pesquis|busca|search|endereco|address|url|localizar|procurar|filtr/;
+/** Nestes, Enter manda para alguém, ou para um robô de conversa. */
+const CAMPO_DE_CONVERSA = /mensag|messag|convers|chat|coment|comment|respo|reply|publi|post|legenda|assunto|e-?mail|escrev|digite|write|type|\b(?:para|to)\b/;
+const PEDE_BUSCA = /^(?:me )?(?:pesquis|procur|busc)/, PEDE_ENVIO = /\b(?:mand|envi|post|public|respond|coment|fal[ae]|diz)/;
 const MENU_INICIAR = /^(SearchHost|SearchApp|StartMenuExperienceHost)$/i;
 const ARQUIVOS = /^explorer$/i;
 const TERMINAL = /^(WindowsTerminal|cmd|powershell|pwsh|conhost|OpenConsole|mintty|wsl)$/i;
@@ -142,7 +145,7 @@ export function extrairJson(t: unknown): Record<string, unknown> {
  * Por que este passo precisa do ok, ou "" se pode ir direto.
  * ctx: { nomeNoPonto, focado: {nome, processo, tipo}, escreveu }
  */
-export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focado?: Partial<Focado> | null; escreveu?: boolean }): string {
+export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focado?: Partial<Focado> | null; escreveu?: boolean; pedido?: string }): string {
   const foco = ctx.focado ?? {};
   if (p.arriscado && !["esperar", "concluir", "perguntar", "rolar", "abrir"].includes(p.acao)) return p.fala || "ação difícil de desfazer";
   if (p.acao.startsWith("clicar")) {
@@ -152,12 +155,18 @@ export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focad
   if (p.acao === "escrever" && TERMINAL.test(foco.processo ?? "")) return `Escrever num terminal: ${(p.texto ?? "").slice(0, 200)}`;
   if (p.acao === "tecla") {
     const partes = (p.tecla ?? "").split("+");
+    // Num campo de texto o Delete volta com Ctrl+Z; num arquivo ou e-mail, não.
+    if (p.tecla === "delete" && foco.tipo === "Edit") return "";
     if (partes.includes("delete") || p.tecla === "alt+f4" || p.tecla === "win+r" || p.tecla === "win+x") return `Apertar ${p.tecla}`;
     if (partes.includes("enter")) {
       if (TERMINAL.test(foco.processo ?? "")) return "Rodar um comando no terminal";
+      if (p.tecla === "shift+enter") return ""; // só pula linha
       if (partes.length > 1) return `Apertar ${p.tecla}, que costuma enviar`;
       if (MENU_INICIAR.test(foco.processo ?? "")) return "";
       if (CAMPO_DE_BUSCA.test(semAcento(foco.nome))) return "";
+      // "O que você quer ouvir?": ele mandou pesquisar, e o campo não é de conversa.
+      const quer = semAcento(ctx.pedido);
+      if (foco.nome && PEDE_BUSCA.test(quer) && !PEDE_ENVIO.test(quer) && !CAMPO_DE_CONVERSA.test(semAcento(foco.nome)) && !DIFICIL_DE_DESFAZER.test(semAcento(foco.nome))) return "";
       // Calculadora, bloco de notas e planilha: Enter é conta, linha ou célula, nunca envio.
       if (NAO_MANDA.test(foco.processo ?? "") || /^a exibicao e /.test(semAcento(foco.nome))) return "";
       // Dar nome a uma pasta ou arquivo e entrar com a senha não enviam nada a ninguém.

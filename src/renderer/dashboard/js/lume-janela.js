@@ -35,6 +35,12 @@
     falas.scrollTop = falas.scrollHeight;
     return f;
   }
+  /** As respostas possíveis, um botão para cada; escrever outra coisa continua valendo. */
+  function escolhas(opcoes) {
+    const l = document.createElement("div"); l.className = "escolhas";
+    for (const o of opcoes) { const b = document.createElement("button"); b.textContent = o; b.addEventListener("click", () => { l.remove(); pedir(o); }); l.appendChild(b); }
+    falas.appendChild(l); falas.scrollTop = falas.scrollHeight;
+  }
   const limpo = (t) => String(t || "").replace(/^#{1,6}\s+/gm, "").replace(/\*\*/g, "").replace(/^\s*```\w*\s*$/gm, "");
   function pedaco(t) { aberta ??= { el: falar(""), bruto: "" }; aberta.bruto += t; aberta.el.textContent = limpo(aberta.bruto); falas.scrollTop = falas.scrollHeight; }
   function fechou(t) { const r = aberta; aberta = null; if (!t && !r) return; if (r) r.el.textContent = limpo(t || r.bruto); else falar(limpo(t)); falas.scrollTop = falas.scrollHeight; }
@@ -64,7 +70,8 @@
     if (e.fim?.texto && e.gravando === false && gravava) falar(e.fim.texto);
     gravava = e.gravando === true;
     if (e.confirma) perguntar("tarefa", e.confirma); else if (idDaDuvida === "tarefa") perguntar("", "");
-    if (e.pergunta && e.pergunta !== ultimaPergunta) { falar(e.pergunta); campo.focus(); }
+    if (e.pergunta && e.pergunta !== ultimaPergunta) { falar(e.pergunta); if (e.opcoes?.length) escolhas(e.opcoes); campo.focus(); }
+    if (!e.pergunta) document.querySelector(".escolhas")?.remove();
     campo.placeholder = e.mostrou && !e.trabalhando ? "O que faço nesse lugar que você mostrou?" : ESCREVA;
     ultimaPergunta = e.pergunta;
     if (e.passos.length < desenhados) { desenhados = 0; }

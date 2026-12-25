@@ -7,7 +7,7 @@ import type { Fim } from "./tipos";
  * e leitura. A conversa é do Gemini Live; a tarefa corre por fora, como sempre. O que acontece nela
  * (pergunta, licença, explicação do jogo, fim) vira um aviso, e a voz conta. Serve o PC e o celular.
  */
-type Estado = { trabalhando: boolean; pedido: string; agora: string; passos: { texto: string; em: number; voz?: true }[]; pergunta: string; confirma: string; fim: Fim | null; gravando?: boolean };
+type Estado = { trabalhando: boolean; pedido: string; agora: string; passos: { texto: string; em: number; voz?: true }[]; pergunta: string; opcoes?: string[]; confirma: string; fim: Fim | null; gravando?: boolean };
 const VAZIO: Estado = { trabalhando: false, pedido: "", agora: "", passos: [], pergunta: "", confirma: "", fim: null };
 const estado = (): Estado => (lume().estado() as Estado | null) ?? VAZIO;
 
@@ -37,7 +37,7 @@ export function avisosDaMudanca(antes: Estado, e: Estado): string[] {
   if (e.trabalhando) {
     const ultima = antes.trabalhando ? antes.passos.filter((p) => p.voz).pop()?.em ?? 0 : 0, novas = e.passos.filter((p) => p.voz && p.em > ultima);
     if (novas.length) l.push(`[explicação da jogada: ${doMeio(novas[novas.length - 1].texto)}] Fale isso para ele, curto.`);
-    if (e.pergunta && e.pergunta !== antes.pergunta) l.push(`[o Lume precisa saber: ${doMeio(e.pergunta)}] Pergunte isso a ele e espere. A resposta vai em lume_dizer.`);
+    if (e.pergunta && e.pergunta !== antes.pergunta) l.push(`[o Lume precisa saber: ${doMeio(e.pergunta)}${e.opcoes?.length ? ` Opções: ${doMeio(e.opcoes.join(", "))}` : ""}] Pergunte isso a ele e espere. A resposta vai em lume_dizer.`);
     if (e.confirma && e.confirma !== antes.confirma) l.push(`[o Lume pede licença: ${doMeio(e.confirma)}] Pergunte se pode e espere o sim ou o não.`);
   } else if (antes.trabalhando && e.fim) l.push(`[${e.fim.fim === "feito" ? "terminou" : e.fim.fim === "parado" ? "parou" : "não deu certo"}: ${doMeio(e.fim.texto)}] Conte em uma frase curta.`);
   return l;

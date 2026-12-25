@@ -42,9 +42,9 @@
   .fala { max-width: 88%; padding: 10px 15px; border-radius: 20px; white-space: pre-wrap; overflow-wrap: anywhere; background: color-mix(in srgb, var(--b) 18%, transparent); align-self: flex-start; animation: entra .2s ease both; }
   .fala.dele { align-self: flex-end; background: var(--a); color: var(--sobre); }
   @keyframes entra { from { opacity: 0; transform: translateY(8px); } }
-  #ideias { display: grid; gap: 8px; margin-top: auto; }
-  #ideias button { min-height: 50px; text-align: left; padding: 0 18px; border-radius: 18px; border: 1px solid var(--linha); background: var(--peca); color: var(--texto); font: inherit; cursor: pointer; transition: transform .14s; }
-  #ideias button:hover { transform: translateX(3px); }
+  #ideias, .escolhas { display: grid; gap: 8px; } #ideias { margin-top: auto; }
+  :is(#ideias, .escolhas) button { min-height: 50px; text-align: left; padding: 0 18px; border-radius: 18px; border: 1px solid var(--linha); background: var(--peca); color: var(--texto); font: inherit; cursor: pointer; transition: transform .14s; }
+  :is(#ideias, .escolhas) button:hover { transform: translateX(3px); }
   #duvida { display: none; align-items: center; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--linha); }
   #duvida.ve { display: flex; } #duvida span { flex: 1; }
   #duvida button { height: 46px; min-width: 64px; border: 0; border-radius: 23px; background: var(--peca); color: var(--texto); font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; }

@@ -902,6 +902,12 @@
     const cima = d.t - 16 - rotuloEl.offsetHeight;
     por(d.l, cima > 8 ? cima : d.t + d.h + 16);
   }
+  /** As respostas possíveis, um botão para cada; escrever outra coisa continua valendo. */
+  function escolhas(opcoes) {
+    const linha = el("div", "botoes-acao escolhas");
+    for (const o of opcoes) { const b = el("button", "acao", o); b.addEventListener("click", () => perguntar(o)); linha.appendChild(b); }
+    return linha;
+  }
   function mostrarTarefa(e) {
     if (!e) return;
     if (e.trabalhando && !trabalhando) { limpar(); fecharCampo(); }
@@ -912,7 +918,7 @@
     if (trabalhando) mostrarStatus((e.parte ? `${e.parte.de}/${e.parte.total} · ` : "") + (e.agora || "Olhando a tela"));
     if (e.confirma) pedirConfirmacao({ id: "tarefa", texto: e.confirma });
     else if (pilulaId === "tarefa") esconderPilula();
-    if (e.pergunta) { const r = cartaoResposta(); r.bruto = e.pergunta; r.fechado = true; pintarTexto(r.t, r.bruto, false); if (e.apontar) fecharCampo(); else abrirCampo(); }
+    if (e.pergunta) { const r = cartaoResposta(); r.bruto = e.pergunta; r.fechado = true; pintarTexto(r.t, r.bruto, false); if (e.opcoes?.length) r.t.appendChild(escolhas(e.opcoes)); if (e.apontar) fecharCampo(); else abrirCampo(); }
     else if (trabalhando && resposta) esconderBalao();
     ely.classList.toggle("apontar", !!e.apontar);
     adiarFechar();

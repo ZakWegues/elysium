@@ -10,7 +10,7 @@ import { ehDoPrograma, ehNavegador, type JanelaAberta } from "./programas";
  * hora não precisa de foto nem de cérebro. Fechar é o mesmo do X: quem tem coisa por salvar pergunta.
  */
 export type Gesto =
-  | { op: "fechar" | "minimizar" | "maximizar" | "restaurar"; alvo: string }
+  | { op: "fechar" | "minimizar" | "maximizar" | "restaurar"; alvo: string; /** Ele disse "todas": não há o que conferir. */ todas?: true }
   | { op: "fechar_tudo" | "minimizar_tudo"; /** "Menos o Discord". */ menos?: string[] }
   | { op: "outra_tela"; alvo: string }
   | { op: "lado_a_lado"; alvos: string[]; quantas?: number }
@@ -73,6 +73,8 @@ export function gestoDeJanela(pedido: string): Gesto | null {
   if (/^(?:minimiz|maximiz)\w*$/.test(t)) return { op: t.startsWith("min") ? "minimizar" : "maximizar", alvo: "" };
   // "Fecha isso" pode ser um aviso dentro da página: fechar a janela inteira, só se ele disse janela.
   if (/^(?:fech|encerr)\w* (?!.*janela)/.test(t) && ESTA.test(t.replace(/^\S+ /, ""))) return null;
+  const delas = /^(?:fech|encerr)\w* (?:todas )?as janelas d[aeo] (.+)$/.exec(t) ?? /^(?:fech|encerr)\w* todas (?:as )?janelas d[aeo] (.+)$/.exec(t);
+  if (delas) return { op: "fechar", alvo: semArtigo(delas[1]), todas: true };
   for (const [r, op] of VERBOS) if (r.test(t)) { const alvo = t.replace(r, "").trim(); return ESTA.test(alvo) ? { op, alvo: "" } : semArtigo(alvo) ? { op, alvo: semArtigo(alvo) } : null; }
   return null;
 }
@@ -181,7 +183,7 @@ export async function fazerGesto(g: Gesto, o: {
         return pronto(`Fechei a aba do ${siteConhecido(g.alvo)!.replace(/^https:\/\//, "")}.`);
       }
       // Várias janelas do mesmo programa: fechar todas só com o ok dele.
-      if (g.op === "fechar" && js.length > 1 && !(await o.confirmar(`Fechar as ${js.length} janelas de ${nome}`))) return pronto("Certo, não fechei nada.");
+      if (g.op === "fechar" && js.length > 1 && !g.todas && !(await o.confirmar(`Fechar as ${js.length} janelas de ${nome}`))) return pronto("Certo, não fechei nada.");
       for (const j of g.op === "fechar" ? js : js.slice(0, 1)) await agir(j, g.op);
       return pronto(g.op === "fechar" ? await sobrou(js, `Fechei ${nome}.`) : `${FEITO[g.op]} ${nome}.`);
     }

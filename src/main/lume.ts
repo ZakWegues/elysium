@@ -13,7 +13,7 @@ import { MaosDoWindows } from "../services/lume/maos";
 import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, motivoDoCelular, pedeNoPc, perigoNoCelular, pesquisarNoCelular, semDizerCelular, siteNoPedido, soAbrir, tarefaDoCelular, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
 import { ehDaEly, ehTarefaDoLume, parteDaEly } from "../services/lume/ponte";
 import { loginDe } from "../services/lume/login";
-import { acrescimo, comRestricao, contarParada, dividir, emPartes, type Feita } from "../services/lume/partes";
+import { acrescimo, comRestricao, contarParada, dividir, emPartes, opcoesDaPergunta, paraContinuar, type Feita } from "../services/lume/partes";
 import { pedidoDeArquivo } from "../services/lume/arquivos";
 import { enxugar } from "../services/lume/fala";
 import { acharPasta, fazerArquivo } from "../services/lume/fazerArquivo";
@@ -301,11 +301,12 @@ async function perguntarQual(pedido: string, s: Exclude<Seguida, { pedido: strin
     const opcoes = s.opcoes.length || o.celular ? s.opcoes : await janelasAbertas();
     if (meu.signal.aborted) return acabar({ fim: "parado", texto: "Parei." });
     if (!opcoes.length) return acabar({ fim: "erro", texto: `Não sei de qual você está falando. Diga o nome, por exemplo "${s.verbo} o YouTube".` });
-    mudar({ pergunta: s.duvida, opcoes }); o.aoPerguntar?.(`${s.duvida} ${opcoes.join(", ")}?`);
+    // O celular ainda não mostra os botões: os nomes vão no texto.
+    mudar({ pergunta: o.celular ? `${s.duvida} ${opcoes.join(", ")}?` : s.duvida, opcoes }); o.aoPerguntar?.(`${s.duvida} ${opcoes.join(", ")}?`);
     dito = await esperar<string>();
   } finally { clearInterval(vigia); if (tarefa === meu) tarefa = null; }
   const nome = (dito ?? "").trim().replace(/[.!?]+$/, "").replace(/^(?:o|a|os|as) /i, "");
-  return !nome || meu.signal.aborted || mandouParar(nome) ? acabar({ fim: "parado", texto: "Certo, não mexi em nada." }) : pedirAoLume(`${s.verbo} o ${nome}`, o);
+  return !nome || meu.signal.aborted || mandouParar(nome) ? acabar({ fim: "parado", texto: `Certo, não mexi em nada. Se quiser, diga já com o nome: "${s.verbo} o YouTube".` }) : pedirAoLume(`${s.verbo} o ${nome}`, o);
 }
 /** Os programas que ele tem abertos, do mais recente ao mais antigo. */
 async function janelasAbertas(): Promise<string[]> {
@@ -433,7 +434,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       },
       confirmar: (motivo) => { mudar({ confirma: motivo }); o.aoPerguntar?.(motivo); return esperar<boolean>(); },
       mostreOnde: cel ? undefined : (texto) => { o.aoPerguntar?.(texto); return verOndeEleMostra(texto); },
-      perguntar: (texto) => { mudar({ pergunta: texto }); o.aoPerguntar?.(texto); return esperar<string>(); },
+      perguntar: (texto) => { mudar({ pergunta: texto, opcoes: opcoesDaPergunta(texto) }); o.aoPerguntar?.(texto); return esperar<string>(); },
       liberarPonto: async (x, y) => { if (cel) return; const p = screen.screenToDipPoint({ x, y }), a = areaDaCamada() ?? { x: 0, y: 0 }; enviarAoLume("lume:liberar", { x: p.x - a.x, y: p.y - a.y }); },
       desenhar: cel ? () => {} : desenhar,
       semEsc: async (tecla, fn) => {
@@ -506,7 +507,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   else if (narrou && !o.aoPerguntar) void falar(r.texto).catch(() => {});
   lembrar(pedido, r.texto);
   const velha = ultimo?.cel === !!cel ? ultimo.memoria : SEM_MEMORIA;
-  ultimo = { em: Date.now(), cel: !!cel, pedido, memoria: guardar(velha, minhaFila, Date.now(), nomesLidos), passos: r.fim === "feito" ? null : [...(feitos ?? []), ...estado.passos.slice(desde).map((p) => p.texto)].slice(-14), ...(minhaFila.length > 1 ? { partes: { fila: minhaFila, restricao: div.restricao, feitas } } : {}) };
+  ultimo = { em: Date.now(), cel: !!cel, pedido, memoria: guardar(velha, minhaFila, Date.now(), nomesLidos), passos: r.fim === "feito" ? null : [...(feitos ?? []), ...estado.passos.slice(desde).map((p) => p.texto)].slice(-14), ...(minhaFila.length > 1 ? { partes: { ...paraContinuar(minhaFila, feitas), restricao: div.restricao } } : {}) };
   mudar({ trabalhando: false, agora: "", fim: r });
   console.log(`[lume] ${r.fim} em ${Date.now() - t0} ms, ${estado.passos.length} passo(s), primeiro em ${primeiro} ms`);
   // Sem o texto do fim: ele pode ter o pedido dele ou algo lido na tela.
@@ -556,11 +557,11 @@ async function entenderEFazer(pedido: string, o: OpcoesDoPedido, meu: AbortContr
   const t = daEly ? { tipo: "ely" as const, pedido, resposta: "" } : await triar({ pedido, conversa: conversa.slice(-6), janela: janela ?? "" }, AbortSignal.any([meu.signal, AbortSignal.timeout(7_000)])).catch(() => null);
   console.log(`[lume] entendeu "${t?.tipo ?? "nada"}" em ${Date.now() - t0} ms`);
   const acabar = (r: Fim): Fim => { tarefa = null; if (r.fim !== "parado") lembrar(pedido, r.texto); mudar({ trabalhando: false, agora: "", fim: r }); return r; };
-  if (meu.signal.aborted || (o.vale && !o.vale())) return acabar({ fim: "parado", texto: "Parei." });
+  if (meu.signal.aborted || (o.vale && !o.vale())) return acabar({ fim: "parado", texto: `Parei antes de começar. Faltou: ${pedido.slice(0, 160)}. Me peça de novo quando quiser.` });
   if (t?.tipo === "conversa") return acabar({ fim: "feito", texto: t.resposta });
   if (t?.tipo === "ely" && o.ely) {
     mudar({ agora: "Fazendo" });
-    return acabar(await o.ely(t.pedido).then((texto): Fim => ({ fim: "feito", texto }), (e: Error): Fim => ({ fim: "erro", texto: `Não consegui: ${e.message}` })));
+    return acabar(await o.ely(t.pedido).then((texto): Fim => ({ fim: "feito", texto }), (e: Error): Fim => ({ fim: "erro", texto: `Não consegui: ${e.message.replace(/[.\s]+$/, "")}. Me peça de novo daqui a pouco.` })));
   }
   const mais = recados.splice(0).join(". "); tarefa = null;
   // "Não envia", senha e número: o que ele escreveu vale mais que a versão arrumada.
@@ -590,7 +591,7 @@ export async function visitaDoCelular(p: Record<string, unknown>, ely?: OpcoesDo
   if (!cel || p.id !== cel.id) return { cmds: [], estado: { agora: "", pergunta: "", confirma: "" }, fim: { fim: "parado", texto: "Essa tarefa já tinha acabado no PC. Me peça de novo." } };
   cel.motivo = motivoDoCelular(p.motivo) || cel.motivo;
   const respostas = Array.isArray(p.respostas) ? (p.respostas as Resposta[]).filter((r) => r && typeof r.n === "number").slice(0, 50) : [];
-  return cel.visita(respostas, () => ({ estado: { agora: estado.parte && estado.agora ? `${estado.parte.de} de ${estado.parte.total}: ${estado.agora}` : estado.agora, pergunta: estado.pergunta, confirma: estado.confirma }, fim: estado.trabalhando ? null : estado.fim }));
+  return cel.visita(respostas, () => ({ estado: { agora: estado.parte && estado.agora ? `${estado.parte.de} de ${estado.parte.total}: ${estado.agora}` : estado.agora, pergunta: estado.pergunta, opcoes: estado.opcoes, confirma: estado.confirma }, fim: estado.trabalhando ? null : estado.fim }));
 }
 
 app.on("before-quit", () => pararLume());

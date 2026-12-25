@@ -1,6 +1,7 @@
 import { siteConhecido } from "../../actions/sites";
 import { acharNome } from "../acharApp";
 import { contaDe, continuaConta } from "./conta";
+import { opcoesDaResposta } from "../respostasRapidas";
 import { semAcento } from "../texto";
 import { falaDeJogo, jogoDoPedido } from "./jogos/pedido";
 import { pedidoDeArquivo } from "./arquivos";
@@ -349,15 +350,40 @@ async function trocarPronome(parte: string, feitas: Feita[], achar?: (palavra: s
   return `${parte.slice(0, m[1].length)}${v}${parte.slice(m[0].length)}`;
 }
 
+/** "Diga o nome", "me peça de novo": o texto já traz o que fazer. */
+const TEM_SAIDA = /\bdiga\b|\bme (?:peca|chame|diga)\b|\bpeca de novo\b|\btermine\b|\bcomece\b/;
 /**
- * "Parei." sozinho não diz nada: conta até onde chegou, o que faltou e como seguir. `passos`: o que ele
- * mostrou enquanto fazia. Pura.
+ * Nenhuma parada fica muda ou vaga: conta até onde chegou, o que faltou e o que falar para seguir. `passos`:
+ * o que ele mostrou enquanto fazia. Pura.
  */
 export function contarParada(r: Fim, pedido: string, passos: readonly string[]): Fim {
-  if (r.fim === "feito" || !/^Parei\.(?= |$)/.test(r.texto)) return r;
+  const falta = / (?:Não deu|Faltou): |^Não deu: /.test(r.texto);
+  if (r.fim === "feito") return falta ? { ...r, texto: `${r.texto} Diga "continua" que eu tento de novo o que faltou.` } : r;
   const ate = [...new Set(passos.map((p) => (/^Escrev/.test(p) ? "escrevi o texto" : semPonto(noPassado(`${p} `)))))].slice(-2).map((p) => `${p[0].toLowerCase()}${p.slice(1)}`);
+  if (!/^Parei\.(?= |$)/.test(r.texto)) {
+    const t = r.texto.replace(/ Diga "continua" que eu sigo de onde parei\.$/, ""), volta = ate.length || falta ? "continua" : "tenta de novo";
+    if (TEM_SAIDA.test(semAcento(t))) return r;
+    return { ...r, texto: `${/[?!]$/.test(t) ? t : `${semPonto(t)}.`} ${falta ? "" : `${ate.length ? `Cheguei até aqui: ${lista(ate)}. ` : ""}Faltou: ${semPonto(pedido).slice(0, 160)}. `}${/^Certo, /.test(t) ? `Se mudar de ideia, diga "${volta}".` : `Diga "${volta}" que eu ${volta === "continua" ? "sigo daí" : "recomeço"}.`}` };
+  }
   const resto = r.texto.slice(6).trim() || `Faltou: ${semPonto(pedido).slice(0, 160)}.`;
   return { ...r, texto: ate.length || r.texto.length > 6 ? `Parei. ${ate.length && r.texto.length <= 6 ? `Cheguei até aqui: ${lista(ate)}. ` : ""}${resto} Diga "continua" que eu sigo daí.` : `Parei antes de começar. ${resto} Diga "tenta de novo" que eu recomeço.` };
+}
+
+/** Para "continua": o que deu certo fica pronto; o que falhou volta para a fila, antes do que nem começou. Pura. */
+export function paraContinuar(fila: string[], feitas: Feita[]): { fila: string[]; feitas: Feita[] } {
+  const boas = feitas.filter((f) => !falhou(f));
+  return { fila: [...boas, ...feitas.filter(falhou)].map((f) => f.parte).concat(fila.slice(feitas.length)), feitas: boas };
+}
+
+/** As respostas que cabem na pergunta, para virar botão: as que ela mesma oferece, ou Sim e Não. Pura. */
+export function opcoesDaPergunta(texto: string): string[] | undefined {
+  // "Qual delas?" e a lista embaixo: a pergunta vai para o fim, onde a leitura espera por ela.
+  const linhas = texto.split(/\n+/).map((l) => l.trim()).filter(Boolean), item = (l: string) => /^(?:\d+[.)]|[-•*])\s+/.test(l), resto = linhas.filter((l) => !item(l));
+  const r = opcoesDaResposta([...resto.slice(0, -1), ...linhas.filter(item), ...resto.slice(-1)].join("\n"));
+  // "Achei duas contas: Ana Silva e Ana Souza. Qual delas?"
+  const ditas = r.opcoes.length || !/\bqua(?:l|is)\b/i.test(texto) ? [] : (/:\s+([^:?.\n]+)\./.exec(texto)?.[1] ?? "").split(/, (?:e |ou )?| e | ou /).map((x) => x.trim());
+  if (ditas.length > 1 && ditas.length < 5 && ditas.every((x) => x && x.length <= 40)) return ditas;
+  return r.opcoes.length ? r.opcoes : r.sim ? ["Sim", "Não"] : undefined;
 }
 
 /** Uma parte por vez. `fila` pode crescer no meio. `desde`: o que já estava pronto antes de uma interrupção. */
