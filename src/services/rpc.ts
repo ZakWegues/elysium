@@ -108,7 +108,7 @@ import { askAboutImage, askAboutScreen } from "./vision";
 import { searchWeb } from "./webSearch";
 import { listarSugestoes } from "./sugestoes";
 import { jogandoDesde } from "./modoJogo";
-import { abrirMeuJogo, capaDoMeuJogo, confirmarAchado, marcarJogo, retratoDosJogos } from "./biblioteca/estado";
+import { abrirMeuJogo, abrirPastaDoMeuJogo, capaDoMeuJogo, confirmarAchado, marcarJogo, retratoDosJogos } from "./biblioteca/estado";
 import { buscarNaSteam, desejar, ofertas, tirarDesejo } from "./biblioteca/ofertas";
 import { bolhasDoChat } from "./perguntas";
 import { montarPlano } from "./planoEstudo";
@@ -1841,6 +1841,7 @@ const METHODS: Record<string, MethodDef> = {
   "jogos.estado": { handler: async () => retratoDosJogos() },
   "jogos.capa": { handler: async (params) => capaDoMeuJogo(requireString(params, "id")) },
   "jogos.abrir": { handler: async (params) => emJogos(() => abrirMeuJogo(requireString(params, "id"))) },
+  "jogos.abrirPasta": { handler: async (params) => emJogos(() => abrirPastaDoMeuJogo(requireString(params, "id"))) },
   "jogos.marcar": {
     handler: async (params) => {
       const sim = (k: string): boolean | undefined => (typeof params[k] === "boolean" ? params[k] as boolean : undefined);

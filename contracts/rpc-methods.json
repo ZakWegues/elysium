@@ -533,6 +533,10 @@
       "destructive": false
     },
     {
+      "method": "jogos.abrirPasta",
+      "destructive": false
+    },
+    {
       "method": "jogos.buscar",
       "destructive": false
     },
