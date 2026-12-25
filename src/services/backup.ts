@@ -279,8 +279,8 @@ export function aplicarBackup(b: Backup): ResumoImportacao {
     resumo.cartoes = importarCartoes(b.cartoes ?? []);
     resumo.pulados = (resumo.pulados ?? 0) + m.pulados;
   } catch { pulou(); }
-  // Corpo: só restaura se aqui ainda não há treino, e soma ao peso e às corridas que já houver.
-  try { if (b.corpo && !listarTreinos().length) { importarCorpo(b.corpo); resumo.corpo = listarTreinos().length; } } catch { pulou(); }
+  // Corpo: a ficha só vem se aqui ainda não há treino; o histórico, o peso e as corridas somam sempre.
+  try { if (b.corpo) { const tinha = listarTreinos().length; importarCorpo(tinha ? { ...b.corpo, treinos: [] } : b.corpo); resumo.corpo = listarTreinos().length - tinha; } } catch { pulou(); }
 
   for (const [name, chaves] of Object.entries(INTEIROS)) {
     const veio = b.inteiros?.[name];

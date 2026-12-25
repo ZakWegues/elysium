@@ -214,6 +214,17 @@ describe("cópia de segurança, ida e volta em disco (25/12)", { timeout: 30_000
     expect(r).toMatchObject({ memoria: 5, cartoes: 10, pulados: 25 });
   });
 
+  it("com ficha aqui: a ficha daqui fica, e o histórico da cópia vem junto, uma vez só", async () => {
+    const p = nova("a");
+    guardar(p, { corpo: { treinos: [{ id: "novo", nome: "Meu", exercicios: [], ordem: 0 }], pesos: [{ data: "2026-12-24", kg: 71 }] } });
+    const a = await ligar(p), corpo = await import("../src/services/corpo");
+    const copia = { treinos: [{ id: "velho", nome: "A", exercicios: [], ordem: 0 }], registros: [{ id: "r1", data: "2026-12-01", exercicio: "Supino", series: 1, reps: 10, kg: 40 }], pesos: [{ data: "2026-12-01", kg: 72 }] };
+    for (let i = 0; i < 2; i++) a.backup.aplicarBackup(a.backup.lerBackup({ formato: "elysium-backup", versao: 1, corpo: copia }));
+    const d = corpo.exportarCorpo();
+    expect(d.treinos.map(t => t.id)).toEqual(["novo"]);
+    expect(d.registros.map(r => r.id)).toEqual(["r1"]);
+    expect(d.pesos.map(x => x.kg)).toEqual([72, 71]);
+  });
   it("corpo sem ficha aqui: soma pesos e corridas, e do mesmo dia vale o daqui", async () => {
     const p = nova("a");
     guardar(p, { corpo: { pesos: [{ data: "2026-12-24", kg: 71 }], corridas: [{ id: "c9", data: "2026-12-24", minutos: 9, doPlano: false }], perfil: { atividade: "ativo", objetivo: "ganhar", ajusteKcal: 0, pesoKg: 71 } } });
