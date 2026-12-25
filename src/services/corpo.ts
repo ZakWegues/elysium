@@ -1255,7 +1255,7 @@ export function importarCorpo(d: Partial<Dados>): void {
   // Só o que ele mudou aqui ganha da cópia: o valor de fábrica não é escolha dele.
   if (d.perfil && typeof d.perfil === "object") store.set("perfil", { ...PERFIL_PADRAO, ...d.perfil, ...Object.fromEntries(Object.entries(lerPerfil()).filter(([k, x]) => x !== PERFIL_PADRAO[k as keyof PerfilCorpo])) });
   if (Array.isArray(d.fichaAnterior) && !store.get("fichaAnterior", null)) store.set("fichaAnterior", d.fichaAnterior);
-  if (d.preferencias && !store.get("preferencias", null)) salvarPreferencias(d.preferencias);
+  if (d.preferencias && JSON.stringify(store.get("preferencias", null) ?? limparPreferencias(null)) === JSON.stringify(limparPreferencias(null))) salvarPreferencias(d.preferencias);
 }
 
 // ── puras: pedidos falados (atalho sem modelo) ──────────────────────────────
