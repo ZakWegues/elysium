@@ -61,6 +61,7 @@ import {
 import { state } from "./state";
 import { aCada, esperarOcioso, pararIntervalos } from "./proativo";
 import { notify } from "./notify";
+import { soltarQuandoParada, tamanhoDaUltima } from "./janelaParada";
 import { createTray, refreshTray, updateLastCommand, buildIcon as iconePadrao, aoInterromperFala, marcarFalaNaBandeja } from "./tray";
 import { registrarDecodificador, transcribe } from "../services/stt";
 import { conversaRecente, clearHistory, desfazerTurno, desfazerUltimoTurno, registrarEstadoDaTela, registrarFalaDaEly, ultimaConversaEm, registrarTelaMostrada, telaMostrada } from "../services/brain";
@@ -252,6 +253,7 @@ function openDashboard(): void {
   dashWin = new BrowserWindow({
     width:     1024,
     height:    720,
+    ...tamanhoDaUltima().area,
     // 640 (08/10): com 800 as regras de layout estreito do CSS (760, 720, 620 px) nunca valiam.
     minWidth:  640,
     minHeight: 560,
@@ -272,7 +274,10 @@ function openDashboard(): void {
   dashWin.setMenu(null);
   // Mostrar só quando houver o que mostrar. Sem isto, a janela aparece branca por um
   // instante antes do primeiro quadro — é o detalhe que separa "app nativo" de "página".
-  dashWin.once("ready-to-show", () => dashWin?.show());
+  dashWin.once("ready-to-show", () => { if (tamanhoDaUltima().cheia) dashWin?.maximize(); dashWin?.show(); });
+  const wc = dashWin.webContents;
+  soltarQuandoParada(dashWin, async () => !state.is("idle") || liveLigado || wc.isCurrentlyAudible()
+    || await wc.executeJavaScript("!!aoVivo.ligado || !!document.getElementById('cmd-input').value.trim()"));
   dashWin.loadFile(path.join(__dirname, "../renderer/dashboard.html"));
 
   // Push telemetry immediately when renderer finishes loading (no 3 s wait)
