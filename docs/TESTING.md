@@ -13,7 +13,7 @@ Os testes cobrem regras e serviços do desktop, incluindo o catálogo RPC e a in
 
 ## Integração contínua
 
-O workflow [check.yml](../.github/workflows/check.yml) roda em `windows-latest`, instala dependências com `npm ci` e executa `npm run check` em pushes para `main`, pull requests e execução manual. O token tem permissão de leitura do conteúdo do repositório.
+O workflow [check.yml](../.github/workflows/check.yml) roda em pushes para `main`, pull requests e execução manual. São quatro partes ao mesmo tempo em `windows-latest`: tipos, testes, `lumeTemas` (o teste mais demorado) e `ui-render` (tipos, testes e build). O resultado `check` só passa com as quatro verdes. O token tem permissão de leitura do conteúdo do repositório.
 
 ## Antes de uma release
 

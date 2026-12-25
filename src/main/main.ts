@@ -29,7 +29,7 @@ process.on("unhandledRejection", (motivo) => { console.error("[main] promessa re
 import * as os from "node:os";
 import { sincronizarInicioAutomatico, removerEntradaLegada } from "./autoLaunch";
 import { abrirSessao, fecharSessao, gravarLogAgora, iniciarLogEmArquivo, pastaDeLogs } from "./logArquivo";
-import { aplicarBackup, lerBackup, montarBackup } from "../services/backup";
+import { aplicarBackup, gravarBackup, lerBackup, montarBackup } from "../services/backup";
 import { montarDiagnostico } from "../services/diagnostico";
 import { esquecerAparelhos, listarAparelhos } from "../services/aparelhos";
 import { avisarQuandoMudar, esquecerPareados, idDoQr, listarPareados, revogar, tokenDoAparelho, tokensVivos } from "../services/aparelhosTokens";
@@ -1724,13 +1724,13 @@ ipcMain.handle("backup:exportar", async () => {
   const hoje = new Date().toISOString().slice(0, 10);
   const alvo = BrowserWindow.getFocusedWindow() ?? dashWin ?? undefined;
   const escolha = await dialog.showSaveDialog(alvo as BrowserWindow, {
-    title: "Exportar tudo do ELYSIUM",
+    title: "Exportar uma cópia do ELYSIUM",
     defaultPath: path.join(app.getPath("documents"), `elysium-backup-${hoje}.json`),
     filters: [{ name: "Backup do ELYSIUM", extensions: ["json"] }],
   });
   if (escolha.canceled || !escolha.filePath) return { cancelado: true };
   const b = montarBackup();
-  fs.writeFileSync(escolha.filePath, JSON.stringify(b, null, 2), "utf8");
+  gravarBackup(escolha.filePath, b);
   return { arquivo: escolha.filePath, memoria: b.memoria.length, lembretes: b.lembretes.length, presets: Object.keys(b.presets).length, rotinas: b.rotinas.length, conversas: b.conversas.length };
 });
 ipcMain.handle("backup:importar", async () => {

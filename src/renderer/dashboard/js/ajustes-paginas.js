@@ -135,7 +135,7 @@ const EXTRAS_DA_BUSCA = [
   ["sobre", null, "Conheça o ELYSIUM", "tutorial tour ajuda como usar funcionalidades o que faz"],
   ["sobre", null, "Versão", "atualizar atualizacao"],
   ["sobre", null, "Copiar diagnóstico", "log problema erro"],
-  ["sobre", null, "Exportar tudo", "backup copia de seguranca"],
+  ["sobre", null, "Exportar uma cópia", "backup copia de seguranca tudo"],
   ["perigo", null, "Trocar o token do celular", "desparear desconectar"],
   ["perigo", null, "Importar uma cópia", "backup restaurar"],
 ];

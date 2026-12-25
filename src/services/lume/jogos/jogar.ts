@@ -239,23 +239,24 @@ async function jogarDamas(m: Mesa): Promise<Fim> {
   for (let meus = 0, tinha = 0; ; meus++) {
     let ls = lancesDeDamas(b, 1); if (!ls.length) return feito("Fiquei sem lance: perdi essa.");
     m.d.avisar("estado", "Pensando no lance");
-    let foi: Damas | null = null, l: LanceDeDamas | null = damas(b, m.q.facil ? 30 : 900);
+    let foi: Damas | null = null, respondeu = false, l: LanceDeDamas | null = damas(b, m.q.facil ? 30 : 900);
     for (let t = 0; t < 3 && l && !foi; t++) {
       const x: LanceDeDamas = l, depois = fazerDamas(b, x), fala = x.comidas.length ? `Capturando ${x.comidas.length}` : "Avançando", minhas = (y: Damas) => y.filter((z) => z > 0).length;
       if (!t) await m.explicar(explicarDamas(b, x, tinha ? Math.max(0, tinha - minhas(b)) : 0)); tinha = minhas(depois);
       for (const c of x.caminho) { await m.casa(v, g, c, m.q.ensinar ? (c === x.caminho[0] ? "Pegue esta peça" : "Leve para cá") : fala, false); await m.dormir(m.q.ensinar ? 1200 : 220); }
-      foi = await m.ate((w) => { const l1 = ver(w); if (igual(l1, depois, x.caminho.at(-1)!)) return depois; const r = achar(l1, depois, -1); return r ? fazerDamas(depois, r) : null; }, m.q.ensinar ? 300_000 : 3000, 250);
+      foi = await m.ate((w) => { const l1 = ver(w); if (igual(l1, depois, x.caminho.at(-1)!)) return depois; const r = achar(l1, depois, -1); respondeu = !!r; return r ? fazerDamas(depois, r) : null; }, m.q.ensinar ? 300_000 : 3000, 250);
       if (!foi) { ls = ls.filter((y) => y !== x); l = ls[0] ?? null; } // a regra deste site pode ser outra
     }
     m.d.desenhar(null);
     if (!foi) return erro("O tabuleiro não aceitou meus lances. A regra deste site pode ser diferente da brasileira.");
     b = foi;
+    // `foi` pode já trazer a resposta do outro lado: aí a vez é minha, mesmo que ele tenha ficado sem lance.
+    if (respondeu) { v = await m.olhar(); continue; }
     if (!lancesDeDamas(b, -1).length) return feito(`Ganhei em ${meus + 1} lances.`);
-    // `foi` pode já trazer a resposta do outro lado: só espera se ela ainda não veio.
     m.d.avisar("estado", "Esperando o outro lado jogar");
-    const minhas = b.join(), r = await m.ate((w) => { const l1 = ver(w), x = achar(l1, b, -1); return x ? fazerDamas(b, x) : null; }, 60_000, 350);
-    if (r) b = r; else if (b.join() === minhas && !lancesDeDamas(b, 1).length) return feito("A partida acabou.");
-    v = await m.olhar();
+    const r = await m.ate((w) => { const l1 = ver(w), x = achar(l1, b, -1); return x ? fazerDamas(b, x) : null; }, 600_000, 350);
+    if (!r) return { fim: "parado", texto: "O outro lado ficou 10 minutos sem jogar, então parei." };
+    b = r; v = await m.olhar();
   }
 }
 

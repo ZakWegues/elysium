@@ -15,7 +15,7 @@ function carregar() {
     document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: nada },
     escHtml: (t: string) => t, ico: () => "", layoutEl: { dataset: {} }, THEMES: {}, NOME_DO_ESTILO: {},
   });
-  vm.runInContext(`${js("ajustes.js")}\n${js("ajustes-paginas.js")}\nthis.S = { AJUSTES, PAGINAS_AJUSTES, AJUSTES_ANTIGOS, AJUSTE_SO_SE, buscarAjustes, partirDica };`, ctx);
+  vm.runInContext(`${js("ajustes.js")}\n${js("ajustes-paginas.js")}\nthis.S = { AJUSTES, PAGINAS_AJUSTES, AJUSTES_ANTIGOS, AJUSTE_SO_SE, buscarAjustes, partirDica, textoDaImportacao };`, ctx);
   return ctx.S;
 }
 const S = carregar();
@@ -60,5 +60,19 @@ describe("Ajustes em páginas", () => {
     const [a, b] = S.partirDica("A primeira frase diz o que muda na prática. O resto explica o porquê, com números e exceções que quase ninguém precisa ler.");
     expect(a).toBe("A primeira frase diz o que muda na prática.");
     expect(b.startsWith("O resto")).toBe(true);
+  });
+
+  it("exportar: o texto diz tudo o que a cópia leva, e não promete 'tudo'", () => {
+    const html = readFileSync(path.join(__dirname, "../src/renderer/dashboard.html"), "utf8"), secao = html.slice(html.indexOf('id="sec-dados"'), html.indexOf('id="dados-diagnostico"'));
+    for (const p of ["planos", "estudo", "gostos", "telas salvas", "comandos", "vigias", "tarefas", "listas", "treinos"]) expect(secao).toContain(p);
+    expect(secao).not.toMatch(/exportar tudo/i);
+  });
+
+  it("importar cópia: conta planos e estudo, e avisa quando algo ficou de fora", () => {
+    const r = { memoria: 1, lembretes: 0, presets: 0, rotinas: 0, conversas: 0, ajustes: 0, planos: 3, estudo: 40 };
+    expect(S.textoDaImportacao({ ...r, pulados: 0 })).toMatch(/\+3 planos.*\+40 registros de estudo/);
+    expect(S.textoDaImportacao({ ...r, pulados: 0 })).not.toMatch(/não entr/);
+    expect(S.textoDaImportacao({ ...r, pulados: 2 })).toMatch(/^2 itens não entraram \(arquivo com defeito ou sem espaço aqui\)\./);
+    expect(S.textoDaImportacao({ ...r, pulados: 1 })).toMatch(/^1 item não entrou \(arquivo com defeito ou sem espaço aqui\)\./);
   });
 });
