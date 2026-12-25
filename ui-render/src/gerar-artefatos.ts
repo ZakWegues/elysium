@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // Roda no build (Node): escreve dist/schema.json (para o validador do PC) e dist/prompt.txt (o
 // system prompt das telas). Saem da própria biblioteca, então nunca ficam fora de sincronia.
 import "./lib/devtools";
