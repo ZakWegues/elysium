@@ -55,9 +55,9 @@ export function lerConsulta(bruto: string): string | null {
  */
 export async function consultaDaConversa(fala: string, conversa: string): Promise<string | null> {
   const { callChat } = await import("./llm");
-  const { correr, elosLivres } = await import("./cadeia");
+  const { cabeNoLimite, correr, elosLivres } = await import("./cadeia");
   // O modelo leve da Groq primeiro: não gasta a cota por minuto do que vai escrever a resposta.
-  const nuvem = elosLivres("conversa").filter((e) => (e.provider === "groq" && !/120b/.test(e.model)) || e.provider === "gemini");
+  const nuvem = elosLivres("conversa").filter((e) => cabeNoLimite(e, 1200)).filter((e) => (e.provider === "groq" && !/120b/.test(e.model)) || e.provider === "gemini");
   const fila = [...nuvem.filter((e) => e.provider === "groq"), ...nuvem.filter((e) => e.provider !== "groq")].slice(0, 3);
   if (!fila.length) return null;
   try {
@@ -286,7 +286,8 @@ export async function pesquisarEResponder(o: {
   const maxTokens = o.maxTokens ?? 900;
   const tam = estimarTokens(messages) + maxTokens;
   const r = await naCadeia(o.fundo ? "fundo" : "conversa", async (elo, corrida) => {
-    const t = (await callChat({ sinal: corrida.sinal, provider: elo.provider, model: elo.model, soLocal: elo.provider === "ollama", messages, temperature: 0.2, maxTokens, timeoutMs: o.fundo ? 40_000 : 15_000, esforco: "low" })).trim();
+    // No fundo, um grátis do OpenRouter que não veio em 15 s não vem (25/12).
+    const t = (await callChat({ sinal: corrida.sinal, provider: elo.provider, model: elo.model, soLocal: elo.provider === "ollama", messages, temperature: 0.2, maxTokens, timeoutMs: o.fundo && elo.provider !== "openrouter" ? 40_000 : 15_000, esforco: "low" })).trim();
     if (!t) throw new Error("resposta vazia");
     return t;
   }, { pular: (elo) => !cabeNoLimite(elo, tam), largadaMs: o.fundo ? 0 : 3500 }).catch((e) => { console.warn("[pesquisa] nenhum modelo escreveu a resposta:", e instanceof Error ? e.message.slice(0, 120) : e); return null; });

@@ -1,0 +1,143 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const chaves = { groq: "g", gemini: "", openrouter: "o" };
+vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getVersion: () => "0" }, safeStorage: {} }));
+vi.mock("electron-store", () => ({ default: class { o: Record<string, unknown>; constructor(c: { defaults?: Record<string, unknown> }) { this.o = { ...c?.defaults }; } get(k: string, d?: unknown) { return this.o[k] ?? d; } set(k: string, v: unknown) { this.o[k] = v; } } }));
+vi.mock("../src/main/config", () => ({
+  getConfig: () => ({ ollamaReserva: false, brainModel: "openai/gpt-oss-120b", ollamaChatModel: "qwen" }),
+  getApiKey: () => chaves.groq,
+  getGeminiKey: () => chaves.gemini,
+  getOpenRouterKey: () => chaves.openrouter,
+  marcarModeloMorto: () => {},
+}));
+const { callChat } = await import("../src/services/llm");
+const { elosLivres, montarCadeia, naCadeia } = await import("../src/services/cadeia");
+const cotas = await import("../src/services/cotaProvedores");
+const { modeloBloqueado, registrarFalha, registrarSucesso, latenciasAprendidas, zerarCotas } = cotas;
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
+type Corpo = { model: string; messages: { role: string; content: string }[]; max_tokens: number; reasoning_effort?: string };
+const pedidos: Corpo[] = [];
+const texto = (content: string | null) => new Response(JSON.stringify({ choices: [{ message: { content } }] }));
+/** Responde pelo modelo; o que não estiver na lista fica com "ok". */
+function rede(porModelo: (c: Corpo, sinal: AbortSignal) => Response | undefined): void {
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    const c = JSON.parse(String(init.body)) as Corpo;
+    pedidos.push(c);
+    return porModelo(c, init.signal!) ?? texto("ok");
+  });
+}
+/** O OpenRouter de verdade: 200 na hora, e o texto só vem depois (ou nunca). */
+const mudoDepoisDo200 = (sinal: AbortSignal) => new Response(new ReadableStream({ start(c) { sinal.addEventListener("abort", () => c.error(sinal.reason)); } }));
+const OR = "nvidia/nemotron-3.5-lightning:free";
+const direto = { provider: "openrouter" as const, model: OR, messages: [{ role: "user" as const, content: "oi" }], temperature: 0, maxTokens: 100, timeoutMs: 30 };
+const fundo = { ...direto, provider: "groq" as const, model: "openai/gpt-oss-120b", fundo: true, timeoutMs: 1000 };
+
+beforeEach(() => { zerarCotas(); pedidos.length = 0; chaves.gemini = ""; chaves.groq = "g"; chaves.openrouter = "o"; vi.spyOn(console, "warn").mockImplementation(() => {}); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe("quem falha descansa cada vez mais (25/12)", () => {
+  it("o prazo que vence depois do 200 conta como demora, não como acerto", async () => {
+    rede((_c, s) => mudoDepoisDo200(s));
+    await expect(callChat(direto)).rejects.toThrow();
+    expect(modeloBloqueado("openrouter", OR)).toBe(true);
+    expect(latenciasAprendidas()[`openrouter/${OR}`]).toBe(30_000);
+  });
+
+  it("erro dentro de um 200 também é falha do modelo", async () => {
+    rede(() => new Response(JSON.stringify({ error: { code: 502, message: "Provider returned error" } })));
+    await expect(callChat(direto)).rejects.toThrow(/502/);
+    expect(modeloBloqueado("openrouter", OR)).toBe(true);
+  });
+
+  it("o descanso cresce, sobrevive ao reinício e zera no acerto", () => {
+    const min = 60_000, dia = 24 * 60 * min, meioDia = new Date(2026, 11, 23, 12).getTime();
+    const arq = path.join(os.tmpdir(), `merito-${process.pid}.json`);
+    cotas.ligarCotasNoDisco(arq, meioDia);
+    expect(registrarFalha("groq", "m", { tempo: true }, meioDia)).toBe(30_000);
+    expect(registrarFalha("groq", "m", { tempo: true }, meioDia + min)).toBe(10 * min);
+    expect(registrarFalha("groq", "m", { tempo: true }, meioDia + 20 * min)).toBe(30 * min);
+    registrarFalha("openrouter", "x:free", { tempo: true }, meioDia);
+    expect(registrarFalha("openrouter", "x:free", { tempo: true }, meioDia + min)).toBe(dia / 2 - min);
+    zerarCotas();
+    cotas.ligarCotasNoDisco(arq, meioDia + dia);
+    // No dia seguinte ele tem uma chance só: errou de novo, fica fora mais um dia.
+    expect(registrarFalha("openrouter", "x:free", { tempo: true }, meioDia + dia)).toBe(dia / 2 + dia);
+    registrarSucesso("openrouter", "x:free", meioDia + 3 * dia);
+    expect(registrarFalha("openrouter", "x:free", { tempo: true }, meioDia + 3 * dia)).toBe(30_000);
+    zerarCotas();
+    fs.rmSync(arq);
+  });
+
+  it("\"Provider returned error\" repetido no OpenRouter tira o modelo; sem internet não é culpa dele", () => {
+    const f = { status: 400, corpo: '{"error":{"message":"Provider returned error"}}' };
+    expect(registrarFalha("openrouter", "u:free", f, 1000)).toBe(0);
+    expect(registrarFalha("openrouter", "u:free", f, 2000)).toBe(10 * 60_000);
+    expect(registrarFalha("groq", "m", { status: 400, corpo: "Failed to validate JSON" }, 1000)).toBe(0);
+    expect(registrarFalha("groq", "m", { status: 400, corpo: "Failed to validate JSON" }, 2000)).toBe(0);
+    for (let i = 0; i < 4; i++) expect(registrarFalha("groq", "n", { rede: true }, 1000 + i * 60_000)).toBe(30_000);
+  });
+
+  it("duas falhas ao mesmo tempo contam uma vez", () => {
+    expect(registrarFalha("gemini", "l", { status: 503 }, 1000)).toBe(30_000);
+    expect(registrarFalha("gemini", "l", { status: 503 }, 1200)).toBe(30_000);
+    expect(registrarFalha("gemini", "l", { status: 503 }, 40_000)).toBe(2 * 60_000);
+  });
+});
+
+describe("o fundo não atrapalha a conversa (25/12)", () => {
+  const limites = (restam: number, tokens: number) => new Headers({ "x-ratelimit-remaining-requests": String(restam), "x-ratelimit-limit-requests": "100", "x-ratelimit-reset-requests": "20h", "x-ratelimit-remaining-tokens": String(tokens), "x-ratelimit-limit-tokens": "8000", "x-ratelimit-reset-tokens": "58s" });
+
+  it("ordem: o leve da Groq, um grátis só, o Flash-Lite, e nunca o principal", () => {
+    const c = montarCadeia("fundo", { groq: true, gemini: true, openrouter: true, ollama: true, groqModelo: "openai/gpt-oss-120b", ollamaModelo: "q", openrouterLivres: ["a:free", "b:free"], ranking: { "openrouter/a:free": { ms: 30_000 } } });
+    expect(c.map((e) => e.model)).toEqual(["openai/gpt-oss-20b", "b:free", "", "a:free", "q"]);
+  });
+
+  it("o toolcall só responde com ferramenta: fica fora da conversa e do fundo", () => {
+    const d = { groq: false, gemini: false, openrouter: true, ollama: false, groqModelo: "x", ollamaModelo: "q", openrouterLivres: ["scaledown/toolcall:free", "b:free"], ranking: {} };
+    expect(montarCadeia("fundo", d).map((e) => e.model)).toEqual(["b:free"]);
+    expect(montarCadeia("conversa", d).map((e) => e.model)).toEqual(["b:free"]);
+    expect(montarCadeia("ferramentas", d).map((e) => e.model)).toContain("scaledown/toolcall:free");
+  });
+
+  it("com menos de 40% dos pedidos do dia, o modelo leve fica para ele", () => {
+    cotas.anotarLimites("groq", "openai/gpt-oss-20b", limites(30, 8000));
+    expect(elosLivres("fundo").some((e) => e.provider === "groq")).toBe(false);
+    expect(elosLivres("conversa").some((e) => e.model === "openai/gpt-oss-20b")).toBe(true);
+  });
+
+  it("sem reserva livre o fundo desiste, em vez de gastar o principal", async () => {
+    chaves.openrouter = "";
+    registrarFalha("groq", "openai/gpt-oss-20b", { status: 429, corpo: "per minute" });
+    rede(() => undefined);
+    await expect(callChat(fundo)).rejects.toThrow(/nenhum provedor/);
+    expect(pedidos).toHaveLength(0);
+  });
+
+  it("o que não cabe no minuto nem é mandado", async () => {
+    cotas.anotarLimites("groq", "openai/gpt-oss-20b", limites(90, 300));
+    rede(() => undefined);
+    await callChat(fundo);
+    expect(pedidos.map((p) => p.model)).not.toContain("openai/gpt-oss-20b");
+  });
+
+  it("resposta vazia não vale: tenta o próximo", async () => {
+    rede((c) => (c.model === "openai/gpt-oss-20b" ? texto(null) : texto("Dia tranquilo.")));
+    expect(await callChat(fundo)).toBe("Dia tranquilo.");
+  });
+
+  it("espera o pedido dele terminar", async () => {
+    const ordem: string[] = [];
+    let soltar!: () => void;
+    const dele = naCadeia("conversa", () => new Promise<number>((ok) => { soltar = () => { ordem.push("dele"); ok(1); }; }));
+    await new Promise((r) => setTimeout(r, 5));
+    const deFundo = naCadeia("fundo", async () => { ordem.push("fundo"); return 1; });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(ordem).toEqual([]);
+    soltar();
+    await Promise.all([dele, deFundo]);
+    expect(ordem).toEqual(["dele", "fundo"]);
+  });
+});
