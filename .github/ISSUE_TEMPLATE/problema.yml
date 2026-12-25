@@ -4,27 +4,43 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Não inclua chaves, senhas, QR de pareamento nem dados pessoais. Falha de segurança vai pelo SECURITY.md.
+      value: Não inclua chaves, senhas, tokens, QR de pareamento nem dados pessoais. Falha de segurança vai pelo SECURITY.md.
   - type: input
     id: versao
     attributes:
       label: Versão do ELYSIUM
+      placeholder: "Ex.: 2.116.0"
     validations:
       required: true
   - type: input
     id: ambiente
     attributes:
-      label: Onde aconteceu
-      placeholder: Windows 11, com ou sem celular pareado
+      label: Sistema e contexto
+      placeholder: Windows 11, modelo do PC, com ou sem celular pareado
     validations:
       required: true
   - type: textarea
-    id: passos
+    id: observado
     attributes:
-      label: O que você fez, o que esperava e o que aconteceu
+      label: O que aconteceu
+      description: Descreva o comportamento observado.
     validations:
       required: true
   - type: textarea
-    id: extra
+    id: esperado
     attributes:
-      label: Imagem ou mensagem de erro
+      label: O que você esperava que acontecesse
+    validations:
+      required: true
+  - type: textarea
+    id: reproduzir
+    attributes:
+      label: Etapas para reproduzir
+      description: Inclua passos numerados e o estado inicial necessário.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs ou mensagem de erro
+      description: Remova tokens, caminhos pessoais e dados privados antes de enviar.
