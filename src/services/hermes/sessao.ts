@@ -70,7 +70,8 @@ export function rodarTurno(
     let acumulado = "";
     let sinal = false;
     let acabou = false;
-    let esperandoDono = false;
+    /** Quantas perguntas o dono ainda não respondeu. */
+    let esperandoDono = 0;
     // Depois de uma pergunta, o resto do turno segue aqui (o "sim" do dono destrava o agente).
     let resolverAtual = resolver;
 
@@ -123,12 +124,13 @@ export function rodarTurno(
       clearTimeout(tSinal);
       // Esperando o "sim" do dono: o silêncio do Hermes é normal; volta a vigiar na resposta. E o tempo
       // que ele leva para responder não gasta o do trabalho.
-      if (!esperandoDono) { clearTimeout(tTurno); faltaMs -= Date.now() - desde; }
-      esperandoDono = true;
+      if (!esperandoDono++) { clearTimeout(tTurno); faltaMs -= Date.now() - desde; }
       if (tSilencio) clearTimeout(tSilencio);
       const responderOriginal = responder;
+      let respondida = false;
       responder = (r: unknown) => {
-        if (esperandoDono && !acabou) { esperandoDono = false; vigiarSilencio(); contarTurno(); }
+        if (!respondida && !--esperandoDono && !acabou) { vigiarSilencio(); contarTurno(); }
+        respondida = true;
         responderOriginal(r);
       };
       // O turno "acaba" para quem perguntou, com a pergunta; o resto continua numa promessa nova.

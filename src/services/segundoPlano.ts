@@ -101,8 +101,9 @@ async function andar(): Promise<void> {
     t.estado = parar.signal.aborted ? "parada" : "falhou";
     t.resultado = parar.signal.aborted ? "Parei, como você pediu." : e instanceof Error ? e.message : "não deu certo";
   }
-  t.etapa = ""; t.pergunta = null; t.fimEm = Date.now();
-  respostas.delete(t.id);
+  t.etapa = ""; t.fimEm = Date.now();
+  // Parada no meio de uma pergunta: vale "não" já, em vez de o agente ficar esperando o prazo.
+  respostas.get(t.id)?.(false);
   paradas.delete(t.id);
   rodando = false;
   contar();
@@ -111,6 +112,7 @@ async function andar(): Promise<void> {
 }
 
 function perguntar(t: TarefaDeFundo, descricao: string): Promise<boolean> {
+  if (t.fimEm !== null) return Promise.resolve(false);
   return new Promise((ok) => {
     const fim = (sim: boolean) => { clearTimeout(prazo); respostas.delete(t.id); t.pergunta = null; contar(); ok(sim); };
     const prazo = setTimeout(() => fim(false), ESPERA_DA_PERGUNTA_MS);

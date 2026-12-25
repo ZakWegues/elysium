@@ -98,6 +98,26 @@ describe("ponte com o Hermes (bloco 213)", () => {
     con.fechar();
   });
 
+  it("duas perguntas juntas: responder uma não corre o tempo da outra (25/12)", async () => {
+    const url = await falso(async (_ws, sid, enviar, perguntar) => {
+      enviar(evento("thinking.delta", { text: "…" }, sid));
+      await Promise.all([perguntar("approval", { session_id: sid, command: "a" }), perguntar("approval", { session_id: sid, command: "b" })]);
+      enviar(evento("message.complete", { text: "Pronto.", status: "complete" }, sid));
+    });
+    const con = await conectar(url);
+    const p = pedidosDe();
+    con.responderPedidosCom(p.tratador);
+    const um = await rodarTurno(con, "s1", "oi", { prazoSinalMs: 2000, prazoTurnoMs: 3000, prazoSilencioMs: 200 }, p);
+    if (um.tipo !== "pergunta") throw new Error(um.tipo);
+    um.responder({ choice: "once" });
+    const dois = await um.resto;
+    if (dois.tipo !== "pergunta") throw new Error(dois.tipo);
+    await new Promise((r) => setTimeout(r, 500));
+    dois.responder({ choice: "once" });
+    expect(await dois.resto).toEqual({ tipo: "resposta", texto: "Pronto." });
+    con.fechar();
+  });
+
   it("a aprovação do Hermes vira pergunta, e o resto do turno segue depois da resposta", async () => {
     let escolha: unknown = null;
     const url = await falso(async (_ws, sid, enviar, perguntar) => {
