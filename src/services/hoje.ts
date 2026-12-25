@@ -176,17 +176,21 @@ export function fatosDoDia(p: Omit<PainelHoje, "frase" | "geradoEm" | "ideia" | 
   return f;
 }
 
-async function fraseHumana(p: Omit<PainelHoje, "frase" | "geradoEm" | "ideia" | "novidades" | "elysium" | "amanha" | "ocultos" | "acompanhamentos">, reserva: string, tratamento: string, agora: Date): Promise<string> {
+/** 25/12: o Hoje inteiro esperava a frase (até três modelos de 8 s). Passou disto, vai a fixa e a do modelo fica para a próxima vez. */
+const ESPERA_DA_FRASE_MS = 5_000;
+
+export async function fraseHumana(p: Omit<PainelHoje, "frase" | "geradoEm" | "ideia" | "novidades" | "elysium" | "amanha" | "ocultos" | "acompanhamentos">, reserva: string, tratamento: string, agora: Date, esperaMs = ESPERA_DA_FRASE_MS): Promise<string> {
   const fatos = fatosDoDia(p, agora);
   const chave = `${agora.getHours() < 12 ? "m" : agora.getHours() < 18 ? "t" : "n"}|${tratamento}|${fatos.join("|")}`;
   if (cacheHumano && cacheHumano.chave === chave && Date.now() - cacheHumano.em < 20 * 60_000) return cacheHumano.frase;
   // 14/12: "frase do modelo descartada (0 caracteres)" ×21 num dia — cada abertura do Hoje refazia a
   // cadeia de fundo (e em dobro), queimando a cota grátis do dia do OpenRouter.
   if (falhaHumana && falhaHumana.chave === chave && Date.now() - falhaHumana.em < 10 * 60_000) return reserva;
-  if (fraseEmCurso?.chave === chave) return fraseEmCurso.promessa;
+  const noPrazo = (p: Promise<string>) => Promise.race([p, new Promise<string>((ok) => setTimeout(() => ok(reserva), esperaMs))]);
+  if (fraseEmCurso?.chave === chave) return noPrazo(fraseEmCurso.promessa);
   const promessa = gerarFraseHumana(fatos, reserva, tratamento, agora, chave).finally(() => { if (fraseEmCurso?.promessa === promessa) fraseEmCurso = null; });
   fraseEmCurso = { chave, promessa };
-  return promessa;
+  return noPrazo(promessa);
 }
 
 async function gerarFraseHumana(fatos: string[], reserva: string, tratamento: string, agora: Date, chave: string): Promise<string> {
