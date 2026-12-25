@@ -8,6 +8,7 @@ vi.mock("../src/main/config", async (original) => ({
   getApiKey: () => "g", getGeminiKey: () => "", getOpenRouterKey: () => "o", marcarModeloMorto: () => {},
 }));
 const { fraseHumana } = await import("../src/services/hoje");
+const { ideiaDoDia } = await import("../src/services/ideiasDoDia");
 const { zerarCotas } = await import("../src/services/cotaProvedores");
 
 const RESERVA = "Dia livre por aqui.";
@@ -39,5 +40,29 @@ describe("a frase do Hoje (25/12: 16 descartadas em 6 dias, todas com 0 caracter
     soltar("A prova é hoje às 15h, vai com calma.");
     await new Promise((r) => setTimeout(r, 20));
     expect(await fraseHumana(dia("Prova"), RESERVA, "", agora, 40)).toBe("A prova é hoje às 15h, vai com calma.");
+  });
+
+  it("a ideia do dia também não segura: vai a fixa, e a do modelo fica para a próxima abertura", async () => {
+    let soltar!: (t: string) => void, pediu = 0;
+    responder(() => { pediu++; return new Promise<string>((ok) => { soltar = ok; }); });
+    const fixa = await ideiaDoDia([], false, agora, 40);
+    expect(await ideiaDoDia([], false, agora, 40)).toBe(fixa);
+    expect(pediu).toBe(1);
+    soltar("Que tal um filme antigo hoje à noite?");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await ideiaDoDia([], false, agora, 40)).toBe("Que tal um filme antigo hoje à noite?");
+  });
+
+  it("pediu outra ideia enquanto a primeira vinha: a atrasada não passa por cima", async () => {
+    const outroDia = new Date(2026, 11, 26, 9), soltar: ((t: string) => void)[] = [];
+    responder(() => new Promise<string>((ok) => { soltar.push(ok); }));
+    await ideiaDoDia([], false, outroDia, 10);
+    const nova = ideiaDoDia([], true, outroDia);
+    await vi.waitFor(() => expect(soltar).toHaveLength(2));
+    soltar[1]("Aprender um acorde novo.");
+    expect(await nova).toBe("Aprender um acorde novo.");
+    soltar[0]("Atrasada.");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await ideiaDoDia([], false, outroDia, 10)).toBe("Aprender um acorde novo.");
   });
 });

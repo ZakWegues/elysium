@@ -11,6 +11,7 @@ import { listarTarefas, type Tarefa } from "./tarefas";
 import { callChat } from "./llm";
 import { getApiKey } from "../main/config";
 import { ideiaDoDia, testesFeitos } from "./ideiasDoDia";
+import { noPrazo } from "./noPrazo";
 import { Novidade, novidadesEmCache } from "./novidades";
 import { estadoAtualizacao, notasDaVersaoAtual, secoesDasNotas } from "./atualizacao";
 import { app } from "electron";
@@ -186,11 +187,10 @@ export async function fraseHumana(p: Omit<PainelHoje, "frase" | "geradoEm" | "id
   // 14/12: "frase do modelo descartada (0 caracteres)" ×21 num dia — cada abertura do Hoje refazia a
   // cadeia de fundo (e em dobro), queimando a cota grátis do dia do OpenRouter.
   if (falhaHumana && falhaHumana.chave === chave && Date.now() - falhaHumana.em < 10 * 60_000) return reserva;
-  const noPrazo = (p: Promise<string>) => Promise.race([p, new Promise<string>((ok) => setTimeout(() => ok(reserva), esperaMs))]);
-  if (fraseEmCurso?.chave === chave) return noPrazo(fraseEmCurso.promessa);
+  if (fraseEmCurso?.chave === chave) return noPrazo(fraseEmCurso.promessa, esperaMs, reserva);
   const promessa = gerarFraseHumana(fatos, reserva, tratamento, agora, chave).finally(() => { if (fraseEmCurso?.promessa === promessa) fraseEmCurso = null; });
   fraseEmCurso = { chave, promessa };
-  return noPrazo(promessa);
+  return noPrazo(promessa, esperaMs, reserva);
 }
 
 async function gerarFraseHumana(fatos: string[], reserva: string, tratamento: string, agora: Date, chave: string): Promise<string> {

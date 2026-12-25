@@ -1,6 +1,7 @@
 import { getTavilyKey } from "../main/config";
 import { registrarFalha, registrarSucesso, modeloBloqueado } from "./cotaProvedores";
 import { lerLink } from "./leitorDeLink";
+import { noPrazo } from "./noPrazo";
 import type { Fonte } from "./contextoComando";
 
 /**
@@ -220,8 +221,6 @@ export async function acharNoticias(consulta: string, quantas = 4): Promise<Acha
   } catch { return []; }
 }
 
-const noPrazo = <T>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
-
 /**
  * O material de uma pesquisa: o que cada página diz, numerado, para o modelo escrever a resposta.
  * `null` = nenhum buscador trouxe nada. `soTrechos` não abre as páginas (preços, listas).
@@ -238,7 +237,7 @@ export async function juntarMaterial(pergunta: string, op: { recente?: boolean; 
   if (!achados.length) return null;
   const abrir = op.soTrechos ? 0 : op.paginas ?? 4;
   const porPagina = Math.floor(9000 / Math.max(1, Math.min(abrir || achados.length, achados.length)));
-  const lidas = await Promise.all(achados.map((a, i) => (i < abrir ? noPrazo(lerLink(a.url), op.prazoPaginaMs ?? 4000) : null)));
+  const lidas = await Promise.all(achados.map((a, i) => (i < abrir ? noPrazo(lerLink(a.url), op.prazoPaginaMs ?? 4000, null) : null)));
   const blocos = achados.map((a, i) => {
     const texto = lidas[i]?.texto ?? "";
     const lida = falaDoAssunto(texto, consultas.join(" ")) ? trechosRelevantes(texto, pergunta, Math.min(2600, porPagina)) : "";
