@@ -28,9 +28,9 @@ Desconto à vista × parcelado, inflação, gráfico com variação percentual.
 ? A taxa de desemprego de uma cidade caiu de 10% para 8%. É correto dizer que ela teve queda de
 * 2 pontos percentuais, o que equivale a 20%.
 - 2%, o que equivale a 20 pontos percentuais.
-- 20 pontos percentuais.
-- 8 pontos percentuais.
-- 2%, exatamente.
+- 20 pontos percentuais, o que equivale a 2%.
+- 8 pontos percentuais, que é a taxa final.
+- 2%, pois 10 − 8 = 2.
 > A diferença entre as taxas é de 2 pontos percentuais; em relação aos 10% iniciais, 2/10 = 20%.
 ? Um produto custa R$ 500 à vista ou duas parcelas de R$ 260, uma no ato e outra em 30 dias. A taxa mensal de juros embutida é de, aproximadamente,
 * 8,3%.
@@ -130,8 +130,8 @@ Consumo, receita, mapa, remédio por quilo, energia elétrica.
 - 1,5 km.
 - 150 km.
 - 37,5 km.
-- 26,6 km.
-> 7,5 × 200.000 = 1.500.000 cm = 15.000 m = 15 km.
+- 26,7 km.
+> 7,5 × 200.000 = 1.500.000 cm = 15.000 m = 15 km. Cada centímetro do mapa vale 2 km.
 ? Uma caixa-d'água é enchida por 3 torneiras iguais em 8 horas. Com 4 torneiras iguais a essas, o tempo será de
 * 6 horas.
 - 10 horas e 40 minutos.
@@ -360,7 +360,7 @@ Meia-vida, pH = −log[H⁺], escala Richter, tempo para um investimento dobrar.
 - 25 mg.
 - 33,3 mg.
 - 0 mg.
-> 24 ÷ 6 = 4 meias-vidas: 200 → 100 → 50 → 25 → 12,5.
+> 24 ÷ 6 = 4 meias-vidas: 200 → 100 → 50 → 25 → 12,5. Dividir 200 por 4 é o erro comum: a dose cai pela metade quatro vezes.
 ? O pH é dado por −log[H⁺]. Uma solução de pH 3, comparada com outra de pH 5, tem concentração de H⁺
 * 100 vezes maior.
 - 2 vezes maior.
@@ -534,11 +534,11 @@ Escada de 5 m com o pé a 3 m da parede alcança 4 m de altura.
 - Confundir raio com diâmetro.
 
 ? Uma pizza de 40 cm de diâmetro custa o dobro de outra de 20 cm. Comparando a quantidade pelo preço, a maior
-* rende o dobro de pizza por real.
-- rende o mesmo que a menor.
-- rende metade por real.
-- rende quatro vezes mais por real.
-- tem só o dobro da área.
+* rende, por real, o dobro da menor.
+- rende, por real, o mesmo que a menor.
+- rende, por real, metade da menor.
+- rende, por real, o quádruplo da menor.
+- rende, por real, um quarto da menor.
 > O raio dobra e a área fica 4 vezes maior: 4 vezes a pizza pelo dobro do preço dá 2 vezes mais por real.
 ? Um poste projeta sombra de 6 m no mesmo instante em que uma pessoa de 1,80 m projeta sombra de 1,20 m. A altura do poste é de
 * 9 m.
@@ -546,7 +546,7 @@ Escada de 5 m com o pé a 3 m da parede alcança 4 m de altura.
 - 7,2 m.
 - 10,8 m.
 - 6,6 m.
-> Triângulos semelhantes: h / 6 = 1,8 / 1,2 = 1,5 → h = 9 m.
+> Triângulos semelhantes: h / 6 = 1,8 / 1,2 = 1,5 → h = 9 m. Quem inverte a razão chega a 4 m.
 ? Num terreno retangular de 30 m por 40 m, quem atravessa pela diagonal, em vez de contornar por dois lados, economiza
 * 20 m.
 - 50 m.
@@ -651,7 +651,7 @@ Capacidade de reservatório, embalagem, planificação, nível da água que sobe
 - 300 cm³.
 - 30.000 cm³.
 - 210 cm³.
-> O volume deslocado é 50 × 20 × 3 = 3.000 cm³, ou 3 litros.
+> O volume deslocado é 50 × 20 × 3 = 3.000 cm³, ou 3 litros. Ele é igual ao volume da pedra.
 ? De cada canto de uma folha quadrada de papelão com 30 cm de lado, recorta-se um quadrado de 5 cm de lado. As abas são dobradas para cima, formando uma caixa sem tampa. O volume da caixa é de
 * 2.000 cm³.
 - 2.500 cm³.
@@ -740,7 +740,7 @@ Altura de prédio, rampa, maré e roda-gigante (função periódica).
 - 1,7 m.
 - 2,6 m.
 - 4,5 m.
-> sen 30° = 1,5 / L → L = 1,5 / 0,5 = 3 m.
+> sen 30° = 1,5 / L → L = 1,5 / 0,5 = 3 m. A rampa é a hipotenusa, então mede mais que o desnível.
 ? A altura da maré, em metros, é h(t) = 2 + 1,5 · sen(πt/6), com t em horas. A maior altura e o período são
 * 3,5 m e 12 h.
 - 2 m e 6 h.
@@ -832,7 +832,7 @@ Senhas, comissões, placas, sorteios, exames com falso positivo.
 - 3/5.
 - 6/25.
 - 1/3.
-> 3/5 · 2/4 = 6/20 = 3/10. Com reposição seria 9/25.
+> 3/5 · 2/4 = 6/20 = 3/10. Na segunda retirada restam 4 bolas, 2 delas brancas. Com reposição seria 9/25.
 ? Um exame acerta 90% dos doentes e dá falso positivo em 10% dos sadios. Numa população em que 1% tem a doença, a chance de alguém com resultado positivo estar doente é de cerca de
 * 8%.
 - 90%.
@@ -925,7 +925,7 @@ Escolher o candidato mais regular (menor desvio), a nota que falta para a média
 - a média, de R$ 5.000.
 - a média, de R$ 17.000.
 - a amplitude, de R$ 30.000.
-- o maior valor, de R$ 32.000.
+- a mediana, de R$ 17.000.
 > A média (18.000 + 32.000) / 10 = 5.000 é puxada por um único salário. A mediana descreve o que a maioria recebe.
 ? Um aluno tirou 6, 7 e 5 em provas de pesos 1, 2 e 2. Para ficar com média 7, na última prova, de peso 5, ele precisa de
 * 8.
@@ -937,7 +937,7 @@ Escolher o candidato mais regular (menor desvio), a nota que falta para a média
 ? Dois atletas têm a mesma média de tempo, mas o desvio padrão de A é menor que o de B. Pode-se afirmar que A
 * é mais regular.
 - é mais rápido.
-- treinou mais.
+- melhorou a cada prova.
 - tem a melhor marca.
 - tem mediana maior.
 > O desvio mede a variação em torno da média. Mesma média com menor desvio significa resultados mais próximos entre si.
