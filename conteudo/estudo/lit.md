@@ -16,10 +16,10 @@ Comparar um poema barroco e um árcade sobre a passagem do tempo.
 
 ? "Ondas do mar de Vigo, / se vistes meu amigo? / E ai Deus, se verrá cedo?" A cantiga de Martim Codax pertence ao gênero
 * cantiga de amigo, com voz feminina que lamenta a ausência.
-- cantiga de amor, com voz masculina que exalta a dama.
-- cantiga de maldizer, com ofensa direta.
-- cantiga de escárnio, com crítica velada.
-- poesia épica, com feitos heroicos.
+- cantiga de amor, com voz masculina que exalta a dama distante.
+- cantiga de maldizer, com ofensa direta a quem partiu.
+- cantiga de escárnio, com crítica disfarçada ao amigo.
+- poesia épica, com feitos heroicos de navegadores.
 > "Amigo" é o namorado; a moça pergunta às ondas por ele. Natureza, repetição e saudade são marcas do gênero.
 ? O poeta que mostra o ser humano dividido entre o pecado e o perdão, com muitas antíteses e paradoxos, é típico do
 * Barroco.
@@ -29,18 +29,18 @@ Comparar um poema barroco e um árcade sobre a passagem do tempo.
 - Realismo.
 > A tensão entre fé e prazeres, no clima da Contrarreforma, dá forma ao Barroco. Gregório de Matos é o grande nome no Brasil.
 ? No Arcadismo, poetas que viviam em cidades mineiras fingiam ser pastores numa natureza tranquila. Essa convenção
-* idealiza a vida simples do campo, seguindo modelos clássicos.
-- denuncia a exploração do trabalhador rural.
-- descreve com realismo a mineração.
-- expressa religiosidade atormentada.
-- valoriza a linguagem popular brasileira.
+* idealiza a vida simples do campo, à maneira clássica.
+- denuncia a exploração dos trabalhadores das lavouras.
+- descreve com realismo o trabalho duro nas minas.
+- expressa o conflito religioso entre corpo e alma.
+- valoriza a fala popular dos vaqueiros do interior.
 > É o *fugere urbem* com o *locus amoenus*: pastoralismo e pseudônimos (Dirceu, Glauceste). A natureza é cenário, não documento.
 ? No *Auto da Barca do Inferno*, Gil Vicente leva ao julgamento um fidalgo, um frade e um juiz corrupto. A função da peça era
-* criticar os costumes de vários grupos sociais por meio do riso.
-- exaltar as navegações portuguesas.
-- defender os privilégios da nobreza.
-- narrar uma história de amor cortês.
-- ensinar regras de gramática.
+* criticar, pelo riso, os costumes de vários grupos sociais.
+- exaltar as navegações e a expansão da fé portuguesa.
+- defender os privilégios da nobreza diante do povo.
+- narrar o amor impossível entre um fidalgo e uma dama.
+- ensinar aos fiéis a vida de Cristo em cenas separadas.
 > As personagens são tipos sociais, e o destino delas expõe hipocrisias. É o "rindo, corrigem-se os costumes".
 ? O Padre Vieira constrói seus sermões com raciocínios encadeados, comparações e argumentos lógicos. Essa vertente barroca se chama
 * conceptismo.
@@ -104,39 +104,39 @@ A idealização do indígena e o silêncio sobre a escravidão; a mulher românt
 - *Memórias de um sargento de milícias* foge do padrão: anti-herói malandro, humor, gente comum.
 
 ? Em *Iracema*, a heroína "dos lábios de mel" tem "os cabelos mais negros que a asa da graúna". O retrato mostra o indianismo romântico porque
-* idealiza a indígena com comparações tiradas da natureza brasileira.
-- descreve com rigor científico um povo indígena.
-- denuncia a violência da colonização portuguesa.
-- segue o determinismo do meio e da raça.
-- recusa qualquer nacionalismo.
+* idealiza a indígena com imagens da natureza brasileira.
+- descreve com rigor de cientista os povos do Ceará.
+- denuncia a violência dos colonizadores portugueses.
+- mostra a personagem determinada pelo meio e pela raça.
+- critica a mistura entre indígenas e europeus no Brasil.
 > O indígena vira símbolo da origem nacional, com ar de herói medieval. A violência fica suavizada como história de amor.
 ? "Era um sonho dantesco... o tombadilho / Que das luzernas avermelha o brilho, / Em sangue a se banhar." Os versos de Castro Alves pertencem à
 * terceira geração, de poesia social e tom grandioso.
-- primeira geração, de culto ao indígena.
-- segunda geração, de amor e morte.
-- poesia árcade, de vida no campo.
-- poesia parnasiana, de forma impassível.
+- primeira geração, de culto ao indígena e à pátria.
+- segunda geração, de amor, tédio e desejo de morte.
+- poesia parnasiana, de forma perfeita e impassível.
+- poesia simbolista, de mistério e musicalidade vaga.
 > *O navio negreiro* usa exclamações e hipérboles para comover o público contra a escravidão: é o condoreirismo.
 ? "Se eu morresse amanhã, viria ao menos / Fechar meus olhos minha triste irmã." O tema e o tom de Álvares de Azevedo são típicos
 * do mal do século ultrarromântico.
-- do nacionalismo indianista.
-- do engajamento abolicionista.
-- do objetivismo realista.
-- do humor do Modernismo.
+- do nacionalismo da primeira geração.
+- do engajamento da terceira geração.
+- do objetivismo dos autores realistas.
+- do humor dos primeiros modernistas.
 > Morte precoce, melancolia e foco no eu marcam a segunda geração, sob influência de Byron e Musset.
 ? *Memórias de um sargento de milícias* se afasta do romance romântico típico porque
-* tem um protagonista malandro e retrata as camadas médias e populares do Rio.
-- idealiza o herói como nobre e corajoso.
-- se passa em castelos medievais.
-- apresenta a mulher como anjo inacessível.
-- defende a superioridade da aristocracia.
+* tem herói malandro e mostra a gente comum do Rio.
+- tem herói nobre e corajoso, movido pela honra.
+- se passa em castelos medievais, longe da cidade.
+- mostra a mulher como anjo puro e inacessível.
+- defende os valores da corte contra os do povo pobre.
 > Leonardo é anti-herói. Antonio Candido chamou de "dialética da malandragem" o vai e vem entre ordem e desordem na obra.
 ? Em *Senhora*, Aurélia herda uma fortuna e "compra" o marido que a havia trocado por um dote. O romance critica
 * o casamento tratado como negócio na sociedade burguesa.
-- a vida das populações indígenas.
-- o trabalho nas fazendas de café.
-- a liberdade política das mulheres.
-- a monarquia parlamentar.
+- a falta de direitos políticos para as mulheres casadas.
+- a vida de luxo mantida pelo trabalho nas fazendas.
+- a distância entre a cidade e os costumes do campo.
+- o preconceito contra a mulher que trabalha fora de casa.
 > As partes do livro têm nomes de transação: Preço, Quitação, Posse, Resgate. O final romântico, porém, reconcilia o casal.
 ? "Minha terra tem palmeiras,
 Onde canta o Sabiá;
@@ -198,39 +198,39 @@ Interpretar o narrador de Machado: o que ele esconde e a quem culpa.
 - Todo naturalista é próximo do realista, mas nem todo realista é naturalista.
 
 ? Bentinho narra a própria história depois de velho e tenta convencer o leitor da culpa de Capitu. Por isso, *Dom Casmurro* é exemplo de narrador
-* em primeira pessoa pouco confiável.
-- onisciente e neutro.
-- em terceira pessoa, observador.
-- coletivo, representando o povo.
-- infantil e ingênuo.
+* em primeira pessoa e pouco confiável.
+- em terceira pessoa, que só observa os fatos.
+- onisciente, que conhece o íntimo de todos.
+- coletivo, a voz de um grupo.
+- infantil, que conta sem entender o que vê.
 > Bento é parte interessada, foi advogado e controla a versão dos fatos. A dúvida é o efeito buscado.
 ? "Naquela terra encharcada e fumegante, naquela umidade quente e lodosa, começou a minhocar, a esfervilhar, a crescer, um mundo, uma coisa viva." O trecho de *O cortiço* mostra o Naturalismo ao
 * comparar os moradores a organismos movidos pelo meio.
-- idealizar a vida dos trabalhadores.
-- investigar a consciência de um único herói.
-- exaltar a natureza tropical como paraíso.
-- defender a moral cristã da família.
+- mostrar a natureza tropical como um paraíso intocado.
+- investigar a consciência de um único personagem.
+- idealizar a união e a alegria dos trabalhadores.
+- tratar o lugar como símbolo de mistério espiritual.
 > A zoomorfização e o cortiço como ser vivo traduzem o determinismo: o ambiente molda as pessoas.
 ? Brás Cubas escreve depois de morto e dedica o livro "ao verme que primeiro roeu as frias carnes do meu cadáver". Essa posição permite ao narrador
 * falar de si e da elite com franqueza irônica.
-- defender a imortalidade da alma.
-- fazer um testamento jurídico.
-- narrar com emoção romântica.
-- esconder seus defeitos do leitor.
+- defender a imortalidade da alma contra a ciência.
+- arrepender-se dos erros e pedir perdão ao leitor.
+- contar a vida com a emoção de um herói romântico.
+- esconder do leitor os fracassos que teve em vida.
 > Morto, nada tem a perder: expõe o egoísmo e o vazio da própria classe sem se arrepender.
 ? O lema "ao vencedor, as batatas", do filósofo Quincas Borba, é uma sátira
-* às teorias que justificavam a dominação do mais fraco pelo mais forte.
-- aos agricultores do interior de Minas.
-- à poesia indianista.
-- à liberdade de imprensa.
-- ao cristianismo primitivo.
+* às teorias que justificam o domínio dos mais fortes.
+- aos agricultores que enriqueceram no interior de Minas.
+- à poesia que idealizava o indígena como herói.
+- à caridade cristã que socorria os mais pobres.
+- aos políticos que defendiam o fim da escravidão.
 > O humanitismo caricatura o darwinismo social e o positivismo. Rubião, ao final, vira a prova viva do sistema.
 ? A principal diferença entre o Realismo de Machado e o Naturalismo de Aluísio Azevedo está
-* no foco: a análise psicológica no primeiro, o determinismo do meio no segundo.
-- na língua: português no primeiro, francês no segundo.
-- na época: séculos diferentes.
-- na idealização da mulher feita pelo segundo.
-- na ausência de crítica social no primeiro.
+* no foco: psicologia no primeiro, força do meio no segundo.
+- na época: os dois autores escreveram em séculos diferentes.
+- no gênero: contos no primeiro, romances no segundo.
+- na idealização da mulher, que é marca dos livros do segundo.
+- na crítica social, que só aparece nos livros do segundo.
 > Os dois criticam a sociedade. Machado olha para dentro das personagens, com ironia; o Naturalismo busca leis gerais do comportamento.
 ? Em *O cortiço*, João Romão enriquece roubando material e explorando os inquilinos. Também entrega a Bertoleza, que era escravizada, uma carta de liberdade falsa, e fica com o trabalho dela.
 
@@ -306,11 +306,11 @@ Reconhecer a escola por um soneto; o tema da poesia que fala de si (*Profissão 
 - a inspiração vinda dos sonhos.
 > É o ideal parnasiano: poesia como lapidação. Os modernistas atacariam justamente essa imagem.
 ? "Vozes veladas, veludosas vozes, / Volúpias dos violões, vozes veladas." Nos versos de Cruz e Sousa, a repetição do som /v/
-* cria musicalidade e atmosfera sugestiva, próprias do Simbolismo.
-- descreve com exatidão o instrumento.
-- marca a crítica política do poeta.
-- rompe com a tradição do verso rimado.
-- imita a fala do sertanejo.
+* cria música e atmosfera vaga, como quer o Simbolismo.
+- descreve o instrumento com a exatidão dos parnasianos.
+- marca a crítica política do poeta à sociedade da época.
+- imita a fala do sertanejo, como na poesia regional.
+- abandona a rima e o verso, como fará o Modernismo.
 > A aliteração aproxima poesia e música; importa sugerir a sensação, não informar.
 ? Um texto que valoriza o mistério, as sensações misturadas ("um perfume que se ouve") e aquilo que não se explica dialoga com
 * o Simbolismo.
@@ -320,18 +320,18 @@ Reconhecer a escola por um soneto; o tema da poesia que fala de si (*Profissão 
 - o Parnasianismo.
 > "Perfume que se ouve" é sinestesia, e o elogio ao mistério se opõe ao cientificismo da época.
 ? O Simbolismo se opôs ao espírito cientificista do fim do século XIX ao
-* valorizar o inconsciente, o espiritual e o subjetivo.
-- aplicar o determinismo à poesia.
-- defender o progresso industrial.
-- descrever com objetividade a realidade.
-- propor o fim da rima e do soneto.
+* valorizar o espiritual, o subjetivo e o inconsciente.
+- aplicar à poesia as leis do meio, da raça e do momento.
+- descrever a realidade com objetividade e clareza.
+- defender o progresso das máquinas e das cidades.
+- propor o fim da rima, da métrica e do soneto.
 > Contra a certeza da ciência, a poesia busca o indizível. A forma fixa, porém, continua presente.
 ? A expressão "arte pela arte", ligada aos parnasianos, significa que a poesia
-* tem valor em si mesma, sem precisar ser útil ou engajada.
-- deve ensinar moral ao povo.
-- só existe quando declamada.
-- precisa imitar a fala do cotidiano.
-- depende do apoio do Estado.
+* vale por si mesma, sem precisar ser útil ou engajada.
+- deve educar o povo e corrigir os costumes do tempo.
+- precisa imitar a fala simples das ruas e do campo.
+- só se completa quando é declamada diante do público.
+- nasce da emoção do momento, sem trabalho com a forma.
 > O belo formal é o fim. Por isso predominam temas distantes, como vasos gregos e deuses antigos.
 ? Texto 1
 Vaso de mármore, de borda fina,
@@ -386,39 +386,39 @@ Dois Brasis (litoral × sertão) e o nacionalismo ingênuo de Policarpo.
 - Euclides muda de visão ao longo do livro: chega com preconceitos e termina denunciando.
 
 ? Policarpo Quaresma propõe o tupi como língua oficial, tenta a agricultura e apoia Floriano, sempre com resultado desastroso. O romance de Lima Barreto critica
-* o nacionalismo ufanista, que ignora os problemas reais do país.
-- a falta de amor à pátria do povo pobre.
-- a cultura indígena.
-- o abandono da monarquia.
-- a imigração europeia.
+* o nacionalismo ufanista, cego aos problemas do país.
+- a falta de amor à pátria entre os mais pobres.
+- a influência indígena na cultura e na língua do país.
+- a saudade da monarquia entre os militares do Rio.
+- a chegada de imigrantes europeus às áreas rurais.
 > O patriota sincero é esmagado pela burocracia, pelas saúvas e pela violência do governo que defendia.
 ? Em *Os sertões*, Euclides da Cunha chama a campanha de Canudos de "crime". A afirmação revela que o autor
-* denuncia o massacre dos sertanejos pelo Estado republicano.
-- apoia a destruição total do arraial.
-- considera o sertanejo culpado pela guerra.
-- defende a restauração da monarquia.
-- narra um episódio inventado.
+* denuncia o massacre dos sertanejos pela República.
+- considera os sertanejos os culpados pela guerra.
+- defende a volta da monarquia ao poder no Brasil.
+- aprova a destruição do arraial em nome do progresso.
+- critica os soldados que desertaram durante a luta.
 > O jornalista que via em Canudos um foco monarquista passa a denunciar o abandono e a violência contra a população do interior.
 ? "Eu, filho do carbono e do amoníaco, / Monstro de escuridão e rutilância." Nos versos de Augusto dos Anjos chama a atenção
-* o uso de vocabulário científico para expressar angústia.
-- a linguagem simples das cantigas.
-- a exaltação da natureza brasileira.
-- o humor da piada modernista.
-- a idealização da mulher amada.
+* o vocabulário científico que expressa angústia.
+- a exaltação da química como caminho do progresso.
+- a linguagem simples, próxima das cantigas populares.
+- o humor de piada, típico dos primeiros modernistas.
+- a idealização da mulher amada, vista como um anjo.
 > O poeta junta química, decomposição e sofrimento, sem equivalente exato nas escolas da época.
 ? O Pré-Modernismo é visto como transição porque seus autores
-* trouxeram temas do Brasil marginalizado, ainda com formas tradicionais.
-- romperam por completo com a gramática e o verso.
-- voltaram aos temas greco-romanos.
-- escreveram manifestos de vanguarda.
-- recusaram qualquer crítica à sociedade.
+* tratam do Brasil esquecido, ainda em formas tradicionais.
+- rompem por completo com a gramática e com o verso.
+- retomam os deuses gregos e o rigor do soneto clássico.
+- lançam manifestos de vanguarda inspirados na Europa.
+- evitam a crítica social para agradar à Academia.
 > A novidade está sobretudo no assunto: sertão, subúrbio, interior. A ruptura formal viria em 1922.
 ? Lima Barreto escolheu uma linguagem simples, próxima do jornal. À sua época, essa escolha
-* foi criticada por escritores que valorizavam o estilo ornamentado.
-- era a norma da Academia Brasileira de Letras.
-- imitava o modelo parnasiano.
-- impedia a crítica social.
-- resultava da ausência de leitores no Rio.
+* foi criticada por quem defendia o estilo ornamentado.
+- seguia o modelo recomendado pela Academia de Letras.
+- imitava o cuidado formal dos poetas parnasianos.
+- afastou dos livros os leitores dos subúrbios do Rio.
+- tirou dos romances a crítica aos problemas sociais.
 > O rebuscamento de Coelho Neto era o prestígio. Lima via na simplicidade um modo de alcançar leitores e denunciar.
 ? Em *Urupês*, Monteiro Lobato pintou o Jeca Tatu como um caipira preguiçoso por natureza. Depois, em contato com a campanha pelo saneamento do interior, passou a apresentá-lo como um homem doente, vítima de vermes e da falta de cuidados.
 
@@ -466,27 +466,27 @@ Antropofagia (devorar o estrangeiro e criar o próprio), seca e desumanização,
 - *Vidas secas* tem narrador em terceira pessoa, com discurso indireto livre.
 
 ? No *Manifesto Antropófago* (1928), Oswald de Andrade usa a imagem da antropofagia para propor
-* assimilar criticamente a cultura estrangeira para criar algo brasileiro.
-- proibir a entrada de obras europeias.
-- copiar com fidelidade os modelos franceses.
-- voltar aos valores parnasianos.
-- substituir a literatura pela política.
+* absorver a cultura estrangeira e criar algo brasileiro.
+- recusar toda influência estrangeira na arte nacional.
+- copiar com fidelidade os modelos da arte francesa.
+- voltar ao indígena idealizado dos autores românticos.
+- trocar a literatura pela militância em partidos políticos.
 > Como no ritual que devorava a força do inimigo, o artista engole a influência e a transforma.
 ? Em *Vidas secas*, os filhos de Fabiano são chamados apenas de "menino mais novo" e "menino mais velho", enquanto a cachorra tem nome. O recurso destaca
 * a desumanização provocada pela miséria.
-- a falta de criatividade do narrador.
-- o amor maior dos pais pelos animais.
-- a fartura da fazenda.
-- o humor típico do romance urbano.
+- o desejo dos pais de esquecer os filhos.
+- o amor maior dos pais pela cachorra da casa.
+- o costume sertanejo de esconder os nomes.
+- a memória fraca do narrador da história.
 > Sem nome, sem escola e quase sem fala, as crianças são reduzidas pela pobreza; Baleia, ao contrário, ganha traços humanos.
 ? O poema "No meio do caminho", de Drummond, repete várias vezes a mesma frase simples sobre uma pedra. Na estreia, ele escandalizou porque
-* usava repetição e linguagem cotidiana, contra o ideal de poesia elevada.
-- defendia o governo Vargas.
-- seguia o soneto clássico.
-- empregava termos raros e rimas ricas.
-- narrava uma epopeia nacional.
+* usava fala comum e repetição, contra a poesia elevada.
+- seguia as regras do soneto, com rimas raras e ricas.
+- contava feitos heroicos da história de Minas Gerais.
+- atacava pelo nome os políticos mais conhecidos do país.
+- imitava o estilo dos poetas parnasianos mais famosos.
 > A fala comum e a insistência quebravam a expectativa do leitor parnasiano. A pedra vira símbolo aberto dos obstáculos.
-? Em *A paixão segundo G.H.*, um episódio doméstico — a barata no quarto da empregada — leva a personagem a questionar a própria identidade. Em Clarice Lispector, esse tipo de revelação a partir do cotidiano é chamado de
+? Em *A paixão segundo G.H.*, um episódio doméstico, o encontro com a barata no quarto da empregada, leva a personagem a questionar a própria identidade. Em Clarice Lispector, esse tipo de revelação a partir do cotidiano é chamado de
 * epifania.
 - antropofagia.
 - condoreirismo.
@@ -582,39 +582,39 @@ Texto contemporâneo ao lado de um clássico: quem narra, de onde fala, o que mu
 - *Escrevivência* não é simples autobiografia: é a experiência coletiva das mulheres negras feita escrita.
 
 ? Conceição Evaristo chama de "escrevivência" uma escrita que
-* nasce da vivência coletiva de mulheres negras e disputa quem pode narrar.
-- evita qualquer relação com a realidade.
-- segue as regras do soneto parnasiano.
-- descreve apenas fatos históricos oficiais.
-- foi inspirada no diário de viajantes europeus.
+* nasce da vivência coletiva das mulheres negras.
+- registra fatos de documentos oficiais.
+- conta só a vida pessoal da autora, como num diário.
+- imita o relato dos viajantes europeus sobre o Brasil.
+- evita a oralidade para se aproximar da norma culta.
 > A autora contrapõe essa escrita à figura da mulher escravizada que contava histórias para embalar a casa-grande: agora a história incomoda e desperta.
 ? Carolina Maria de Jesus escreveu em cadernos achados no lixo o diário que se tornou *Quarto de despejo*. O título é uma metáfora
-* da favela, tratada como o lugar onde a cidade joga o que não quer ver.
-- da biblioteca da escritora.
-- do quarto de hóspedes das casas ricas.
-- do depósito de uma fábrica.
-- da prisão política da autora.
+* da favela, onde a cidade põe o que não quer ver.
+- da memória, onde a autora guarda a infância no campo.
+- do quarto dos fundos da casa em que ela trabalhava.
+- do depósito de papel em que ela vendia o que catava.
+- da cadeia, onde a cidade prende quem rouba por fome.
 > Para ela, o centro é a sala de visitas e a favela, o quarto de despejo. A obra expõe a fome por dentro.
 ? Um poema da poesia concreta costuma
-* explorar a disposição visual das palavras na página como parte do sentido.
-- contar uma história em versos decassílabos.
-- evitar jogos de som e de forma.
-- imitar a fala regional nordestina.
-- seguir a métrica clássica.
+* usar a posição das palavras na página como sentido.
+- contar uma história longa em versos decassílabos.
+- evitar jogos de som para destacar a mensagem política.
+- imitar a fala regional em estrofes de cordel.
+- seguir a métrica clássica em sonetos sobre a cidade.
 > É "verbivocovisual": palavra, som e imagem juntos. O verso tradicional é abandonado.
 ? Escritores africanos usaram o português do colonizador para narrar a própria história. Nesse gesto há
-* apropriação da língua para expressar identidade e resistência.
-- aceitação passiva da colonização.
-- abandono das culturas locais.
-- recusa de qualquer influência oral.
+* apropriação da língua para afirmar identidade.
+- aceitação passiva da cultura trazida pela metrópole.
+- abandono dos ritmos e das histórias da tradição oral.
 - desinteresse pela independência.
+- volta aos modelos da literatura portuguesa clássica.
 > A língua imposta é recriada com ritmos, palavras e memórias locais. Isso aparece em Chiziane, Honwana e Mia Couto.
 ? A poesia marginal dos anos 1970 circulava em folhas mimeografadas vendidas de mão em mão. Isso se explica
-* pela recusa do mercado editorial e pela censura da ditadura.
-- pela falta de escritores no país.
-- pelo desejo de seguir o Parnasianismo.
-- pela proibição do uso do português.
-- pelo apoio financeiro do governo militar.
+* pela censura e pela distância das grandes editoras.
+- pela falta de leitores de poesia nas grandes cidades.
+- pelo apoio do governo militar às edições baratas.
+- pelo gosto dos poetas por edições raras e de luxo.
+- pela proibição da venda de livros em livrarias.
 > Distribuição própria, tom coloquial e humor driblavam editoras e censura.
 ? Em *Torto arado*, de Itamar Vieira Junior, famílias negras vivem numa fazenda da Bahia. Trabalham sem salário em troca de morada e só podem erguer casas de barro, que não duram.
 
@@ -679,17 +679,17 @@ A prova da Fuvest 2028 (aplicada no fim de 2027) cobra nove obras, todas de auto
 - A lista muda: em 2029 voltam autores homens (Machado de Assis, Érico Veríssimo, Honwana).
 
 ? A lista de leituras da Fuvest 2028 reúne apenas autoras de língua portuguesa. A justificativa da fundação para essa escolha, iniciada em 2026, foi
-* valorizar escritoras que ficaram invisíveis no cânone por muito tempo.
-- reduzir o número de livros cobrados.
-- atender a uma lei federal de cotas para livros.
-- excluir para sempre os autores homens.
-- privilegiar obras publicadas depois de 2000.
+* valorizar escritoras que ficaram décadas invisíveis.
+- reduzir o número de obras cobradas na segunda fase.
+- cumprir uma lei federal de cotas para autoras em provas.
+- tirar de vez os autores homens da lista de leituras.
+- dar espaço a livros publicados depois do ano 2000.
 > A própria Fuvest falou em décadas de invisibilidade. Autores homens voltam na lista de 2029.
 ? Duas obras da lista de 2028 são de autoras nascidas na África e tratam, entre outros temas, das marcas do colonialismo português. São elas
 * *Balada de amor ao vento* e *A visão das plantas*.
 - *Nebulosas* e *João Miguel*.
 - *Conselhos à minha filha* e *Geografia*.
-- *Memórias de Martha* e *A paixão segundo G.H.*
+- *A paixão segundo G.H.* e *Memórias de Martha*.
 - *Canção para ninar menino grande* e *Nebulosas*.
 > Paulina Chiziane é moçambicana; Djaimilia Pereira de Almeida nasceu em Luanda e cresceu em Portugal. Conceição Evaristo é mineira.
 ? Em ordem de publicação, a primeira e a última obras da lista de 2028 são
@@ -700,11 +700,11 @@ A prova da Fuvest 2028 (aplicada no fim de 2027) cobra nove obras, todas de auto
 - *A paixão segundo G.H.* e *A visão das plantas*.
 > De 1842 a 2019: quase dois séculos de escrita de mulheres em português.
 ? *Memórias de Martha* e *Conselhos à minha filha* dialogam porque as duas obras
-* tratam a formação como caminho decisivo na vida das mulheres.
-- defendem que a mulher não deve estudar.
-- são poemas sobre o mar.
-- se passam na África colonial.
-- narram crimes cometidos por homens.
+* tratam a educação como decisiva na vida das mulheres.
+- defendem que a mulher deve deixar o lar e a religião.
+- são relatos de mães que perderam as filhas muito cedo.
+- criticam a escola como lugar de castigo e humilhação.
+- narram a vida de mulheres ricas nos salões da corte.
 > Nísia aconselha a filha pela instrução moral e intelectual; Martha sai do cortiço pela escola e se torna professora.
 ? Entre as obras citadas a seguir, a que reúne poemas é
 * *Geografia*, de Sophia de Mello Breyner Andresen.
