@@ -106,4 +106,13 @@ describe("segundo plano", () => {
     vi.useRealTimers();
     expect(await q).toBe(false);
   });
+  it("Parar no meio da pergunta vale não na hora, e a tarefa parada não pergunta mais nada (25/12)", async () => {
+    porEmSegundoPlano("organiza os arquivos", { tipo: "hermes" });
+    const p = andamento.perguntar("Vou apagar 3 arquivos.");
+    pararTarefa(tarefasDeFundo()[0].id);
+    const logo = (q: Promise<boolean>) => Promise.race([q, new Promise((ok) => setTimeout(ok, 50, "ficou esperando"))]);
+    expect(await logo(p)).toBe(false);
+    expect(await logo(andamento.perguntar("E este?"))).toBe(false);
+    expect(tarefasDeFundo()[0]).toMatchObject({ estado: "parada", pergunta: null });
+  });
 });

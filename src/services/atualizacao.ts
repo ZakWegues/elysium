@@ -1,4 +1,5 @@
 import { rodarPs } from "../actions/ps";
+import { instaladorEhDaEtiqueta } from "./versaoDoInstalador";
 import { app } from "electron";
 import { execFile, spawn } from "node:child_process";
 import * as crypto from "node:crypto";
@@ -481,25 +482,27 @@ export function assinaturaConfere(status: string, impressao: string, aceitas: st
   return (status === "Valid" || status === "UnknownError") && aceitas.includes(impressao.trim().toUpperCase());
 }
 
-function lerAssinatura(arquivo: string): Promise<{ status: string; impressao: string }> {
+function lerAssinatura(arquivo: string): Promise<{ status: string; impressao: string; versao: string }> {
   // O caminho vai em $env:NX_ARQUIVO (bloco 198), nunca no texto do script.
-  const script = `$s = Get-AuthenticodeSignature -LiteralPath $env:NX_ARQUIVO; "$($s.Status)|$($s.SignerCertificate.Thumbprint)"`;
+  const script = `$s = Get-AuthenticodeSignature -LiteralPath $env:NX_ARQUIVO; "$($s.Status)|$($s.SignerCertificate.Thumbprint)|$((Get-Item -LiteralPath $env:NX_ARQUIVO).VersionInfo.ProductVersion)"`;
   return rodarPs(script, { NX_ARQUIVO: arquivo }, { timeoutMs: 30_000 }).then((r) => {
-    if (r.codigo !== 0) return { status: "erro", impressao: "" };
-    const [status = "", impressao = ""] = r.saida.trim().split("|");
-    return { status, impressao };
+    if (r.codigo !== 0) return { status: "erro", impressao: "", versao: "" };
+    const [status = "", impressao = "", versao = ""] = r.saida.trim().split("|");
+    return { status, impressao, versao };
   });
 }
 
-/** O instalador baixado tem a assinatura deste PC? Se não tiver, some do disco. */
+/** O instalador baixado tem a assinatura deste PC e é o da versão anunciada? Se não, some do disco. */
 async function conferirAssinatura(d: Pacote): Promise<boolean> {
   const a = await lerAssinatura(d.arquivo);
-  if (assinaturaConfere(a.status, a.impressao)) return true;
+  const assinado = assinaturaConfere(a.status, a.impressao);
+  if (assinado && instaladorEhDaEtiqueta(a.versao, d.versao)) return true;
   // Falha do PowerShell ("erro") não é assinatura errada: não rejeita a versão, tenta de novo.
   if (a.status !== "erro") rejeitadas.add(d.versao);
-  console.error(`[atualizacao] ${d.versao} NÃO tem a assinatura deste PC (status ${a.status}, ${a.impressao || "sem certificado"}); apagando e não instalando.`);
+  const motivo = assinado ? `veio com o instalador de outra versão (${a.versao || "sem número"})` : "não tem a assinatura do ELYSIUM";
+  console.error(`[atualizacao] a ${d.versao} ${motivo} (status ${a.status}, ${a.impressao || "sem certificado"}); apagando e não instalando.`);
   try { fs.rmSync(d.arquivo, { force: true }); } catch { /* segue */ }
-  mudar({ desktop: { ...d, pronto: false, progresso: 0 }, erro: `a versão ${d.versao} não tem a assinatura do ELYSIUM — não instalei` });
+  mudar({ desktop: { ...d, pronto: false, progresso: 0 }, erro: `a versão ${d.versao} ${motivo}: não instalei` });
   return false;
 }
 
@@ -517,7 +520,7 @@ async function instalar(): Promise<{ ok: boolean; mensagem: string }> {
   if (!d?.pronto || !fs.existsSync(d.arquivo)) return { ok: false, mensagem: "Nenhuma atualização baixada." };
   if (!app.isPackaged) return { ok: false, mensagem: "Em desenvolvimento o instalador não roda — ele substituiria a versão instalada." };
   // Ponto único de passagem: botão, celular e madrugada chegam todos aqui.
-  if (!(await conferirAssinatura(d))) return { ok: false, mensagem: `A versão ${d.versao} não tem a assinatura do ELYSIUM; não instalei.` };
+  if (!(await conferirAssinatura(d))) return { ok: false, mensagem: `A versão ${d.versao} não passou na conferência do ELYSIUM; não instalei.` };
   // As notas vão junto para a versão nova mostrar na Início ao abrir.
   gravarNovidades({ ...lerNovidades(), notas: { versao: d.versao, texto: d.notas } });
   // Só fecha o app quando o instalador DE FATO abriu (07/10). Antes o `setTimeout(sair)`

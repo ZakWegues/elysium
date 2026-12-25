@@ -45,4 +45,8 @@ mkdirSync("dist/lume", { recursive: true });
 cpSync("src/lume/mundo.html", "dist/lume/mundo.html");
 cpSync("src/lume/jogos.html", "dist/lume/jogos.html");
 
+// O gancho que o Hermes roda antes de cada comando (services/hermes/trava.ts).
+mkdirSync("dist/hermes", { recursive: true });
+cpSync("src/hermes/trava_hermes.py", "dist/hermes/trava_hermes.py");
+
 console.log("Assets copiados para dist/");

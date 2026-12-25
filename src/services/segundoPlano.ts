@@ -40,8 +40,11 @@ let rodar: ((pedido: string) => Promise<string>) | null = null;
 let rodarNoHermes: ((pedido: string, a: Andamento) => Promise<{ fala: string; arquivos: string[] }>) | null = null;
 let avisar: ((t: TarefaDeFundo) => void) | null = null;
 let mudou: ((lista: TarefaDeFundo[]) => void) | null = null;
-/** Quanto a tarefa espera o "sim" para uma ação sem volta. Sem resposta, vale "não". */
-const ESPERA_DA_PERGUNTA_MS = 10 * 60_000;
+/**
+ * Quanto a tarefa espera o "sim" para uma ação sem volta. Sem resposta, vale "não". 25/12: eram 10 min,
+ * mas o Hermes desiste em 5 e o cartão ficava pedindo um sim que não valia mais.
+ */
+const ESPERA_DA_PERGUNTA_MS = 270_000;
 
 export function ligarSegundoPlano(o: {
   executar: (pedido: string) => Promise<string>;
@@ -102,8 +105,9 @@ async function andar(): Promise<void> {
     t.estado = parar.signal.aborted ? "parada" : "falhou";
     t.resultado = parar.signal.aborted ? "Parei, como você pediu." : e instanceof Error ? e.message : "não deu certo";
   }
-  t.etapa = ""; t.pergunta = null; t.fimEm = Date.now();
-  respostas.delete(t.id);
+  t.etapa = ""; t.fimEm = Date.now();
+  // Parada no meio de uma pergunta: vale "não" já, em vez de o agente ficar esperando o prazo.
+  respostas.get(t.id)?.(false);
   paradas.delete(t.id);
   rodando = false;
   contar();
@@ -112,6 +116,7 @@ async function andar(): Promise<void> {
 }
 
 function perguntar(t: TarefaDeFundo, descricao: string): Promise<boolean> {
+  if (t.fimEm !== null) return Promise.resolve(false);
   return new Promise((ok) => {
     const fim = (sim: boolean) => { clearTimeout(prazo); respostas.delete(t.id); t.pergunta = null; contar(); ok(sim); };
     const prazo = setTimeout(() => fim(false), ESPERA_DA_PERGUNTA_MS);
