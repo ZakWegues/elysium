@@ -1,7 +1,6 @@
 import { execFile } from "node:child_process";
 import * as os from "node:os";
 import Store from "electron-store";
-import { jogosInstalados } from "./lojas";
 
 /**
  * Quanto tempo ele joga cada jogo (25/12). De minuto em minuto olha a lista de NOMES dos programas
@@ -93,32 +92,58 @@ export function somarTempos(t: Tempos, veio: unknown, agora: number): Tempos {
 }
 export function importarTempos(veio: unknown): void { loja().set("tempos", somarTempos(tempos(), veio, Date.now())); }
 
-/** Só os nomes: esta lista vem pronta do Windows, sem abrir processo nenhum. null = não deu para olhar. */
-function programasAbertos(): Promise<Set<string> | null> {
+/**
+ * O nome do programa como o Windows o escreve num comando: o acento sai numa letra da tabela antiga,
+ * diferente em cada PC. Dos dois lados ele vira "?", e "Pokémon" continua sendo achado. Pura.
+ */
+export const nomeSimples = (s: string): string => s.normalize("NFC").replace(/[^\x20-\x7e]/g, "?").toLowerCase().replace(/\.exe$/, "");
+
+/**
+ * O `qprocess` gasta 15 vezes menos processador do que o PowerShell, mas corta nome comprido
+ * ("fortniteclie..."). `cortados` são esses começos. Pura.
+ */
+export function lerQprocess(saida: string): { inteiros: string[]; cortados: string[] } {
+  const nomes = saida.split(/\r?\n/).map((l) => /\s\d+\s+\d+ {2}(\S.*?)\s*$/.exec(l)?.[1] ?? "").filter(Boolean);
+  return { inteiros: nomes.filter((n) => !n.endsWith("...")).map(nomeSimples), cortados: [...new Set(nomes.filter((n) => n.endsWith("...")).map((n) => nomeSimples(n.slice(0, -3))))] };
+}
+/** Pura. */
+export const lerTasklist = (saida: string): string[] => saida.split(/\r?\n/).map((l) => /^"([^"]+)"/.exec(l)?.[1] ?? "").filter(Boolean).map(nomeSimples);
+
+function rodar(programa: string, args: string[]): Promise<string | null> {
   return new Promise((ok) => {
-    const p = execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "[Diagnostics.Process]::GetProcesses().ProcessName"], { windowsHide: true, timeout: 20_000 }, (e, saida) => {
-      const l = e ? [] : String(saida).split(/\r?\n/).map((x) => x.trim().toLowerCase()).filter(Boolean);
-      ok(l.length ? new Set(l) : null);
-    });
+    const p = execFile(programa, args, { windowsHide: true, timeout: 20_000, encoding: "latin1", maxBuffer: 4 * 1024 * 1024 }, (e, saida) => ok(e && !saida ? null : saida));
     // O jogo vem primeiro: esta olhada fica com a sobra do processador.
     try { if (p.pid) os.setPriority(p.pid, os.constants.priority.PRIORITY_LOW); } catch { /* sem prioridade, segue */ }
   });
+}
+/**
+ * Os nomes dos programas abertos: a lista vem pronta do Windows, sem abrir processo nenhum. O nome
+ * cortado que pode ser um jogo só é conferido na lista completa (mais cara) quando o jogo aparece; o
+ * que já está contando vale pelo começo do nome. null = não deu para olhar.
+ */
+export async function programasAbertos(procurados: readonly string[], contando: readonly string[], comando = rodar): Promise<Set<string> | null> {
+  const q = lerQprocess(await comando("qprocess.exe", ["*"]) ?? ""), abertos = new Set(q.inteiros);
+  if (abertos.size) {
+    const cortado = (n: string): boolean => `${n}.exe`.length > 15 && q.cortados.some((c) => n.startsWith(c)), vistos = procurados.filter(cortado);
+    if (vistos.every((n) => contando.includes(n))) { for (const n of vistos) abertos.add(n); return abertos; }
+  }
+  const l = lerTasklist(await comando("tasklist.exe", ["/FO", "CSV", "/NH"]) ?? "");
+  return l.length ? new Set(l) : null;
 }
 
 /** Relógio que só anda para a frente, da última vez que o jogo foi visto por ESTE app. */
 let vistoEm: number | null = null;
 let olhando = false;
 
-/** Chamada de minuto em minuto. `parado`: ninguém mexe no PC; sem jogo contando, nem olha. */
-export async function conferirTempo(parado: boolean, extras: readonly { id: string; processos: string[] }[] = [], abertos = programasAbertos): Promise<void> {
-  if (olhando || (parado && !tempos().aberta)) return;
+/** Chamada de minuto em minuto, mesmo com o mouse parado: quem joga no controle não mexe nele. */
+export async function conferirTempo(jogos: readonly { id: string; processos: string[] }[], abertos: (procurados: string[], contando: string[]) => Promise<Set<string> | null> = programasAbertos): Promise<void> {
+  if (olhando || (!jogos.length && !tempos().aberta)) return;
   olhando = true;
   try {
-    const jogos = [...(await jogosInstalados()).jogos, ...extras];
-    if (!jogos.length && !tempos().aberta) return;
-    const nomes = await abertos();
+    const l = jogos.map((j) => ({ id: j.id, processos: j.processos.map(nomeSimples) })), atual = tempos().aberta?.id;
+    const nomes = await abertos(l.flatMap((j) => j.processos), l.find((j) => j.id === atual)?.processos ?? []);
     if (!nomes) return;
-    const antes = tempos(), id = jogoAberto(nomes, jogos, antes.aberta?.id ?? null), mono = performance.now();
+    const antes = tempos(), id = jogoAberto(nomes, l, antes.aberta?.id ?? null), mono = performance.now();
     const depois = olhada(antes, id, Date.now(), vistoEm === null ? null : mono - vistoEm);
     vistoEm = depois.aberta ? (depois.aberta.fora ? vistoEm : mono) : null;
     if (JSON.stringify(depois) !== JSON.stringify(antes)) loja().set("tempos", depois);

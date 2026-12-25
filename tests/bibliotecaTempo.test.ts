@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { INTERVALO_MAXIMO, jogoAberto, olhada, resumoDoJogo, type Tempos } from "../src/services/biblioteca/tempo";
+import { describe, expect, it, vi } from "vitest";
+import { INTERVALO_MAXIMO, jogoAberto, lerQprocess, lerTasklist, nomeSimples, olhada, programasAbertos, resumoDoJogo, type Tempos } from "../src/services/biblioteca/tempo";
 
 const MIN = 60_000, T0 = Date.parse("2026-12-25T20:00:00Z");
 const zero: Tempos = { desde: null, aberta: null, jogos: {} };
@@ -73,5 +73,62 @@ describe("o tempo de jogo", () => {
     expect(jogoAberto(new Set(["b1", "a2"]), jogos, "b")).toBe("b");
     expect(jogoAberto(new Set(["b1", "a2"]), jogos, null)).toBe("a");
     expect(jogoAberto(new Set(["chrome"]), jogos, "a")).toBe(null);
+  });
+});
+
+describe("a olhada de minuto em minuto", () => {
+  const JOGOS = [{ id: "a", processos: ["alfa"] }, { id: "b", processos: ["beta"] }];
+  async function app() {
+    vi.resetModules();
+    vi.useFakeTimers({ now: T0, toFake: ["Date", "performance"] });
+    const t = await import("../src/services/biblioteca/tempo");
+    const passar = async (abertos: string[] | null, vezes = 1, jogos = JOGOS) => { for (let i = 0; i < vezes; i++) { vi.advanceTimersByTime(MIN); await t.conferirTempo(jogos, async () => abertos && new Set(abertos)); } };
+    return { ...t, passar };
+  }
+  it("conta com o mouse parado (controle), troca de jogo e sobrevive a uma olhada que falhou", async () => {
+    const t = await app();
+    try {
+      await t.passar(["explorer"]);
+      expect(t.tempos().aberta).toBe(null);
+      await t.passar(["alfa"], 11);
+      await t.passar(null);
+      await t.passar(["alfa"]);
+      expect(t.jogandoAgora()).toMatchObject({ id: "a", ms: 12 * MIN });
+      await t.passar(["beta"], 3);
+      expect(t.jogandoAgora()).toMatchObject({ id: "b", ms: 2 * MIN });
+      expect(t.tempos().jogos["a"]).toMatchObject({ ms: 12 * MIN });
+      await t.passar([], 7);
+      expect(t.jogandoAgora()).toBe(null);
+      expect(t.tempos().jogos["b"]).toMatchObject({ ms: 2 * MIN });
+    } finally { vi.useRealTimers(); }
+  });
+  it("sem jogo nenhum no PC, nem olha", async () => {
+    const t = await app(), olhar = vi.fn(async () => new Set<string>());
+    try { await t.conferirTempo([], olhar); expect(olhar).not.toHaveBeenCalled(); } finally { vi.useRealTimers(); }
+  });
+});
+
+describe("os nomes dos programas", () => {
+  const Q = " USERNAME              SESSIONNAME         ID    PID  IMAGE\r\n (desconhecido)        services             0      0  \r\n (desconhecido)        services             0    792  smss.exe\r\n>dono 7                console              1  24924  pok\x82mon.exe\r\n>dono                  console              1   1125  fortniteclie...\r\n";
+  const T = '"smss.exe","792","Services","0","1 K"\r\n"FortniteClient-Win64-Shipping.exe","1125","Console","1","9 K"\r\n';
+  it("lê as duas listas, com acento e nome cortado", () => {
+    expect(lerQprocess(Q)).toEqual({ inteiros: ["smss", "pok?mon"], cortados: ["fortniteclie"] });
+    expect(lerTasklist(T)).toEqual(["smss", "fortniteclient-win64-shipping"]);
+    expect(nomeSimples("Poke\u0301mon.exe")).toBe("pok?mon");
+  });
+  it("a lista cara só quando um nome cortado pode ser jogo que ainda não estava contando", async () => {
+    const comando = vi.fn(async (p: string) => (p === "qprocess.exe" ? Q : T)), F = "fortniteclient-win64-shipping";
+    expect((await programasAbertos(["aimlab_tb"], [], comando))?.has("smss")).toBe(true);
+    expect(comando).toHaveBeenCalledTimes(1);
+    expect((await programasAbertos([F], [], comando))?.has(F)).toBe(true);
+    expect(comando).toHaveBeenCalledTimes(3);
+    expect((await programasAbertos([F], [F], comando))?.has(F)).toBe(true);
+    expect(comando).toHaveBeenCalledTimes(4);
+    // Começo igual não basta para um jogo novo.
+    expect((await programasAbertos(["fortniteclienteantigo"], [], comando))?.has("fortniteclienteantigo")).toBe(false);
+  });
+  it("sem o qprocess vale o tasklist; sem os dois, não sabe", async () => {
+    expect((await programasAbertos(["x"], [], async (p) => (p === "tasklist.exe" ? T : null)))?.size).toBe(2);
+    expect(await programasAbertos(["x"], [], async () => null)).toBe(null);
   });
 });

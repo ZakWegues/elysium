@@ -1,8 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { montarRetrato } from "../src/services/biblioteca/estado";
+import { describe, expect, it, vi } from "vitest";
+import { abrirMeuJogo, confirmarAchado, contarTempo, montarRetrato } from "../src/services/biblioteca/estado";
 import type { Jogo } from "../src/services/biblioteca/lojas";
 
 const jogo = (id: string, x: Partial<Jogo> = {}): Jogo => ({ id, nome: id, loja: "steam", pasta: `C:/${id}`, processos: [id], exe: null, bytes: 1, ultimoUso: null, abrir: { url: "steam://rungameid/10" }, ...x });
+const pc = vi.hoisted(() => ({ jogos: [] as unknown[], achados: [] as unknown[] }));
+vi.mock("../src/services/biblioteca/lojas", async (original) => ({ ...(await original<object>()), jogosInstalados: async () => pc }));
+const abrirJogo = vi.hoisted(() => vi.fn(async (id: string, l: Jogo[]) => l.find((j) => j.id === id)));
+vi.mock("../src/services/biblioteca/abrir", async (original) => ({ ...(await original<object>()), abrirJogo }));
+const conferirTempo = vi.hoisted(() => vi.fn(async (_: Jogo[]) => {}));
+vi.mock("../src/services/biblioteca/tempo", async (original) => ({ ...(await original<object>()), conferirTempo }));
 const T0 = Date.parse("2026-12-25T12:00:00Z");
 const semNada = { gratis: [], emBreve: [], promocoes: [], em: null, velha: false };
 const gratis = (nome: string, surpresa = false) => ({ nome, de: null, inicio: 0, fim: T0 * 2, imagem: null, url: "https://x", surpresa });
@@ -27,6 +33,24 @@ describe("o retrato", () => {
     expect(montarRetrato({ ...base, instalados: [jogo("b")], ofertas }).destaque).toMatchObject({ tipo: "gratis", jogo: { nome: "Bom" } });
     // Escondido não vai para o topo.
     expect(montarRetrato({ ...base, instalados: l, escolhas: { ...base.escolhas, escondidos: ["a"] } }).destaque).toBe(null);
+  });
+  it("jogo escondido não vai para o topo nem quando está aberto", () => {
+    const r = montarRetrato({ ...base, instalados: [jogo("a", { ultimoUso: T0 }), jogo("b", { ultimoUso: 5 })], escolhas: { ...base.escolhas, escondidos: ["a"] }, aberto: { id: "a", desde: 5, ms: 6 } });
+    expect(r.destaque).toEqual({ tipo: "ultimo", id: "b" });
+    expect(r.jogando).toBe(null);
+  });
+  it("a pasta confirmada conta tempo e segue o executável novo depois de atualizar", async () => {
+    const x = (v: string) => jogo("pasta:1", { loja: "pasta", processos: [`jogo-${v}`], abrir: { exe: `D:/X/Jogo-${v}.exe` } });
+    pc.achados = [x("1.0")];
+    await confirmarAchado("pasta:1", true);
+    pc.achados = [x("1.1")];
+    await abrirMeuJogo("pasta:1");
+    expect(abrirJogo.mock.lastCall![1]).toEqual([x("1.1")]);
+    await contarTempo();
+    expect(conferirTempo.mock.lastCall![0]).toEqual([x("1.1")]);
+    pc.achados = [];
+    await contarTempo();
+    expect(conferirTempo.mock.lastCall![0]).toEqual([x("1.0")]);
   });
   it("achado recusado ou já confirmado não aparece de novo", () => {
     const achados = [jogo("x"), jogo("y"), jogo("z")];

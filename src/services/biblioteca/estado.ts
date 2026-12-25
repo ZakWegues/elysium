@@ -43,7 +43,7 @@ export function montarRetrato(o: { instalados: Jogo[]; achados: Jogo[]; escolhas
     const t = resumoDoJogo(o.tempos, j.id, o.agora), usos = [t.ultima, j.ultimoUso].filter((x): x is number => !!x);
     return { id: j.id, nome: j.nome, loja: j.loja, bytes: j.bytes, ultimaVez: usos.length ? Math.min(o.agora, Math.max(...usos)) : null, total: t.total, semana: t.semana, maior: t.maior, favorito: e.favoritos.includes(j.id), escondido: e.escondidos.includes(j.id), aberto: o.aberto?.id === j.id };
   }).sort((a, b) => Number(b.favorito) - Number(a.favorito) || (b.ultimaVez ?? 0) - (a.ultimaVez ?? 0) || a.nome.localeCompare(b.nome, "pt-BR"));
-  const visiveis = jogos.filter((j) => !j.escondido), aberto = jogos.find((j) => j.aberto);
+  const visiveis = jogos.filter((j) => !j.escondido), aberto = visiveis.find((j) => j.aberto);
   const ultimo = [...visiveis].sort((a, b) => (b.ultimaVez ?? 0) - (a.ultimaVez ?? 0))[0], gratis = o.ofertas.gratis.find((g) => !g.surpresa);
   const destaque: Destaque | null = aberto ? { tipo: "jogando", id: aberto.id } : ultimo?.ultimaVez ? { tipo: "ultimo", id: ultimo.id } : gratis ? { tipo: "gratis", jogo: gratis } : null;
   const fora = new Set([...e.recusados, ...e.confirmados.map((c) => c.id)]);
@@ -55,14 +55,16 @@ export function montarRetrato(o: { instalados: Jogo[]; achados: Jogo[]; escolhas
 }
 
 /** Os das lojas e os que ele confirmou. A pasta confirmada que ganhou loja depois fica só com a loja. */
-async function meusJogos(): Promise<{ jogos: Jogo[]; achados: Jogo[] }> {
-  const v = await jogosInstalados(), pastas = new Set(v.jogos.map((j) => j.pasta.toLowerCase()));
-  return { jogos: [...v.jogos, ...escolhas().confirmados.filter((c) => !pastas.has(c.pasta.toLowerCase()))], achados: v.achados };
+async function meusJogos(vale?: number): Promise<{ jogos: Jogo[]; achados: Jogo[] }> {
+  const v = await jogosInstalados(vale), pastas = new Set(v.jogos.map((j) => j.pasta.toLowerCase()));
+  // A pasta confirmada segue o executável de hoje: atualizar o jogo pode trocar o nome dele.
+  const confirmados = escolhas().confirmados.filter((c) => !pastas.has(c.pasta.toLowerCase())).map((c) => v.achados.find((a) => a.id === c.id) ?? c);
+  return { jogos: [...v.jogos, ...confirmados], achados: v.achados };
 }
 
-/** Não espera a internet: as ofertas guardadas vão já, e as novas chegam na próxima (ou em `jogos.ofertas`). */
+/** A tela está aberta: relê as lojas se a lista tem mais de 10 s. Não espera a internet: as ofertas guardadas vão já, e as novas chegam na próxima (ou em `jogos.ofertas`). */
 export async function retratoDosJogos(): Promise<RetratoJogos> {
-  const m = await meusJogos();
+  const m = await meusJogos(10_000);
   void ofertas().catch(() => {});
   return montarRetrato({ instalados: m.jogos, achados: m.achados, escolhas: escolhas(), tempos: tempos(), aberto: jogandoAgora(), desejos: desejos(), ofertas: ofertasGuardadas(), agora: Date.now() });
 }
@@ -110,4 +112,4 @@ export function importarJogos(c: Partial<CopiaDosJogos>): number {
 }
 
 /** De minuto em minuto, pelo relógio do app. */
-export const contarTempo = (parado: boolean): Promise<void> => conferirTempo(parado, escolhas().confirmados);
+export const contarTempo = async (): Promise<void> => conferirTempo((await meusJogos()).jogos);
