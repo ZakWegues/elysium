@@ -17,6 +17,7 @@ ELYSIUM is a personal Windows assistant, built in Portuguese. It supports voice 
 
 - Voice and text conversations, web search, and saved memories.
 - Desktop actions such as opening apps and websites, managing windows and volume, controlling music, and typing into applications.
+- Lume, an on-screen helper that completes tasks with a visible cursor. It reads the window, clicks and types step by step, and asks before actions that cannot be undone. It can run on a local model through Ollama.
 - A home screen that can show the next event, workout, review cards, weather, and music.
 - Tasks, habits, reminders, and plans.
 - Study cards, questions, workout plans, rest timers, and history.

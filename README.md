@@ -17,6 +17,7 @@ Assistente pessoal para Windows, em português. A Ely conversa por voz e texto, 
 
 - **Conversa**: por voz ou texto, com voz natural. Pesquisa na internet, lembra do que você conta e responde no seu ritmo.
 - **Mexe no PC**: abre programas e pesquisas, controla música, volume e janelas, escreve nos aplicativos.
+- **Lume**: faz tarefas na tela por você, com o cursor à vista. Olha a janela, clica e escreve, passo a passo, e pergunta antes do que não tem volta. Pode usar uma IA local pelo Ollama.
 - **Início que muda com o dia**: o próximo compromisso, o treino da vez, os cartões para rever, o clima e a música.
 - **Hoje**: tarefas, hábitos, lembretes e planos num lugar só.
 - **Estudo e Academia**: cartões de revisão, questões, ficha de treino, cronômetro de descanso e histórico.
