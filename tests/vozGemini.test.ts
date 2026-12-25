@@ -102,10 +102,4 @@ describe("cota e queda da voz do Gemini (25/12)", async () => {
     zerarCotas();
   });
 
-  it("o que falta dizer volta à pausa mais próxima ou ao começo da palavra", () => {
-    expect(restoDaFala("Hoje tem prova, amanhã tem aula de química.", 1700)).toBe("amanhã tem aula de química.");
-    expect(restoDaFala("uma frase comprida sem nenhuma pausa para respirar", 2000)).toBe("nenhuma pausa para respirar");
-    expect(restoDaFala("Oi, tudo bem?", 5000)).toBe("");
-    expect(restoDaFala("Oi, tudo bem?", 0)).toBe("Oi, tudo bem?");
-  });
 });

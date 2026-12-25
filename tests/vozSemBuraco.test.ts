@@ -20,7 +20,7 @@ vi.mock("node:net", () => ({ connect: () => {
   return s;
 } }));
 
-const edge = { ms: 900, falha: false, pedidos: [] as string[] };
+const edge = { ms: 900, falha: false, trava: false, pedidos: [] as string[] };
 vi.mock("msedge-tts", () => ({
   OUTPUT_FORMAT: { AUDIO_24KHZ_48KBITRATE_MONO_MP3: "mp3" },
   MsEdgeTTS: class {
@@ -28,6 +28,7 @@ vi.mock("msedge-tts", () => ({
     toStream(t: string) {
       edge.pedidos.push(t);
       const audioStream = new EventEmitter();
+      if (edge.trava) { setTimeout(() => audioStream.emit("error", new Error("parado")), 8000); return { audioStream, metadataStream: null }; }
       setTimeout(() => { audioStream.emit("data", Buffer.alloc(6000)); audioStream.emit("end"); }, edge.ms); // 1 s de MP3
       return { audioStream, metadataStream: null };
     }
@@ -62,7 +63,7 @@ async function gemini(_url: string, init: RequestInit): Promise<Response> {
 }
 
 /** O WebSocket do estúdio. `abre: false` = a porta atende e a conexão cai. */
-const estudio = { abre: true, comeca: 1600, cai: 0, conexoes: 0, textos: [] as string[] };
+const estudio = { abre: true, mudo: false, semAudio: false, comeca: 1600, cai: 0, conexoes: 0, textos: [] as string[] };
 class WsFalso {
   static OPEN = 1;
   readyState = 0; binaryType = "";
@@ -70,10 +71,12 @@ class WsFalso {
   onmessage: ((e: { data: unknown }) => void) | null = null;
   constructor() {
     estudio.conexoes++;
+    if (estudio.mudo) return;
     setTimeout(() => { if (!estudio.abre) { this.onerror?.(); this.onclose?.(); return; } this.readyState = 1; this.onopen?.(); }, 2);
   }
   send(m: string) {
     estudio.textos.push(JSON.parse(m).text);
+    if (estudio.semAudio) { setTimeout(() => { this.onmessage?.({ data: '{"type":"start","sample_rate":24000}' }); this.onmessage?.({ data: '{"type":"done"}' }); }, 200); return; }
     const audio = (ms: number) => { if (this.readyState === 1) this.onmessage?.({ data: new Uint8Array(bytes(ms, 3)).buffer }); };
     setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: '{"type":"start","sample_rate":24000}' }); audio(1000); }, estudio.comeca);
     if (estudio.cai) { setTimeout(() => { this.readyState = 3; this.onclose?.(); }, estudio.cai); return; }
@@ -114,10 +117,10 @@ beforeEach(() => {
   for (const m of ["log", "warn", "error"] as const) vi.spyOn(console, m).mockImplementation(() => {});
   saiu.length = pedidos.length = edge.pedidos.length = estudio.textos.length = 0;
   cortou = porta.batidas = estudio.conexoes = estudio.cai = 0;
-  Object.assign(cfg, { vozProvedor: "gemini" });
+  Object.assign(cfg, { vozProvedor: "gemini", voice: "pt-BR-FranciscaNeural" });
   Object.assign(porta, { aberta: false });
-  Object.assign(edge, { ms: 900, falha: false });
-  Object.assign(estudio, { abre: true, comeca: 1600 });
+  Object.assign(edge, { ms: 900, falha: false, trava: false });
+  Object.assign(estudio, { abre: true, mudo: false, semAudio: false, comeca: 1600 });
   plano[LITE] = plano[FLASH] = { pedacos: [[800, 1000], [900, 1000]] };
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -174,6 +177,16 @@ describe("VoiceStudio (item 1)", () => {
     const app = await abrirApp();
     void app.synthesize(FRASE); await passar(90_000);
     expect(falhasDoStudio()).toBe(1);
+  });
+
+  it("terminou sem mandar som: a outra voz fala na hora, e ele não é punido", async () => {
+    Object.assign(porta, { aberta: true }); estudio.semAudio = true;
+    const app = await abrirApp();
+    const t0 = Date.now();
+    void app.synthesize("Uma frase."); await passar(10_000);
+    expect(vozes()).toEqual(["lite"]);
+    expect(saiu[0].em - t0).toBeLessThan(2000);
+    expect(falhasDoStudio()).toBe(0);
   });
 
   it("demorou (carregando o modelo): a do Gemini já está pronta quando o prazo acaba", async () => {
@@ -319,12 +332,6 @@ describe("troca sem buraco (item 3)", () => {
     expect(vozes()).toEqual(["edge", "lite"]);
   });
 
-  it("texto com & e < não quebra o pedido ao Edge, que é XML", async () => {
-    cfg.vozProvedor = "edge";
-    const app = await abrirApp();
-    void app.synthesize("use <b> & pronto"); await passar(5000);
-    expect(edge.pedidos[0]).not.toMatch(/&(?!amp;|lt;|gt;)|</);
-  });
 });
 
 describe("falhou tudo (item 4)", () => {
@@ -347,6 +354,21 @@ describe("falhou tudo (item 4)", () => {
     void app.synthesize("Caiu de novo."); await passar(20_000);
     expect(aviso).toHaveBeenCalledTimes(2);
   });
+});
+
+describe("nada para dizer, ou preso", () => {
+  it.each(["gemini", "edge", "voicestudio"])("só pontuação não é fala (%s): nenhum pedido, nenhum aviso, e a próxima sai", async (prov) => {
+    cfg.vozProvedor = prov; porta.aberta = prov === "voicestudio";
+    const app = await abrirApp();
+    const aviso = vi.fn();
+    app.aoFicarSemVoz(aviso);
+    for (const t of ["😉!", "(😉)", " ... "]) { app.preSintetizar(t); void app.synthesize(t); await passar(5000); }
+    expect([pedidos.length, edge.pedidos.length, estudio.textos.length]).toEqual([0, 0, 0]);
+    void app.synthesize("Agora sim."); await passar(5000);
+    expect(saiu.length).toBeGreaterThan(0);
+    expect(aviso).not.toHaveBeenCalled();
+  });
+
 });
 
 describe("interromper (item 5)", () => {

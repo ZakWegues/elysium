@@ -160,7 +160,7 @@ export function cleanTextForSpeech(raw: string, conta = ehModoDeConta()): string
   // "*" da multiplicação e lia "3/4" como data.
   if (conta) raw = matematicaParaOuvido(raw);
   // Fase 18: depois de limpar o markdown, números, datas e unidades viram fala (falaParaOuvido.ts).
-  return paraOuvido(raw
+  const limpo = paraOuvido(raw
     .replace(/```[\s\S]*?```/g, "trecho de código")
     // Nome curto entre crases ("Ctrl+C", "config.json") é para ser dito; código de verdade, não.
     .replace(/`([^`\n]+)`/g, (_m, c: string) => /^[\p{L}\d][\p{L}\d +.-]{0,30}$/u.test(c) ? c.replace(/([\p{L}\d])\+(?=[\p{L}\d])/gu, "$1 mais ") : "código")
@@ -194,6 +194,8 @@ export function cleanTextForSpeech(raw: string, conta = ehModoDeConta()): string
     .trim())
     // Teto DEPOIS de expandir ("16h" vira "16 horas"): folga para a parte de 1400 do celular.
     .substring(0, 2600);
+  // 25/12: "😉!" vira "!", e a voz devolvia vazio: parecia que nenhuma voz funcionava.
+  return /[\p{L}\d]/u.test(limpo) ? limpo : "";
 }
 
 // ── Voz para o celular (bloco 85) ────────────────────────────────────────────
@@ -290,7 +292,7 @@ function fluxoDaFala(limpo: string, humor?: Humor): { f: Fluxo; parar: AbortCont
 export function comecouATempo(f: Fluxo, prazoMs: number): Promise<boolean> {
   return new Promise((ok) => {
     const fim = (v: boolean) => { clearTimeout(t); f.ouvintes.delete(ver); ok(v); };
-    const ver = () => { if (f.pedacos.length) fim(true); else if (f.falhou) fim(false); };
+    const ver = () => { if (f.pedacos.length) fim(true); else if (f.falhou || f.pronto) fim(false); };
     const t = setTimeout(() => fim(false), prazoMs);
     f.ouvintes.add(ver);
     ver();
@@ -491,7 +493,7 @@ async function falarAgora(texto: string, clean: string, humor: Humor | undefined
       trocar();
       return falarAgora(falta, falta, humor, cancelado, comecou);
     }
-    if (!f.falhou) falharStudio("demorou para começar");
+    if (!f.falhou && !f.pronto) falharStudio("demorou para começar");
     trocar();
   }
   if (cancelado()) return;
