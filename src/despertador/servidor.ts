@@ -1,5 +1,5 @@
 import * as http from "node:http";
-import { NoncesVistos, verificarAssinatura } from "../services/assinatura";
+import { NoncesVistos, pareceAssinatura, verificarAssinatura } from "../services/assinatura";
 import { enderecoPermitido, proximaRecusa } from "../services/redeSegura";
 
 /**
@@ -12,7 +12,7 @@ export function criarServidor(op: { tokens: () => string[]; abrir: () => Promise
 
   const assinado = (cabecalho: string | string[] | undefined): boolean => {
     // Ler os tokens abre arquivos no disco: só para quem mandou uma assinatura.
-    if (typeof cabecalho !== "string" || !cabecalho.startsWith("v1:")) return false;
+    if (!pareceAssinatura(cabecalho)) return false;
     const agoraS = Math.floor(Date.now() / 1000);
     return op.tokens().some((t) => verificarAssinatura(cabecalho, "POST", "/acordar", t, agoraS, vistos).ok);
   };

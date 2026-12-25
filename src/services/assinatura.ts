@@ -23,7 +23,14 @@ import * as crypto from "node:crypto";
 /** Diferença de relógio aceita entre o celular e o PC. */
 export const JANELA_S = 300;
 
+const FORMATO = /^v1:(\d{9,11}):([A-Za-z0-9_-]{8,64}):([0-9a-f]{64})$/;
+
 export type ResultadoAssinatura = { ok: true } | { ok: false; motivo: string };
+
+/** Tem cara de assinatura? Barato: separa quem nem tentou antes de abrir qualquer arquivo. */
+export function pareceAssinatura(cabecalho: unknown): cabecalho is string {
+  return typeof cabecalho === "string" && FORMATO.test(cabecalho.trim());
+}
 
 /** O texto assinado. Exportado para os testes e para o celular fazer a mesma conta. */
 export function textoAssinado(metodo: string, caminho: string, segundos: number, nonce: string): string {
@@ -61,7 +68,7 @@ export function verificarAssinatura(
   vistos: NoncesVistos,
 ): ResultadoAssinatura {
   if (!cabecalho || !token) return { ok: false, motivo: "sem assinatura" };
-  const m = /^v1:(\d{9,11}):([A-Za-z0-9_-]{8,64}):([0-9a-f]{64})$/.exec(cabecalho.trim());
+  const m = FORMATO.exec(cabecalho.trim());
   if (!m) return { ok: false, motivo: "formato" };
   const segundos = Number(m[1]);
   if (Math.abs(agoraS - segundos) > JANELA_S) return { ok: false, motivo: "relógio" };
