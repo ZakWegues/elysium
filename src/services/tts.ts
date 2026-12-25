@@ -162,21 +162,35 @@ export function cleanTextForSpeech(raw: string, conta = ehModoDeConta()): string
   // Fase 18: depois de limpar o markdown, números, datas e unidades viram fala (falaParaOuvido.ts).
   return paraOuvido(raw
     .replace(/```[\s\S]*?```/g, "trecho de código")
-    .replace(/`[^`\n]+`/g, "código")
-    .replace(/https?:\/\/[^\s)>\]"']+/gi, "o link")
+    // Nome curto entre crases ("Ctrl+C", "config.json") é para ser dito; código de verdade, não.
+    .replace(/`([^`\n]+)`/g, (_m, c: string) => /^[\p{L}\d][\p{L}\d +.-]{0,30}$/u.test(c) ? c.replace(/([\p{L}\d])\+(?=[\p{L}\d])/gu, "$1 mais ") : "código")
+    .replace(/!?\[([^\]\n]+)\]\([^)\s]+\)/g, "$1")
+    .replace(/(?:https?:\/\/|\bwww\.)[^\s)>\]"']*[^\s)>\]"'.,;:!?]/gi, "o link")
+    .replace(/(?<!\p{L})em o link/giu, "no link")
     .replace(/[A-Za-z]:\\[^\s,;'"<>|]+/g, "o caminho")
-    .replace(/#{1,6}\s?/g, "")
+    .replace(/<\/?(?:br|b|i|u|p|a|em|strong|code|div|span|li|ul|ol|sub|sup|kbd|h[1-6])(?:\s[^<>\n]*)?\/?>/gi, " ")
+    .replace(/^\s*#{1,6}\s+(.*?)([.!?:…]?)[ \t]*$/gm, (_m, t: string, p: string) => t + (p || "."))
+    .replace(/(?<!\p{L})#{1,6}\s?/gu, "")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/\*([^*]+)\*/g, "$1")
-    .replace(/_([^_\n]+)_/g, "$1")
-    .replace(/[\u{1F000}-\u{1FFFF}]|[\u{2600}-\u{27BF}]|[\u{2300}-\u{23FF}]|[\u{1F300}-\u{1F9FF}]|[\u{FE00}-\u{FEFF}]/gu, "")
+    .replace(/__([^_\n]+)__/g, "$1")
+    .replace(/\*([^*\s][^*\n]*)\*/g, "$1")
+    .replace(/(?<![\p{L}\d])_([^_\n]+)_(?![\p{L}\d])/gu, "$1")
+    .replace(/(?<=[\p{L}\d])_(?=[\p{L}\d])/gu, " ")
+    .replace(/[\u{1F000}-\u{1FFFF}]|[\u{2600}-\u{27BF}]|[\u{2300}-\u{23FF}]|[\u{2B00}-\u{2BFF}]|[\u{FE00}-\u{FEFF}]|\u{20E3}|\u{200D}/gu, "")
     .replace(/[!?.]{3,}/g, ".")
+    // Tabela: a linha de traços some e as células viram uma lista.
+    .replace(/^[ \t]*\|?[ \t]*:?-{2,}[-:| \t]*$/gm, "")
+    .replace(/^[ \t]*\|(.+)\|[ \t]*$/gm, (_m, c: string) => c.split("|").map((x) => x.trim()).filter(Boolean).join(", "))
     .replace(/[-=_*~]{3,}/g, "")
-    .replace(/^[-*+>]\s+/gm, "")
-    .replace(/^\d+\.\s+/gm, "")
+    .replace(/~~/g, "")
+    // Lista e linha sem ponto no fim: uma pausa entre os itens, que antes saíam grudados.
+    .replace(/([^\s.,;:!?…])\s*\n\s*(?:[-*+>•]|\d{1,2}[.)])\s+/g, "$1, ")
+    .replace(/^\s*(?:[-*+>•]|\d{1,2}[.)])\s+/gm, "")
+    .replace(/([^\s.,;:!?…])\s*\n\s*(?=[\p{Lu}\d])/gu, "$1, ")
     // "Ely" (o nome da assistente, 02/10) é lido "Éli" — a voz pt-BR lia "Élai", como em inglês.
     .replace(/\bEly\b/gi, "Éli")
     .replace(/\s+/g, " ")
+    .replace(/ (?=[,.;:!?](?:\s|$))/g, "")
     .trim())
     // Teto DEPOIS de expandir ("16h" vira "16 horas"): folga para a parte de 1400 do celular.
     .substring(0, 2600);
