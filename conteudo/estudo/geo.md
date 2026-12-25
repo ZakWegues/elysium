@@ -23,10 +23,10 @@ Conta de escala, leitura de curvas de nível e a ideia de que todo mapa é uma e
 > 8 × 250.000 = 2.000.000 cm = 20.000 m = 20 km. O erro comum é converter cm em km dividindo por 10.000.
 ? A projeção de Mercator mostra a Groenlândia quase do tamanho da África, embora a África seja cerca de 14 vezes maior. Isso acontece porque essa projeção
 * preserva formas e ângulos, mas aumenta as áreas perto dos polos.
-- preserva as áreas e deforma os ângulos.
-- foi desenhada para mostrar o mundo a partir do Polo Norte.
+- preserva as áreas, mas deforma os ângulos perto dos polos.
 - mantém áreas, formas e distâncias sem nenhuma deformação.
-- só representa corretamente as altas latitudes.
+- foi desenhada para mostrar o mundo a partir do Polo Norte.
+- mostra as altas latitudes no tamanho certo e encolhe o Equador.
 > É uma projeção conforme, feita para navegar. Nenhuma projeção plana conserva tudo ao mesmo tempo.
 ? Um avião parte de Brasília (fuso −3) às 10h e voa 9 horas até Lisboa (fuso 0). Sem horário de verão, a hora local da chegada é
 * 22h.
@@ -37,17 +37,17 @@ Conta de escala, leitura de curvas de nível e a ideia de que todo mapa é uma e
 > 10h + 9h = 19h em Brasília; Lisboa está 3 fusos a leste, então 19h + 3h = 22h.
 ? Em uma carta topográfica, as curvas de nível de uma encosta aparecem muito próximas. Para uma ocupação urbana, isso indica
 * terreno íngreme, com maior risco de deslizamento.
-- planície sujeita a inundação lenta.
-- terreno plano, ideal para construção.
-- área abaixo do nível do mar.
-- ausência de variação de altitude.
+- terreno plano, com pouco custo para construir.
+- planície sujeita a inundação lenta na cheia do rio.
+- área abaixo do nível do mar, sujeita a alagamento.
+- topo de morro plano, com baixo risco de erosão.
 > Curvas próximas = altitude muda rápido em pouca distância. Com chuva e sem vegetação, a encosta íngreme desliza com mais facilidade.
 ? Um mapa-múndi com o Hemisfério Sul na parte de cima causa estranhamento em muita gente, mas não está errado. Isso ocorre porque
-* a orientação do mapa é uma convenção histórica, e não uma regra da natureza.
-- o Polo Sul magnético fica acima do Polo Norte.
-- a Terra não tem um eixo de rotação.
-- mapas com o norte em cima são sempre equivalentes.
-- a latitude é medida a partir de Greenwich.
+* pôr o norte no alto do mapa é convenção, não lei natural.
+- a latitude é medida a partir do meridiano de Greenwich.
+- o polo magnético do sul fica acima do polo do norte.
+- a Terra não tem um eixo de rotação que defina os polos.
+- os mapas com o norte em cima preservam melhor as áreas reais.
 > Colocar o norte no alto é herança da cartografia europeia. Inverter o mapa expõe essa escolha.
 ? Num aplicativo de mapas, a tela mostra o estado de São Paulo inteiro. A pessoa aproxima a imagem até ver só as ruas do seu bairro.
 
@@ -111,32 +111,32 @@ Climogramas, adaptações da vegetação (cerrado, caatinga) e a relação entre
 - clima mediterrâneo do sul da Europa.
 > Duas estações bem marcadas pela chuva é tropical. No equatorial chove o ano todo; no subtropical a chuva é bem distribuída e a temperatura varia mais.
 ? Os "rios voadores" ajudam a explicar por que o desmatamento na Amazônia preocupa agricultores do Sudeste. Eles são
-* correntes de vapor d'água, alimentadas pela floresta, que chegam ao Centro-Sul.
+* correntes de vapor d'água que a floresta envia ao Centro-Sul.
 - rios subterrâneos que abastecem o Aquífero Guarani.
-- frentes frias que sobem da Antártida.
-- canais de irrigação construídos no Cerrado.
-- ventos secos que saem do sertão nordestino.
+- canais que levam a água da Amazônia para irrigar o Cerrado.
+- frentes frias que sobem da Antártida durante o inverno.
+- ventos secos que saem do sertão e avançam até o Sudeste.
 > As árvores devolvem água ao ar; os ventos e os Andes a desviam para o Centro-Sul, onde vira chuva.
 ? Plantas da caatinga costumam ter folhas pequenas ou transformadas em espinhos e perdê-las na seca. A função dessas características é
 * reduzir a perda de água por transpiração.
-- aumentar a captação de luz no inverno.
-- facilitar a flutuação das sementes.
-- compensar o excesso de chuva.
+- aumentar a captação de luz durante o inverno.
+- compensar o excesso de chuva do verão.
 - impedir a fixação das raízes no solo.
+- ajudar a espalhar as sementes pela água.
 > São adaptações ao semiárido (xeromorfismo): menos superfície, menos evaporação.
 ? No litoral de São Paulo, a Serra do Mar recebe um dos maiores volumes de chuva do país. O fenômeno se deve principalmente
-* à subida e ao resfriamento do ar úmido do oceano ao encontrar o relevo.
-- à presença permanente de ar seco continental.
-- à corrente fria de Humboldt.
-- à baixa umidade da massa tropical atlântica.
-- à distância em relação ao mar.
+* à subida e ao resfriamento do ar úmido do mar no relevo.
+- à presença permanente de ar seco vindo do continente.
+- à corrente marítima fria que passa perto do litoral.
+- ao calor do solo, que seca o ar antes de ele chegar à serra.
+- ao aquecimento do ar, que desce a serra e vira nuvem.
 > É a chuva orográfica: o ar sobe, esfria, condensa e chove na encosta voltada para o mar.
 ? O termo "savana" é aplicado ao Cerrado, considerado berço das águas do Brasil. O avanço do desmatamento ali ameaça os rios porque
-* as raízes profundas ajudam a água da chuva a infiltrar e abastecer nascentes.
-- a vegetação original consome toda a água do solo.
-- o bioma não tem nascentes importantes.
-- as chuvas ocorrem apenas no inverno.
-- a retirada das árvores aumenta a infiltração.
+* as raízes profundas ajudam a água a infiltrar e formar nascentes.
+- a vegetação original consome quase toda a água que cai no solo.
+- a retirada das árvores aumenta a infiltração da chuva.
+- as chuvas da região se concentram nos meses de inverno.
+- o bioma depende de nascentes que ficam na Amazônia.
 > Solo compactado e raízes rasas fazem a água escorrer em vez de infiltrar. Nascem no Cerrado rios das bacias do São Francisco, Tocantins e Paraná.
 ? Numa semana de julho, cidades do Sul do Brasil registraram frio recorde. Um internauta escreveu: "Se fez tanto frio, o aquecimento global não existe".
 
@@ -212,38 +212,38 @@ Impactos de barragens, transposição do São Francisco, enchentes urbanas e rom
 
 ? Terremotos de grande magnitude são frequentes no Chile e raros no Brasil porque o Chile
 * está no limite entre duas placas que convergem.
-- tem rochas mais antigas que as brasileiras.
 - fica no centro da placa Sul-Americana.
-- possui litoral banhado por águas quentes.
-- tem relevo formado só por planícies.
+- tem rochas mais antigas que as do território brasileiro.
+- tem litoral banhado por uma corrente marítima fria.
+- tem relevo formado por planícies recentes.
 > A placa de Nazca mergulha sob a Sul-Americana. O Brasil fica no interior da placa, longe da borda.
 ? A retirada da mata ciliar para plantio até a beira do rio tende a provocar
 * erosão das margens e assoreamento do leito.
-- aumento da profundidade do rio.
-- redução das enchentes.
-- melhoria da qualidade da água.
-- formação de novas montanhas.
+- aumento da profundidade e da vazão do rio.
+- melhoria da qualidade da água para consumo.
+- redução das enchentes nas áreas mais baixas.
+- infiltração maior da chuva no solo das margens.
 > Sem raízes que segurem o solo, os sedimentos vão para o rio, que fica mais raso e transborda com mais facilidade.
 ? As enchentes em grandes cidades brasileiras foram agravadas pela urbanização, sobretudo porque
-* o asfalto impede a infiltração e acelera o escoamento da água.
-- as áreas verdes aumentaram nas várzeas.
-- a canalização reduz a velocidade dos rios.
-- o clima deixou de ter chuvas de verão.
-- as cidades foram construídas longe dos rios.
+* o asfalto impede a infiltração e acelera o escoamento.
+- a canalização diminui a velocidade da água dos rios.
+- as áreas verdes aumentaram nas várzeas dos rios.
+- as chuvas de verão deixaram de ocorrer nessas áreas.
+- as casas foram construídas longe dos rios e córregos.
 > Solo impermeável, várzeas ocupadas e rios retificados fazem a água chegar rápido e toda de uma vez.
 ? A bacia do Paraná concentra grande parte da geração hidrelétrica do Brasil porque reúne
-* rios de planalto e proximidade dos maiores centros consumidores.
-- rios de planície com baixo volume de água.
-- clima semiárido e rios temporários.
-- isolamento em relação às regiões industriais.
-- ausência de desníveis no terreno.
+* rios de planalto e grandes centros consumidores por perto.
+- rios de planície com pouca água e curso muito sinuoso.
+- rios temporários alimentados por um clima semiárido.
+- terrenos sem desnível e próximos do litoral.
+- áreas isoladas e distantes das regiões industriais do país.
 > Queda-d'água e mercado consumidor perto (Sudeste e Sul). Na Amazônia há potencial, mas maior distância e impacto socioambiental.
 ? Bacias sedimentares, como as de Campos e Santos, são importantes economicamente por
 * favorecerem a formação e o acúmulo de petróleo e gás.
-- concentrarem apenas ferro e ouro.
+- concentrarem as maiores jazidas de ferro e ouro do país.
 - serem formadas por rochas vulcânicas recentes.
-- impedirem a existência de aquíferos.
-- estarem na borda de placas convergentes.
+- ficarem na borda de placas tectônicas convergentes.
+- impedirem a formação de aquíferos no subsolo.
 > Matéria orgânica soterrada em camadas de sedimentos vira petróleo. Minérios metálicos são típicos dos escudos cristalinos.
 ? Quem compara as rochas dos desertos com as das áreas tropicais úmidas nota que, nestas últimas, os solos costumam ser bem mais profundos.
 
@@ -307,10 +307,10 @@ Pirâmides etárias, segregação e "direito à cidade", causas das migrações.
 
 ? Uma pirâmide etária com base estreita e topo cada vez mais largo indica um país que
 * precisará gastar mais com saúde do idoso e previdência.
-- terá explosão de matrículas no ensino infantil.
 - está no começo da transição demográfica.
+- terá forte aumento de matrículas na educação infantil.
 - tem alta natalidade e baixa expectativa de vida.
-- vive o auge do bônus demográfico.
+- vive o auge do bônus demográfico, com muitos trabalhadores jovens.
 > Poucos nascimentos e vida longa: população envelhecida. O bônus é a fase anterior, com muitos adultos em idade de trabalhar.
 ? A chegada de um grande centro cultural e de prédios caros a um bairro popular elevou os aluguéis e expulsou antigos moradores. O processo se chama
 * gentrificação.
@@ -320,25 +320,25 @@ Pirâmides etárias, segregação e "direito à cidade", causas das migrações.
 - migração pendular.
 > A valorização troca o perfil social do bairro. Conurbação é a junção física de cidades vizinhas.
 ? Para a corrente reformista da demografia, a pobreza nos países periféricos
-* é causa das altas taxas de natalidade, e se combate com distribuição de renda e educação.
+* é causa da alta natalidade e se combate com renda e educação.
 - resulta do excesso de filhos e se combate com esterilização.
 - é inevitável, pois os alimentos crescem em ritmo aritmético.
-- só acaba com guerras e epidemias.
-- não tem relação com as condições de vida.
+- não tem relação com a natalidade nem com a educação.
+- só diminui quando guerras e epidemias reduzem a população.
 > É a crítica aos neomalthusianos: melhoram-se renda e escolaridade, e a fecundidade cai.
 ? A urbanização brasileira do século XX é descrita como acelerada e desigual. Um resultado visível é
-* a periferia distante, com pouca infraestrutura e longos deslocamentos diários.
-- a distribuição igual de serviços por toda a cidade.
-- o esvaziamento das regiões metropolitanas desde 1950.
-- o predomínio de cidades planejadas.
-- a ausência de moradias em áreas de risco.
+* a periferia distante, com pouca infraestrutura e transporte.
+- a distribuição igual de serviços públicos por toda a cidade.
+- o predomínio de cidades planejadas, com bairros bem equipados.
+- o fim das moradias em áreas de risco, como encostas e várzeas.
+- o esvaziamento das regiões metropolitanas a partir de 1950.
 > Terra cara no centro empurra os pobres para longe do emprego, do transporte e dos serviços: é a segregação socioespacial.
 ? O bônus demográfico é o período em que
-* a proporção de pessoas em idade ativa é maior que a de dependentes.
-- a natalidade atinge o nível mais alto.
-- a população idosa supera a de adultos.
-- a imigração supera os nascimentos.
-- a mortalidade infantil volta a crescer.
+* há mais pessoas em idade ativa do que dependentes.
+- a natalidade atinge o nível mais alto da história.
+- a população idosa supera a de adultos e crianças.
+- a mortalidade infantil volta a crescer no país.
+- a chegada de imigrantes supera o número de nascimentos.
 > É uma janela para crescer economicamente, desde que haja emprego e educação. No Brasil ela está perto do fim.
 ? Uma cidade tinha 200.000 habitantes no começo do ano. Naquele ano, a natalidade foi de 12 por mil e a mortalidade, de 7 por mil. Além disso, 600 pessoas chegaram para morar e 900 foram embora.
 
@@ -421,11 +421,11 @@ Interpretação de mapas de fluxo, posição do Brasil no comércio (exporta com
 - Na Assembleia Geral da ONU cada país tem um voto; o veto existe só no Conselho de Segurança.
 
 ? Um celular é projetado nos EUA, tem componentes de vários países asiáticos, é montado na China e vendido no Brasil. Essa organização da produção
-* aproveita diferenças de custo, tecnologia e mercado entre os lugares.
-- comprova que todos os países lucram igualmente.
-- elimina a necessidade de transporte.
-- reproduz o modelo artesanal de produção.
-- depende da ausência de empresas transnacionais.
+* aproveita diferenças de custo e tecnologia entre os lugares.
+- garante que todos os países envolvidos lucrem igualmente.
+- funciona sem a participação de empresas transnacionais.
+- elimina a necessidade de transporte entre as etapas.
+- repete o modelo artesanal, em que um só faz o produto inteiro.
 > É a divisão internacional do trabalho atual: projeto e marca (maior lucro) ficam no centro; a montagem, onde a mão de obra é mais barata.
 ? No Conselho de Segurança da ONU, uma proposta com 14 votos a favor pode ser barrada por um único país. Isso ocorre porque
 * cinco membros permanentes têm poder de veto.
@@ -444,16 +444,16 @@ Interpretação de mapas de fluxo, posição do Brasil no comércio (exporta com
 ? Uma família sai do Sudão por causa da guerra civil e pede proteção em outro país. Pelo direito internacional, ela busca a condição de
 * refugiada.
 - migrante econômica.
-- turista em trânsito.
-- apátrida por opção.
+- deslocada interna.
+- apátrida.
 - migrante pendular.
-> A Convenção de 1951 e textos posteriores protegem quem foge de perseguição ou violência generalizada; o país não pode devolver a pessoa ao perigo.
+> A Convenção de 1951 e textos posteriores protegem quem foge de perseguição ou violência generalizada; o país não pode devolver a pessoa ao perigo. Deslocado interno é quem foge sem sair do próprio país.
 ? "Há um mercado global para o capital e muros para as pessoas." A frase aponta uma contradição da globalização, que
-* facilita a circulação financeira e restringe a de migrantes pobres.
-- aumenta igualmente todos os tipos de fluxo.
-- extinguiu o controle de fronteiras no mundo.
-- reduziu o comércio internacional.
-- impede a atuação de bancos fora de seu país.
+* libera o dinheiro, mas restringe os migrantes pobres.
+- aumenta igualmente a circulação de capital e de pessoas.
+- reduz o comércio internacional e fecha os mercados.
+- impede que os bancos atuem fora de seu país de origem.
+- acaba com o controle de fronteiras na maior parte do mundo.
 > Capital e mercadorias cruzam fronteiras em segundos; trabalhadores enfrentam vistos, cercas e xenofobia.
 ? Uma enfermeira portuguesa se muda para a Alemanha e começa a trabalhar lá sem precisar de visto. Isso é possível porque os dois países pertencem à União Europeia.
 
@@ -544,32 +544,32 @@ Gráficos de estrutura fundiária, conflito entre exportar commodities e produzi
 - usa máquinas na colheita.
 > A propriedade é garantida, mas deve produzir, respeitar o meio ambiente e as relações de trabalho. A desapropriação é com indenização.
 ? A expansão da soja no Matopiba (MA, TO, PI e BA) está associada a
-* mecanização em chapadas do Cerrado e conflitos com comunidades tradicionais.
-- substituição do Pantanal por pequenas hortas.
-- agricultura familiar voltada à subsistência.
-- recuperação da vegetação nativa.
-- proibição do uso de agrotóxicos.
+* mecanização das chapadas e conflitos com povos tradicionais.
+- proibição do uso de agrotóxicos nas grandes lavouras.
+- agricultura familiar voltada ao consumo dos moradores.
+- recuperação da vegetação nativa em antigas pastagens.
+- pequenas propriedades que vendem verduras para as capitais.
 > Relevo plano e terra barata atraíram grandes produtores; a fronteira pressiona o bioma, as águas e os povos locais.
 ? A grilagem de terras consiste em
-* falsificar documentos para se apropriar de terras públicas ou alheias.
-- trabalhar a terra de outro em troca de parte da colheita.
-- ocupar terra improdutiva para exigir reforma agrária.
-- arrendar terras mediante contrato registrado.
-- comprar lotes em assentamentos legalizados.
+* falsificar documentos para tomar terras públicas ou alheias.
+- ocupar terra improdutiva para pressionar pela reforma agrária.
+- trabalhar a terra de outra pessoa em troca de parte da colheita.
+- arrendar terras por tempo determinado, com contrato registrado.
+- cultivar sem título uma terra abandonada, como faz o posseiro.
 > O nome vem do hábito de guardar papéis com grilos para parecerem velhos. Dividir a colheita é parceria (meação).
 ? Críticas à Revolução Verde apontam que, apesar do aumento da produtividade, ela
-* não eliminou a fome, porque o acesso ao alimento depende de renda.
-- reduziu a produção mundial de grãos.
-- acabou com o uso de adubos químicos.
-- favoreceu apenas os pequenos agricultores.
-- impediu a mecanização do campo.
+* não eliminou a fome, pois o acesso à comida depende da renda.
+- deixou de usar adubos químicos, o que empobreceu os solos.
+- favoreceu os pequenos agricultores e enfraqueceu os grandes.
+- impediu a mecanização, porque exigia muita mão de obra no campo.
+- diversificou demais os cultivos e abandonou o trigo e o milho.
 > O mundo produz comida suficiente; a fome é, antes de tudo, um problema de distribuição e pobreza.
 ? Dados do IBGE mostram que propriedades muito grandes são poucas e reúnem quase metade da área agrícola do país. Esse quadro tem origem histórica
-* na distribuição colonial de sesmarias e na Lei de Terras de 1850.
-- na ampla reforma agrária do século XIX.
-- na doação de lotes aos libertos em 1888.
-- na criação de Brasília.
-- na proibição dos latifúndios pela Coroa.
+* nas sesmarias da colônia e na Lei de Terras de 1850.
+- na proibição dos latifúndios pela Coroa portuguesa.
+- na ampla reforma agrária feita durante o século XIX.
+- na doação de lotes aos libertos depois de 1888.
+- na construção de Brasília e das estradas do interior.
 > A terra nasceu concentrada e, a partir de 1850, só se podia adquirir por compra, o que manteve de fora os pobres.
 ? Uma fazenda tem alta produtividade e usa máquinas modernas. Uma fiscalização encontrou ali mata de beira de rio derrubada ilegalmente e trabalhadores sem os direitos previstos em lei.
 
@@ -651,31 +651,31 @@ Comparar fordismo e toyotismo, discutir impactos de cada fonte e a guerra fiscal
 > O *just-in-time* nasceu no Japão, com pouco espaço e mercado variado. O fordismo produzia em massa e estocava.
 ? A matriz elétrica brasileira é considerada mais limpa que a média mundial porque depende bastante de
 * hidrelétricas, usinas eólicas e solares.
-- termelétricas a carvão mineral.
-- usinas nucleares.
-- óleo diesel importado.
-- gás de xisto.
+- usinas nucleares instaladas no litoral.
+- termelétricas movidas a carvão mineral.
+- gás natural importado dos países vizinhos.
+- termelétricas movidas a óleo diesel.
 > A média mundial ainda é dominada por carvão e gás. O ponto fraco do Brasil é a dependência de chuva, que leva ao uso de termelétricas nas secas.
 ? Desde os anos 1990, fábricas trocaram a Grande São Paulo pelo interior e por outros estados. Um motivo foi
-* a oferta de incentivos fiscais e custos menores de terreno e mão de obra.
-- a proibição legal de indústrias em capitais.
-- o fim das rodovias no estado de São Paulo.
-- a ausência de sindicatos na capital.
-- a exigência de proximidade do litoral.
-> É a desconcentração industrial, estimulada pela guerra fiscal e pela melhoria das comunicações.
+* a oferta de incentivos fiscais e de terrenos mais baratos.
+- a ausência de sindicatos organizados na capital.
+- a exigência legal de ficar perto do litoral e dos portos.
+- a proibição de manter indústrias dentro das capitais.
+- a falta de rodovias ligando a capital ao interior paulista.
+> É a desconcentração industrial, estimulada pela guerra fiscal, por mão de obra mais barata e pela melhoria das comunicações.
 ? A construção da usina de Belo Monte, no rio Xingu, gerou protestos sobretudo porque
 * afetou povos indígenas e ribeirinhos e mudou a vazão do rio.
-- utilizava carvão mineral como combustível.
-- não produziria energia renovável.
-- seria instalada em área totalmente urbana.
-- eliminaria a necessidade de linhas de transmissão.
+- queimava carvão mineral e lançava fumaça na floresta.
+- ocupou uma área urbana e desalojou grandes indústrias.
+- foi planejada para abastecer outros países, e não o Brasil.
+- gerava energia não renovável, com prazo curto de uso.
 > A fonte é renovável, mas os impactos sociais e ecológicos na Volta Grande do Xingu são grandes. Bom exemplo de que "limpa" não é "sem custo".
 ? A industrialização brasileira nos anos JK (1956–1961) teve como marca
-* a entrada de multinacionais de bens de consumo duráveis, como automóveis.
-- o fechamento da economia ao capital estrangeiro.
-- o predomínio da indústria têxtil nacional.
-- a prioridade às ferrovias no transporte.
-- a concentração de investimentos na Amazônia.
+* a entrada de multinacionais de bens duráveis, como automóveis.
+- o fechamento da economia às empresas e ao capital de fora.
+- o predomínio de tecelagens nacionais, como no século XIX.
+- a prioridade às ferrovias no transporte de carga e passageiros.
+- a concentração de fábricas na Amazônia, longe do Sudeste.
 > O Plano de Metas apostou em energia, estradas e carros. O custo foi inflação, dívida e dependência do transporte rodoviário.
 ? Em uma fábrica de carros dos anos 1920, a esteira leva a peça até o operário, que aperta sempre o mesmo parafuso. Milhares de carros iguais ficam prontos por dia.
 
@@ -759,16 +759,16 @@ Relacionar um problema local a um processo global, avaliar propostas e reconhece
 ? No Brasil, a principal fonte de emissão de gases do efeito estufa está ligada
 * ao desmatamento e à agropecuária.
 - à queima de carvão em residências.
-- às usinas nucleares.
-- à indústria aeronáutica.
-- à produção de energia eólica.
+- às usinas termelétricas a carvão.
+- à produção de aço e de cimento.
+- ao transporte aéreo de passageiros.
 > Nos países ricos pesa a queima de combustíveis fósseis para energia; aqui, a mudança no uso da terra e o metano do rebanho.
 ? O Acordo de Paris (2015) se diferencia do Protocolo de Kyoto (1997) por
-* prever metas apresentadas por todos os países, inclusive os em desenvolvimento.
-- obrigar apenas os países ricos a reduzir emissões.
-- tratar só da camada de ozônio.
-- proibir o uso de energias renováveis.
-- ter sido assinado apenas por países europeus.
+* prever metas também para os países em desenvolvimento.
+- obrigar os países ricos a reduzir emissões e liberar os demais.
+- tratar dos gases que destroem a camada de ozônio.
+- ter sido assinado pelos países europeus, sem os da América.
+- substituir as metas de emissão por multas em dinheiro.
 > Em Paris cada país define sua contribuição (NDC). Em Kyoto, só os desenvolvidos tinham metas obrigatórias.
 ? Bairros com muito asfalto e pouca arborização registram temperaturas mais altas do que áreas verdes próximas. O fenômeno é
 * a ilha de calor.
@@ -785,11 +785,11 @@ Relacionar um problema local a um processo global, avaliar propostas e reconhece
 - sequestro de carbono.
 > O conceito mostra que os danos ambientais não se distribuem ao acaso: seguem desigualdades sociais e raciais.
 ? Durante o inverno, em dias sem vento, uma camada de ar frio fica presa junto ao solo sob uma camada mais quente. Nas grandes cidades isso
-* dificulta a dispersão dos poluentes e agrava doenças respiratórias.
-- aumenta o volume das chuvas.
-- destrói a camada de ozônio.
-- elimina a poluição do ar.
-- provoca o aquecimento global.
+* prende os poluentes e agrava doenças respiratórias.
+- aumenta o volume das chuvas e provoca enchentes repentinas.
+- destrói a camada de ozônio e eleva a radiação solar.
+- leva a poluição para o alto e deixa o ar mais limpo.
+- aquece o planeta e acelera o derretimento das geleiras.
 > É a inversão térmica, um fenômeno natural que vira problema de saúde por causa da poluição.
 ? Num debate escolar, um aluno disse: "A Terra está esquentando porque o buraco na camada de ozônio deixa entrar mais calor".
 
