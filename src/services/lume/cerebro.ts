@@ -42,6 +42,7 @@ const formato = (acoes: string[], campos: Record<string, unknown>) => ({ type: "
 const NUMERO = { type: ["integer", "null"] }, TEXTO = { type: "string" }, SIM = { type: "boolean" };
 const PASSO = { anyOf: [
   formato(["clicar", "clicar_duplo", "clicar_direito"], { id: NUMERO, alvo: TEXTO, arriscado: SIM }),
+  formato(["arrastar"], { id: NUMERO, alvo: TEXTO, para: TEXTO }),
   formato(["escrever"], { id: NUMERO, texto: TEXTO }),
   formato(["tecla"], { tecla: TEXTO, arriscado: SIM }),
   formato(["abrir"], { texto: TEXTO }),
@@ -54,9 +55,10 @@ const SEM_ROLAR = esquemaDe(PASSO.anyOf.filter((f) => !("direcao" in f.propertie
 
 const SISTEMA = `Você é o Lume. Você usa o computador Windows do usuário com o mouse e o teclado dele para fazer o que ele pediu no chat.
 A cada volta você recebe a foto da tela agora, os controles da janela da frente ("id|tipo|nome" e o estado) e o que já foi feito, com o resultado. Responda SÓ JSON:
-{"vejo":"até 15 palavras: o que falta do pedido","passos":[{"fala":"o que vai fazer, curto, começando com o verbo: Abrindo..., Escrevendo...","acao":"...","id":número ou null,"alvo":"descrição do que clicar","texto":"...","tecla":"...","direcao":"cima|baixo","arriscado":true|false}]}
+{"vejo":"até 15 palavras: o que falta do pedido","passos":[{"fala":"o que vai fazer, curto, começando com o verbo: Abrindo..., Escrevendo...","acao":"...","id":número ou null,"alvo":"descrição do que clicar","para":"onde soltar","texto":"...","tecla":"...","direcao":"cima|baixo","arriscado":true|false}]}
 Ações:
 - clicar, clicar_duplo, clicar_direito: "id" do controle da lista. Procure bem na lista antes. Só se ele não está nela mas aparece na foto, id null e descreva em "alvo" o que é, a cor e onde fica.
+- arrastar: pega o controle "id" (ou o que está em "alvo") e solta em cima de "para", o nome do lugar.
 - escrever: digita "texto" (só o que vai no campo, sem as instruções do usuário: de "escreve oi, mas não envia" o texto é "oi") no campo "id". Se ele já tem algo, o texto entra no fim. Para trocar o que está escrito, tecla "ctrl+a" antes.
 - tecla: "enter", "esc", "tab", "ctrl+l", "ctrl+t", "alt+left", "win+m"...
 - abrir: abre pelo nome um programa, um ícone da Área de Trabalho ou um site ("texto" = nome ou endereço). Use isto em vez de procurar o ícone ou pesquisar o site.

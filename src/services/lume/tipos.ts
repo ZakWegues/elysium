@@ -15,7 +15,11 @@ export interface Visto { janela: Janela; foto: Foto }
 export interface Passo {
   acao: (typeof ACOES)[number]; fala: string; arriscado: boolean;
   x?: number; y?: number; alvo?: string; caixa?: { l: number; t: number; w: number; h: number };
+  /** Arrastar: onde solta. Sem o ponto, `para` é procurado na foto. */
+  para?: string; x2?: number; y2?: number;
   procurar?: string; texto?: string; tecla?: string; passos?: number; ate?: string;
+  /** Digitar foi pensado olhando a janela deste programa: se outro entrou na frente, não vale. */
+  naJanela?: string;
   /** Os passos seguintes da mesma resposta não valem mais. */
   corta?: boolean;
 }
