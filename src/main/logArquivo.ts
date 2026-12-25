@@ -117,7 +117,8 @@ export function gravarLogAgora(): void {
 // encerramento normal apaga o arquivo. Se ao abrir ele ainda está lá, a anterior foi morta
 // (travou, foi fechada à força, o PC desligou) — e o log diz quando.
 // 25/12: das 6 marcas perdidas em 7 dias, nenhuma era queda do app (2 vezes o Windows desligando,
-// 4 vezes o PC apagando). Se o PC ligou depois da última batida, a frase diz que foi o PC.
+// 4 vezes o PC apagando). Se o PC ligou depois da última batida, o mais provável é que foi o PC, mas o
+// app pode ter caído antes: a frase diz só que o PC foi ligado de novo.
 
 export interface MarcaDeSessao { versao: string; inicio: number; vivoEm: number }
 
@@ -125,8 +126,8 @@ const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
 
 /** A frase do aviso de sessão que não fechou. `ligadoEm`: quando o Windows subiu. Pura. */
 export function fraseDaSessaoPerdida(s: MarcaDeSessao, ligadoEm = 0): string {
-  const como = ligadoEm > s.vivoEm ? "parou porque o PC desligou de repente" : "terminou sem fechar";
-  return `[sessao] a anterior (${s.versao}, aberta às ${hhmm(s.inicio)}) ${como}; viva pela última vez às ${hhmm(s.vivoEm)}`;
+  const depois = ligadoEm > s.vivoEm ? `; o PC foi ligado de novo às ${hhmm(ligadoEm)}` : "";
+  return `[sessao] a anterior (${s.versao}, aberta às ${hhmm(s.inicio)}) terminou sem fechar; viva pela última vez às ${hhmm(s.vivoEm)}${depois}`;
 }
 
 function arquivoDaSessao(): string { return path.join(pasta, "sessao.json"); }
@@ -139,8 +140,8 @@ export function abrirSessao(ligadoEm = Date.now() - os.uptime() * 1000): void {
     const antes = JSON.parse(fs.readFileSync(arquivoDaSessao(), "utf8")) as MarcaDeSessao;
     if (typeof antes.inicio === "number" && typeof antes.vivoEm === "number") console.warn(fraseDaSessaoPerdida(antes, ligadoEm));
   } catch (e) {
-    // Não havia: a anterior fechou direito. Havia e não dá para ler: o PC apagou no meio da gravação.
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.warn("[sessao] a anterior terminou sem fechar; marca ilegível (o PC deve ter desligado de repente)");
+    // Não havia: a anterior fechou direito. Havia e não dá para ler: parou no meio da gravação.
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.warn("[sessao] a anterior terminou sem fechar; marca ilegível");
   }
   const marca: MarcaDeSessao = { versao: app.getVersion(), inicio: Date.now(), vivoEm: Date.now() };
   const gravar = () => { marca.vivoEm = Date.now(); try { fs.writeFileSync(arquivoDaSessao(), JSON.stringify(marca)); } catch { /* sem disco */ } };

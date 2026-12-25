@@ -47,15 +47,16 @@ describe("a marca da sessão", () => {
     log.abrirSessao(agora - 300 * min);
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatch(/terminou sem fechar/);
+    expect(avisos[0]).not.toMatch(/o PC/);
   });
 
-  it("o PC ligou depois da última batida: foi o PC que apagou, não o app", () => {
+  it("o PC ligou depois da última batida: diz isso, sem dar a causa como certa", () => {
     const agora = Date.now();
     fs.writeFileSync(marca, JSON.stringify({ versao: "2.114.0", inicio: agora - 90 * min, vivoEm: agora - 2 * min }));
     log.abrirSessao(agora - 40_000);
     expect(avisos).toHaveLength(1);
-    expect(avisos[0]).toMatch(/o PC desligou de repente/);
-    expect(avisos[0]).not.toMatch(/terminou sem fechar/);
+    expect(avisos[0]).toMatch(/terminou sem fechar.*o PC foi ligado de novo às \d\d:\d\d/);
+    expect(avisos[0]).not.toMatch(/porque|desligou/);
   });
 
   it("marca estragada pelo desligamento também avisa", () => {
