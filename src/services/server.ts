@@ -78,6 +78,8 @@ const WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 /** Teto de corpo por requisição. Anexo do mailbox em base64 (5 MB) infla ~33%. */
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
+/** As notificações chegam antes de provar quem são: metade basta (a fila cheia do celular dá uns 2 MB). */
+const MAX_NOTIFICACOES_BYTES = 4 * 1024 * 1024;
 
 /**
  * Rate limit: janela deslizante simples por IP de origem.
@@ -513,14 +515,14 @@ export function proximaRecusa(r: { n: number; desde: number; bloqueadoAte: numbe
   return atual;
 }
 
-function contarRecusa(req: http.IncomingMessage, grupo = ""): void {
+function contarRecusa(req: Pick<http.IncomingMessage, "socket">, grupo = ""): void {
   const ip = grupo + (req.socket.remoteAddress ?? "unknown");
   recusas.set(ip, proximaRecusa(recusas.get(ip), Date.now()));
   if (recusas.size > 256) for (const [k, v] of recusas) if (Date.now() - v.desde > JANELA_RECUSA_MS && v.bloqueadoAte < Date.now()) recusas.delete(k);
 }
 
-function recusasDemais(req: http.IncomingMessage): boolean {
-  const r = recusas.get(req.socket.remoteAddress ?? "unknown");
+function recusasDemais(req: http.IncomingMessage, grupo = ""): boolean {
+  const r = recusas.get(grupo + (req.socket.remoteAddress ?? "unknown"));
   return !!r && r.bloqueadoAte > Date.now();
 }
 
@@ -528,13 +530,13 @@ function recusasDemais(req: http.IncomingMessage): boolean {
 
 class BodyTooLargeError extends Error {}
 
-async function readBody(req: http.IncomingMessage): Promise<string> {
+async function readBody(req: http.IncomingMessage, teto = MAX_BODY_BYTES): Promise<string> {
   let size = 0;
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
     size += buf.length;
-    if (size > MAX_BODY_BYTES) throw new BodyTooLargeError();
+    if (size > teto) throw new BodyTooLargeError();
     chunks.push(buf);
   }
   return Buffer.concat(chunks).toString("utf8");
@@ -585,10 +587,15 @@ function makeHandler(
 
     // 25/11: as notificações do celular. Sem o token do app: o corpo vem cifrado e autenticado com uma
     // chave que só serve para isto (quem tem a chave entrega; quem não tem, conta como recusa).
+    // 25/12: a recusa é contada à parte e zera na primeira entrega boa. Um celular com a chave velha
+    // para de entregar por 10 min (a fila dele espera), mas o resto do app segue falando com o PC.
     if (req.method === "POST" && (req.url ?? "") === "/api/notificacoes") {
+      if (recusasDemais(req, "notif:")) { sendJson(res, 429, { error: "Too many failed attempts" }); return; }
+      const { socket } = req; // passou do teto, o Node solta o pedido e `req.socket` vira null
       let corpo = "";
-      try { corpo = await readBody(req); } catch { sendJson(res, 413, { error: "Body too large" }); return; }
-      if (receberPacote(corpo)) { sendJson(res, 200, { ok: true }); return; }
+      try { corpo = await readBody(req, MAX_NOTIFICACOES_BYTES); } catch { contarRecusa({ socket }, "notif:"); sendJson(res, 413, { error: "Body too large" }); return; }
+      if (receberPacote(corpo)) { recusas.delete(`notif:${socket.remoteAddress ?? "unknown"}`); sendJson(res, 200, { ok: true }); return; }
+      contarRecusa({ socket }, "notif:");
       sendJson(res, 403, { error: "Recusado" });
       return;
     }
