@@ -250,13 +250,13 @@ async function jogarDamas(m: Mesa): Promise<Fim> {
     m.d.desenhar(null);
     if (!foi) return erro("O tabuleiro não aceitou meus lances. A regra deste site pode ser diferente da brasileira.");
     b = foi;
-    if (!lancesDeDamas(b, -1).length) return feito(`Ganhei em ${meus + 1} lances.`);
-    // `foi` pode já trazer a resposta do outro lado: só espera se ela ainda não veio.
+    // `foi` pode já trazer a resposta do outro lado: aí a vez é minha, mesmo que ele tenha ficado sem lance.
     if (respondeu) { v = await m.olhar(); continue; }
+    if (!lancesDeDamas(b, -1).length) return feito(`Ganhei em ${meus + 1} lances.`);
     m.d.avisar("estado", "Esperando o outro lado jogar");
-    const minhas = b.join(), r = await m.ate((w) => { const l1 = ver(w), x = achar(l1, b, -1); return x ? fazerDamas(b, x) : null; }, 60_000, 350);
-    if (r) b = r; else if (b.join() === minhas && !lancesDeDamas(b, 1).length) return feito("A partida acabou.");
-    v = await m.olhar();
+    const r = await m.ate((w) => { const l1 = ver(w), x = achar(l1, b, -1); return x ? fazerDamas(b, x) : null; }, 600_000, 350);
+    if (!r) return { fim: "parado", texto: "O outro lado ficou 10 minutos sem jogar, então parei." };
+    b = r; v = await m.olhar();
   }
 }
 
