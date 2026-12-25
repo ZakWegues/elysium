@@ -1,4 +1,6 @@
 import { semAcento } from "../texto";
+import { siteConhecido } from "../../actions/sites";
+import { emDigitos } from "./conta";
 import { grade, lugarUnico, type Area, type ModoOrganizar } from "../layoutJanelas";
 import type { Atalho, Maos, Passo } from "./tipos";
 import { ehDoPrograma, ehNavegador, type JanelaAberta } from "./programas";
@@ -18,31 +20,33 @@ export type Gesto =
 
 const TECLAS: [RegExp, string, string, boolean][] = [
   [/^(?:abr\w*|cri\w*) (?:uma |outra )?(?:nova )?(?:aba|janela|guia) (?:anonima|privada)$/, "ctrl+shift+n", "Abri uma janela anônima", true],
-  [/^(?:abr\w*|cri\w*) (?:uma |mais uma |outra )?(?:nova aba|aba nova|aba)$/, "ctrl+t", "Abri uma aba nova", true],
+  [/^(?:abr\w*|cri\w*) (?:uma |mais uma |outra )?(?:nova aba|aba nova|aba)$|^(?:nova aba|aba nova)$/, "ctrl+t", "Abri uma aba nova", true],
   [/^fech\w* (?:a |essa |esta )?(?:aba|guia)(?: atual| aberta)?$/, "ctrl+w", "Fechei a aba", true],
-  [/^(?:reabr\w*|abr\w* de novo) (?:a |essa )?(?:ultima )?aba(?: fechada| que (?:eu )?fechei)?$/, "ctrl+shift+t", "Reabri a aba", true],
+  [/^(?:reabr\w*|abr\w* de novo|traz\w* de volta) (?:a |essa )?(?:ultima )?aba(?: fechada| que (?:eu )?fechei(?: sem querer)?)?$|^abr\w* (?:a )?(?:ultima )?aba (?:fechada|que (?:eu )?fechei(?: sem querer)?)$/, "ctrl+shift+t", "Reabri a aba", true],
   [/^(?:vai |ir |pass\w* |troc\w* |mud\w* )?(?:pra|para|para a|de)? ?(?:a )?(?:proxima aba|outra aba|aba)$/, "ctrl+tab", "Troquei de aba", true],
   [/^(?:vai |volt\w* )?(?:pra |para )?(?:a )?aba anterior$/, "ctrl+shift+tab", "Voltei uma aba", true],
-  [/^(?:atualiz\w*|recarreg\w*|f5)(?: (?:a |essa |esta )?(?:pagina|site|aba|tela))?$/, "f5", "Atualizei a página", true],
+  [/^(?:(?:da|aperta) (?:um )?f5)$|^(?:atualiz\w*|recarreg\w*|f5)(?: (?:a |essa |esta )?(?:pagina|site|aba|tela))?$/, "f5", "Atualizei a página", true],
   [/^volt\w* (?:uma |a |pra |para )?(?:a )?pagina(?: anterior| de antes)?$/, "alt+esquerda", "Voltei uma página", true],
   [/^(?:avanc\w*|vai pra frente) (?:uma |a )?pagina$/, "alt+direita", "Avancei uma página", true],
-  [/^(?:tir\w*|faz|bat\w*) (?:um |uma )?(?:print|captura)(?: d[aoe] (?:tela|pc))?$/, "win+printscreen", "Tirei o print (fica em Imagens, Capturas de Tela)", false],
+  [/^(?:tir\w*|faz|bat\w*) (?:um |uma )?(?:print|captura)(?: d[aoe] (?:tela|pc))?$|^print\w*(?: (?:a |essa |esta )?tela| isso)?$/, "win+printscreen", "Tirei o print (fica em Imagens, Capturas de Tela)", false],
+  [/^desfa(?:z|ca)(?: isso)?$/, "ctrl+z", "Desfiz", false],
   [/^selecion\w* tudo$/, "ctrl+a", "Selecionei tudo", false],
   [/^copi[ae]r?(?: (?:iss[oa]|a selecao|o (?:texto )?selecionado))?$/, "ctrl+c", "Copiei", false],
   [/^(?:desc|rol)\w*(?: a| mais| um pouco| pra baixo| para baixo)*(?: pagina| tela)?(?: mais| um pouco| pra baixo| para baixo)*$/, "pagedown", "Desci a página", false],
   [/^(?:sob\w*|rol\w* (?:pra|para) cima)(?: a| mais| um pouco)*(?: pagina| tela)?(?: mais| um pouco)*$/, "pageup", "Subi a página", false],
   [/^col[ae]r?(?: (?:aqui|ai|o print|a imagem))?$/, "ctrl+v", "Colei", false],
-  [/^(?:vai |sob\w* |rol\w* )?(?:pro |para o |ate o )?(?:topo|comeco|inicio) (?:da pagina|do site)$/, "ctrl+home", "Fui para o topo", false],
+  [/^(?:vai |sob\w* |rol\w* )?(?:pro |para o |ate o )?(?:topo|(?:comeco|inicio) (?:da pagina|do site)|topo (?:da pagina|do site))$/, "ctrl+home", "Fui para o topo", false],
   [/^(?:vai |desc\w* |rol\w* )?(?:pro |para o |ate o )?(?:fim|final) (?:da pagina|do site)$/, "ctrl+end", "Fui para o fim", false],
 ];
 const ESTA = /^(?:(?:a |essa |esta )?janela|iss[oa]|isto|est[ae]|ess[ae]|el[ae]|(?:a )?janela del[ae]|(?:a |essa )?janela (?:atual|da frente|aberta))$/;
 const VERBOS: [RegExp, "fechar" | "minimizar" | "maximizar" | "restaurar"][] = [[/^(?:fech|encerr)\w* /, "fechar"], [/^minimiz\w* /, "minimizar"], [/^maximiz\w* /, "maximizar"], [/^restaur\w* /, "restaurar"]];
-const semArtigo = (t: string): string => t.replace(/^(?:o|a|os|as|meu|minha) /, "").replace(/^(?:programa|aplicativo|app|janela d[oa]) /, "").trim();
+const ORDINAL: Record<string, number> = { primeir: 1, segund: 2, terceir: 3, quart: 4, quint: 5, sext: 6, setim: 7, oitav: 8, ultim: 9 };
+const semArtigo = (t: string): string => t.replace(/^(?:o|a|os|as|meu|minha|esse|essa|este|esta) /, "").replace(/^(?:programa|aplicativo|app|janela d[oa]) /, "").trim();
 const TODAS = "(?:tudo|todas(?: as| essas)?(?: janelas)?|todos(?: os| esses)? (?:programas|aplicativos|apps)|as janelas(?: todas)?)";
 
 /** Pura: a frase inteira é um gesto de janela? "Fecha o aviso" também casa: quem não acha a janela devolve ao cérebro. */
 export function gestoDeJanela(pedido: string): Gesto | null {
-  const t = semAcento(pedido).trim().replace(/[.!?]+$/, "").replace(/^(?:(?:lume|ei|agora|ai|por favor|pode|me)[, ]+)+/, "").replace(/(?:,? (?:ai|agora|por favor|pra mim))+$/, "").trim();
+  const t = semAcento(pedido).trim().replace(/[.!?]+$/, "").replace(/^(?:(?:lume|ei|agora|ai|por favor|pode|me)[, ]+)+/, "").replace(/(?:,? (?:ai|aqui|agora|por favor|pra mim))+$/, "").trim();
   if (!t || t.length > 90) return null;
   const menos = new RegExp(`^(fech|encerr|minimiz)\\w* ${TODAS},? (?:menos|exceto|tirando) (.+)$`).exec(t);
   if (menos) return { op: menos[1] === "minimiz" ? "minimizar_tudo" : "fechar_tudo", menos: menos[2].split(/ e |, ?/).map((x) => semArtigo(x.trim())).filter(Boolean) };
@@ -50,14 +54,17 @@ export function gestoDeJanela(pedido: string): Gesto | null {
   if (outra) return { op: "outra_tela", alvo: ESTA.test(outra[1]) ? "" : semArtigo(outra[1]) };
   if (new RegExp(`^(?:fech|encerr)\\w* ${TODAS}$`).test(t)) return { op: "fechar_tudo" };
   if (new RegExp(`^minimiz\\w* ${TODAS}$`).test(t) || /^(?:mostr\w*|vai pra|vai para|volta pra|ir para|abr\w*) (?:a )?(?:area de trabalho|desktop)$/.test(t)) return { op: "minimizar_tudo" };
+  // "Vai pra terceira aba": o navegador já tem o atalho, de 1 a 8, e o 9 é a última.
+  const aba = /^(?:(?:vai|ir|volt\w*|pass\w*|troc\w*|mud\w*|abr\w*) )?(?:(?:n|pr)?a |para a? ?|pra )?(?:(primeir|segund|terceir|quart|quint|sext|setim|oitav|ultim)a aba|aba (?:numero )?([1-8]))$/.exec(emDigitos(t));
+  if (aba) { const k = aba[1] ? ORDINAL[aba[1]] : Number(aba[2]); return { op: "tecla", combo: `ctrl+${k}`, fala: k === 9 ? "Fui para a última aba" : `Fui para a aba ${k}`, soNavegador: true }; }
   for (const [r, combo, fala, soNavegador] of TECLAS) if (r.test(t)) return { op: "tecla", combo, fala, soNavegador };
   if (/^(?:organiz|arrum)\w* (?:as |minhas |essas )*janelas(?: lado a lado)?$/.test(t)) return { op: "lado_a_lado", alvos: [] };
-  let m = /^(?:deix|bot|coloc|poe|ponh|abr|organiz|arrum)\w* (.+?),? lado a lado$/.exec(t);
+  let m = /^(?:deix|bot|coloc|poe|ponh|abr|organiz|arrum)\w* (.+?),? lado a lado$/.exec(t) ?? /^divid\w* a tela (?:entre|com) (.+)$/.exec(t);
   const juntos = m && /^(?:(?:os|as) (dois|duas|tres|quatro)|eles|elas|tudo|as janelas)$/.exec(m[1]);
   if (juntos) return { op: "lado_a_lado", alvos: [], quantas: { dois: 2, duas: 2, tres: 3, quatro: 4 }[juntos[1] ?? ""] ?? (/^el/.test(m![1]) ? 2 : 4) };
   if (m) { const alvos = m[1].split(/ e |, ?/).map((x) => semArtigo(x.trim())).filter(Boolean); return alvos.length > 1 && alvos.length < 5 ? { op: "lado_a_lado", alvos } : null; }
-  const e = /^(?:esper|aguard)\w* (?:uns |umas |por )?(\d{1,3}|um|uma|dois|duas|tres|cinco|dez) (segundos?|minutos?)$/.exec(t);
-  if (e) return { op: "esperar", ms: Math.min(600, (Number(e[1]) || { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, cinco: 5, dez: 10 }[e[1]] || 1) * (e[2].startsWith("min") ? 60 : 1)) * 1000 };
+  const e = /^(?:esper|aguard)\w* (?:uns |umas |por )?(\d{1,3}) (segundos?|minutos?)$/.exec(emDigitos(t));
+  if (e) return { op: "esperar", ms: Math.min(600, (Number(e[1]) || 1) * (e[2].startsWith("min") ? 60 : 1)) * 1000 };
   m = /^(?:deix|bot|jog|abr|coloc|poe|ponh|mand|pass)\w* (.+?) (?:na|no|pra|pro|para a|para o|a) (?:lado (?:da |de )?|metade (?:da |de )?)?(esquerda|direita)(?: da tela)?$/.exec(t);
   if (m) return { op: "lugar", alvo: ESTA.test(m[1]) ? "" : semArtigo(m[1]), modo: m[2] as ModoOrganizar };
   m = /^deix\w* (.+?) (minimiz|maximiz)ad[oa]$/.exec(t);
@@ -75,6 +82,21 @@ const NAVEGA = /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/i;
 const lista = (l: string[]): string => (l.length > 1 ? `${l.slice(0, -1).join(", ")} e ${l.at(-1)}` : l[0] ?? "");
 const curto = (j: JanelaAberta): string => (NAVEGA.test(j.processo) ? "o navegador" : (j.titulo.split(/\s[-–—|]\s/).pop() ?? j.titulo).slice(0, 40));
 
+/** "Fecha a loja" pode ser a de dentro do site ou do jogo. */
+const COMUM_NAS_PAGINAS = /^(?:loja|fotos|ajustes|configuracoes|notas|camera|relogio|calendario|mensagens|terminal|ajuda|email|menu)$/;
+const CASA = (t: string): string => semAcento(t).replace(/[^a-z0-9]/g, "");
+/** O Explorador mostra o nome da pasta aberta, às vezes com " e mais 2 guias". Pura. */
+export function ehDaPasta(pasta: string, j: JanelaAberta): boolean {
+  if (!/^explorer$/i.test(j.processo)) return false;
+  const c = pastaComum(`pasta ${pasta}`), t = CASA(j.titulo.split(/\s[-–—]\s/)[0].replace(/ (?:e mais|and) \d+ .*$/i, ""));
+  return [pasta, c?.nome, c?.chave].some((x) => !!x && CASA(x) === t);
+}
+/** A aba que está à vista é deste site? O fim do título é o nome do navegador. Pura. */
+export function ehDoSite(site: string, j: JanelaAberta): boolean {
+  const t = CASA(j.titulo.split(/\s[-–—]\s/).slice(0, -1).join(" ")), marca = new URL(siteConhecido(site) ?? "https://x").hostname.replace(/^www\./, "").split(".")[0];
+  return NAVEGA.test(j.processo) && [CASA(site), marca].some((x) => x.length > 2 && t.includes(x));
+}
+
 /** Faz o gesto. `null`: não há essa janela, e o cérebro tenta do jeito dele. */
 export async function fazerGesto(g: Gesto, o: {
   maos: Maos; pid: number; confirmar(motivo: string): Promise<boolean>; abrir(nome: string): Promise<Atalho | null>;
@@ -87,8 +109,11 @@ export async function fazerGesto(g: Gesto, o: {
   const daqui = (alvo: string): JanelaAberta[] => {
     if (!alvo) { const f = todas.find((j) => j.frente) ?? todas[0]; return f && !f.bloqueada ? [f] : []; }
     if (ehNavegador(alvo)) return livres.filter((j) => NAVEGA.test(j.processo));
-    const p = o.nome(alvo); return p ? livres.filter((j) => ehDoPrograma(p, j)) : [];
+    const pasta = /^pasta (?:d[eoa]s? )?(.+)$/.exec(alvo)?.[1]; if (pasta) return livres.filter((j) => ehDaPasta(pasta, j));
+    const p = o.nome(alvo) ?? (paginaDeAjustes(alvo) ? o.nome("configurações") : null), l = p ? livres.filter((j) => ehDoPrograma(p, j)) : [];
+    return l.length || !siteConhecido(alvo) ? l : livres.filter((j) => ehDoSite(alvo, j));
   };
+  const chamar = (alvo: string): string => { const pasta = /^pasta (?:d[eoa]s? )?(.+)$/.exec(alvo)?.[1]; return !alvo ? "a janela" : pasta ? `a pasta ${pastaComum(alvo)?.nome ?? pasta}` : o.nome(alvo)?.nome ?? "o navegador"; };
   const agir = (j: JanelaAberta, acao: string) => o.maos.pedir("gesto", { h: j.h, acao });
   if ("menos" in g && g.menos) {
     const ficam = g.menos.map(daqui);
@@ -111,7 +136,8 @@ export async function fazerGesto(g: Gesto, o: {
     case "minimizar_tudo": for (const j of livres) await agir(j, "minimizar"); return pronto(livres.length ? `Minimizei tudo${alem}.` : "Não tinha nenhuma janela aberta.");
     case "fechar_tudo": {
       if (!livres.length) return pronto("Não tinha nenhuma janela aberta.");
-      if (!(await o.confirmar(`Fechar ${livres.length === 1 ? "a janela aberta" : `as ${livres.length} janelas abertas`}: ${lista([...new Set(livres.map(curto))])}`))) return pronto("Certo, não fechei nada.");
+      // Uma só, ele mandou fechar: não há o que conferir.
+      if (livres.length > 1 && !(await o.confirmar(`Fechar ${`as ${livres.length} janelas abertas`}: ${lista([...new Set(livres.map(curto))])}`))) return pronto("Certo, não fechei nada.");
       for (const j of livres) await agir(j, "fechar");
       return pronto(await sobrou(livres, `Fechei tudo${alem}.`));
     }
@@ -146,8 +172,14 @@ export async function fazerGesto(g: Gesto, o: {
       return pronto(`Coloquei na ${g.modo}.`);
     }
     default: {
-      const js = daqui(g.alvo); if (!js.length) return null;
-      const nome = g.alvo ? (o.nome(g.alvo)?.nome ?? "o navegador") : "a janela";
+      const js = daqui(g.alvo), nome = chamar(g.alvo);
+      // O programa existe, mas não está aberto: o cérebro procuraria à toa, e podia mexer em outra janela.
+      if (!js.length) return /^pasta /.test(g.alvo) || o.nome(g.alvo) && !COMUM_NAS_PAGINAS.test(g.alvo) ? pronto(`Não achei ${nome} entre as janelas abertas.`) : null;
+      // Um site é uma aba: fechar o navegador inteiro levaria as outras.
+      if (g.op === "fechar" && g.alvo && NAVEGA.test(js[0].processo) && !ehNavegador(g.alvo) && !o.nome(g.alvo)) {
+        await o.maos.pedir("trazer", { h: js[0].h }); await o.maos.pedir("tecla", { combo: "ctrl+w" });
+        return pronto(`Fechei a aba do ${siteConhecido(g.alvo)!.replace(/^https:\/\//, "")}.`);
+      }
       // Várias janelas do mesmo programa: fechar todas só com o ok dele.
       if (g.op === "fechar" && js.length > 1 && !(await o.confirmar(`Fechar as ${js.length} janelas de ${nome}`))) return pronto("Certo, não fechei nada.");
       for (const j of g.op === "fechar" ? js : js.slice(0, 1)) await agir(j, g.op);
@@ -173,13 +205,26 @@ const PAGINAS: [RegExp, string, string][] = [
 /** O endereço da página de Configurações, ou null. Pura. */
 export function paginaDeAjustes(alvo: string): { uri: string; nome: string } | null {
   const m = /^(?:(?:as?|os?) )?(?:configurac(?:ao|oes)|ajustes?|opcoes) (?:do |da |de |dos |das )(?:windows (?:de |do |da )?)?(.+)$/.exec(semAcento(alvo).trim());
+  const solta = /^(?:o |a )?(bluetooth|wi-?fi|windows update|luz noturna)$/.exec(semAcento(alvo).trim()); if (solta) return paginaDeAjustes(`configuracoes de ${solta[1]}`);
   const p = m && PAGINAS.find(([r]) => new RegExp(`^(?:o |a |os |as )?(?:${r.source})(?:s|es|ao|oes)?$`).test(m[1]));
   return p ? { uri: `ms-settings:${p[1]}`, nome: p[2] } : null;
+}
+/** O que se liga ou troca nas Configurações: ele abre a página certa e o cérebro só mexe na chave. Pura. */
+const TROCAS: [RegExp, string][] = [
+  [/^(?:des)?(?:lig|ativ)\w* (?:o )?bluetooth$/, "bluetooth"], [/^(?:des)?(?:lig|ativ)\w* (?:o )?wi-?fi$/, "network-wifi"], [/^(?:des)?(?:lig|ativ)\w* (?:o )?modo aviao$/, "network-airplanemode"],
+  [/^(?:(?:des)?(?:lig|ativ)|coloc|bot|mud)\w* (?:(?:o|no|pro) )?(?:modo|tema) (?:escuro|claro)$/, "personalization-colors"], [/^(?:des)?(?:lig|ativ)\w* (?:a )?luz noturna$/, "nightlight"],
+  [/^(?:mud|troc|coloc)\w* (?:o |um )?(?:papel de parede|plano de fundo|fundo da area de trabalho)(?: novo)?$/, "personalization-background"], [/^(?:mud|troc|aument|diminu)\w* a resolucao(?: da tela| do monitor)?$/, "display"], [/^(?:aument|diminu|abaix|sob|baix)\w* o brilho(?: da tela| do monitor)?$/, "display"],
+  [/^(?:des)?(?:lig|ativ)\w* (?:as )?notificac(?:ao|oes)$/, "notifications"], [/^(?:mud|troc)\w* (?:a saida|o aparelho|a entrada) de (?:som|audio)(?: (?:pr[oa]|para [oa]) .+)?$/, "sound"], [/^(?:aument|diminu|abaix|sob|baix|mut|tir)\w* o (?:volume|som) d[oa] (?!pc\b|computador|celular|musica|spotify|jogo|video|youtube|site)[a-z0-9 ]{3,25}$/, "apps-volume"],
+  [/^(?:tir|remov)\w* (?:o |a )?.{2,30} d[ao]s? (?:inicializacao|programas que iniciam)$|^(?:nao deix\w*|impe\w*) (?:o |a )?.{2,30} (?:abrir|iniciar) (?:com o|junto com o) (?:pc|windows|computador)$/, "startupapps"], [/^(?:mud|troc)\w* o (?:navegador|programa) padrao$/, "defaultapps"],
+];
+export function telaDoAjuste(pedido: string): string | null {
+  const t = semAcento(pedido).trim().replace(/[.!?]+$/, ""), p = TROCAS.find(([r]) => r.test(t));
+  return p ? `ms-settings:${p[1]}` : null;
 }
 const PASTAS: [RegExp, string, string][] = [[/downloads?/, "downloads", "Downloads"], [/documentos/, "documents", "Documentos"], [/(?:minhas )?(?:imagens|fotos)/, "pictures", "Imagens"], [/(?:meus )?videos/, "videos", "Vídeos"], [/(?:minhas )?musicas/, "music", "Músicas"]];
 /** "A pasta de downloads" → a pasta do Windows (só abre, não mexe em nada). Pura. */
 export function pastaComum(alvo: string): { chave: string; nome: string } | null {
-  const t = semAcento(alvo).trim(), pasta = /\bpasta\b/.test(t), s = t.replace(/^(?:(?:o|a|os|as) )?(?:minha )?(?:pasta )?(?:(?:de|do|da|dos|das) )?/, "");
+  const t = semAcento(alvo).trim(), pasta = /\bpasta\b/.test(t), s = t.replace(/^(?:(?:o|a|os|as) )?(?:minhas? |meus? )?(?:pasta )?(?:(?:de|do|da|dos|das) )?/, "");
   const p = PASTAS.find(([r]) => new RegExp(`^(?:${r.source})$`).test(s));
   // "Abre as músicas" e "abre as fotos" podem ser outra coisa; com a palavra pasta, é a pasta.
   return p && (pasta || /^(downloads?|documentos)$/.test(s)) ? { chave: p[1], nome: p[2] } : null;

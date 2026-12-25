@@ -170,6 +170,10 @@ export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focad
   return "";
 }
 
+/** "A raiz de 19 é Erro.": a tela não deu o resultado. "O erro da página é 404" deu. Pura. */
+export const semResultado = (pedido: string, fala: string): boolean =>
+  /(?:^|\b(?:e|=|foi|deu|da|mostra|mostrou|apareceu|aparece|ficou|resultado)(?: um)?:? )["'“]?(?:erro|error|nan|indefinid[oa]|undefined)["'”]?[.!]*$/.test(semAcento(fala).trim()) && !/\b(?:err(?:o|ou|ad[oa]|or)|falh\w*|indefinid|nan|undefined)\b/.test(semAcento(pedido));
+
 /** "Apaguei a foto. Vou apagar também o rascunho.": quem concluiu não vai fazer mais nada, então a promessa sai. Pura. */
 export function semPromessa(fala: string | undefined): string {
   const l = (fala ?? "").split(/(?<=[.!?])\s+/), fica = l.filter((x) => !/\b(?:vou|irei|vamos)\s+(?:tambem\s+|agora\s+)?\w+[aei]r\b/.test(semAcento(x)));
