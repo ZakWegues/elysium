@@ -10,7 +10,7 @@ vi.mock("../src/main/config", () => ({
   getOpenRouterKey: () => chaves.openrouter,
   marcarModeloMorto: () => {},
 }));
-const { callChat } = await import("../src/services/llm");
+const { callChat, erroDoJson } = await import("../src/services/llm");
 const { elosLivres, montarCadeia, naCadeia } = await import("../src/services/cadeia");
 const cotas = await import("../src/services/cotaProvedores");
 const { modeloBloqueado, registrarFalha, registrarSucesso, latenciasAprendidas, zerarCotas } = cotas;
@@ -84,6 +84,46 @@ describe("quem falha descansa cada vez mais (25/12)", () => {
     expect(registrarFalha("gemini", "l", { status: 503 }, 1000)).toBe(30_000);
     expect(registrarFalha("gemini", "l", { status: 503 }, 1200)).toBe(30_000);
     expect(registrarFalha("gemini", "l", { status: 503 }, 40_000)).toBe(2 * 60_000);
+  });
+});
+
+describe("JSON inválido (25/12)", () => {
+  const json = { ...direto, provider: "groq" as const, model: "openai/gpt-oss-20b", json: true, timeoutMs: 1000 };
+  const recusa = () => new Response(JSON.stringify({ error: { message: "Failed to validate JSON. Please adjust your prompt.", code: "json_validate_failed" } }), { status: 400 });
+
+  it("a régua aceita cercas e texto em volta", () => {
+    expect(erroDoJson('{"a":1}')).toBeNull();
+    expect(erroDoJson('```json\n{"a":[1,2]}\n```')).toBeNull();
+    expect(erroDoJson('{"a":[1,')).not.toBeNull();
+    expect(erroDoJson("")).not.toBeNull();
+  });
+
+  it("o 400 da Groq pede de novo uma vez, dizendo o erro e com mais espaço", async () => {
+    rede(() => (pedidos.length === 1 ? recusa() : texto('{"fatos":[]}')));
+    expect(await callChat(json)).toBe('{"fatos":[]}');
+    expect(pedidos).toHaveLength(2);
+    expect(pedidos[1].messages.at(-1)!.content).toMatch(/JSON/);
+    expect(pedidos[1].max_tokens).toBeGreaterThan(pedidos[0].max_tokens);
+  });
+
+  it("no fundo, errou duas vezes: troca de modelo", async () => {
+    rede((c) => (c.model === "openai/gpt-oss-20b" ? texto('{"fatos":["cort') : texto('{"fatos":[]}')));
+    expect(await callChat({ ...fundo, json: true })).toBe('{"fatos":[]}');
+    expect(pedidos.map((p) => p.model.includes(":free"))).toEqual([false, false, true]);
+  });
+
+  it("outro 400 não é repetido", async () => {
+    rede(() => new Response('{"error":{"message":"context too long"}}', { status: 400 }));
+    await expect(callChat(json)).rejects.toThrow(/context too long/);
+    expect(pedidos).toHaveLength(1);
+  });
+
+  it("o gpt-oss ganha espaço para pensar além do teto pedido, e no fundo pensa pouco", async () => {
+    rede(() => texto('{"a":1}'));
+    await callChat({ ...fundo, json: true, maxTokens: 200 });
+    expect(pedidos[0].model).toBe("openai/gpt-oss-20b");
+    expect(pedidos[0].max_tokens).toBeGreaterThanOrEqual(800);
+    expect(pedidos[0].reasoning_effort).toBe("low");
   });
 });
 

@@ -247,6 +247,39 @@ const pensaNoTeto = (prov: Nuvem, modelo: string) => prov === "openrouter" || (p
 /** No fundo, quanto se espera um grátis do OpenRouter antes de passar ao próximo. */
 const PRAZO_DO_GRATIS_MS = 15_000;
 
+/** O que impede de ler o JSON da resposta (cercas e texto em volta não contam); `null` = está bom. Pura. */
+export function erroDoJson(texto: string): string | null {
+  const t = texto.trim();
+  if (!t) return "a resposta veio vazia";
+  const i = t.search(/[[{]/), f = Math.max(t.lastIndexOf("}"), t.lastIndexOf("]"));
+  try { JSON.parse(i >= 0 && f > i ? t.slice(i, f + 1) : t); return null; }
+  catch (e) { return e instanceof Error ? e.message.slice(0, 120) : "JSON inválido"; }
+}
+
+/**
+ * 25/12: JSON inválido (a Groq recusa com 400, os outros mandam torto) → o mesmo modelo tenta mais uma
+ * vez, sabendo do erro e com mais espaço. Errou de novo, sobe como falha e a cadeia troca de modelo.
+ */
+async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
+  if (!p.json || p.onToken) return pedirNuvem(p, prov);
+  let erro: string | null;
+  try {
+    const texto = await pedirNuvem(p, prov);
+    erro = erroDoJson(texto);
+    if (!erro) return texto;
+  } catch (e) {
+    if (!(e instanceof ProviderError) || e.status !== 400 || !/json_validate_failed|validate JSON|generate JSON/i.test(e.corpo ?? "")) throw e;
+    erro = "o JSON não fechou";
+  }
+  const texto = await pedirNuvem({
+    ...p, maxTokens: p.maxTokens * 2, temperature: 0,
+    messages: [...p.messages, { role: "user", content: `Sua última resposta não era um JSON válido (${erro}). Responda de novo só com o JSON completo, curto e sem mais nada.` }],
+  }, prov);
+  const denovo = erroDoJson(texto);
+  if (denovo) throw new ProviderError(prov, `JSON inválido duas vezes (${denovo})`);
+  return texto;
+}
+
 /**
  * Lê a resposta. 25/12: o OpenRouter manda o 200 na hora e o texto só depois; o prazo que vencia aqui
  * contava como ACERTO, e o modelo mudo voltava sempre para o começo da fila. Um erro no meio da
@@ -279,7 +312,7 @@ function falhaNoMeio(prov: Nuvem, modelo: string, erro: { code?: unknown }): Pro
  * Groq/Gemini (`chamarGroq`); 10/12 os quatro passam por aqui, com a cota anotada em
  * `cotaProvedores` para a cadeia pular o que acabou de recusar.
  */
-async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
+async function pedirNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
   const apiKey = chaveDoProvedor(prov);
   if (!apiKey) throw apiKeyError();
   const gemini = prov === "gemini";
@@ -298,7 +331,7 @@ async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
         model: modeloUsado,
         messages: p.messages,
         temperature: p.temperature,
-        max_tokens: p.maxTokens + (p.fundo && pensaNoTeto(prov, modeloUsado) ? FOLGA_PARA_PENSAR : 0),
+        max_tokens: p.maxTokens + ((p.json || p.fundo) && pensaNoTeto(prov, modeloUsado) ? FOLGA_PARA_PENSAR : 0),
         ...(p.json ? { response_format: { type: "json_object" } } : {}),
         ...(p.onToken ? { stream: true } : {}),
         ...raciocinio(prov, modeloUsado, p.esforco),
