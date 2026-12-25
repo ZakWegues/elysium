@@ -17,7 +17,6 @@ const vistas: { s: Int16Array; v: string }[][] = [];
 export const esquecerTemas = (): void => { vistas.length = 0; };
 
 export class Pecas {
-  readonly fundo: Fundo;
   private claras: Cor3 = [230, 230, 230];
   private escuras: Cor3 = [40, 40, 40];
   /** O que há em cada casa na primeira foto, na ordem da tela. */
@@ -26,8 +25,7 @@ export class Pecas {
   readonly brancas: boolean;
   private readonly cs: Int16Array[];
 
-  constructor(im: Imagem, readonly g: Grade) {
-    this.fundo = aprenderFundo(im, g);
+  constructor(im: Imagem, readonly g: Grade, readonly fundo: Fundo = aprenderFundo(im, g)) {
     const s = Array.from({ length: 64 }, (_, i) => silhueta(im, g, i, this.fundo)); this.cs = s.map((x) => x.borda);
     const cheias = s.flatMap(({ cor, altura }) => (altura >= ALTURA ? [{ c: cor }] : []));
     if (cheias.length > 1) {

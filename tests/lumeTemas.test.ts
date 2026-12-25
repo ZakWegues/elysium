@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { acharXadrezado, type Imagem } from "../src/services/lume/jogos/grade";
+import { acharXadrezado, aprenderFundo, type Imagem } from "../src/services/lume/jogos/grade";
 import { esquecerTemas, Pecas } from "../src/services/lume/jogos/pecas";
 import { jogar, type OpcoesDoJogo } from "../src/services/lume/jogos/jogar";
 import { jogoDoPedido } from "../src/services/lume/jogos/pedido";
+import { fazerDamas, lancesDeDamas, type Damas } from "../src/services/lume/jogos/cabecas";
 import { deFen, fazer, INICIO, lances, textoDoLance, type Posicao } from "../src/services/lume/jogos/xadrez";
 
 /** Tabuleiros desenhados aqui, em temas bem diferentes: a leitura não pode depender da cor nem do desenho. */
@@ -18,6 +19,8 @@ const TEMAS: Record<string, Tema> = {
 const elipse = (u: number, v: number, x: number, y: number, a: number, b: number) => ((u - x) / a) ** 2 + ((v - y) / b) ** 2 <= 1;
 /** Uma silhueta para cada peça, de 0 a 1. */
 const FORMA: Record<string, (u: number, v: number) => boolean> = {
+  // Damas: a comum e a coroada.
+  d: (u, v) => elipse(u, v, 0.5, 0.5, 0.38, 0.36), e: (u, v) => elipse(u, v, 0.5, 0.5, 0.38, 0.36),
   p: (u, v) => elipse(u, v, 0.5, 0.4, 0.13, 0.13) || (v > 0.5 && v < 0.85 && Math.abs(u - 0.5) < 0.08 + (v - 0.5) * 0.45),
   r: (u, v) => (v > 0.28 && v < 0.85 && Math.abs(u - 0.5) < 0.17) || (v > 0.16 && v < 0.3 && Math.abs(u - 0.5) < 0.26 && (u * 10) % 2 < 1.3) || (v > 0.74 && v < 0.86 && Math.abs(u - 0.5) < 0.28),
   n: (u, v) => elipse(u, v, 0.42, 0.34, 0.22, 0.13) || (v > 0.3 && v < 0.85 && u > 0.44 - (v - 0.3) * 0.25 && u < 0.74),
@@ -25,7 +28,7 @@ const FORMA: Record<string, (u: number, v: number) => boolean> = {
   q: (u, v) => (v > 0.2 && v < 0.6 && Math.abs(u - 0.5) < 0.34 - (v - 0.2) * 0.3 && ((u * 8) % 1 < 0.62 || v > 0.4)) || (v > 0.55 && v < 0.88 && Math.abs(u - 0.5) < 0.24),
   k: (u, v) => (v > 0.05 && v < 0.3 && Math.abs(u - 0.5) < 0.04) || (v > 0.12 && v < 0.18 && Math.abs(u - 0.5) < 0.13) || elipse(u, v, 0.5, 0.45, 0.3, 0.17) || (v > 0.55 && v < 0.88 && Math.abs(u - 0.5) < 0.22),
 };
-const MARCA: Record<string, number> = { p: 0, r: 1, n: 2, b: 3, q: 4, k: 5 };
+const MARCA: Record<string, number> = { d: 0, e: 0, p: 0, r: 1, n: 2, b: 3, q: 4, k: 5 };
 interface Cena { brancas: boolean; realce?: number[]; bolinhas?: number[]; erguida?: number }
 const LETRA = ".PNBRQK", nomes = (p: Posicao) => [...p.casas].map((v) => (v === 0 ? "." : v > 0 ? LETRA[v] : LETRA[-v].toLowerCase()));
 
@@ -49,6 +52,7 @@ function desenhar(t: Tema, quais: string[], c: Cena): Imagem {
           // Boneco: rosto, cinto e roupa de cor própria, como nos temas de personagem.
           const roupa: Cor = t.figura === "boneco" && dv > 0.52 && dv < 0.66 ? [18 * (k % 3) - 24, 14 * (k % 2) - 20, -18] : [0, 0, 0];
           cor = tinta.map((x, i) => x + luz + roupa[i]) as Cor;
+          if (q.toLowerCase() === "e" && elipse(u, dv, 0.5, 0.5, 0.14, 0.1)) cor = tinta.map((x) => x * 0.6) as Cor;
           if (t.figura === "boneco" && (elipse(u, dv, 0.45, 0.38, 0.025, 0.025) || elipse(u, dv, 0.55, 0.38, 0.025, 0.025))) cor = [20, 20, 20];
         } else if (perto) cor = tinta.map((x) => x * 0.45) as Cor;
       }
@@ -112,3 +116,35 @@ describe("partida inteira em tema estranho", () => {
     expect(meus >= LANCES || !lances(p).length, r?.texto).toBe(true);
   }, 170_000);
 });
+
+describe("damas em qualquer tema", () => {
+  const COMECO: Damas = Array.from({ length: 64 }, (_, i) => (((i >> 3) + i) % 2 ? (i < 24 ? -1 : i > 39 ? 1 : 0) : 0));
+  /** As minhas são sempre as de baixo; `clara`: as minhas são as claras. */
+  const desenho = (b: Damas, clara: boolean) => b.map((x) => { if (!x) return "."; const l = Math.abs(x) === 2 ? "e" : "d"; return x > 0 === clara ? l.toUpperCase() : l; });
+  it.each(Object.keys(TEMAS).flatMap((n) => [[n, true], [n, false]] as const))("%s (as minhas são as claras: %s)", (n, clara) => {
+    const meio: Damas = COMECO.map((x, i) => (i === 24 || i === 33 ? (i === 24 ? -1 : 1) : [1, 17, 40, 42, 56].includes(i) ? 0 : i === 62 ? 2 : x));
+    for (const b of [COMECO, meio]) {
+      const im = desenhar(TEMAS[n], desenho(b, clara), { brancas: true, realce: [24, 33] }), g = acharXadrezado(im)!, k = new Pecas(im, g, aprenderFundo(im, g, true));
+      expect(k.valida).toBe(true); expect(k.casas.map((x) => (x === "." ? 0 : (x === "b") === clara ? 1 : -1))).toEqual(b.map(Math.sign));
+    }
+  });
+  it.concurrent.each([["bonecos em pedra", false], ["neon no escuro", true]] as const)("joga em %s", async (n, clara) => {
+    const t = TEMAS[n], fim = new AbortController(), LANCES = Number(process.env.LANCES) || 6; let b = COMECO, sel: number[] = [], meus = 0, minhaVez = true, x = 5, ultimo: number[] = [], im: Imagem | null = null;
+    const foto = () => (im ??= desenhar(t, desenho(b, clara), { brancas: true, realce: [...ultimo, ...sel.slice(0, 1)] })), sorte = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    const mover = (l: ReturnType<typeof lancesDeDamas>[number]) => { b = fazerDamas(b, l); ultimo = [l.caminho[0], l.caminho.at(-1)!]; sel = []; im = null; };
+    const outro = () => { const ls = lancesDeDamas(b, -1); if (ls.length) mover(ls[Math.floor(sorte() * ls.length)]); minhaVez = true; };
+    const d = { pedido: "joga damas", conversa: [], sinal: fim.signal, pid: 0, cor: "#fff", ms: 0, narrar: async () => {}, avisar: () => {}, desenhar: () => {}, liberarPonto: async () => {}, confirmar: async () => true,
+      abrirFoto: () => foto(), ver: async () => { throw new Error("não precisava da IA"); }, motor: async () => null,
+      maos: { pedir: async (c: string, o: { x: number; y: number }) => {
+        if (c === "foto") { const f = foto(); return { jpg: "x", w: f.w, h: f.h, mini: "" }; }
+        if (c === "clicar" && minhaVez) {
+          sel = [...sel, Math.floor((o.y - 90) / t.lado) * 8 + Math.floor((o.x - 37) / t.lado)]; im = null; const ls = lancesDeDamas(b, 1).filter((l) => sel.every((k, i) => l.caminho[i] === k));
+          if (!ls.length) sel = sel.slice(-1); else if (ls[0].caminho.length === sel.length) { mover(ls[0]); minhaVez = false; if (++meus >= LANCES) fim.abort(); setTimeout(outro, 260); }
+        }
+        return { titulo: "Damas", processo: "app", textos: [], elementos: [], url: "" };
+      } } };
+    const r = await jogar({ ...jogoDoPedido("joga damas")!, facil: true }, d as unknown as OpcoesDoJogo).catch((e: { parado?: string }) => { if (!e.parado) throw e; return null; });
+    if (process.env.LANCES) console.log("damas", n, meus, "lances", r?.texto);
+    expect(meus >= LANCES || !lancesDeDamas(b, -1).length || !lancesDeDamas(b, 1).length, r?.texto).toBe(true);
+  }, 120_000);
+}, 60_000);

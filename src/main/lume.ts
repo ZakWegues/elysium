@@ -3,7 +3,7 @@ import { getConfig, gravarCofre, lerCofre } from "./config";
 import { estaFalando, falar, interromperTudo } from "./fala";
 import { fichaParaUsar, limparFicha, limparSenhas, senhaPara } from "../services/lume/cofre";
 import { quemOcupaGpu } from "../services/gpuGuard";
-import { dicaNoJogo, ehJogoAberto, gastaNoJogo, pedeOutraCoisa, type JanelaCheia } from "../services/lume/jogoAberto";
+import { dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, pedeOutraCoisa, type JanelaCheia } from "../services/lume/jogoAberto";
 import { acharValor, localizar, pensar, triar, ver } from "../services/lume/cerebro";
 import { jogar, type OpcoesDoJogo } from "../services/lume/jogos/jogar";
 import { abrirFoto, folha, motor, pedaco } from "../services/lume/jogos/olhos";
@@ -381,7 +381,9 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       },
     };
     if (sairDoJogo && jogoAberto) {
-      recusou = !(await d.confirmar(`Tirar ${jogoAberto.titulo.trim() || "o jogo"} da frente para fazer isso`));
+      const nome = jogoAberto.titulo.trim() || jogoAberto.processo;
+      minhaFila.forEach((p, i) => { minhaFila[i] = p.replace(/\b(?:o|esse|este) jogo\b/i, nome); });
+      recusou = !mandouTirar(pedido, jogoAberto) && !(await d.confirmar(`Tirar ${jogoAberto.titulo.trim() || "o jogo"} da frente para fazer isso`));
     }
     if (mostrado && !cel) apontou = await lugarMostrado(m);
     const fazer = async (parte: string, contexto: string, i: number): Promise<Fim> => {

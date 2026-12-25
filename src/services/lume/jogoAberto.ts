@@ -16,18 +16,34 @@ export interface JanelaCheia { cobre: boolean; processo: string; titulo: string;
 export const ehJogoAberto = (j: JanelaCheia | null | undefined): j is JanelaCheia => !!j && j.cobre && !!j.processo && !NAO_E_JOGO.test(j.processo) && !DE_VIDEO.test(j.processo);
 
 const COISA_DE_JOGO = /\b(no jogo|na partida|vesti?ario|vestuario|vestir|skins?|traje|picareta|mochila|asa delta|gestos?|emotes?|dancinha|lobby|saguao|esquadrao|squad|duplas?|trios?|passe|v-?bucks|missoes|loja|inventario|personagem|menu|equip\w*)\b/;
+/** O menu de todo jogo também tem isto: "abre as configurações", com o jogo na frente, é a dele. */
+const NOME_DE_MENU = /^(?:configuracoes|ajustes|loja|microsoft store|mapas?|ajuda|jogos|notas|camera|contatos|mensagens|musica)$/;
+const AJUSTE_DE_JOGO = /\b(som|audio|volume|video|tela|graficos?|mouse|teclado|controles?|idioma|sensibilidade|legendas?|brilho)\b/;
 const colado = (t: string): string => semAcento(t).replace(/[^a-z0-9]/g, "");
 
 /** O pedido é sobre outra coisa que não o jogo da frente? Na dúvida, "isso aqui" é o que está na tela. Pura. */
 export function pedeOutraCoisa(pedido: string, j: JanelaCheia, nomes: readonly string[]): boolean {
-  if (gestoDeJanela(pedido)) return true;
-  const t = semAcento(pedido), deste = colado(`${j.processo} ${j.titulo}`), meu = (nome: string) => colado(nome).length > 2 && deste.includes(colado(nome));
-  const outros = nomes.filter((n) => !meu(n)), citado = programaCitado(pedido, outros);
+  const t = semAcento(pedido), g = gestoDeJanela(pedido), deste = colado(`${j.processo} ${j.titulo}`), meu = (nome: string) => colado(nome).length > 2 && deste.includes(colado(nome));
+  const outros = nomes.filter((n) => !meu(n) && !NOME_DE_MENU.test(semAcento(n))), citado = programaCitado(pedido, outros);
+  if (g) {
+    const alvo = "alvo" in g ? g.alvo : "";
+    // "Desce", "fecha o aviso" e "fecha a loja" são do menu; janela é o próprio jogo ou outro programa.
+    return g.op !== "tecla" && g.op !== "esperar" && (!alvo || alvo === "jogo" || meu(alvo) || !!siteConhecido(alvo) || !!acharNome(alvo, outros));
+  }
+  if (pesquisaDireta(pedido)?.disse || /\b(?:no|na|do) (?:youtube|google|internet|navegador|chrome)\b/.test(t)) return true;
+  if (/\b(?:sa[ia]r?|fech\w*|minimiz\w*) d?o jogo\b.*\b(?:abr|entr|vai|volt)/.test(t)) return true;
   if (citado && !COISA_DE_JOGO.test(t)) return true;
-  if (COISA_DE_JOGO.test(t)) return false;
-  if (pesquisaDireta(pedido)?.disse || /\b(computador|windows|area de trabalho|pasta|arquivo|navegador)\b/.test(t)) return true;
+  if (COISA_DE_JOGO.test(t) || /\b[dn](?:o|esse|este) jogo\b/.test(t)) return false;
+  if (/\b(computador|windows|area de trabalho|pasta|arquivo|navegador)\b/.test(t)) return true;
   const alvo = entender(pedido.split(/,| e /)[0])?.alvo ?? "";
+  if (AJUSTE_DE_JOGO.test(semAcento(alvo))) return false;
   return !!alvo && !meu(alvo) && (!!siteConhecido(alvo) || !!acharNome(alvo, outros) || !!paginaDeAjustes(alvo) || !!pastaComum(alvo));
+}
+
+/** Ele mandou minimizar ou fechar o próprio jogo: já é a resposta, não precisa perguntar de novo. Pura. */
+export function mandouTirar(pedido: string, j: JanelaCheia): boolean {
+  const g = gestoDeJanela(pedido);
+  return !!g && (g.op === "minimizar" || g.op === "minimizar_tudo" || (g.op === "fechar" && (g.alvo === "jogo" || (colado(g.alvo).length > 2 && colado(`${j.processo} ${j.titulo}`).includes(colado(g.alvo))))));
 }
 
 /** O que o cérebro precisa saber para mexer no menu de um jogo. Pura. */
@@ -39,7 +55,7 @@ export function dicaNoJogo(j: JanelaCheia): string {
     "- Mande um passo por vez e olhe a foto nova. O cenário se mexe sozinho, então só a foto diz se funcionou.",
     "- O pedido é falado e pode vir com o nome meio errado (\"vestuário\" é Vestiário). Numa lista grande, use a busca ou o filtro do jogo e escreva só a palavra principal; sem busca, role com o cursor em cima da lista. \"esc\" volta um menu.",
     "- Não entre em partida, não compre e não gaste moeda do jogo se o pedido não disser isso. Se ele não tem o item, conclua e diga.",
-    ...(/fortnite/i.test(`${j.processo} ${j.titulo}`) ? ["- No Fortnite: Vestiário, no alto, mostra o que está equipado. Clique no quadro do traje, procure a skin na lista (há uma lupa de busca), clique nela e confirme em Equipar ou Salvar, se aparecer."] : []),
+    ...(/fortnite/i.test(`${j.processo} ${j.titulo}`) ? ["- No Fortnite: Vestiário, no alto, mostra o que está equipado. Clique no quadro do que vai trocar (traje, mochila, picareta, planador, gesto), procure na lista (há uma lupa de busca), clique e confirme em Equipar ou Salvar, se aparecer. O modo de jogo (solo, duplas, zero construção) se escolhe em Jogar, no botão que troca o modo; trocar o modo não é entrar na partida. As configurações ficam no menu do canto, no alto."] : []),
   ].join("\n");
 }
 

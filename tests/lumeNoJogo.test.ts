@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rodar } from "../src/services/lume/tarefa";
-import { dicaNoJogo, ehJogoAberto, gastaNoJogo, pedeOutraCoisa, type JanelaCheia } from "../src/services/lume/jogoAberto";
+import { ehDaEly, ehTarefaDoLume } from "../src/services/lume/ponte";
+import { dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, pedeOutraCoisa, type JanelaCheia } from "../src/services/lume/jogoAberto";
 
 const fort: JanelaCheia = { cobre: true, processo: "FortniteClient-Win64-Shipping", titulo: "Fortnite  ", preso: false };
 const nomes = ["Fortnite", "Spotify", "WhatsApp", "Calculadora", "Discord", "Google Chrome"];
@@ -13,12 +14,20 @@ describe("Lume com um jogo em tela cheia", () => {
     expect(ehJogoAberto(null)).toBe(false);
   });
   it("pedido sobre o jogo fica no jogo", () => {
-    for (const p of ["Entra no vestuário e equipa a skin do Thor.", "No jogo aberto, clica no vestiário e equipa a skin do Thor.", "no fortnite, abre a loja", "abre o fortnite e vai no vestiário", "muda pra dupla", "clica em jogar", "abre a loja", "troca meu gesto", "aperta em voltar", "o que está escrito aqui?", "abre o passe"])
+    for (const p of ["Entra no vestuário e equipa a skin do Thor.", "No jogo aberto, clica no vestiário e equipa a skin do Thor.", "no fortnite, abre a loja", "abre o fortnite e vai no vestiário", "muda pra dupla", "clica em jogar", "abre a loja", "troca meu gesto", "abre as configurações do jogo", "abre as configurações", "fecha o aviso", "fecha a loja", "desce", "abre as configurações de som", "muda o modo pra zero construção", "diminui a música do jogo", "aperta em voltar", "o que está escrito aqui?", "abre o passe"])
       expect(pedeOutraCoisa(p, fort, nomes), p).toBe(false);
   });
   it("pedido de outro programa tira o jogo da frente, então pergunta", () => {
-    for (const p of ["abre o Spotify", "abre o YouTube", "abre a calculadora", "minimiza o fortnite", "fecha tudo", "pesquisa no google receita de bolo", "abre a pasta downloads", "manda oi no WhatsApp"])
+    for (const p of ["abre o Spotify", "abre o YouTube", "abre a calculadora", "minimiza o fortnite", "fecha tudo", "pesquisa no google receita de bolo", "abre a pasta downloads", "manda oi no WhatsApp", "pesquisa no youtube como pegar a skin do Thor", "sai do jogo e abre o Discord", "minimiza o jogo", "abre as configurações do windows", "abre as configurações de bluetooth"])
       expect(pedeOutraCoisa(p, fort, nomes), p).toBe(true);
+  });
+  it("mandou minimizar ou fechar o próprio jogo: não pergunta de novo", () => {
+    for (const p of ["minimiza o jogo", "minimiza", "fecha o fortnite", "fecha o jogo"]) expect(mandouTirar(p, fort), p).toBe(true);
+    for (const p of ["abre o Spotify", "fecha tudo", "fecha o Discord", "fecha essa janela"]) expect(mandouTirar(p, fort), p).toBe(false);
+  });
+  it("som do jogo é no menu dele; o do PC continua com a Ely", () => {
+    for (const p of ["diminui o volume da música do jogo", "tira a legenda do jogo", "aumenta o som do jogo"]) { expect(ehDaEly(p), p).toBe(false); expect(ehTarefaDoLume(p), p).toBe(true); }
+    for (const p of ["diminui o volume", "toca a música do jogo", "me lembra do jogo de amanhã"]) expect(ehDaEly(p), p).toBe(true);
   });
   it("partida em andamento não se toca, e moeda do jogo passa por ele", () => {
     expect(dicaNoJogo(fort)).toMatch(/partida em andamento/);

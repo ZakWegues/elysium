@@ -175,12 +175,16 @@ function desvio(s: Float32Array, f: Float32Array): Cor3 {
   for (let i = 2; i < M - 2; i++) for (const k of [i * M + 3, i * M + M - 4, 3 * M + i]) for (let c = 0; c < 3; c++) r[c].push(s[k * 3 + c] - f[k * 3 + c]);
   return r.map(meioDe) as Cor3;
 }
-/** Aprende o fundo pelas casas que mais se repetem em cada cor: vazias há sempre muitas, e iguais entre si. */
-export function aprenderFundo(im: Imagem, g: Grade): Fundo {
+/**
+ * Aprende o fundo pelas casas que mais se repetem em cada cor: vazias há sempre muitas, e iguais entre si.
+ * `discos` (damas): as peças também se repetem, e mais que as vazias; vazia é a que tem o meio da cor da beirada.
+ */
+export function aprenderFundo(im: Imagem, g: Grade, discos = false): Fundo {
+  const n = discos ? 6 : 9, miolo = (s: Float32Array): number => { const t = [0, 0, 0]; for (let i = 0; i < 12; i++) for (let c = 0; c < 3; c++) { t[c] -= (s[(3 * M + 3 + i * 3) * 3 + c] + s[((M - 4) * M + 3 + i * 3) * 3 + c]) / 24; for (let j = 0; j < 12; j++) t[c] += s[((i + 14) * M + j + 14) * 3 + c] / 144; } return t.reduce((a, b) => a + Math.abs(b), 0); };
   const cs = Array.from({ length: g.col * g.lin }, (_, i) => amostra(im, g, i)), sobra: number[] = [];
   const longe = (a: Float32Array, b: Float32Array): number => { const d = desvio(a, b); let t = 0; for (let i = 3; i < M - 3; i += 2) for (let j = 3 + (i % 4 >> 1); j < M - 3; j += 3) for (let c = 0; c < 3; c++) t += Math.abs(a[(i * M + j) * 3 + c] - b[(i * M + j) * 3 + c] - d[c]); return t; };
   const casas = [0, 1].map((r) => {
-    const l = cs.filter((_, i) => (Math.floor(i / g.col) + i) % 2 === r), perto = l.map((a) => l.map((b) => ({ s: b, d: a === b ? 0 : longe(a, b) })).sort((x, y) => x.d - y.d).slice(0, 9)).sort((x, y) => x[8].d - y[8].d)[0], lisas = perto.map((x) => x.s), f = new Float32Array(M * M * 3);
+    const l = cs.filter((_, i) => (Math.floor(i / g.col) + i) % 2 === r), perto = l.map((a) => l.map((b) => ({ s: b, d: a === b ? 0 : longe(a, b) })).sort((x, y) => x.d - y.d).slice(0, n)).sort((x, y) => x[n - 1].d - y[n - 1].d), lisas = (discos ? perto.map((x) => ({ x, t: x.reduce((a, q) => a + miolo(q.s), 0) })).sort((a, b) => a.t - b.t)[0].x : perto[0]).map((x) => x.s), f = new Float32Array(M * M * 3);
     for (let k = 0; k < f.length; k++) f[k] = meioDe(lisas.map((s) => s[k]));
     for (const s of lisas) { const d = desvio(s, f); for (let k = 0; k < f.length; k += 3 * 7) sobra.push(Math.abs(s[k] - f[k] - d[0]) + Math.abs(s[k + 1] - f[k + 1] - d[1]) + Math.abs(s[k + 2] - f[k + 2] - d[2])); }
     return f;

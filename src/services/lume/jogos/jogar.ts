@@ -3,7 +3,7 @@ import type { Fim, Foto, Janela, OpcoesDaTarefa } from "../tipos";
 import { naoPodeJogar, podeValerDinheiro, type NomeDoJogo, type PedidoDeJogo } from "./pedido";
 import { botaoDoPoker, ehBotaoDoPoker, NOMES_DO_POKER, type AcaoNoPoker } from "./botoes";
 import { cabemNoTermo, campoMinado, damas, fazerDamas, jogar2048, lancesDeDamas, mover2048, poker, quemGanhouVelha, sudoku, termo, velha, type Cor, type Damas, type LanceDeDamas } from "./cabecas";
-import { acharQuadriculado, acharXadrezado, agrupar, assinatura, centro, corDoFundo, diferenca, ehClara, endireitarGrade, Leitor, type Grade, type Imagem } from "./grade";
+import { acharQuadriculado, acharXadrezado, agrupar, aprenderFundo, assinatura, centro, corDoFundo, diferenca, endireitarGrade, Leitor, type Grade, type Imagem } from "./grade";
 import { Pecas, type Casa } from "./pecas";
 import { PALAVRAS } from "./palavras";
 import { explicar2048, explicarDamas, explicarMinado, explicarPoker, explicarTermo, explicarVelha, explicarXadrez, passosDoSudoku } from "./explicar";
@@ -217,23 +217,23 @@ async function xadrez(m: Mesa, forte: Stockfish | null): Promise<Fim> {
 // ---------- damas ----------
 async function jogarDamas(m: Mesa): Promise<Fim> {
   let v = await m.olhar(); const g = acharXadrezado(v.im); if (!g) throw new SemJogo();
-  const leitor = new Leitor(), VALOR: Record<string, number> = { ".": 0, m: 1, M: 2, o: -1, O: -2 }, cs = (w: Vista) => Array.from({ length: 64 }, (_, i) => assinatura(w.im, g, i));
-  const k = agrupar(cs(v)), vazia = k[27], joga = (i: number, p: number) => ((i >> 3) + (i & 7)) % 2 === p, fila = (i: number) => (i < 24 ? 0 : i < 40 ? 1 : 2);
-  const par = [0, 1].find((p) => k.every((x, i) => (joga(i, p) && fila(i) !== 1 ? x === k.find((_, j) => joga(j, p) && fila(j) === fila(i)) : x === vazia)));
-  // No começo dá para aprender as peças pelo lugar.
-  const comeco = par !== undefined && new Set(k).size === 3;
-  if (comeco) leitor.aprender(cs(v), k.map((x, i) => (x === vazia ? "." : i < 24 ? "o" : "m")));
-  let b: Damas = (await m.ler(v, g, leitor, "um jogo de damas", { vazia: ".", "peça comum": "m", "dama ou rei": "M" }, false, (n, s) => (n === "." || ehClara(s) ? n : n === "m" ? "o" : "O"))).map((x) => VALOR[x]);
-  if (!b.includes(1) && !b.includes(2)) throw new SemJogo();
-  // As minhas são as de baixo: se forem as escuras, troca os nomes.
-  const altura = (s: number) => { const l = b.flatMap((x, i) => (x * s > 0 ? [i >> 3] : [])); return l.reduce((x, y) => x + y, 0) / (l.length || 1); };
-  if (!comeco && altura(-1) > altura(1)) { b = b.map((x) => -x || 0); for (const k of Object.keys(VALOR)) VALOR[k] = -VALOR[k] || 0; }
-  const ver = (w: Vista) => leitor.ler(cs(w), true).map((x) => (x === null ? null : VALOR[x]));
+  let pecas = new Pecas(v.im, g, aprenderFundo(v.im, g, true)); for (let k = 0; k < 3 && !pecas.valida; k++) { await m.dormir(500); v = await m.olhar(); pecas = new Pecas(v.im, g, aprenderFundo(v.im, g, true)); }
+  if (!pecas.valida) throw new SemJogo();
+  /** As minhas são as de baixo, seja qual for a cor. 1 = minha, -1 = do outro. */
+  const meu = pecas.brancas ? "b" : "p", ver = (w: Vista) => pecas.ler(w.im).map((x) => (x === null ? null : x === "." ? 0 : x === meu ? 1 : -1));
+  let b: Damas = pecas.casas.map((x) => (x === "." ? 0 : x === meu ? 1 : -1));
+  const comeco = b.filter((x) => x > 0).length === 12 && b.filter((x) => x < 0).length === 12 && b.every((x, i) => (i < 24 ? x <= 0 : i < 40 ? x === 0 : x >= 0));
+  // No começo ninguém é dama. Depois, só a IA vê a coroa; sem ela, todas contam como comuns.
+  if (!comeco) {
+    m.d.avisar("estado", "Lendo as peças");
+    const onde = pecas.ocupadas, chaves = onde.map((_, i) => `c${i + 1}`);
+    const r = await m.d.ver(`A foto mostra ${onde.length} peças de um jogo de damas recortadas da partida, cada uma com o seu número em cima, de 1 a ${onde.length}. Dama tem uma coroa, uma marca no meio ou duas peças empilhadas; a peça comum não tem. Quase todas são comuns. Responda só JSON: {${chaves.map((c) => `"${c}":`).join(",")}}, usando somente: comum, dama.`,
+      { type: "object", properties: Object.fromEntries(chaves.map((c) => [c, { type: "string", enum: ["comum", "dama"] }])), required: chaves }, m.d.folha(v.im, g, onde), m.d.sinal).catch((e: Error) => { if (m.d.sinal.aborted) throw e; return {} as Record<string, unknown>; });
+    b = b.map((x, i) => (x && r[chaves[onde.indexOf(i)]] === "dama" ? x * 2 : x));
+  }
   /** Vale o dono da peça: se ela já é dama, a conta da partida sabe. */
-  const igual = (l: (number | null)[], t: Damas, para: number) => l.every((x, i) => (x !== null && Math.sign(x) === Math.sign(t[i])) || (x === null && (i === para || t[i] !== 0)));
+  const igual = (l: (number | null)[], t: Damas, para: number) => l.every((x, i) => (x !== null && x === Math.sign(t[i])) || (x === null && (i === para || t[i] !== 0)));
   const achar = (l: (number | null)[], t: Damas, eu: 1 | -1) => lancesDeDamas(t, eu).find((x) => igual(l, fazerDamas(t, x), x.caminho.at(-1)!)) ?? null;
-  const LETRAS = Object.fromEntries(Object.entries(VALOR).map(([k, n]) => [n, k]));
-  const guardar = (w: Vista, t: Damas) => leitor.aprender(cs(w), t.map((x) => LETRAS[x]));
   // Quem começa: se o outro lado ainda não jogou, espera um pouco antes de tentar.
   if (comeco) { const r = await m.ate((w) => achar(ver(w), b, -1), 3000); if (r) b = fazerDamas(b, r); }
   for (let meus = 0, tinha = 0; ; meus++) {
@@ -244,7 +244,7 @@ async function jogarDamas(m: Mesa): Promise<Fim> {
       const x: LanceDeDamas = l, depois = fazerDamas(b, x), fala = x.comidas.length ? `Capturando ${x.comidas.length}` : "Avançando", minhas = (y: Damas) => y.filter((z) => z > 0).length;
       if (!t) await m.explicar(explicarDamas(b, x, tinha ? Math.max(0, tinha - minhas(b)) : 0)); tinha = minhas(depois);
       for (const c of x.caminho) { await m.casa(v, g, c, m.q.ensinar ? (c === x.caminho[0] ? "Pegue esta peça" : "Leve para cá") : fala, false); await m.dormir(m.q.ensinar ? 1200 : 220); }
-      foi = await m.ate((w) => { const l1 = ver(w); if (igual(l1, depois, x.caminho.at(-1)!)) { guardar(w, depois); return depois; } const r = achar(l1, depois, -1); return r ? fazerDamas(depois, r) : null; }, m.q.ensinar ? 300_000 : 3000, 250);
+      foi = await m.ate((w) => { const l1 = ver(w); if (igual(l1, depois, x.caminho.at(-1)!)) return depois; const r = achar(l1, depois, -1); return r ? fazerDamas(depois, r) : null; }, m.q.ensinar ? 300_000 : 3000, 250);
       if (!foi) { ls = ls.filter((y) => y !== x); l = ls[0] ?? null; } // a regra deste site pode ser outra
     }
     m.d.desenhar(null);
@@ -253,7 +253,7 @@ async function jogarDamas(m: Mesa): Promise<Fim> {
     if (!lancesDeDamas(b, -1).length) return feito(`Ganhei em ${meus + 1} lances.`);
     // `foi` pode já trazer a resposta do outro lado: só espera se ela ainda não veio.
     m.d.avisar("estado", "Esperando o outro lado jogar");
-    const minhas = b.join(), r = await m.ate((w) => { const l1 = ver(w), x = achar(l1, b, -1); if (x) { const n = fazerDamas(b, x); guardar(w, n); return n; } return null; }, 60_000, 350);
+    const minhas = b.join(), r = await m.ate((w) => { const l1 = ver(w), x = achar(l1, b, -1); return x ? fazerDamas(b, x) : null; }, 60_000, 350);
     if (r) b = r; else if (b.join() === minhas && !lancesDeDamas(b, 1).length) return feito("A partida acabou.");
     v = await m.olhar();
   }
