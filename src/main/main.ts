@@ -1728,7 +1728,10 @@ ipcMain.handle("backup:exportar", async () => {
   });
   if (escolha.canceled || !escolha.filePath) return { cancelado: true };
   const b = montarBackup();
-  fs.writeFileSync(escolha.filePath, JSON.stringify(b, null, 2), "utf8");
+  // Primeiro ao lado: disco cheio no meio não estraga a cópia que já estava ali.
+  const parcial = `${escolha.filePath}.parcial`;
+  try { fs.writeFileSync(parcial, JSON.stringify(b, null, 2), "utf8"); fs.renameSync(parcial, escolha.filePath); }
+  catch (e) { fs.rmSync(parcial, { force: true }); throw e; }
   return { arquivo: escolha.filePath, memoria: b.memoria.length, lembretes: b.lembretes.length, presets: Object.keys(b.presets).length, rotinas: b.rotinas.length, conversas: b.conversas.length };
 });
 ipcMain.handle("backup:importar", async () => {
