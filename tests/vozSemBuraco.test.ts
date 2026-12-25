@@ -342,6 +342,14 @@ describe("troca sem buraco (item 3)", () => {
     expect(frase.length - edge.pedidos[0].length).toBeLessThanOrEqual(16 + 40);
   });
 
+  it("trocou para o Edge: o que vinha do Gemini para a frase seguinte é solto, não gasta cota", async () => {
+    plano[LITE] = plano[FLASH] = { pedacos: [[9000, 1000]] };
+    const app = await abrirApp();
+    void app.synthesize(FRASE); app.preSintetizar("A frase seguinte."); await passar(6000);
+    expect(pedidos.map((p) => p.sinal?.aborted)).toEqual([true, true]);
+    expect(vozes()).toEqual(["edge"]);
+  });
+
   it("uma resposta, uma voz: o Gemini descansado não volta no meio dela, só na próxima", async () => {
     plano[LITE] = plano[FLASH] = { status: 500 };
     const app = await abrirApp();

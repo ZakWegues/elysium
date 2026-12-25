@@ -108,7 +108,7 @@ export function cancelSpeak(): void {
   cortes++;
   if (_cancelFn) { _cancelFn(); _cancelFn = null; }
   // 25/12: o que vinha para as próximas frases também para, senão a fala nova dividia a cota com a velha.
-  for (const [chave, { f, parar }] of fluxos) if (!f.pronto) { fluxos.delete(chave); parar.abort(); }
+  soltarGemini();
   preparada = null;
   daVez = null;
   // 12/11: o tocador do VoiceStudio também (e os beats).
@@ -286,6 +286,11 @@ function fluxoDaFala(limpo: string, humor?: Humor): { f: Fluxo; parar: AbortCont
   fluxos.set(chave, novo);
   if (fluxos.size > 12) fluxos.delete(fluxos.keys().next().value as string);
   return novo;
+}
+
+/** Corta os pedidos ao Gemini que ainda não ficaram prontos: ninguém mais vai ouvir. */
+function soltarGemini(): void {
+  for (const [chave, { f, parar }] of fluxos) if (!f.pronto) { fluxos.delete(chave); parar.abort(); }
 }
 
 /** O primeiro som chega a tempo? Pura com o fluxo. */
@@ -479,7 +484,10 @@ async function falarAgora(texto: string, clean: string, humor: Humor | undefined
     return tocou ? falta : clean;
   };
   /** Esta voz não veio: a frase seguinte, que vinha nela, é refeita na de baixo. */
-  const trocar = () => { if (preparada) preSintetizar(preparada.texto, preparada.humor); };
+  const trocar = () => {
+    if (!usarVozGemini()) soltarGemini();
+    if (preparada) preSintetizar(preparada.texto, preparada.humor);
+  };
 
   if (podeSer("studio") && await usaStudio()) {
     if (cancelado()) return;
@@ -501,7 +509,7 @@ async function falarAgora(texto: string, clean: string, humor: Humor | undefined
 
   let mp3: Promise<Buffer | null> | undefined;
   if (podeSer("gemini") && usarVozGemini()) {
-    const { f, parar } = fluxoDaFala(clean, humor);
+    const { f } = fluxoDaFala(clean, humor);
     const reserva = () => (mp3 ??= mp3ComTentativas(texto, humor, () => cancelado() || f.pedacos.length > 0));
     // Demorou, ou o primeiro modelo recusou: a do Edge já vem vindo, e a troca não custa outra espera.
     const demora = setTimeout(reserva, 1300);
@@ -524,7 +532,6 @@ async function falarAgora(texto: string, clean: string, humor: Humor | undefined
       trocar();
       return falarAgora(falta, falta, humor, cancelado, comecou);
     }
-    if (!f.falhou) parar.abort();
     marcarGeminiLento(f.falhou ? "não respondeu" : "demorou para começar");
     trocar();
   }
