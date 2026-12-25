@@ -29,9 +29,17 @@ export function comandoDoGancho(nome: unknown, dados: Record<string, unknown> | 
   if (nome === "execute_code" && typeof dados?.code === "string") return `execute_code <<'PY'\n${dados.code}\nPY`;
   // Conversa com um programa já aberto: só o texto digitado nele pode ser um comando.
   if (nome === "process_manage") return /^(?:write|submit)$/.test(String(dados?.action)) ? String(dados?.data ?? "") : "";
-  if (gravaArquivo(nome) && typeof dados?.path === "string") return `${String(nome)} ${dados.path}`;
+  if (gravaArquivo(nome)) {
+    // O remendo de vários arquivos diz quais no próprio texto, com ou sem `path`.
+    const arquivos: string[] = nome === "patch" && typeof dados?.patch === "string" ? dados.patch.match(ARQUIVO_DO_REMENDO) ?? [] : [];
+    if (typeof dados?.path === "string") arquivos.unshift(dados.path);
+    if (arquivos.length) return `${String(nome)} ${arquivos.join("\n")}`;
+  }
   return null;
 }
+
+const ARQUIVO_DO_REMENDO = /^\*\*\*\s*(?:Update|Add|Delete|Move)\s+File:.+$/gm;
+const REMENDO_APAGA = /\*\*\*\s*Delete\s+File:/;
 
 const gravaArquivo = (nome: unknown) => nome === "write_file" || nome === "patch";
 
@@ -49,8 +57,8 @@ export function jaLiberado(comando: unknown, agora = Date.now()): boolean {
 export async function decidirNoGancho(nome: unknown, dados: Record<string, unknown> | undefined, perguntar: Perguntar, esperaMs = ESPERA_MS): Promise<{ passa: boolean; mensagem?: string }> {
   const comando = comandoDoGancho(nome, dados);
   if (comando === null) return { passa: false, mensagem: "O ELYSIUM não reconheceu este comando." };
-  // Gravar arquivo é livre, menos em cima da trava: senão o agente se autorizava sozinho.
-  if (!(gravaArquivo(nome) ? MEXE_NA_TRAVA.test(comando) : aprovacaoPerigosa({ command: comando }))) return { passa: true };
+  // Gravar arquivo é livre, menos em cima da trava (senão o agente se autorizava sozinho) ou para apagar outro.
+  if (!(gravaArquivo(nome) ? MEXE_NA_TRAVA.test(comando) || REMENDO_APAGA.test(comando) : aprovacaoPerigosa({ command: comando }))) return { passa: true };
   let prazo: NodeJS.Timeout | undefined;
   const sim = await Promise.race([
     perguntar({ command: comando }).catch(() => false),

@@ -49,14 +49,14 @@ export function descricaoDaAprovacao(params: Record<string, unknown>): string {
 const BAIXA = String.raw`\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)(?:\.exe)?\b`;
 const TERMINAL = String.raw`(?:iex|invoke-expression|(?:ba|z|da)?sh|pwsh|powershell|cmd)(?:\.exe)?\b`;
 
-/** 25/12: o que instala ou leva coisa sem apagar nada, e por isso passava sem pergunta. */
 /** Mexer na própria trava (trava.ts), nas chaves do app, no programa instalado ou na configuração do Hermes. */
 export const MEXE_NA_TRAVA = /\btrava[-_]hermes\b|\belysium-config\.json\b|shell-hooks-allowlist|hooks_auto_accept|hermes_(?:accept_hooks|safe_mode)|hermes\b[^\n]*\bconfig\.ya?ml\b|\bprograms[\\/]+elysium[\\/]|\bhermes-agent[\\/]/i;
 
+/** 25/12: o que instala, leva coisa para fora ou apaga sem dizer "rm" nem "del". */
 const SERIOS: RegExp[] = [
   // Baixar e executar. Baixar só para ler, ou para um .json ou .jpg, segue direto.
   /\b(?:iex|invoke-expression|mshta|regsvr32|bitsadmin|downloadstring|scriptblock\]::create)\b/i,
-  new RegExp(String.raw`${BAIXA}[^\n]*\|\s*(?:${TERMINAL}|(?:python\d?|node)(?:\s+-)?\s*(?:$|[;&|\n]))`, "i"),
+  new RegExp(String.raw`${BAIXA}[^\n]*\|\s*(?:sudo\s+)?(?:${TERMINAL}|(?:python\d?|node)(?:\s+-)?\s*(?:$|[;&|\n]))`, "i"),
   /\b(?:(?:ba|z|da)?sh|eval|source)\b[^\n|]{0,20}(?:<\(|\$\(|`)\s*(?:curl|wget)\b/i,
   new RegExp(String.raw`(?:\bwget\b|\bstart-bitstransfer\b|\.downloadfile\b|${BAIXA}(?=[^\n;|]*(?:\s-[a-z]*o|\s--output|\s--remote-name|>)))[^\n;|]*\.(?:exe|msix?|appx|scr|bat|cmd|ps1|psm1|vb[es]|jse|wsf|hta|dll|cpl|jar|lnk|reg)\b`, "i"),
   /\bcertutil\b[^\n]*[-/](?:urlcache|verifyctl|decode)/i,
@@ -78,23 +78,32 @@ const SERIOS: RegExp[] = [
   // Baixar programa em Python.
   /\burlretrieve\([^\n]*\.(?:exe|msi|scr|bat|cmd|ps1|dll)\b|\.(?:exe|msi|scr|bat|cmd|ps1|dll)["'][^\n]{0,40}\bwrite\([^\n]*(?:requests\.get|urlopen)/i,
   MEXE_NA_TRAVA,
-  // Abrir um repositório para todo mundo.
-  /\bgh\s+repo\s[^\n]*(?:--public|--visibility[=\s]+public)\b/i,
+  // Apagar de outro jeito, ou jogar fora o que não foi guardado.
+  /(?:^|[;&|\n({]\s*)ri(?:\s|$)|\bfind\s[^\n;|]*\s-delete\b|\brobocopy\b[^\n;|]*\s\/(?:mir|purge)\b|\brsync\b[^\n;|]*\s--del/i,
+  /\[(?:system\.)?io\.(?:file|directory)\]::delete\b|\b(?:clear-disk|remove-partition)\b|\bwsl(?:\.exe)?\s+--unregister\b|\bdocker\s+\w+\s+prune\b|\bgh\s+\w+\s+delete\b/i,
+  /\bgit\s+(?:-c\s+\S+\s+)?(?:reset\s+--hard|clean\s+--?[a-z]*f|checkout\s+(?:--\s|\.(?:\s|$))|restore\s+(?!--staged)\S|push\s(?:[^\n;&|]{0,400}\s)?(?:--delete|--mirror|\+\w))/i,
+  /\b(?:node|bun|deno)\b[^\n]*\s(?:-e|-p|--eval|eval)\s[^\n]*\b(?:rm|rmdir|unlink)(?:sync)?\(/i,
+  // Parar serviço, mexer em permissão de pasta.
+  /\b(?:stop|remove)-service\b|\bnet1?\s+stop\b|\bwmic\b[^\n]*\b(?:delete|call)\b|\bnet1?\s+localgroup\b[^\n]*\/add\b|\btakeown\b|\bicacls\b[^\n]*\/(?:grant|deny|remove|reset|setowner|inheritance)/i,
+  // Abrir um repositório ou um pacote para todo mundo.
+  /\bgh\s+repo\s[^\n]*(?:--public|--visibility[=\s]+public)\b|\b(?:npm|pnpm|yarn)\s+publish\b/i,
   /(?:^|[;&|\n(]\s*|[\\/])hermes(?:\.exe|\.cmd)?["']?\s[^\n]*\b(?:config|hooks|profile|chat|serve|gateway)\b/i,
 // Uma linha de dados com 200 mil letras travava o app por segundos: cada regra olha até 4 mil adiante.
 ].map((r) => new RegExp(r.source.replace(/(\[\^\\n[^\]]*\])\*/g, "$1{0,4000}"), r.flags));
 
 /** Comandos de terminal que apagam, desinstalam, desligam ou matam processo. */
-const DESTROI = /\b(rm|rmdir|del|erase|rd|format|diskpart|shutdown|restart-computer|stop-computer|reg\s+delete|remove-item|remove-itemproperty|clear-content|clear-recyclebin|uninstall|winget\s+uninstall|stop-process|taskkill|kill|pkill|set-executionpolicy|bcdedit|cipher\s+\/w|vssadmin|net\s+user|git\s+(push\s+(?:[^\n]*\s)?(?:--force|-f\b)|reset\s+--hard|clean\s+-f)|drop\s+(table|database)|truncate|mkfs|dd\s+if=)\b/;
+const DESTROI = /\b((?<!--)rm|rmdir|del|erase|rd|format|diskpart|shutdown|restart-computer|stop-computer|reg\s+delete|remove-item|remove-itemproperty|clear-content|clear-recyclebin|uninstall|winget\s+uninstall|stop-process|taskkill|kill|pkill|set-executionpolicy|bcdedit|cipher\s+\/w|vssadmin|net\s+user|git\s+(push\s+(?:[^\n]{0,400}\s)?(?:--force|-f\b)|reset\s+--hard|clean\s+-f)|drop\s+(table|database)|truncate|mkfs|dd\s+if)\b/;
 
-/** "--format json", "Format-Table" e "npm run format" não formatam disco nenhum. */
+/** "--format json", "Format-Table" e "ruff format ." não formatam disco nenhum: só com a letra de um disco. */
 function semFormatarTexto(t: string): string {
-  return t.toLowerCase().replace(/(?:--?|[.?&]|run )format\b(?!\s+[a-z]:)|\bformat-(?:table|list|wide|custom|hex)\b/g, " ");
+  return t.toLowerCase().replace(/\bformat\b(?!-volume|[^\n;&|]{0,200}\s[a-z]:\\?["']?(?:\s|$))/g, " ");
 }
 
 /** Textos entre aspas (com o prefixo: `f`, `r`, `b`) e comentários de um código Python. */
 const TEXTO_PYTHON = /#[^\n]*|([rbuf]*)("""|'''|"|')((?:\\[\s\S]|(?!\2|\\)[\s\S])*?)\2/gi;
 const APAGA_EM_PYTHON = /\bos\.(?:remove|unlink|kill)\b|\bfrom\s+os\s+import\b[^\n]*\b(?:remove|unlink)\b|\brmtree\b|\.unlink\b|(?<![.\w])(?:remove|unlink)\(|\bsend2trash\b|\bwinreg\.delete|\.kill\(\)/i;
+/** Python escrito na própria linha do terminal. */
+const PYTHON_NA_LINHA = /\b(?:python[\d.]*|py)(?:\.exe)?\s[^\n|;]{0,4000}?(?:-c\s|<<)/i;
 const CHAMA_O_TERMINAL = /\bsubprocess\b|\bpopen\b|\bos\.(?:system|exec|spawn)|(?<![.\w])terminal\(/i;
 
 /**
@@ -127,10 +136,13 @@ export function aprovacaoPerigosa(params: Record<string, unknown>): boolean {
   if (params.smart_denied === true) return true;
   // `i`ex` e `p^owershell` são os mesmos comandos, com um caractere que o terminal ignora.
   const comando = typeof params.command === "string" ? params.command.replace(/(?<=\w)[`^](?=\w)/g, "") : "";
-  if (SERIOS.some((r) => r.test(comando))) return true;
+  // Com `\` no fim, a linha de baixo é o mesmo comando.
+  const emendado = comando.replace(/[\\`^]\r?\n/g, " ");
+  if (SERIOS.some((r) => r.test(comando) || r.test(emendado))) return true;
   // A descrição do `execute_code` é sempre a mesma e fala em apagar: não diz nada deste código.
   const codigo = /^\s*execute_code\b[^\n]*\n([\s\S]*)/.exec(comando)?.[1];
   if (codigo !== undefined) return codigoApaga(codigo);
+  if (PYTHON_NA_LINHA.test(comando) && APAGA_EM_PYTHON.test(comando)) return true;
   const txt = [params.command, params.description, params.tool_name].filter((x) => typeof x === "string").join(" \n ");
   const t = semFormatarTexto(txt);
   // Estas palavras valem na explicação: no comando seriam nome de pasta (`ls public`).

@@ -98,6 +98,18 @@ describe.skipIf(!temPython)("trava dos comandos do Hermes (25/12)", () => {
     expect(perguntas).toHaveLength(daTrava.length * 2);
   }, 120_000);
 
+  it("remendo com vários arquivos: vale cada arquivo do remendo, não só o `path` (25/12)", async () => {
+    await abrir(false);
+    const remendo = (...linhas: string[]) => ["*** Begin Patch", ...linhas, "*** End Patch"].join("\n");
+    const passa = async (patch: string, path?: string) => (await gancho(pedido("patch", { mode: "patch", path, patch }))).passou;
+    expect(await passa(remendo("*** Update File: a.txt", "@@", "-trava-hermes.json", "+*** Delete File é só texto", "*** Add File: b.txt", "+oi"))).toBe(true);
+    expect(perguntas).toEqual([]);
+    expect(await passa(remendo("*** Update File: C:/x/AppData/Roaming/elysium/trava-hermes.json", "@@", "-a", "+b"), "a.txt")).toBe(false);
+    expect(await passa(remendo("*** Move File: a.yaml -> C:/x/AppData/Local/hermes/config.yaml"), "a.txt")).toBe(false);
+    expect(await passa(remendo("*** Delete File: importante.txt"), "a.txt")).toBe(false);
+    expect(perguntas).toHaveLength(3);
+  }, 60_000);
+
   it("entrada torta é barrada", async () => {
     await abrir(true);
     for (const e of ["", "{", "[]", "null", "{}", '{"tool_name":"terminal"}', '{"tool_name":"terminal","tool_input":"rm"}', pedido("terminal", {}), pedido("terminal", { command: ["rm"] }), pedido("outra", { command: "ls" }), "\u0000\ufffd"]) {
@@ -158,4 +170,8 @@ it("a decisão do app é rápida mesmo com um código enorme (25/12)", async () 
   const t0 = performance.now();
   await decidirNoGancho("execute_code", { code }, async () => false);
   expect(performance.now() - t0).toBeLessThan(1500);
+  // Uma linha só com o mesmo começo repetido travava o app por mais de um minuto.
+  const t1 = performance.now();
+  await decidirNoGancho("terminal", { command: "git push ".repeat(40_000) }, async () => false);
+  expect(performance.now() - t1).toBeLessThan(5000);
 });
