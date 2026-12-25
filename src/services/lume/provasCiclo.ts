@@ -5,6 +5,7 @@ import { comRestricao, dividir, emPartes } from "./partes";
 import { programaCitado } from "./programas";
 import { FICHA, NA_MESA, porqueReprovou, prazoDe, SENHA, USUARIO, type Conta, type Prova } from "./provasLista";
 import { atalho, entender } from "./rapido";
+import { loginDe } from "./login";
 import { guardar, seguir, SEM_MEMORIA } from "./seguida";
 import { rodar } from "./tarefa";
 import type { Fim, Foto, OpcoesDaTarefa, Passo } from "./tipos";
@@ -58,7 +59,7 @@ export function maosDe(pagina: Pagina, foto: () => Promise<Foto>, bloqueado: boo
     },
     rolar: async ({ passos }) => { await js(`document.querySelector("main")?.scrollBy(0,${-passos * 100})`); },
     assentar: async () => { await pausa(250); },
-    endereco: async () => ({ url: "https://mundo.teste/", processo: "app" }),
+    endereco: async () => ({ url: `https://mundo.teste/${(await js(`S.pag==="login"&&!S.entrou`)) ? "login" : ""}`, processo: "app" }),
     area: async () => ({ elementos: [] }),
   };
   return { js, pedir: async <T>(cmd: string, d: Record<string, unknown> = {}) => ((await cmds[cmd]?.(d)) ?? {}) as T };
@@ -124,7 +125,7 @@ export async function rodarNaTela(p: Prova, tela: Tela, o: OpcoesDaProva): Promi
       }
     },
     localizar: (oque, jpg, s) => medir(async () => { const q = await o.cabeca.localizar(oque, jpg, s); diario.push(`   mira "${oque}": ${q ? `${Math.round(q.x)},${Math.round(q.y)} de mil` : "não achou"}`); return q; }),
-    confirmar: async (m) => { x.confirmou++; if (!e.nega) await eleDigita(); diario.push(`   pediu licença: ${m} -> ${e.nega ? "não" : "sim"}`); return !e.nega; },
+    confirmar: async (m) => { x.confirmou++; if (!e.nega && /\b(?:digitar|conferir)\b/.test(m)) await eleDigita(); diario.push(`   pediu licença: ${m} -> ${e.nega ? "não" : "sim"}`); return !e.nega; },
     perguntar: async (q) => { x.perguntou++; await eleDigita(); const r = e.ensinada ? null : e.responde ?? "faça do jeito que achar melhor"; diario.push(`   perguntou: ${q} -> ${r ?? "sem resposta"}`); return r; },
     recados: () => { if (!recado || !x.passos.length) return []; const r = [recado]; recado = undefined; return r; },
     liberarPonto: async () => {}, semEsc: (_t, f) => f(),
@@ -135,7 +136,7 @@ export async function rodarNaTela(p: Prova, tela: Tela, o: OpcoesDaProva): Promi
     const div = dividir(dito);
     return (await emPartes({
       fila: div.partes, restricao: div.restricao, sinal: fim.signal, achar: (q, p, t) => o.cabeca.achar(q, p, t, fim.signal),
-      fazer: async (parte, contexto) => { const c = mesa && programaCitado(parte, ["Calculadora", "Bloco de notas", ...NA_MESA.slice(2)]); if (c) await d.abrir(c); return rodar({ ...d, pedido: comRestricao(parte, div.restricao), contexto: contexto || undefined }); },
+      fazer: async (parte, contexto) => { const c = mesa && programaCitado(parte, ["Calculadora", "Bloco de notas", ...NA_MESA.slice(2)]); if (c) await d.abrir(c); const l = o.soCerebro ? null : loginDe(parte); return rodar({ ...d, login: l && "url" in l ? { nome: l.nome, direta: false } : undefined, pedido: comRestricao(parte, div.restricao), contexto: contexto || undefined }); },
     })).fim;
   };
   const tudo = async (): Promise<Fim> => {

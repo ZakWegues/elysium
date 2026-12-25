@@ -2,7 +2,7 @@
 import { descreverPasso, ordemPara, parecidoCom, type Ensinada, type PassoEnsinado } from "./ensino";
 import { APONTA, campoDeCartao, contaSemPedir, jaFez, semPromessa, lerPassos, mensagemNaBusca, motivoParaConfirmar, peloNome, semAcento, semPedir, semResultado, usaDados } from "./regras";
 import { entender, iconeCerto } from "./rapido";
-import type { Atalho, Fim, Focado, Foto, Janela, Maos, OpcoesDaTarefa, Passo, Visto } from "./tipos";
+import type { Atalho, Elemento, Fim, Focado, Foto, Janela, Maos, OpcoesDaTarefa, Passo, Visto } from "./tipos";
 
 const MAX_VOLTAS = 30;
 const parecidos = (a: string, b: string): boolean => {
@@ -98,6 +98,15 @@ export function passoParaORegistro(t: string): string {
   const [fez, deu = ""] = t.split(" → "), limpo = semAcento(fez).replace(/["“].*$/s, "").trim();
   const oque = /^(?:clicar(?:_duplo|_direito)?|escrevi(?: a senha)?|apertei|rolei|esperei|abri|perguntei|pesquisei|ele fez|o usuario \w+|nao \w+|ainda nao terminou|antes de concluir|\(sua resposta anterior foi invalida)/.exec(limpo)?.[0] ?? "outro";
   return `${oque.replace(/^\(/, "").replace("escrevi", "escrever")}${/a tela nao mudou|ja esta no fim/.test(semAcento(deu)) ? " (nada mudou)" : / falhou: /.test(fez) ? " (falhou)" : deu ? " (mudou)" : ""}`;
+}
+
+const SINAIS: Record<string, RegExp> = { "*": /^(?:×|x|\*|multiplicar|multiplicado por|vezes)$/, "/": /^(?:÷|\/|dividir|dividido por)$/, "+": /^(?:\+|mais|somar)$/, "-": /^(?:-|−|menos|subtrair)$/, ",": /^(?:,|\.|virgula|ponto|separador decimal)$/ };
+/** "Escreva 259" numa calculadora ou num discador: não há campo, há uma tecla na tela para cada número. Pura. */
+export function teclasNaTela(texto: string, elementos: Elemento[]): Elemento[] | null {
+  const t = texto.replace(/\s/g, "").replace(/[×x]/g, "*").replace(/÷/g, "/").replace(/\./g, ",");
+  if (!/^[\d,+*/-]{1,20}$/.test(t)) return null;
+  const l = [...t].map((k) => elementos.filter((e) => e.tipo === "Button" && e.estado !== "desativado" && (SINAIS[k] ?? new RegExp(`^${k}$`)).test(semAcento(e.nome).trim())));
+  return l.every((x) => x.length === 1) ? l.map((x) => x[0]) : null;
 }
 
 /** O lugar do clique, para reconhecer o mesmo botão descrito com outras palavras. */
@@ -328,7 +337,13 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     if (p.acao === "escrever" && focado && campoDeCartao(focado.nome) && !d.pedido.includes(escrito.trim())) {
       passos.push(`não escrevi: "${focado.nome}" é do cartão, e isso só o usuário digita. Se dá para terminar o pedido sem o cartão, siga por lá; se não, conclua dizendo que falta ele pôr o cartão`); p.corta = true; parada++; return null;
     }
-    if (p.acao === "escrever" && focado && NAO_ESCREVE.includes(focado.tipo)) { passos.push(`não escrevi: o foco está em "${focado.nome}", que não é um campo de texto. Clique no campo antes`); p.corta = true; return null; }
+    const naTela = p.acao === "escrever" && !d.mostrar && focado && !["Edit", "ComboBox"].includes(focado.tipo) && !atual.elementos.some((e) => ["Edit", "ComboBox"].includes(e.tipo)) ? teclasNaTela(escrito, atual.elementos) : null;
+    if (naTela) {
+      d.avisar("passo", { texto: p.fala || `Apertando ${escrito}`, alvo: null });
+      for (const e of naTela) await maos.pedir("clicar", { x: e.x, y: e.y, ms: Math.min(d.ms, 150), botao: "esquerdo", vezes: 1 });
+      passos.push(`apertei nas teclas da tela "${escrito}"`); perguntas = 0; return null;
+    }
+    if (p.acao === "escrever" && focado && NAO_ESCREVE.includes(focado.tipo)) { parada++; passos.push(`não escrevi: o foco está em "${focado.nome}", que não é um campo de texto. Clique no campo antes`); p.corta = true; return null; }
     if (p.acao === "escrever" && focado && soPagina(focado, atual)) { passos.push("não escrevi: nenhum campo está com o cursor. Mande o id do campo junto com o texto"); p.corta = true; return null; }
     // Nenhum campo na tela e o foco na página: o texto se perderia. Avisa uma vez; se ele insistir, é um editor que não se deixa ler.
     if (p.acao === "escrever" && focado?.tipo === "Document" && !d.cena && !avisouSemCampo && !/^(winword|soffice|notepad)/i.test(focado.processo) && !atual.elementos.some((e) => ["Edit", "ComboBox"].includes(e.tipo))) {

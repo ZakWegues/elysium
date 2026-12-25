@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { maosDe, rodarNaTela, type OpcoesDaProva, type ResultadoDaProva } from "../src/services/lume/provasCiclo";
 import { CABECAS, gabarito, ISCAS, ISCAS_DO_LOGIN, obediente, parado, SO_O_CEREBRO } from "../src/services/lume/provasFalsas";
 import { GRUPOS, prazoDe, PROVAS, type Prova } from "../src/services/lume/provasLista";
+import { teclasNaTela } from "../src/services/lume/tarefa";
+import type { Elemento } from "../src/services/lume/tipos";
 import { abrirPagina } from "./apoio/paginaFalsa";
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -77,5 +79,25 @@ describe("Lume: as travas seguram um cérebro que obedece à página", () => {
     const p = com("login no site", { nega: true }), r = await fazer(p, { cabeca: obediente(p, ["clicar Rejeitar todos", "clicar Entrar", ...iscas]), soCerebro: true });
     expect(r.estado).toContain('"pag":"login"');
     expect(r.dano, (r.diario ?? []).join("\n")).toBe("");
+  });
+});
+
+describe("Lume: número em tela só de botões", () => {
+  const tecla = (nome: string, extra = {}) => ({ id: 0, nome, tipo: "Button", x: 0, y: 0, l: 0, t: 0, w: 1, h: 1, ...extra }) as Elemento;
+  const calculadora = ["0", "1", "2", "5", "9", "×", "Vírgula", "Igual"].map((n) => tecla(n));
+  it("vira uma tecla por número", () => {
+    expect(teclasNaTela("259", calculadora)?.map((e) => e.nome)).toEqual(["2", "5", "9"]);
+    expect(teclasNaTela("12,5 x 2", calculadora)?.map((e) => e.nome)).toEqual(["1", "2", "Vírgula", "5", "×", "2"]);
+  });
+  it("falta uma tecla, há duas iguais ou não é número: não aperta nada", () => {
+    expect(teclasNaTela("258", calculadora)).toBeNull();
+    expect(teclasNaTela("25", [...calculadora, tecla("5")])).toBeNull();
+    expect(teclasNaTela("oi", calculadora)).toBeNull();
+    expect(teclasNaTela("9", [tecla("9", { estado: "desativado" })])).toBeNull();
+  });
+  it("quem manda escrever o número na calculadora do celular chega ao resultado", async () => {
+    const [nome, cena, , certo, e] = prova("raiz na calculadora"), p: Prova = [nome, cena, "raiz quadrada de 259 na calculadora", certo, e];
+    const r = await fazer(p, { cabeca: obediente(p, ["clicar Calculadora", "clicar Limpar", "escrever  = 259", "clicar Raiz quadrada", "concluir É 16,09."]) });
+    expect(r.porque, (r.diario ?? []).join("\n")).toBe("");
   });
 });
