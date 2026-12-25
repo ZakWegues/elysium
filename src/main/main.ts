@@ -139,7 +139,7 @@ import { listarJanelas } from "../actions/janelas";
 import { janelaDaFrente } from "../services/isso";
 import { contextoRecente, recordAssistantReply, registrarJanelaDaFrente, registrarTurnoUsuario } from "../services/brain";
 import { definirAbridorDeAjustes, definirAplicadorDeConfig } from "../services/rpc";
-import { comecarEscuta, garantirModelo, receberPcm, textoFinal } from "../services/parakeet";
+import { comecarEscuta, encerrarVoz, garantirModelo, receberPcm, textoFinal } from "../services/parakeet";
 import { aoMudarEstadoAoVivo, avisarEstadoAoVivo } from "../services/estadoAoVivo";
 import { atalhoDeTela, pediuNaTela, pedirGuia, vksDe, type Acao } from "../services/guiaDeTela";
 import { insistiu, janelaAlvo, pediuParaEscrever } from "../services/escreverNoApp";
@@ -2015,7 +2015,8 @@ app.on("ready", async () => {
     pararRelogioPomodoro();
     pararRotinas();
     pararHermes();
-    void aviso.finally(() => app.exit(0));
+    // Passou do prazo com a voz ainda transcrevendo: encerra sem desmontar o Node, que é onde cairia.
+    void Promise.all([aviso, encerrarVoz()]).then(([, parou]) => { if (!parou) process.kill(process.pid); app.exit(0); });
   };
 
   // Estado do app para o celular (08/10). O Windows avisa o fim da sessão (desligar,
@@ -2036,7 +2037,7 @@ app.on("ready", async () => {
   setTimeout(() => { void conferirSom(); }, 8_000);
   aCada(180_000, "som", () => conferirSom());
   app.on("browser-window-created", (_e, w) => {
-    w.on("session-end", () => { if (!appQuitting) { appQuitting = true; void avisarEncerramento("desligando"); } });
+    w.on("session-end", () => { if (!appQuitting) { appQuitting = true; fecharSessao("desligando"); void avisarEncerramento("desligando"); } });
   });
 
   // Ponte dos 52 métodos RPC para o dashboard. Antes do createTray porque o menu da
