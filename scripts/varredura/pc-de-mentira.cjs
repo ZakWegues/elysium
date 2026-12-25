@@ -14,9 +14,7 @@ const RELOGIO = `(() => { const R = Date, d = new R(${JSON.stringify(process.env
 (0, eval)(RELOGIO);
 
 // ── o mundo fechado ──
-const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "elysium-fotos-"));
-app.setPath("userData", pasta);
-app.on("quit", () => fs.rmSync(pasta, { recursive: true, force: true }));
+if (!app.getPath("userData").startsWith(os.tmpdir())) throw new Error("abra pelo motor.cjs: ele põe os dados numa pasta temporária");
 const cp = require("child_process"), fechado = () => Object.assign(new Error("mundo fechado"), { code: "ENOENT" });
 for (const k of ["spawn", "exec", "execFile", "fork"]) cp[k] = (...a) => {
   const p = new EventEmitter(), cano = () => Object.assign(new EventEmitter(), { setEncoding() {}, write() {}, end() {} });
@@ -111,7 +109,7 @@ async function semear() {
   M.addMessage("mobile", { kind: "note", text: "Print da aula de hoje, a parte do quadro que faltou copiar" }); M.addMessage("pc", { kind: "link", text: "https://exemplo.com/artigo-sobre-cidades" });
   M.addMessage("mobile", { kind: "file", text: null, attachment: { name: "relatorio-da-aula-pratica-de-redes.txt", mimeType: "text/plain", base64: Buffer.from("exemplo").toString("base64") } });
   for (const t of ["Prefere estudar de manhã", "Joga vôlei às quintas", "Está lendo um livro sobre cidades"]) await tenta("memory.add", { text: t });
-  for (const [frente, verso] of [["O que é atrito?", "A força contrária ao movimento entre duas superfícies."], ["Capital do Paraná", "Curitiba"]]) await tenta("cartoes.criar", { frente, verso });
+  for (const [frente, verso] of [["O que é atrito?", "A força contrária ao movimento entre duas superfícies."], ["Capital do Paraná", "Curitiba"]]) dist("services/cartoes").criarCartao(frente, verso, "manual", new Date(as(12, -9)));
   await tenta("gostos.marcar", { tipo: "estilo", id: "rock-alternativo", valor: 1 });
   // O Estudo, com desempenho de algumas semanas.
   const E = JSON.parse(fs.readFileSync(path.join(RAIZ, "src", "services", "conteudoEstudo.json"), "utf8"));
@@ -154,13 +152,13 @@ function ligarIpc() {
     "rpc:call": async (j, m, p) => { try { return { result: await responder(m, p, j.estado, j.troca) }; } catch (e) { return { error: e.message, status: 500 }; } },
     "config:get-api-key": (j) => (j.semChave ? "" : "chave-de-mentira"), "config:get-all": config, "config:set-all": (j, p) => { j.config = { ...j.config, ...p }; return config(j); }, "config:gemini-status": () => ({ temChave: true, modelo: "gemini-flash" }),
     "app:version": () => VERSAO, "chat:starters": async () => (await real("chat.starters")).starters, "history:get": () => [], "presets:get": () => dist("services/presetsStore").getAllPresets(),
-    "chat-sessions:list": (j) => (cheia(j) ? S.listChatSessions() : []), "chat-sessions:get": (j, id) => S.getChatSession(id),
+    "chat-sessions:list": (j) => (cheia(j) ? S.listSessions() : []), "chat-sessions:get": (j, id) => S.getSession(id),
     "mailbox:get-thread": (j, id) => (cheia(j) ? M.listMessagesForDesktop(id ?? null) : []), "mailbox:sessions-list": (j) => (cheia(j) ? M.listMailboxSessions() : []), "mailbox:sessions-active": () => M.getActiveMailboxSessionId(),
     "spotify:status": (j) => ({ connected: cheia(j) }), "spotify:now-playing": (j) => (cheia(j) ? TOCANDO : null), "telemetry:get-history": () => [], "telemetry:get-insights": (j) => (cheia(j) ? ["O Google Chrome pesou na memória 4 vezes nesta semana"] : []),
-    "pairing:get-info": () => ({ ip: "127.0.0.1", port: 4200, token: "codigo-de-mentira", qrDataUrl: QR, endpoints: [{ address: "127.0.0.1", name: "Casa" }], ponte: null, pareados: [{ id: "a1", nome: "Celular do Beto", em: agora() - 9 * DIA, vistoEm: agora() - H }] }), "aparelhos:lista": () => [{ ip: "127.0.0.1", cliente: "ELYSIUM no celular", pedidos: 40, recusas: 0, visto: agora(), em: agora() }],
-    "atualizacao:estado": () => ({ ...FIXO["update.status"][0], tokenProprio: false }), "agenda:estado": () => ({ configurado: true, conectado: true, conta: "exemplo@exemplo.com" }), "gemini:cota": () => ({ dia: data(0), virada: "04:00", modelos: [{ modelo: "gemini-flash", categoria: "voz", usos: 212, limite: 250, esgotado: false }, { modelo: "gemini-pro", categoria: "hermes", usos: 50, limite: 50, esgotado: true }] }),
-    "cerebro:status": () => ({ chaves: { openrouter: true, tavily: false }, usos: { groq: { ok: 40, falhas: 1 } }, fora: [{ modelo: "gemini/gemini-pro", motivo: "cota", volta: agora() + 6 * H }], restam: [{ modelo: "groq/gpt-oss-120b", pedidos: 610, de: 1000 }], ultimo: "groq/gpt-oss-120b" }),
-    "lume:estado": (j) => j.lume ?? LUME, "lume:ajustes": () => FIXO["lume.ajustes"][0], "lume:dados": (j) => FIXO["lume.dados"][cheia(j) ? 0 : 1], "lume:senhas": (j) => ({ erro: "", lista: cheia(j) ? [{ onde: "portal-do-aluno.exemplo.com", usuario: "beto.exemplo" }, { onde: "steam", usuario: "" }] : [] }), "lume:tarefas": (j) => (cheia(j) ? TAREFAS_LUME : []),
+    "pairing:get-info": () => ({ ip: "127.0.0.1", port: 4200, token: "codigo-de-mentira", qrDataUrl: QR, endpoints: [{ address: "127.0.0.1", name: "Casa" }], ponte: null, pareados: [{ id: "a1", nome: "Celular do Beto", em: agora() - 9 * DIA, vistoEm: agora() - H }] }), "aparelhos:lista": () => [{ ip: "127.0.0.1", cliente: "ELYSIUM no celular", pedidos: 40, recusas: 0, ultimaVez: agora() - 3 * 60e3 }],
+    "atualizacao:estado": () => ({ atual: VERSAO, ...FIXO["update.status"][0], tokenProprio: false }), "agenda:estado": () => ({ configurado: true, conectado: true, conta: "exemplo@exemplo.com" }), "gemini:cota": () => ({ dia: data(0), virada: "04:00", modelos: [{ modelo: "gemini-flash", categoria: "voz", usos: 212, limite: 250, esgotado: false }, { modelo: "gemini-pro", categoria: "hermes", usos: 50, limite: 50, esgotado: true }] }),
+    "cerebro:status": () => ({ chaves: { openrouter: true, tavily: false }, usos: { groq: { ok: 40, falhas: 1 } }, fora: [{ modelo: "gemini/gemini-pro", motivo: "cota", volta: agora() + 6 * H }], restam: [{ modelo: "groq/gpt-oss-120b", pedidos: 610, de: 1000 }], ultimo: { modelo: "groq/gpt-oss-120b", em: agora() - 60e3 } }),
+    "lume:estado": (j) => j.lume ?? LUME, "lume:ajustes": () => FIXO["lume.ajustes"][0], "lume:dados": (j) => FIXO["lume.dados"][cheia(j) ? 0 : 1], "lume:senhas": (j) => ({ erro: "", lista: cheia(j) ? [{ onde: "portal-do-aluno.exemplo.com", usuario: "beto.exemplo" }, { onde: "steam", usuario: "" }] : [] }), "lume:tarefas": (j) => ({ lista: cheia(j) ? TAREFAS_LUME : [] }),
     "novidades:pendentes": (j) => j.novidades ?? null, "groq:modelos": () => [],
   };
   const canais = new Set(["dashboard", "lume"].flatMap((n) => [...fs.readFileSync(path.join(RAIZ, "dist", "renderer", `preload-${n}.js`), "utf8").matchAll(/invoke\("([^"]+)"/g)].map((m) => m[1])));
