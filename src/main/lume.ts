@@ -489,7 +489,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       const r = partida ? await jogarNaTela(partida, p, narrar) : await rodar(p);
       return dica && r.fim !== "parado" ? { ...r, texto: `${r.texto} Esse jogo eu não treinei: foi uma tentativa.` } : r;
     };
-    r = recusou ? { fim: "parado", texto: "Certo, deixei o jogo na frente. Me peça de novo quando sair dele." } : (await emPartes({ fila: minhaFila, restricao: div.restricao, feitas, sinal: meu.signal, fazer, achar: (q, p, t) => acharValor(q, p, t, AbortSignal.any([meu.signal, AbortSignal.timeout(8_000)])), andou: (i, total, parte) => { if (total > 1) mudar({ parte: { de: i + 1, total, texto: parte } }); } })).fim;
+    r = recusou ? { fim: "parado", texto: "Certo, deixei o jogo na frente. Me peça de novo quando sair dele." } : (await emPartes({ fila: minhaFila, restricao: div.restricao, feitas, sinal: meu.signal, fazer, antes: d.conversa.filter((c) => c.de === "Lume").map((c) => c.texto).slice(-3), achar: (q, p, t) => acharValor(q, p, t, AbortSignal.any([meu.signal, AbortSignal.timeout(8_000)])), andou: (i, total, parte) => { if (total > 1) mudar({ parte: { de: i + 1, total, texto: parte } }); } })).fim;
   } catch (e) {
     const p = e as Error & { parado?: string };
     if (p.parado || meu.signal.aborted) { r = { fim: "parado", texto: p.parado === "toque" ? 'Você mexeu na tela, então parei. Diga "continua" que eu sigo de onde parei.' : "Parei." }; relato = { ...relato, parou: /bloquead/.test(p.message) ? "tela bloqueada" : p.parado === "parar" ? "botão no celular" : p.parado ?? "" }; }

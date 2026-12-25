@@ -273,7 +273,8 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
     guardar(m.index); inicio = depois; listando = lista; nega = negaAgora;
   }
   guardar(p.length);
-  const restricao = restricoes.join("; ");
+  // "Preenche a ficha e salva o rascunho": a primeira parte, sozinha, não saberia que não é para enviar.
+  const restricao = restricoes.join("; ") || (partes.length > 1 && partes.some((x) => /\brascunho\b/i.test(x)) && !partes.some((x) => /^(?:envi|mand|public|post)/i.test(x)) ? "não envia" : "");
   const abrirProgramas = partes.map((x) => enxugar(x, programas)).map((x) => (ABRIR.test(`${semAcento(x)} `) ? x.replace(/ em (?:uma|outra|nova)(?: nova)?(?: aba| guia)?$/i, "") : x)).flatMap((x) => { const m = /^(abr\S* .+?) (?:em |n)uma (?:nova )?(aba|janela|guia) (an[oô]nima|privada)$/i.exec(x); return m ? [m[1], `abre uma ${m[2]} ${m[3]}`] : [x]; }).flatMap(umPorUm).flatMap(repetir).flatMap(osDois).reduce<string[]>((l, x) => { if (l.length && continuaConta(x) && contaDe(l[l.length - 1])) l[l.length - 1] += `, ${x}`; else l.push(x); return l; }, []).flatMap(emCadaLugar).flatMap(cadaLado).flatMap((x) => colados(x, conhece)).map((x) => { const m = /^(?:inici|rod|execut)\S* (?:o |a )?(.+)$/i.exec(x); return m && acharNome(m[1], programas) ? `abre ${m[1]}` : x; });
   const todas = ladoALado(abrirProgramas).flatMap(paraCadaUm).flatMap((x) => { const m = /^(abr\S* .+?) n?a (outra tela|segunda tela|outro monitor)[.!]?$/i.exec(x); return m ? [m[1], `passa a janela pra ${m[2]}`] : [x]; }).flatMap((x, i, l) => completar(x, i, l, conhece)).flatMap(videoNoYoutube).map(fecharOQue)
     // A busca e o site já abrem em aba própria: a aba nova ficaria vazia.
@@ -355,10 +356,11 @@ const NO_LUGAR = /^((?:me )?(?:pesquis|procur|busc|escrev|digit|anot)\S* (?:por 
  * "Pesquisa ele no navegador" vira "pesquisa Rua das Flores, 120 no navegador" antes de começar. O valor
  * tem que estar escrito no que já ficou pronto: nada inventado. Sem certeza, a parte segue como veio.
  */
-async function trocarPronome(parte: string, feitas: Feita[], achar?: (palavra: string, parte: string, texto: string) => Promise<string>): Promise<string> {
-  const limpa = semAcento(parte), m = NO_LUGAR.exec(limpa), fonte = feitas.filter((f) => !falhou(f)).map((f) => f.r.texto);
+async function trocarPronome(parte: string, feitas: Feita[], achar?: (palavra: string, parte: string, texto: string) => Promise<string>, antes: string[] = []): Promise<string> {
+  // Sem nada feito neste pedido, "ele" é do anterior. "Isso" e "esse" aí costumam ser o que está na tela.
+  const limpa = semAcento(parte), m = NO_LUGAR.exec(limpa), fonte = feitas.length || /^(?:iss|ist|ess)/.test(m?.[2] ?? "") ? feitas.filter((f) => !falhou(f)).map((f) => f.r.texto) : antes;
   if (!m || !fonte.length || limpa.length !== parte.length) return parte;
-  const conta = /resultado|valor|total|isso/.test(m[2]) ? / = (-?[\d.,]*\d)\.?$/.exec(feitas.filter((f) => !falhou(f) && !ABRIR.test(`${semAcento(f.parte)} `)).at(-1)?.r.texto ?? "")?.[1] : "";
+  const conta = /resultado|valor|total|isso/.test(m[2]) ? / = (-?[\d.,]*\d)\.?$/.exec((feitas.length ? feitas.filter((f) => !falhou(f) && !ABRIR.test(`${semAcento(f.parte)} `)).at(-1)?.r.texto : antes.at(-1)) ?? "")?.[1] : "";
   const v = (conta || await achar?.(m[2], parte, fonte.slice(-3).join("\n")).catch(() => "") || "").trim().replace(/^["“']+|["”'.]+$/g, "");
   if (!v || v.length > 120 || !semAcento(fonte.join("\n")).includes(semAcento(v))) return parte;
   return `${parte.slice(0, m[1].length)}${v}${parte.slice(m[0].length)}`;
@@ -407,6 +409,8 @@ export async function emPartes(o: {
   andou?(i: number, total: number, parte: string): void;
   /** O que "ele" quer dizer, lido do que já ficou pronto. */
   achar?(palavra: string, parte: string, texto: string): Promise<string>;
+  /** O que o Lume respondeu nos últimos pedidos: "pesquisa ele", sozinho, é sobre isso. */
+  antes?: string[];
 }): Promise<{ fim: Fim; feitas: Feita[] }> {
   const feitas = o.feitas ?? [];
   for (let i = feitas.length; i < o.fila.length; i++) {
@@ -414,7 +418,7 @@ export async function emPartes(o: {
     if (o.sinal.aborted) return { feitas, fim: { fim: "parado", texto: `Parei. ${resumir(feitas, o.fila.slice(i))}` } };
     const antes = feitas[i - 1];
     if (antes && falhou(antes) && DEPENDE.test(semAcento(parte))) { feitas.push({ parte, r: { fim: "erro", texto: "dependia da anterior" } }); continue; }
-    parte = await trocarPronome(parte, feitas, o.achar);
+    parte = await trocarPronome(parte, feitas, o.achar, o.antes);
     o.andou?.(i, total, parte);
     let r = await o.fazer(parte, total > 1 ? contexto(feitas, i, total, o.restricao) : "", i);
     if (r.fim === "feito") r = { ...r, texto: noPassado(r.texto) };
