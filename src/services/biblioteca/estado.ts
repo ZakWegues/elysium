@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import Store from "electron-store";
 import { abrirJogo, abrirPastaDoJogo } from "./abrir";
 import { capaDoJogo, type Capa } from "./capas";
@@ -58,7 +59,8 @@ export function montarRetrato(o: { instalados: Jogo[]; achados: Jogo[]; escolhas
 async function meusJogos(vale?: number): Promise<{ jogos: Jogo[]; achados: Jogo[] }> {
   const v = await jogosInstalados(vale), pastas = new Set(v.jogos.map((j) => j.pasta.toLowerCase()));
   // A pasta confirmada segue o executável de hoje: atualizar o jogo pode trocar o nome dele.
-  const confirmados = escolhas().confirmados.filter((c) => !pastas.has(c.pasta.toLowerCase())).map((c) => v.achados.find((a) => a.id === c.id) ?? c);
+  // A que foi apagada sai da lista; se voltar (disco de fora), ela volta junto.
+  const confirmados = escolhas().confirmados.filter((c) => !pastas.has(c.pasta.toLowerCase()) && existsSync(c.pasta)).map((c) => v.achados.find((a) => a.id === c.id) ?? c);
   return { jogos: [...v.jogos, ...confirmados], achados: v.achados };
 }
 

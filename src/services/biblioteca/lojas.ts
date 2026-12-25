@@ -83,8 +83,9 @@ export function lerManifestoSteam(acf: string): ManifestoSteam | null {
 export interface ManifestoEpic { app: string; espaco: string; item: string; nome: string; pasta: string; exe: string; versao: string; bytes: number | null }
 /** Um `.item` da Epic. Conteúdo extra (sem executável, ou de outro jogo) e instalação pela metade: null. Pura. */
 export function lerManifestoEpic(json: string): ManifestoEpic | null {
-  let j: Record<string, unknown>;
-  try { j = JSON.parse(json.replace(/^\uFEFF/, "")) as Record<string, unknown>; } catch { return null; }
+  let j: Record<string, unknown> | null;
+  try { j = JSON.parse(json.replace(/^\uFEFF/, "")) as Record<string, unknown> | null; } catch { return null; }
+  if (!j) return null;
   const s = (k: string): string => (typeof j[k] === "string" ? (j[k] as string).trim() : "");
   const m = { app: s("AppName"), espaco: s("CatalogNamespace"), item: s("CatalogItemId"), nome: s("DisplayName"), pasta: s("InstallLocation"), exe: s("LaunchExecutable"), versao: s("AppVersionString"), bytes: Number(j["InstallSize"]) || null };
   const categorias = Array.isArray(j["AppCategories"]) ? j["AppCategories"] : [];
@@ -111,9 +112,10 @@ export function pastaDoGamingRoot(b: Buffer): string | null {
   return nome && !/\.\.|:/.test(nome) ? nome : null;
 }
 
+/** O processo é o da partida: o cliente do League fica aberto o dia inteiro sem ninguém jogar. */
 const DA_RIOT = [
   { id: "valorant", nome: "VALORANT", pasta: "VALORANT/live", processos: ["valorant-win64-shipping"], exe: "VALORANT.exe" },
-  { id: "league_of_legends", nome: "League of Legends", pasta: "League of Legends", processos: ["league of legends", "leagueclientux"], exe: "LeagueClient.exe" },
+  { id: "league_of_legends", nome: "League of Legends", pasta: "League of Legends", processos: ["league of legends"], exe: "LeagueClient.exe" },
 ];
 
 // ── o executável dentro da pasta ────────────────────────────────────────────────────
@@ -215,7 +217,7 @@ async function daSteam(raiz: string, guardadas: Varreduras, falta: Falta[]): Pro
 
 /**
  * Pasta sem manifesto: quase sempre é sobra (configuração, trapo de instalação). Só conta com um
- * executável de jogo E peso de jogo: o que sobrou do GTA IV tem o executável, mas a pasta toda tem 37 MB.
+ * executável de jogo E peso de jogo: jogo desinstalado às vezes deixa o executável para trás.
  */
 async function acharNaPasta(pasta: string, guardadas: Varreduras, falta: Falta[]): Promise<Jogo | null> {
   const s = await fs.stat(pasta).catch(() => null);
@@ -273,7 +275,8 @@ const loja = (): Store<Guardado> => (store ??= new Store<Guardado>({ name: "jogo
 
 const STEAM_PADRAO = "C:/Program Files (x86)/Steam";
 const temBiblioteca = (p: string | null): Promise<boolean> => (p ? existe(path.join(p, "steamapps", "libraryfolders.vdf")) : Promise.resolve(false));
-async function acharSteam(): Promise<string | null> {
+/** A pasta da Steam, para os jogos e para as capas que ela já guardou. */
+export async function pastaDaSteam(): Promise<string | null> {
   const antes = loja().get("steam");
   if (await temBiblioteca(antes)) return antes;
   const doRegistro = await new Promise<string | null>((ok) => {
@@ -292,8 +295,6 @@ async function pastasDoXbox(): Promise<string[]> {
   return l;
 }
 
-/** A pasta de arquivos guardados da Steam, para as capas. */
-export const pastaDaSteam = acharSteam;
 export const PASTA_DA_EPIC = "C:/ProgramData/Epic/EpicGamesLauncher/Data";
 
 let ultima: { em: number; v: { jogos: Jogo[]; achados: Jogo[] } } | null = null;
@@ -308,7 +309,7 @@ export function jogosInstalados(vale = 10 * 60_000): Promise<{ jogos: Jogo[]; ac
   if (ultima && Date.now() - ultima.em < vale && Date.now() >= ultima.em) return Promise.resolve(ultima.v);
   return (lendo ??= (async () => {
     const guardadas = loja().get("varreduras"), falta: Falta[] = [];
-    const v = await varrer({ steam: await acharSteam(), epic: PASTA_DA_EPIC, riot: "C:/Riot Games", xbox: await pastasDoXbox() }, guardadas, falta);
+    const v = await varrer({ steam: await pastaDaSteam(), epic: PASTA_DA_EPIC, riot: "C:/Riot Games", xbox: await pastasDoXbox() }, guardadas, falta);
     ultima = { em: Date.now(), v };
     if (falta.length && !completando) {
       completando = true;

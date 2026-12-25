@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { abrirMeuJogo, confirmarAchado, contarTempo, montarRetrato } from "../src/services/biblioteca/estado";
+import * as fs from "node:fs";
+import * as os from "node:os";
 import type { Jogo } from "../src/services/biblioteca/lojas";
 
 const jogo = (id: string, x: Partial<Jogo> = {}): Jogo => ({ id, nome: id, loja: "steam", pasta: `C:/${id}`, processos: [id], exe: null, bytes: 1, ultimoUso: null, abrir: { url: "steam://rungameid/10" }, ...x });
@@ -40,7 +42,7 @@ describe("o retrato", () => {
     expect(r.jogando).toBe(null);
   });
   it("a pasta confirmada conta tempo e segue o executável novo depois de atualizar", async () => {
-    const x = (v: string) => jogo("pasta:1", { loja: "pasta", processos: [`jogo-${v}`], abrir: { exe: `D:/X/Jogo-${v}.exe` } });
+    const pasta = fs.mkdtempSync(`${os.tmpdir()}/jogo-`), x = (v: string) => jogo("pasta:1", { loja: "pasta", pasta, processos: [`jogo-${v}`], abrir: { exe: `D:/X/Jogo-${v}.exe` } });
     pc.achados = [x("1.0")];
     await confirmarAchado("pasta:1", true);
     pc.achados = [x("1.1")];
@@ -51,6 +53,10 @@ describe("o retrato", () => {
     pc.achados = [];
     await contarTempo();
     expect(conferirTempo.mock.lastCall![0]).toEqual([x("1.0")]);
+    // Apagou a pasta: sai da lista, sem precisar tirar na mão.
+    fs.rmSync(pasta, { recursive: true });
+    await contarTempo();
+    expect(conferirTempo.mock.lastCall![0]).toEqual([]);
   });
   it("achado recusado ou já confirmado não aparece de novo", () => {
     const achados = [jogo("x"), jogo("y"), jogo("z")];

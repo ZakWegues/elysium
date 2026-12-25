@@ -77,6 +77,11 @@ describe("os arquivos das lojas", () => {
     for (const n of ["Proton 9.0", "Steam Linux Runtime 3.0", "ARK Dedicated Server", "SteamVR", "Halo Soundtrack"]) expect(lerManifestoSteam(acf(5, n, "x"))?.jogo, n).toBe(false);
     for (const n of ["Protonium", "Aimlabs", "ELDEN RING"]) expect(lerManifestoSteam(acf(5, n, "x"))?.jogo, n).toBe(true);
   });
+  it("Epic: arquivo com um null não derruba a lista", () => { for (const t of ["null", "1", "[]"]) expect(lerManifestoEpic(t), t).toBe(null); });
+  it("Riot: só o cliente aberto não é partida", async () => {
+    for (const f of ["Riot Client/RiotClientServices.exe", "League of Legends/LeagueClient.exe"]) arq(p("Riot2", f), 10);
+    expect((await varrer({ steam: null, epic: p("x"), riot: p("Riot2"), xbox: [] })).jogos.map((j) => j.processos)).toEqual([["league of legends"]]);
+  });
   it("Epic: instalação pela metade e programa não entram; o endereço é o do atalho dela", () => {
     expect(lerManifestoEpic(item({ InstallLocation: "D:/x", bIsIncompleteInstall: true }))).toBe(null);
     expect(lerManifestoEpic(item({ InstallLocation: "D:/x", AppCategories: ["engines"] }))).toBe(null);

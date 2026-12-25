@@ -61,10 +61,10 @@ export function resumoDoJogo(t: Tempos, id: string, agora: number): Resumo {
   };
 }
 
-/** O jogo aberto agora, ou null. Se houver dois, fica o que já estava contando. Pura. */
+/** O jogo aberto agora, ou null. Se houver dois, fica o que já estava contando. Programa que mais de um jogo tem ("game.exe") não diz qual é: sem palpite. Pura. */
 export function jogoAberto(abertos: ReadonlySet<string>, jogos: readonly { id: string; processos: string[] }[], atual: string | null): string | null {
-  const l = jogos.filter((j) => j.processos.some((p) => abertos.has(p))).map((j) => j.id);
-  return atual && l.includes(atual) ? atual : l[0] ?? null;
+  const l = jogos.filter((j) => j.processos.some((p) => abertos.has(p))), soDele = (p: string): boolean => jogos.filter((j) => j.processos.includes(p)).length === 1;
+  return l.find((j) => j.id === atual)?.id ?? l.find((j) => j.processos.some((p) => abertos.has(p) && soDele(p)))?.id ?? null;
 }
 
 let store: Store<{ tempos: Tempos }> | null = null;
@@ -106,8 +106,8 @@ export function lerQprocess(saida: string): { inteiros: string[]; cortados: stri
   const nomes = saida.split(/\r?\n/).map((l) => /\s\d+\s+\d+ {2}(\S.*?)\s*$/.exec(l)?.[1] ?? "").filter(Boolean);
   return { inteiros: nomes.filter((n) => !n.endsWith("...")).map(nomeSimples), cortados: [...new Set(nomes.filter((n) => n.endsWith("...")).map((n) => nomeSimples(n.slice(0, -3))))] };
 }
-/** Pura. */
-export const lerTasklist = (saida: string): string[] => saida.split(/\r?\n/).map((l) => /^"([^"]+)"/.exec(l)?.[1] ?? "").filter(Boolean).map(nomeSimples);
+/** Um nome inteiro por linha. Pede só o nome: é a lista que o Windows já tem, e nenhum processo é aberto (o `tasklist` não garante isso). */
+const NOMES_INTEIROS = ["-NoProfile", "-NonInteractive", "-Command", "[Diagnostics.Process]::GetProcesses().ProcessName"];
 
 function rodar(programa: string, args: string[]): Promise<string | null> {
   return new Promise((ok) => {
@@ -127,7 +127,7 @@ export async function programasAbertos(procurados: readonly string[], contando: 
     const cortado = (n: string): boolean => `${n}.exe`.length > 15 && q.cortados.some((c) => n.startsWith(c)), vistos = procurados.filter(cortado);
     if (vistos.every((n) => contando.includes(n))) { for (const n of vistos) abertos.add(n); return abertos; }
   }
-  const l = lerTasklist(await comando("tasklist.exe", ["/FO", "CSV", "/NH"]) ?? "");
+  const l = (await comando("powershell.exe", NOMES_INTEIROS) ?? "").split(/\r?\n/).filter(Boolean).map(nomeSimples);
   return l.length ? new Set(l) : null;
 }
 

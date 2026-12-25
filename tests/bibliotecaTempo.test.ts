@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { INTERVALO_MAXIMO, jogoAberto, lerQprocess, lerTasklist, nomeSimples, olhada, programasAbertos, resumoDoJogo, type Tempos } from "../src/services/biblioteca/tempo";
+import { INTERVALO_MAXIMO, jogoAberto, lerQprocess, nomeSimples, olhada, programasAbertos, resumoDoJogo, type Tempos } from "../src/services/biblioteca/tempo";
 
 const MIN = 60_000, T0 = Date.parse("2026-12-25T20:00:00Z");
 const zero: Tempos = { desde: null, aberta: null, jogos: {} };
@@ -74,6 +74,12 @@ describe("o tempo de jogo", () => {
     expect(jogoAberto(new Set(["b1", "a2"]), jogos, null)).toBe("a");
     expect(jogoAberto(new Set(["chrome"]), jogos, "a")).toBe(null);
   });
+  it("programa com o mesmo nome em dois jogos não diz qual está aberto", () => {
+    const jogos = [{ id: "a", processos: ["game"] }, { id: "b", processos: ["game", "b1"] }];
+    expect(jogoAberto(new Set(["game"]), jogos, null)).toBe(null);
+    expect(jogoAberto(new Set(["game", "b1"]), jogos, null)).toBe("b");
+    expect(jogoAberto(new Set(["game"]), jogos, "b")).toBe("b");
+  });
 });
 
 describe("a olhada de minuto em minuto", () => {
@@ -110,10 +116,9 @@ describe("a olhada de minuto em minuto", () => {
 
 describe("os nomes dos programas", () => {
   const Q = " USERNAME              SESSIONNAME         ID    PID  IMAGE\r\n (desconhecido)        services             0      0  \r\n (desconhecido)        services             0    792  smss.exe\r\n>dono 7                console              1  24924  pok\x82mon.exe\r\n>dono                  console              1   1125  fortniteclie...\r\n";
-  const T = '"smss.exe","792","Services","0","1 K"\r\n"FortniteClient-Win64-Shipping.exe","1125","Console","1","9 K"\r\n';
-  it("lê as duas listas, com acento e nome cortado", () => {
+  const T = "smss\r\nFortniteClient-Win64-Shipping\r\n";
+  it("lê a lista, com acento e nome cortado", () => {
     expect(lerQprocess(Q)).toEqual({ inteiros: ["smss", "pok?mon"], cortados: ["fortniteclie"] });
-    expect(lerTasklist(T)).toEqual(["smss", "fortniteclient-win64-shipping"]);
     expect(nomeSimples("Poke\u0301mon.exe")).toBe("pok?mon");
   });
   it("a lista cara só quando um nome cortado pode ser jogo que ainda não estava contando", async () => {
@@ -127,8 +132,8 @@ describe("os nomes dos programas", () => {
     // Começo igual não basta para um jogo novo.
     expect((await programasAbertos(["fortniteclienteantigo"], [], comando))?.has("fortniteclienteantigo")).toBe(false);
   });
-  it("sem o qprocess vale o tasklist; sem os dois, não sabe", async () => {
-    expect((await programasAbertos(["x"], [], async (p) => (p === "tasklist.exe" ? T : null)))?.size).toBe(2);
+  it("sem o qprocess vale a lista inteira; sem os dois, não sabe", async () => {
+    expect((await programasAbertos(["x"], [], async (p) => (p === "powershell.exe" ? T : null)))?.size).toBe(2);
     expect(await programasAbertos(["x"], [], async () => null)).toBe(null);
   });
 });
