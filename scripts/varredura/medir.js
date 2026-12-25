@@ -22,7 +22,7 @@
   function seletor(e) {
     const partes = [];
     for (let p = e; p && p !== document.body && partes.length < 4; p = p.parentElement) {
-      if (p.id) { partes.unshift("#" + p.id); break; }
+      const id = p.getAttribute("id"); if (id) { partes.unshift("#" + id); break; } // num formulário com um campo "id", `p.id` é o campo
       const c = classes(p); if (c.length) partes.unshift("." + c.slice(0, 2).join(".")); else if (p === e) partes.unshift(p.tagName.toLowerCase());
     }
     return partes.join(" ");
@@ -105,7 +105,7 @@
       }
       if (p === raiz || q.position === "fixed") break;
     }
-    if (cortou) anotar("texto cortado", peso, e, cortou, caixa, { texto: t.slice(0, 60) });
+    if (cortou) anotar("texto cortado", /cabem [2-9]/.test(cortou) && !numero ? "leve" : peso, e, cortou, caixa, { texto: t.slice(0, 60) });
     if (sit instanceof Element) { anotar("coberto", "grave", e, `embaixo de ${seletor(sit) || nomeDe(sit).slice(0, 30)}`, linhas[0], { texto: t.slice(0, 60) }); continue; }
     let opacidade = 1; for (let p = e; p; p = p.parentElement) opacidade *= Number(css(p).opacity);
     if (sit === "sim") {

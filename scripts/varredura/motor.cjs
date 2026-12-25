@@ -64,7 +64,7 @@ async function abrirJanela({ preload, relogio, largura = 1280, altura = 800 }) {
   await cdp.sendCommand("Page.enable"); if (relogio) await cdp.sendCommand("Page.addScriptToEvaluateOnNewDocument", { source: relogio });
   const js = (c) => j.webContents.executeJavaScript(c, true);
   /** Espera a tela parar de mudar (até 2,5 s). */
-  const assentar = (min = 150) => js(`new Promise((ok) => { let a = "", n = 0; const t0 = performance.now(), f = () => { const b = document.body.innerText.length + "|" + document.getElementsByTagName("*").length + "|" + [...document.images].filter((i) => !i.complete).length; n = b === a ? n + 1 : 0; a = b; const t = performance.now() - t0; if ((n > 2 && t > ${min}) || t > 2500) ok(); else setTimeout(f, 50); }; f(); })`);
+  const assentar = (min = 150) => js(`new Promise((ok) => { let a = "", n = 0; const t0 = performance.now(), f = () => { const b = document.body.innerText.length + "|" + document.getElementsByTagName("*").length + "|" + [...document.images].filter((i) => !i.complete).length + "|" + document.getAnimations().filter((x) => x.playState === "running" && Number.isFinite(x.effect?.getComputedTiming().endTime)).map((x) => Math.round(x.currentTime)); n = b === a ? n + 1 : 0; a = b; const t = performance.now() - t0; if ((n > 2 && t > ${min}) || t > 2500) ok(); else setTimeout(f, 50); }; f(); })`);
   async function tamanho(w, h) { j.setContentSize(w, h); for (let i = 0; i < 40 && !(await js(`innerWidth === ${w} && innerHeight === ${h}`)); i++) await pausa(25); }
   async function foto(arquivo) {
     // Sem redesenhar tudo, a foto às vezes traz pedaços da tela anterior.

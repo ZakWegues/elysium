@@ -68,7 +68,7 @@ const LUME = [
 const CAPSULA = [
   T("capsula", ""), T("capsula-ouvindo", "", { canais: [["voice:state", "listening"], ["voice:parcial", "Abre o boletim da escola"]] }), T("capsula-trabalhando", "", { canais: [["lume:tarefa", TAREFA]] }),
   T("capsula-resposta", "", { canais: [["voice:state", "idle"], ["voice:transcript", "Vai chover hoje?"], ["voice:reply", "Vai sim, no fim da tarde. Leve guarda-chuva."]] }), T("capsula-confirmar", "", { canais: [["lume:confirmar", { id: "x", texto: "Posso apagar os 3 arquivos da pasta Trabalhos?" }]] }),
-];
+].map((t) => ({ ...t, raiz: "body" })); // a cápsula é pequena de propósito: o resto da janela é vazio mesmo
 
 async function rodar() {
   const f = M.filtros(), pasta = path.join(process.env.SAIDA ?? M.pastaPadrao, "pc"), partes = [["painel", PAINEL], ["primeira", PRIMEIRA], ["lume", LUME], ["capsula", CAPSULA]];
