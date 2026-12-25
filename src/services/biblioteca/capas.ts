@@ -20,7 +20,10 @@ export function tipoDaImagem(b: Buffer): "image/jpeg" | "image/png" | "image/web
   return b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP" ? "image/webp" : null;
 }
 
-/** A capa em pé que a Steam já guardou: direto na pasta do jogo ou, no jeito novo, numa pasta por versão. */
+/**
+ * A capa em pé que a Steam já guardou: direto na pasta do jogo ou, no jeito novo, numa pasta por versão.
+ * Apesar do nome, `library_capsule` também é em pé: 300x450 nos 72 que havia neste PC.
+ */
 export async function capaDaSteamNoDisco(steam: string, appid: string): Promise<Buffer | null> {
   const raiz = path.join(steam, "appcache", "librarycache", appid), itens = await fs.readdir(raiz, { withFileTypes: true }).catch(() => []);
   const arquivos: string[] = itens.filter((e) => e.isFile()).map((e) => e.name);
@@ -42,12 +45,25 @@ export function capaNoCatalogoDaEpic(catalogo: string, appName: string): string 
   } catch { return null; }
 }
 
-async function baixar(url: string): Promise<Buffer | null> {
+const TETO = 3_000_000;
+export async function baixar(url: string): Promise<Buffer | null> {
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-    const b = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
-    return b && b.length < 3_000_000 && tipoDaImagem(b) ? b : null;
+    if (!r.ok || !r.body || Number(r.headers.get("content-length")) > TETO) return null;
+    const partes: Uint8Array[] = [];
+    let total = 0;
+    // Sair do laço no meio também larga a conexão: o resto não é baixado.
+    for await (const p of r.body as unknown as AsyncIterable<Uint8Array>) { if ((total += p.length) > TETO) return null; partes.push(p); }
+    const b = Buffer.concat(partes);
+    return tipoDaImagem(b) ? b : null;
   } catch { return null; }
+}
+
+let catalogo: Promise<string | null> | null = null;
+/** O catálogo da Epic, lido uma vez para a tela inteira de capas e largado logo depois. */
+function catalogoDaEpic(): Promise<string | null> {
+  if (!catalogo) { catalogo = fs.readFile(path.join(PASTA_DA_EPIC, "Catalog", "catcache.bin"), "utf8").catch(() => null); setTimeout(() => { catalogo = null; }, 30_000).unref(); }
+  return catalogo;
 }
 
 async function buscarCapa(j: Jogo): Promise<Buffer | null> {
@@ -57,7 +73,7 @@ async function buscarCapa(j: Jogo): Promise<Buffer | null> {
     return local && tipoDaImagem(local) ? local : baixar(`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${chave}/library_600x900.jpg`);
   }
   if (j.loja === "epic") {
-    const cat = await fs.readFile(path.join(PASTA_DA_EPIC, "Catalog", "catcache.bin"), "utf8").catch(() => null), url = cat ? capaNoCatalogoDaEpic(cat, chave) : null;
+    const cat = await catalogoDaEpic(), url = cat ? capaNoCatalogoDaEpic(cat, chave) : null;
     // A loja encolhe a imagem no servidor: 39 KB em vez de 280.
     return url ? baixar(`${url}?h=800&w=600&resize=1&quality=medium`) : null;
   }
@@ -78,9 +94,11 @@ const andando = new Map<string, Promise<Capa>>();
 async function fazer(j: Jogo): Promise<Capa> {
   const arq = arquivoDa(j.id);
   let b: Buffer | null = await fs.readFile(arq).catch(() => null);
+  // Arquivo vazio ou estragado não é capa: busca de novo.
+  if (b && !tipoDaImagem(b)) b = null;
   if (!b && Date.now() - (semCapa.get(j.id) ?? 0) > 6 * 3_600_000) {
     b = await buscarCapa(j);
-    if (b) { await fs.mkdir(path.dirname(arq), { recursive: true }); await fs.writeFile(arq, b); } else semCapa.set(j.id, Date.now());
+    if (b) { await fs.mkdir(path.dirname(arq), { recursive: true }); await fs.writeFile(`${arq}.novo`, b); await fs.rename(`${arq}.novo`, arq); } else semCapa.set(j.id, Date.now());
   }
   if (!b) return { mime: null, base64: null, cores: await coresDoIcone(j.exe) };
   let cores: string[] = [];

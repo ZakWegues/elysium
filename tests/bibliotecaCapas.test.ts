@@ -1,14 +1,42 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { capaDaSteamNoDisco, capaNoCatalogoDaEpic, tipoDaImagem } from "../src/services/biblioteca/capas";
+import * as electron from "electron";
+import { baixar, capaDaSteamNoDisco, capaDoJogo, capaNoCatalogoDaEpic, tipoDaImagem } from "../src/services/biblioteca/capas";
+
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("capas", () => {
   const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200)]);
   it("o tipo vem dos bytes, não do nome", () => {
     expect(tipoDaImagem(jpg)).toBe("image/jpeg");
     expect(tipoDaImagem(Buffer.from("<html>".repeat(50)))).toBe(null);
+  });
+  it("capa grande demais: recusa pelo tamanho anunciado ou para de ler no teto", async () => {
+    let lidos = 0;
+    const resposta = (pedacos: number, anuncio?: number) => new Response(new ReadableStream({ pull(c) { if (lidos++ < pedacos) c.enqueue(lidos === 1 ? new Uint8Array(jpg) : new Uint8Array(1_000_000)); else c.close(); } }, { highWaterMark: 0 }), { headers: anuncio ? { "content-length": String(anuncio) } : {} });
+    vi.stubGlobal("fetch", async () => resposta(50, 50_000_000));
+    expect(await baixar("https://x")).toBe(null);
+    expect(lidos).toBe(0);
+    vi.stubGlobal("fetch", async () => resposta(50));
+    expect(await baixar("https://x")).toBe(null);
+    expect(lidos).toBeLessThan(6);
+    lidos = 0;
+    vi.stubGlobal("fetch", async () => resposta(1));
+    expect((await baixar("https://x"))?.length).toBe(jpg.length);
+  });
+  it("arquivo vazio na pasta do app é baixado de novo, e nada fica pela metade", async () => {
+    const raiz = fs.mkdtempSync(path.join(os.tmpdir(), "capas-")), dir = path.join(raiz, "capas-jogos");
+    try {
+      vi.spyOn(electron.app, "getPath").mockReturnValue(raiz);
+      vi.stubGlobal("fetch", async () => new Response(new Uint8Array(jpg)));
+      fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, "steam_987654321"), "");
+      const c = await capaDoJogo({ id: "steam:987654321", nome: "X", loja: "steam", pasta: "C:/x", processos: [], exe: null, bytes: null, ultimoUso: null, abrir: null });
+      expect(c.mime).toBe("image/jpeg");
+      expect(fs.readdirSync(dir)).toEqual(["steam_987654321"]);
+      expect(fs.statSync(path.join(dir, "steam_987654321")).size).toBe(jpg.length);
+    } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
   });
   it("Steam: acha a capa nos dois jeitos de guardar", async () => {
     const raiz = fs.mkdtempSync(path.join(os.tmpdir(), "capas-")), dir = path.join(raiz, "appcache", "librarycache");
