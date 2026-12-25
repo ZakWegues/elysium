@@ -129,7 +129,7 @@ import { marcarAcompanhado, pendentesDeAcompanhamento } from "../services/acompa
 import { lerHumor, type Humor } from "../services/humor";
 import { prepararBeats, registrarTocador, somRecente, tocarBeat, tocou } from "../services/vozStudioStream";
 import { abrirCamada, areaDaCamada, avisarAoVivo, criarCamada, enviarAoLume, ligarLumeAoVivo, lumeAoVivo, fecharCamada, camadaAberta, camadaVisivel, mudarAparencia, registrarIpcDoLume } from "./lumeCamada";
-import { aoMudarLume, apontarNoLume, atenderNoLume, nomesDoLume, podeRetomar, comecarAEnsinar, ehEnsinada, visitaDoCelular, tarefasEnsinadas, estadoDoLume, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
+import { aoMudarLume, apontarNoLume, atenderNoLume, nomesDoLume, podeRetomar, comecarAEnsinar, ehEnsinada, visitaDoCelular, tarefasEnsinadas, estadoDoLume, historicoDoLume, desfazerDoHistorico, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
 import { abrirJanelaDoLume, ehDaJanela, enviarAJanela, porLumeNaAreaDeTrabalho, quandoFecharAJanela } from "./lumeJanela";
 import { falaDele, ouvirAvisos, seguirTarefa } from "../services/lume/aoVivo";
 import { definirLume, ehTarefaDoLume } from "../services/lume/ponte";
@@ -2402,6 +2402,11 @@ app.on("ready", async () => {
     if (typeof op?.ensinar === "string") { const r = comecarAEnsinar(op.ensinar.trim().slice(0, 60)); return { lista: tarefasEnsinadas(), aviso: r.fim === "erro" ? r.texto : "" }; }
     if (typeof op?.rodar === "string") { const t = tarefasEnsinadas().find((x) => x.id === op.rodar); if (t) void pedirAoLume(t.nome).then((r) => { if (r.fim !== "feito") notify("Lume", r.texto); }); return { lista: tarefasEnsinadas(), aviso: "" }; }
     return { lista: tarefasEnsinadas(op), aviso: "" };
+  });
+  ipcMain.handle("lume:historico", async (e, op?: { apagar?: unknown; desfazer?: unknown }) => {
+    daqui(e);
+    const aviso = typeof op?.desfazer === "string" ? (await desfazerDoHistorico(op.desfazer)).texto : "";
+    return { lista: historicoDoLume(op), aviso };
   });
   ipcMain.handle("lume:dados", (e, novo?: unknown) => { daqui(e); return dadosDoLume(novo); });
   ipcMain.handle("lume:senhas", (e, op?: { onde?: unknown; usuario?: unknown; senha?: unknown; apagar?: unknown }) => {
