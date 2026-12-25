@@ -320,6 +320,17 @@ describe("troca sem buraco (item 3)", () => {
     expect(edge.pedidos.filter((t) => t.startsWith("A frase"))).toHaveLength(1);
   });
 
+  it("os dois modelos caíram no meio: a repetição do segundo não faz pular palavra", async () => {
+    // Cada um disse 40 letras, a 70 ms por letra; o segundo voltou à vírgula, 24 letras atrás de onde o primeiro parou.
+    const frase = "Hoje tem prova, e o portão da escola fecha bem cedo então saia de casa com folga porque o trânsito costuma parar";
+    plano[LITE] = plano[FLASH] = { pedacos: [[800, 2800]], cai: 900 };
+    const app = await abrirApp();
+    void app.synthesize(frase); await passar(20_000);
+    expect(pedidos[1].texto).toBe(frase.slice(16));
+    expect(frase.endsWith(edge.pedidos[0])).toBe(true);
+    expect(frase.length - edge.pedidos[0].length).toBeLessThanOrEqual(16 + 40);
+  });
+
   it("uma resposta, uma voz: o Gemini descansado não volta no meio dela, só na próxima", async () => {
     plano[LITE] = plano[FLASH] = { status: 500 };
     const app = await abrirApp();

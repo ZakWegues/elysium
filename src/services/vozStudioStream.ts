@@ -98,6 +98,8 @@ export interface Fluxo {
   falhou: boolean;
   /** O primeiro modelo recusou e outro está tentando: vai demorar mais que o normal. */
   tropecou?: boolean;
+  /** Caiu no meio: o que ficou por dizer, para quem sabe (o Gemini, que pode ter tentado duas vezes). */
+  falta?: string;
   ouvintes: Set<() => void>;
 }
 export function novoFluxo(taxa = 24000): Fluxo { return { pedacos: [], taxa, pronto: false, falhou: false, ouvintes: new Set() }; }

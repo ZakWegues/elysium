@@ -471,7 +471,7 @@ async function falarAgora(texto: string, clean: string, humor: Humor | undefined
     console.log(`[TTS] ${voz === "studio" ? "VoiceStudio" : "Gemini"}: primeiro som em ${Date.now() - t0} ms`);
     let falta = "";
     const tocou = await falarFluxo(f, clean, ganho, (ms) => comecou(voz, ms), cancelado, (faladoMs) => {
-      falta = restoDaFala(clean, faladoMs);
+      falta = f.falta ?? restoDaFala(clean, faladoMs);
       if (voz === "gemini") marcarGeminiLento("caiu no meio");
       if (falta) prepararSemStudio(falta, falta, humor);
     });

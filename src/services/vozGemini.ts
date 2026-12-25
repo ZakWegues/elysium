@@ -160,14 +160,18 @@ export function audioDoEvento(dado: string): Buffer | null {
   } catch { return null; }
 }
 
-/** ~70 ms por letra falada (medido no VoiceStudio; as vozes do Gemini ficam perto). */
-const MS_POR_LETRA = 70;
+/** ~70 ms por letra falada (medido no VoiceStudio). Algarismo é palavra inteira: "9" vale umas 5 letras. */
+const MS_POR_LETRA = 70, LETRAS_POR_ALGARISMO = 5;
 /**
- * 25/12: a voz caiu depois de `faladoMs`: o que falta dizer. Volta um tico (repetir uma palavra é
- * melhor que perder uma) e, com uma vírgula ou ponto logo atrás, recomeça dali. Pura.
+ * 25/12: a voz caiu depois de `faladoMs`: o que falta dizer. A conta é folgada (repetir uma palavra
+ * é melhor que perder uma) e, com uma vírgula ou ponto logo atrás, recomeça dali. Pura.
  */
 export function restoDaFala(texto: string, faladoMs: number): string {
-  const ate = Math.floor((faladoMs / MS_POR_LETRA) * 0.95);
+  let ate = 0;
+  for (let letras = (faladoMs / MS_POR_LETRA) * 0.85; ate < texto.length; ate++) {
+    letras -= /\d/.test(texto[ate]) ? LETRAS_POR_ALGARISMO : 1;
+    if (letras < 0) break;
+  }
   if (ate >= texto.length) return "";
   const antes = texto.slice(0, ate);
   const pausa = Math.max(...[...antes.matchAll(/[.,;:!?…]\s/g)].map((m) => m.index + 2), 0);
@@ -189,14 +193,18 @@ export function fluxoVozGemini(texto: string, voz: string, estilo: string, o: { 
     const chave = o.chave ?? getGeminiKey();
     if (!chave || !texto.trim()) { fim(true); return; }
     // Cada modelo de voz tem a própria cota: o recusado passa a vez ao outro, na mesma fala.
+    f.falta = texto;
     for (const modelo of modelosLivres()) {
-      const falta = f.pedacos.length ? restoDaFala(texto, msDoFluxo(f)) : texto;
-      if (!falta || await tentar(chave, modelo, falta)) { fim(false); return; }
+      const antes = msDoFluxo(f);
+      if (await tentar(chave, modelo, f.falta)) { fim(false); return; }
       if (o.sinal?.aborted) break;
+      // Só o que ESTE modelo disse: o segundo repete um trecho, e somar tudo faria pular palavras.
+      f.falta = restoDaFala(f.falta, msDoFluxo(f) - antes);
+      if (!f.falta) { fim(false); return; }
       f.tropecou = true;
       avisarFluxo(f);
     }
-    fim(!f.pedacos.length || !!restoDaFala(texto, msDoFluxo(f)));
+    fim(true);
   })();
   return f;
 

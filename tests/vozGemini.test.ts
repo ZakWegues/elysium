@@ -102,4 +102,12 @@ describe("cota e queda da voz do Gemini (25/12)", async () => {
     zerarCotas();
   });
 
+  it("o que falta dizer volta à pausa mais próxima ou ao começo da palavra", () => {
+    expect(restoDaFala("Hoje tem prova, amanhã tem aula de química.", 1700)).toBe("amanhã tem aula de química.");
+    expect(restoDaFala("uma frase comprida sem nenhuma pausa para respirar", 2000)).toBe("nenhuma pausa para respirar");
+    expect(restoDaFala("Oi, tudo bem?", 5000)).toBe("");
+    // Algarismo é palavra: aos 2 s a voz ainda está no "mil duzentos e trinta e quatro reais".
+    expect(restoDaFala("1234 reais e 56 centavos, e vence amanhã cedo.", 2000)).toContain("reais e 56 centavos");
+    expect(restoDaFala("Oi, tudo bem?", 0)).toBe("Oi, tudo bem?");
+  });
 });
