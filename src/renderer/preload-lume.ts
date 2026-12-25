@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld("ely", {
   dados: (novo?: unknown) => ipcRenderer.invoke("lume:dados", novo),
   senhas: (op?: unknown) => ipcRenderer.invoke("lume:senhas", op),
   tarefas: (op?: unknown) => ipcRenderer.invoke("lume:tarefas", op),
+  historico: (op?: unknown) => ipcRenderer.invoke("lume:historico", op),
   abrir: (url: string) => ipcRenderer.send("lume:abrir-link", String(url ?? "")),
   telaGrande: (programa: string) => ipcRenderer.send("lume:tela-grande", String(programa ?? "")),
   salvarTela: (programa: string) => ipcRenderer.send("lume:salvar-tela", String(programa ?? "")),

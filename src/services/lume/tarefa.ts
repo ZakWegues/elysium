@@ -424,7 +424,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       const tem = await programas(); parada++;
       passos.push(`não escrevi: isto não é uma conversa, e o recado é para ${para}. Abra antes o programa de mensagens e a conversa${tem ? `. Instalados: ${tem}` : ""}. Se não há por onde mandar, pergunte`); p.corta = true; return null;
     }
-    const noCampo = focado ? atual.elementos.find((e) => ["Edit", "Document"].includes(e.tipo) && e.nome === focado.nome)?.valor ?? "" : "", ultimo = [...passos].reverse().find((x) => !/^não (?:apertei|escrevi de novo)/.test(x)) ?? "";
+    const campoAtual = focado && atual.elementos.find((e) => ["Edit", "Document"].includes(e.tipo) && e.nome === focado.nome), noCampo = campoAtual?.valor ?? "", ultimo = [...passos].reverse().find((x) => !/^não (?:apertei|escrevi de novo)/.test(x)) ?? "";
     if (p.acao === "escrever" && focado && !focado.senha && escrito.trim().length > 1 && meus.includes(escrito.trim()) && noCampo.trimEnd().endsWith(escrito.trim()) && !/^apertei (?:ctrl\+a|delete|backspace)/.test(ultimo) && !/\b(?:vezes|de novo|outra vez|repet\w*|mais)\b/.test(semAcento(d.pedido))) {
       if (feitoIgual++ && !(pendente && PRECISA_ENTER.test(d.pedido))) return { fim: "feito", texto: `Pronto, ficou escrito "${p.texto!.slice(0, 120)}".` };
       passos.push(`não escrevi de novo: "${p.texto!.slice(0, 80)}" já está no campo. Se o pedido era isso, conclua; se falta confirmar, aperte enter`); p.corta = true; parada++; return null;
@@ -503,7 +503,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       } else if (p.acao === "arrastar") {
         await maos.pedir("arrastar", { x: p.x, y: p.y, x2: p.x2, y2: p.y2, ms: d.ms });
         feito = `arrastei "${p.alvo}" até "${p.para}"`;
-      } else if (p.acao === "escrever") { if (focado?.senha) await maos.pedir("tecla", { combo: "ctrl+a" }); await maos.pedir("escrever", { texto: escrito, ritmo }); if (!focado?.senha) meus.push(escrito.trim()); escreveu = pendente = true; if (focado?.senha) senhaPosta = tentouEntrar = true; feito = focado?.senha ? "escrevi a senha: o campo já está preenchido, falta só entrar" : `escrevi "${p.texto!.slice(0, 80)}"`; }
+      } else if (p.acao === "escrever") { if (focado?.senha) await maos.pedir("tecla", { combo: "ctrl+a" }); d.escreveu?.(campoAtual && !focado?.senha && !/\{\{/.test(`${noCampo}${p.texto}`) ? { campo: campoAtual.nome, antes: noCampo } : null); await maos.pedir("escrever", { texto: escrito, ritmo }); if (!focado?.senha) meus.push(escrito.trim()); escreveu = pendente = true; if (focado?.senha) senhaPosta = tentouEntrar = true; feito = focado?.senha ? "escrevi a senha: o campo já está preenchido, falta só entrar" : `escrevi "${p.texto!.slice(0, 80)}"`; }
       else if (p.acao === "tecla") {
         await pausa(250, sinal);
         await d.semEsc(p.tecla!, () => maos.pedir("tecla", { combo: p.tecla }));

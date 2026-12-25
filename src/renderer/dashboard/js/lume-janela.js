@@ -116,6 +116,28 @@
     window.ely.apontar(x, y);
   });
 
+  // ── histórico: o que ele já fez, e Desfazer onde dá ────────────────────────────────────
+  const quando = (em) => { const d = new Date(em), hora = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); return d.toDateString() === new Date().toDateString() ? hora : `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}, ${hora}`; };
+  let fotos = [];
+  async function historico(op) {
+    const r = await window.ely.historico(op).catch(() => null), l = r?.lista ?? [];
+    if (!r) showToast("Não consegui abrir o histórico."); else if (r.aviso) showToast(r.aviso);
+    for (const u of fotos) URL.revokeObjectURL(u);
+    fotos = [];
+    $("historico").innerHTML = l.length ? "" : '<p class="cfg-nota">Nada ainda. O que você pedir aparece aqui.</p>';
+    $("apagar-historico").hidden = !l.length;
+    for (const t of l) {
+      const li = document.createElement("div"), foto = document.createElement(t.foto ? "img" : "i"); li.className = "feita"; foto.className = "foto";
+      if (t.foto) { const u = URL.createObjectURL(new Blob([Uint8Array.from(atob(t.foto), (c) => c.charCodeAt(0))], { type: "image/jpeg" })); fotos.push(u); foto.src = u; foto.alt = ""; }
+      const txt = document.createElement("div"); txt.innerHTML = `<b>${escHtml(t.pedido[0].toUpperCase() + t.pedido.slice(1))}</b><span>${escHtml(t.texto)}</span><em>${quando(t.em)}</em>`;
+      const volta = document.createElement(t.volta ? "button" : "em"); volta.textContent = t.volta ? "Desfazer" : t.desfeito ? "Desfeito" : t.fim === "feito" ? "Sem volta" : "";
+      if (t.volta) { volta.type = "button"; volta.className = "desfazer"; volta.addEventListener("click", () => { volta.disabled = true; historico({ desfazer: t.id }); }); }
+      const tira = document.createElement("button"); tira.type = "button"; tira.className = "u-ico"; tira.title = "Apagar"; tira.setAttribute("aria-label", `Apagar: ${t.pedido}`); tira.innerHTML = ico("trash"); tira.addEventListener("click", () => historico({ apagar: t.id }));
+      li.append(foto, txt, volta, tira); $("historico").appendChild(li);
+    }
+  }
+  $("apagar-historico").addEventListener("click", () => historico({ apagar: true }));
+
   // ── ajustes: os mesmos do ELYSIUM, menos a aparência ───────────────────────────────────
   const engrenagem = $("abrir-ajustes"), bloqueados = $("bloqueados");
   function aba(qual) {
@@ -124,6 +146,7 @@
     if (qual === "dados") desenharMeusDados();
     else if (qual === "senhas") desenharSenhasDoLume();
     else if (qual === "tarefas") desenharTarefasDoLume();
+    else if (qual === "historico") historico();
     else { desenharCursorDoLume(); window.ely.ajustes().then((c) => { if (document.activeElement !== bloqueados) bloqueados.value = c.lumeBloqueados.join("\n"); }).catch(() => {}); }
   }
   function ajustar(v) { document.body.classList.toggle("ajustando", v); engrenagem.setAttribute("aria-expanded", v); if (v) aba("jeito"); else campo.focus(); }

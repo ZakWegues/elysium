@@ -24,12 +24,12 @@ const VERBO: Record<string, string> = { abr: "abre", fech: "fecha", minimiz: "mi
 const VOLTA: Record<string, string> = { abr: "fecha", fech: "abre", minimiz: "abre", maximiz: "restaura", restaur: "maximiza" };
 const QUANTOS: Record<string, number> = { dois: 2, duas: 2, tres: 3, quatro: 4 };
 const ESCREVE = /^(?:me )?(?:escrev|digit|anot|col[ae]|apag|desenh|pint|traduz|corrig)/;
-const NAO_MUDA = /^(?:esper|aguard|quanto|me (?:fal|diz)|o que|le a pagina)/;
+export const NAO_MUDA = /^(?:esper|aguard|quanto|me (?:fal|diz)|o que|le a pagina)/;
 const comArtigo = (verbo: string, nome: string): string => `${verbo} ${/^(?:pasta|planilha)\b/i.test(nome) ? "a" : "o"} ${nome}`;
 const junta = (l: string[]): string => l.join(" e ");
 
 /** A janela em que esta parte mexeu ("fecha o Paint"), ou null. */
-function janelaDa(parte: string): { verbo: string; nome: string } | null {
+export function janelaDa(parte: string): { verbo: string; nome: string } | null {
   const m = JANELA.exec(parte.replace(/[.!?]+$/, "")), nome = m?.[2].trim() ?? "";
   return m && !NAO_E_NOME.test(semAcento(nome)) && nome.split(" ").length < 6 ? { verbo: semAcento(m[1]), nome } : null;
 }

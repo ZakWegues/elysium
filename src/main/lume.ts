@@ -17,6 +17,9 @@ import { acrescimo, comRestricao, contarParada, dividir, emPartes, listaDasParte
 import { pedidoDeArquivo } from "../services/lume/arquivos";
 import { enxugar } from "../services/lume/fala";
 import { acharPasta, fazerArquivo } from "../services/lume/fazerArquivo";
+import { desfazerTarefa, guardarTarefa, podeDesfazer, voltaDa, type Escrito, type Registro, type Volta } from "../services/lume/historico";
+import { gravarHistorico, lerHistorico } from "./lumeHistorico";
+import { esconderDados } from "../services/lume/ficha";
 import { fazerGesto, gestoDeJanela, paginaDeAjustes, pastaComum, telaDoAjuste } from "../services/lume/janelas";
 import { abrirPrograma, acharPrograma, ehNavegador, NAVEGADORES, programaCitado, type JanelaAberta } from "../services/lume/programas";
 import { appsInstalados, abrirInstalado } from "../actions/appsInstalados";
@@ -176,6 +179,8 @@ export interface OpcoesDoPedido {
   aoPerguntar?: (texto: string) => void;
   /** Pedido do celular: nada fala no PC, e as explicações vão marcadas para ele falar. */
   quieto?: boolean;
+  /** Está desfazendo: não vira outra tarefa no histórico. */
+  desfazendo?: boolean;
   /** As mãos do celular: a tarefa é na tela de lá e nada aparece no PC. */
   celular?: MaosDoCelular;
   /** Música, lembrete, volume: a parte do pedido que não é na tela. */
@@ -243,6 +248,38 @@ export function tarefasEnsinadas(op?: { apagar?: unknown; salvar?: unknown }): {
       passos: t.passos.map((p, i) => (p.acao === "escrever" && p.texto !== "{{senha}}" && typeof s.textos?.[i] === "string" ? { ...p, texto: s.textos[i] as string } : p)).filter((_p, i) => i !== s.tirar || t.passos.length === 1) }));
   }
   return l.map((t) => ({ id: t.id, nome: t.nome, passos: t.passos.map((p) => ({ texto: descreverPasso(p), escreve: p.acao === "escrever" && p.texto !== "{{senha}}" ? p.texto ?? "" : null })) }));
+}
+
+// ── Histórico: as últimas tarefas deste PC, e como voltar atrás ───────────────────────────
+/** A foto do fim, com os bloqueados e os dados da ficha cobertos. "" quando não dá; null se a janela é bloqueada. */
+async function fotoDoFim(m: MaosDoWindows): Promise<string | null> {
+  await m.pedir("jogo", { ignorar: process.pid, bloqueados: [...SEMPRE_BLOQUEADOS, ...getConfig().lumeBloqueados] });
+  const j = await m.pedir<Janela>("janela", { ignorar: process.pid }); if (j.bloqueada) return null;
+  if (j.elementos.some((e) => e.senha)) return "";
+  return (await m.pedir<{ jpg: string }>("foto", { largura: 720, cobrir: esconderDados(j.elementos, fichaParaUsar(limparFicha(lerCofre("meusDados")))) })).jpg;
+}
+export const historicoDoLume = (op?: { apagar?: unknown }): (Omit<Registro, "voltas"> & { volta: boolean })[] => {
+  if (op?.apagar === true) gravarHistorico([]); else if (typeof op?.apagar === "string") gravarHistorico(lerHistorico().filter((r) => r.id !== op.apagar));
+  return lerHistorico().map(({ voltas, ...r }) => ({ ...r, volta: podeDesfazer({ ...r, voltas }) }));
+};
+export async function desfazerDoHistorico(id: string): Promise<Fim> {
+  const r = lerHistorico().find((x) => x.id === id);
+  if (!r || !podeDesfazer(r)) return { fim: "erro", texto: "Essa tarefa não tem como desfazer." };
+  if (tarefa || gravador) return { fim: "erro", texto: "Termine primeiro o que estou fazendo." };
+  const meu = tarefa = new AbortController(), m = maos = new MaosDoWindows();
+  mudar({ trabalhando: true, pedido: `Desfazer: ${r.pedido}`, agora: "Desfazendo", passos: [], pergunta: "", confirma: "", fim: null, celular: false, parte: undefined });
+  recolherJanela(); abrirCamada(); ligarEsc();
+  const soltar = (): void => { if (tarefa === meu) { tarefa = null; maos = null; } };
+  let fim: Fim;
+  try {
+    m.ligar();
+    await m.pedir("comecar", { cor: getConfig().lumeCor, bloqueados: [...SEMPRE_BLOQUEADOS, ...getConfig().lumeBloqueados], quieto: 0 });
+    fim = await desfazerTarefa(r, { maos: m, ignorar: process.pid, lixeira: (c) => shell.trashItem(c), janelas: async (p) => { await m.pedir("terminar"); if (meu.signal.aborted) return { fim: "parado", texto: "Parei." }; soltar(); return pedirAoLume(p, { desfazendo: true }); } });
+  } catch (e) { fim = meu.signal.aborted || (e as { parado?: string }).parado ? { fim: "parado", texto: "Parei antes de desfazer tudo." } : { fim: "erro", texto: `Não consegui desfazer: ${(e as Error).message}` }; }
+  finally { await m.pedir("terminar").catch(() => {}); m.fechar(); globalShortcut.unregister("Escape"); soltar(); devolverJanela(); }
+  if (fim.fim === "feito") gravarHistorico(lerHistorico().map((x) => (x.id === id ? { ...x, desfeito: true } : x)));
+  mudar({ trabalhando: false, agora: "", fim });
+  return fim;
 }
 
 const lembrar = (pedido: string, texto: string): void => { conversa.push({ de: "Usuário", texto: pedido }, { de: "Lume", texto }); conversa.splice(0, Math.max(0, conversa.length - 12)); };
@@ -321,6 +358,8 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   if (process.platform !== "win32") return { fim: "erro", texto: "O Lume só funciona no Windows." };
   if (gravador) return { fim: "erro", texto: "Estou vendo você me ensinar. Aperte Parar para guardar e me peça de novo." };
   const inteiro = volta ? { pedido: ultimo!.pedido } : completo(pedido, !!o.celular);
+  // "Desfaz", e não foi janela: se o último pedido mexeu em arquivo, o histórico sabe voltar.
+  const ultimaTarefa = "falta" in inteiro && !o.celular && lerHistorico()[0]; if (ultimaTarefa && Date.now() - ultimaTarefa.em < 300_000 && podeDesfazer(ultimaTarefa)) return desfazerDoHistorico(ultimaTarefa.id);
   if (!("pedido" in inteiro)) return perguntarQual(pedido, inteiro, o);
   pedido = inteiro.pedido;
   const cel = o.celular ?? null, aula = pediuParaEnsinar(pedido), ensinada = aula || cel ? null : acharEnsinada(pedido, ensinadas()), mostrar = !ensinada && pediuSoMostrar(pedido);
@@ -345,7 +384,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   const cheia = cel || ensinada ? null : await m.pedir<JanelaCheia>("jogo", { ignorar: process.pid }).catch(() => null), jogoAberto = ehJogoAberto(cheia) ? cheia : null;
   const sairDoJogo = !!jogoAberto && !jogoDoPedido(pedido) && pedeOutraCoisa(pedido, jogoAberto, nomesLidos); let noJogo = jogoAberto && !sairDoJogo && !jogoDoPedido(pedido) ? jogoAberto : null;
   if (noJogo && !retomada?.partes) { const suas = minhaFila.splice(0, quantas), l = partesNoJogo(pedido, suas, (x) => pedeOutraCoisa(x, jogoAberto!, nomesLidos) || ehDaEly(x)); if (l.length < 2) div.restricao = ""; minhaFila.unshift(...l); } // junto; o que ele emendou nesse meio-tempo fica
-  const varias = minhaFila.length > 1; let desde = 0;
+  const varias = minhaFila.length > 1, voltas: Volta[] = []; let desde = 0, fez: { arquivo?: Atalho["mexido"]; campo?: { campo: string; antes: string } | null } = {}, comLogin = false;
   const lerArea = async (alvo: string, unico: (els: Elemento[], alvo: string) => Elemento | null) => {
     const { elementos } = await m.pedir<{ elementos: Elemento[] }>("area");
     return { elementos, coberto: !!unico(elementos, alvo)?.coberto };
@@ -371,7 +410,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   const dormir = (ms: number) => new Promise<void>((ok) => { const t = setTimeout(ok, ms); meu.signal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
   /** Fechar, minimizar, lado a lado, aba nova, uma página de Configurações, uma pasta: na hora, sem olhar a tela. */
   const direto = async (parte: string): Promise<Atalho | null> => {
-    const arquivo = pedidoDeArquivo(parte); if (arquivo) return fazerArquivo(arquivo, (chave) => app.getPath(chave as "downloads"));
+    const arquivo = pedidoDeArquivo(parte); if (arquivo) { const a = await fazerArquivo(arquivo, (chave) => app.getPath(chave as "downloads")); fez.arquivo = a.mexido; return a; }
     const g = gestoDeJanela(parte);
     if (g) {
       const apps = await appsInstalados().catch(() => []);
@@ -397,7 +436,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   };
   let noAparelho: string[] = []; // os apps do celular, quando ele não achou o que foi dito
   const conta = { respostas: 0, invalidas: 0, pontos: 0 }; let relato: { passos: string[]; parou: string } = { passos: [], parou: "" };
-  let recusou = false, primeiro = 0, r: Fim, narrou = false, livreEm = 0;
+  let recusou = false, primeiro = 0, r: Fim, narrou = false, livreEm = 0, fotoNoFim: Promise<string | null> = Promise.resolve("");
   /** A explicação do jogo: aqui, na voz da Ely; pedida pelo celular, é ele que fala. */
   const narrar = async (texto: string, esperar: boolean): Promise<void> => {
     if (!cfg.lumeFalaNoJogo) return;
@@ -422,6 +461,8 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       pensar: (dados, sinal, ler) => pensar(dados, sinal, (t) => { conta.respostas++; try { return ler(t); } catch (e) { conta.invalidas++; throw e; } }),
       localizar: (...a) => { conta.pontos++; return localizar(...a); },
       relato: (x) => { relato = x; },
+      // Mais de um campo, ou um que não dá para ler: melhor não prometer que desfaz.
+      escreveu: (q) => { fez.campo = fez.campo === undefined ? q : fez.campo && q?.campo === fez.campo.campo ? fez.campo : null; },
       recados: () => recados.splice(0), mostrar, ensinada, feitos,
       avisar: (evento, d) => {
         if (evento === "estado") mudar({ agora: String(d ?? "").slice(0, 160) || estado.agora });
@@ -449,9 +490,16 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       recusou = !mandouTirar(pedido, jogoAberto) && !(await d.confirmar(`Tirar ${jogoAberto.titulo.trim() || "o jogo"} da frente para fazer isso`));
     }
     if (mostrado && !cel) apontou = await lugarMostrado(m);
+    /** O texto que ficou no campo em que ele escreveu nesta parte. */
+    const escritoAgora = async (): Promise<Escrito | null> => {
+      const c = fez.campo; if (!c || meu.signal.aborted) return null;
+      const [j, { janelas }] = await Promise.all([m.pedir<Janela>("janela", { ignorar: process.pid }), m.pedir<{ janelas: JanelaAberta[] }>("janelas", { ignorar: process.pid })]);
+      const l = j.elementos.filter((e) => ["Edit", "Document"].includes(e.tipo) && e.nome === c.campo), f = janelas.find((x) => x.frente && !x.bloqueada);
+      return l.length === 1 && f ? { h: f.h, processo: f.processo, ...c, depois: l[0].valor ?? "" } : null;
+    };
     const fazer = async (parte: string, contexto: string, i: number): Promise<Fim> => {
       desde = estado.passos.length;
-      const entrada = noJogo || mostrar || ensinada ? null : loginDe(parte);
+      const entrada = noJogo || mostrar || ensinada ? null : loginDe(parte); if (entrada) comLogin = true;
       if (entrada && "falta" in entrada) return { fim: "erro", texto: entrada.falta };
       // Com "continua", a página já está aberta: abrir de novo apagaria o que ele digitou.
       if (entrada) {
@@ -489,7 +537,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       const r = partida ? await jogarNaTela(partida, p, narrar) : await rodar(p);
       return dica && r.fim !== "parado" ? { ...r, texto: `${r.texto} Esse jogo eu não treinei: foi uma tentativa.` } : r;
     };
-    r = recusou ? { fim: "parado", texto: "Certo, deixei o jogo na frente. Me peça de novo quando sair dele." } : (await emPartes({ fila: minhaFila, restricao: div.restricao, feitas, sinal: meu.signal, fazer, antes: d.conversa.filter((c) => c.de === "Lume").map((c) => c.texto).slice(-3), achar: (q, p, t) => acharValor(q, p, t, AbortSignal.any([meu.signal, AbortSignal.timeout(8_000)])), andou: (i, total, parte) => { if (total > 1) mudar({ parte: { de: i + 1, total, texto: parte, lista: listaDasPartes(minhaFila, feitas) } }); } })).fim;
+    r = recusou ? { fim: "parado", texto: "Certo, deixei o jogo na frente. Me peça de novo quando sair dele." } : (await emPartes({ fila: minhaFila, restricao: div.restricao, feitas, sinal: meu.signal, fazer: async (parte, contexto, i) => { fez = {}; const r = await fazer(parte, contexto, i); if (!cel) { const v = voltaDa(parte, r, { arquivo: fez.arquivo, texto: await escritoAgora().catch(() => null) }); if (v) voltas.push(v); } return r; }, antes: d.conversa.filter((c) => c.de === "Lume").map((c) => c.texto).slice(-3), achar: (q, p, t) => acharValor(q, p, t, AbortSignal.any([meu.signal, AbortSignal.timeout(8_000)])), andou: (i, total, parte) => { if (total > 1) mudar({ parte: { de: i + 1, total, texto: parte, lista: listaDasPartes(minhaFila, feitas) } }); } })).fim;
   } catch (e) {
     const p = e as Error & { parado?: string };
     if (p.parado || meu.signal.aborted) { r = { fim: "parado", texto: p.parado === "toque" ? 'Você mexeu na tela, então parei. Diga "continua" que eu sigo de onde parei.' : "Parei." }; relato = { ...relato, parou: /bloquead/.test(p.message) ? "tela bloqueada" : p.parado === "parar" ? "botão no celular" : p.parado ?? "" }; }
@@ -497,7 +545,9 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   } finally {
     clearInterval(vigia);
     if (!cel) globalShortcut.unregister("Escape");
-    m.fechar();
+    // A foto do fim sai depois da resposta: ele não espera por ela.
+    if (m instanceof MaosDoWindows && !meu.signal.aborted && !comLogin && !o.desfazendo) fotoNoFim = Promise.race([fotoDoFim(m), new Promise<string>((ok) => setTimeout(ok, 5000, ""))]).catch(() => "");
+    void fotoNoFim.finally(() => m.fechar());
     if (tarefa === meu) { tarefa = null; maos = null; resposta = null; fila = null; }
     if (!cel) { desenhar(null); protegerCamada(false); devolverJanela(); }
   }
@@ -506,6 +556,10 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   // Quem pediu por voz já ouve o resultado de quem chamou.
   else if (narrou && !o.aoPerguntar) void falar(r.texto).catch(() => {});
   lembrar(pedido, r.texto);
+  if (!cel && !o.desfazendo && relato.parou !== "tela bloqueada") {
+    const reg: Registro = { id: `h${t0.toString(36)}`, em: t0, pedido, fim: r.fim, texto: r.texto, voltas };
+    void fotoNoFim.then((foto) => { if (foto !== null) gravarHistorico(guardarTarefa(lerHistorico(), { ...reg, foto: foto || undefined }, [...SEMPRE_BLOQUEADOS, ...cfg.lumeBloqueados])); }).catch((e) => console.warn("[lume] não guardei no histórico:", (e as Error).message));
+  }
   const velha = ultimo?.cel === !!cel ? ultimo.memoria : SEM_MEMORIA;
   ultimo = { em: Date.now(), cel: !!cel, pedido, memoria: guardar(velha, minhaFila, Date.now(), nomesLidos), passos: r.fim === "feito" ? null : [...(feitos ?? []), ...estado.passos.slice(desde).map((p) => p.texto)].slice(-14), ...(minhaFila.length > 1 ? { partes: { ...paraContinuar(minhaFila, feitas), restricao: div.restricao } } : {}) };
   mudar({ trabalhando: false, agora: "", fim: r, ...(estado.parte ? { parte: { ...estado.parte, lista: listaDasPartes(minhaFila, feitas) } } : {}) });
