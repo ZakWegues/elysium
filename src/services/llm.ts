@@ -255,6 +255,9 @@ export function erroDoJson(texto: string): string | null {
   catch (e) { return e instanceof Error ? e.message.slice(0, 120) : "JSON inválido"; }
 }
 
+/** A Groq recusa ela mesma o JSON que o modelo dela não fechou. */
+const jsonRecusado = (status: number | undefined, corpo = "") => status === 400 && /json_validate_failed|validate JSON|generate JSON/i.test(corpo);
+
 /**
  * 25/12: JSON inválido (a Groq recusa com 400, os outros mandam torto) → o mesmo modelo tenta mais uma
  * vez, sabendo do erro e com mais espaço. Errou de novo, sobe como falha e a cadeia troca de modelo.
@@ -267,13 +270,14 @@ async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
     erro = erroDoJson(texto);
     if (!erro) return texto;
   } catch (e) {
-    if (!(e instanceof ProviderError) || e.status !== 400 || !/json_validate_failed|validate JSON|generate JSON/i.test(e.corpo ?? "")) throw e;
+    if (!(e instanceof ProviderError) || !jsonRecusado(e.status, e.corpo)) throw e;
     erro = "o JSON não fechou";
   }
-  const texto = await pedirNuvem({
-    ...p, maxTokens: p.maxTokens * 2, temperature: 0,
-    messages: [...p.messages, { role: "user", content: `Sua última resposta não era um JSON válido (${erro}). Responda de novo só com o JSON completo, curto e sem mais nada.` }],
-  }, prov);
+  const messages: ChatMessage[] = [...p.messages, { role: "user", content: `Sua última resposta não era um JSON válido (${erro}). Responda de novo só com o JSON completo, curto e sem mais nada.` }];
+  const maxTokens = p.maxTokens * 2;
+  const { cabeNoLimite, estimarTokens } = await import("./cadeia");
+  if (!cabeNoLimite({ provider: prov, model: p.model }, estimarTokens(messages) + maxTokens + folgaParaPensar(prov, p.model))) throw new ProviderError(prov, `JSON inválido (${erro}), e a segunda tentativa não cabe no limite do minuto`);
+  const texto = await pedirNuvem({ ...p, messages, maxTokens, temperature: 0 }, prov, true);
   const denovo = erroDoJson(texto);
   if (denovo) throw new ProviderError(prov, `JSON inválido duas vezes (${denovo})`);
   return texto;
@@ -296,9 +300,10 @@ async function lerCorpo<T>(res: Response, prov: Nuvem, modelo: string, sinal?: A
   if (erro) throw falhaNoMeio(prov, modelo, erro);
   return j;
 }
-/** Só conta como acerto quem respondeu alguma coisa. Vazio porque o nosso teto acabou não é culpa do modelo. */
-function anotarResposta(prov: Nuvem, modelo: string, texto: string, fim?: string | null): void {
-  if (texto.trim()) registrarSucesso(prov, modelo);
+/** Só conta como acerto quem respondeu alguma coisa, e JSON só depois de validado: torto na segunda vez é falha. Vazio porque o nosso teto acabou não é culpa do modelo. */
+function anotarResposta(p: ChatPedido, segunda: boolean, prov: Nuvem, modelo: string, texto: string, fim?: string | null): void {
+  if (p.json && !p.onToken && erroDoJson(texto)) registrarFalha(prov, modelo, segunda ? { torto: true } : { perdoada: true });
+  else if (texto.trim()) registrarSucesso(prov, modelo);
   else registrarFalha(prov, modelo, fim === "length" ? { perdoada: true } : { vazio: true });
 }
 function falhaNoMeio(prov: Nuvem, modelo: string, erro: { code?: unknown }): ProviderError {
@@ -312,7 +317,7 @@ function falhaNoMeio(prov: Nuvem, modelo: string, erro: { code?: unknown }): Pro
  * Groq/Gemini (`chamarGroq`); 10/12 os quatro passam por aqui, com a cota anotada em
  * `cotaProvedores` para a cadeia pular o que acabou de recusar.
  */
-async function pedirNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
+async function pedirNuvem(p: ChatPedido, prov: Nuvem, segunda = false): Promise<string> {
   const apiKey = chaveDoProvedor(prov);
   if (!apiKey) throw apiKeyError();
   const gemini = prov === "gemini";
@@ -350,7 +355,7 @@ async function pedirNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
   if (!res.ok) {
     const corpo = await corpoCurto(res);
     if (gemini) registrarUsoGemini("texto", modeloUsado, res.status, corpo);
-    registrarFalha(prov, modeloUsado, falhaHttp(res, corpo));
+    registrarFalha(prov, modeloUsado, segunda && jsonRecusado(res.status, corpo) ? { torto: true } : falhaHttp(res, corpo));
     if (res.status === 401) throw apiKeyError();
     // Modelo aposentado: anota para o `getConfig()` seguinte já devolver o padrão, em
     // vez de bater no mesmo id morto em todo comando até alguém editar o código.
@@ -379,14 +384,14 @@ async function pedirNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
     // Quem perdeu a largada dupla não assina a resposta.
     if (p.sinal?.aborted) return texto;
     if (erro && !texto) throw falhaNoMeio(prov, modeloUsado, erro);
-    anotarResposta(prov, modeloUsado, texto, fim);
+    anotarResposta(p, segunda, prov, modeloUsado, texto, fim);
     registrarModelo(`${prov}/${modeloUsado}`);
     return texto;
   }
 
   const dados = await lerCorpo<{ choices?: { message?: { content?: string | null }; finish_reason?: string }[] }>(res, prov, modeloUsado, p.sinal);
   const texto = dados.choices?.[0]?.message?.content ?? "";
-  anotarResposta(prov, modeloUsado, texto, dados.choices?.[0]?.finish_reason);
+  anotarResposta(p, segunda, prov, modeloUsado, texto, dados.choices?.[0]?.finish_reason);
   // Os grátis do OpenRouter variam muito: a velocidade que vale é a dos pedidos de verdade.
   if (prov === "openrouter" && texto) aprenderLatencia(prov, p.model, Date.now() - t0);
   if (!p.sinal?.aborted) registrarModelo(`${prov}/${modeloUsado}`);

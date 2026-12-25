@@ -195,6 +195,30 @@ describe("JSON inválido (25/12)", () => {
     expect(pedidos.map((p) => p.model.includes(":free"))).toEqual([false, false, true]);
   });
 
+  it("o que não cabe no minuto não é repetido: erro na hora, e a fila troca", async () => {
+    const h = new Headers({ "x-ratelimit-remaining-requests": "90", "x-ratelimit-limit-requests": "100", "x-ratelimit-reset-requests": "2h", "x-ratelimit-remaining-tokens": "2000", "x-ratelimit-limit-tokens": "8000", "x-ratelimit-reset-tokens": "45s" });
+    rede(() => texto('{"a":[', "length", h));
+    await expect(callChat({ ...json, maxTokens: 1500 })).rejects.toThrow(/não cabe/);
+    expect(pedidos).toHaveLength(1);
+  });
+
+  it("torto não conta como acerto, e torto duas vezes é falha: na segunda tarefa o modelo descansa", async () => {
+    for (const ruim of [() => texto('{"a":['), recusa]) {
+      zerarCotas();
+      rede(ruim);
+      for (let i = 0; i < 2; i++) await expect(callChat(json)).rejects.toThrow();
+      expect(modeloBloqueado("groq", json.model)).toBe(true);
+      expect(cotas.resumoDosProvedores().usos.groq).toEqual({ ok: 0, falhas: 4 });
+    }
+  });
+
+  it("torto uma vez e certo na outra: é acerto", async () => {
+    rede(() => texto(pedidos.length % 2 ? '{"a":[' : '{"a":1}'));
+    for (let i = 0; i < 3; i++) expect(await callChat(json)).toBe('{"a":1}');
+    expect(modeloBloqueado("groq", json.model)).toBe(false);
+    expect(cotas.resumoDosProvedores().usos.groq.ok).toBe(3);
+  });
+
   it("outro 400 não é repetido", async () => {
     rede(() => new Response('{"error":{"message":"context too long"}}', { status: 400 }));
     await expect(callChat(json)).rejects.toThrow(/context too long/);

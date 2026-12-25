@@ -23,7 +23,7 @@
  */
 import * as fs from "node:fs";
 
-export type Falha = { status?: number; corpo?: string; rede?: boolean; /** passou do prazo */ tempo?: boolean; /** respondeu sem texto nenhum */ vazio?: boolean; /** não prestou, mas (ainda) não é culpa dele: só conta o uso */ perdoada?: boolean; /** o provedor disse quando voltar */ esperaMs?: number };
+export type Falha = { status?: number; corpo?: string; rede?: boolean; /** passou do prazo */ tempo?: boolean; /** respondeu sem texto nenhum */ vazio?: boolean; /** o JSON veio torto duas vezes */ torto?: boolean; /** não prestou, mas (ainda) não é culpa dele: só conta o uso */ perdoada?: boolean; /** o provedor disse quando voltar */ esperaMs?: number };
 /** O que a Groq informou na última resposta de um modelo. */
 export type Limites = { pedidos?: number; pedidosDe?: number; pedidosVolta?: number; tokens?: number; tokensDe?: number; tokensVolta?: number };
 
@@ -45,6 +45,7 @@ const hoje = (agora: number) => new Date(agora).toISOString().slice(0, 10);
 export function pausaPorFalha(f: Falha, agora = Date.now()): { ms: number; motivo: string } {
   const corpo = (f.corpo ?? "").toLowerCase();
   if (f.perdoada) return { ms: 0, motivo: "sem resposta útil" };
+  if (f.torto) return { ms: 0, motivo: "JSON inválido" };
   if (f.status === 429 && f.esperaMs) {
     const ms = Math.min(24 * 60 * 60_000, Math.max(2_000, f.esperaMs + 500));
     return { ms, motivo: ms > 10 * 60_000 ? "cota do dia" : "limite por minuto" };
@@ -186,9 +187,9 @@ function ateMeiaNoite(agora: number): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - agora;
 }
 
-/** A falha é do modelo (demorou, veio vazio, caiu), e não da internet, da cota ou do nosso pedido? Pura. */
+/** A falha é do modelo (demorou, veio vazio ou torto, caiu), e não da internet, da cota ou do nosso pedido? Pura. */
 function culpaDoModelo(provedor: string, f: Falha): boolean {
-  if (f.tempo || f.vazio || (f.status ?? 0) >= 500) return true;
+  if (f.tempo || f.vazio || f.torto || (f.status ?? 0) >= 500) return true;
   // No OpenRouter é o modelo grátis sem vaga ou recusando; vem com 400, 404 ou 429.
   return provedor === "openrouter" && /provider returned error/i.test(f.corpo ?? "");
 }
