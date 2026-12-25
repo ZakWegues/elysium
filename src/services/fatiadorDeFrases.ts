@@ -32,6 +32,8 @@ export function criarFatiador(minimoPrimeira = 25, minimoDemais = 80): Fatiador 
     let m: RegExpExecArray | null;
     while ((m = re.exec(buffer))) {
       const antes = buffer.slice(0, m.index);
+      // Dentro de um bloco de código: partido ao meio, a limpeza não o reconhece e a voz lê o código.
+      if ((antes.match(/```/g)?.length ?? 0) % 2) continue;
       const palavra = (/(\S+)$/.exec(antes)?.[1] ?? "").toLowerCase();
       // "Sr." e "etc." no meio; "3." de uma lista ou de "3.500" quebrado no pedaço.
       if (m[0][0] === "." && (ABREVIACOES.has(palavra) || /^\d+$/.test(palavra))) continue;

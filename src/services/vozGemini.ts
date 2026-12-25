@@ -1,7 +1,8 @@
 import { getGeminiKey } from "../main/config";
 import { cotaEsgotada, registrarUsoGemini } from "./cotaGemini";
+import { duracaoMs, falhaHttp, modeloBloqueado, registrarFalha } from "./cotaProvedores";
 import type { Humor } from "./humor";
-import { avisarFluxo, juntarPcm, novoFluxo, type Fluxo } from "./vozStudioStream";
+import { avisarFluxo, juntarPcm, msDoFluxo, novoFluxo, type Fluxo } from "./vozStudioStream";
 
 /**
  * A voz da Ely pelo Gemini (26/10, pedido do dono: "uma voz legal de graça"). Com a chave do Google
@@ -90,6 +91,21 @@ export function audioDoGenerate(j: unknown): Buffer | null {
   return b.subarray(0, 4).toString() === "RIFF" ? b : pcmParaWav(b);
 }
 
+/**
+ * 25/12: quem recusou fica fora pelo tempo que o próprio servidor pediu (cabeçalho `retry-after`, ou o
+ * "retry in 37s" do corpo), guardado em disco com as outras cotas. É por modelo: um fora não tira o outro.
+ */
+function anotarResposta(modelo: string, r: Response, corpo: string): void {
+  registrarUsoGemini("voz", modelo, r.status, corpo);
+  if (r.ok) return;
+  const f = falhaHttp(r, corpo);
+  if (r.status === 429) f.esperaMs ??= duracaoMs(/retry(?:Delay"?\s*:\s*"| in )([\d.]+[\d.dhms]*s)/i.exec(corpo)?.[1]);
+  registrarFalha("voz", modelo, f);
+}
+const modelosLivres = () => MODELOS_TTS.filter((m) => !cotaEsgotada(m) && !modeloBloqueado("voz", m));
+/** Algum modelo de voz pode falar agora? */
+export function temVozGemini(): boolean { return modelosLivres().length > 0; }
+
 /** Fala pelo Gemini. `null` = sem chave, cota esgotada ou nenhum modelo respondeu. */
 export async function sintetizarVozGemini(
   texto: string, voz: string, estilo: string,
@@ -99,8 +115,7 @@ export async function sintetizarVozGemini(
   if (!chave || !texto.trim()) return null;
   const busca = o.busca ?? fetch;
   const nome = vozGeminiValida(voz);
-  for (const modelo of MODELOS_TTS) {
-    if (cotaEsgotada(modelo)) continue;
+  for (const modelo of modelosLivres()) {
     const sinal = AbortSignal.timeout(o.prazoMs ?? 12_000);
     const cabecalhos = { "x-goog-api-key": chave, "Content-Type": "application/json" };
     try {
@@ -126,10 +141,11 @@ export async function sintetizarVozGemini(
         });
         if (r.ok) wav = audioDoGenerate(await r.json());
       }
-      registrarUsoGemini("voz", modelo, r.status, r.ok ? "" : await r.text().catch(() => ""));
+      anotarResposta(modelo, r, r.ok ? "" : await r.text().catch(() => ""));
       if (wav && wav.length > 44) return { wav, modelo };
       if (!r.ok) console.warn(`[voz-gemini] ${modelo} respondeu ${r.status}`);
     } catch (e) {
+      registrarFalha("voz", modelo, sinal.aborted ? { tempo: true } : { rede: true });
       console.warn(`[voz-gemini] ${modelo} falhou:`, e instanceof Error ? e.message : e);
     }
   }
@@ -144,9 +160,31 @@ export function audioDoEvento(dado: string): Buffer | null {
   } catch { return null; }
 }
 
+/** ~70 ms por letra falada (medido no VoiceStudio). Algarismo é palavra inteira: "9" vale umas 5 letras. */
+const MS_POR_LETRA = 70, LETRAS_POR_ALGARISMO = 5;
+/**
+ * 25/12: a voz caiu depois de `faladoMs`: o que falta dizer. A conta é folgada (repetir uma palavra
+ * é melhor que perder uma) e, com uma vírgula ou ponto logo atrás, recomeça dali. Pura.
+ */
+export function restoDaFala(texto: string, faladoMs: number): string {
+  let ate = 0;
+  for (let letras = (faladoMs / MS_POR_LETRA) * 0.85; ate < texto.length; ate++) {
+    letras -= /\d/.test(texto[ate]) ? LETRAS_POR_ALGARISMO : 1;
+    if (letras < 0) break;
+  }
+  if (ate >= texto.length) return "";
+  const antes = texto.slice(0, ate);
+  const pausa = Math.max(...[...antes.matchAll(/[.,;:!?…]\s/g)].map((m) => m.index + 2), 0);
+  return texto.slice(pausa && ate - pausa <= 25 ? pausa : antes.lastIndexOf(" ") + 1).trim();
+}
+
+/** Sem o primeiro som neste prazo, o pedido é dado como perdido; e, no meio, sem pedaço novo neste outro. */
+const SEM_COMECAR_MS = 15_000, PARADO_MS = 5000;
+
 /**
  * 21/12: a fala chegando aos poucos — o som começa no primeiro pedaço, em vez de esperar a frase
  * inteira (2,5 a 6 s medidos). O fluxo volta na hora; `falhou` sem nenhum pedaço = vai a outra voz.
+ * 25/12: caiu no meio, o outro modelo termina a frase com a mesma voz, no mesmo fluxo.
  */
 export function fluxoVozGemini(texto: string, voz: string, estilo: string, o: { busca?: Busca; chave?: string; sinal?: AbortSignal } = {}): Fluxo {
   const f = novoFluxo();
@@ -155,26 +193,40 @@ export function fluxoVozGemini(texto: string, voz: string, estilo: string, o: { 
     const chave = o.chave ?? getGeminiKey();
     if (!chave || !texto.trim()) { fim(true); return; }
     // Cada modelo de voz tem a própria cota: o recusado passa a vez ao outro, na mesma fala.
-    for (const modelo of MODELOS_TTS.filter((m) => !cotaEsgotada(m))) if (await tentar(chave, modelo)) { fim(false); return; }
+    f.falta = texto;
+    for (const modelo of modelosLivres()) {
+      const antes = msDoFluxo(f);
+      if (await tentar(chave, modelo, f.falta)) { fim(false); return; }
+      if (o.sinal?.aborted) break;
+      // Só o que ESTE modelo disse: o segundo repete um trecho, e somar tudo faria pular palavras.
+      f.falta = restoDaFala(f.falta, msDoFluxo(f) - antes);
+      if (!f.falta) { fim(false); return; }
+      f.tropecou = true;
+      avisarFluxo(f);
+    }
     fim(true);
   })();
   return f;
 
-  async function tentar(chave: string, modelo: string): Promise<boolean> {
+  async function tentar(chave: string, modelo: string, falta: string): Promise<boolean> {
     const tipos = new Set<string>();
+    const parado = new AbortController();
+    let relogio: NodeJS.Timeout | undefined;
+    const vigiar = (ms: number) => { clearTimeout(relogio); relogio = setTimeout(() => parado.abort(new Error("parou de responder")), ms); };
+    let saiu = false;
+    vigiar(SEM_COMECAR_MS);
     try {
-      const prazo = AbortSignal.timeout(30_000);
       const r = await (o.busca ?? fetch)(`${BASE}/interactions`, {
-        method: "POST", headers: { "x-goog-api-key": chave, "Content-Type": "application/json" }, signal: o.sinal ? AbortSignal.any([prazo, o.sinal]) : prazo,
+        method: "POST", headers: { "x-goog-api-key": chave, "Content-Type": "application/json" }, signal: o.sinal ? AbortSignal.any([parado.signal, o.sinal]) : parado.signal,
         body: JSON.stringify({
           model: modelo,
-          input: [{ type: "user_input", content: [{ type: "text", text: texto, annotations: [{ type: "speech_metadata", style: estilo }] }] }],
+          input: [{ type: "user_input", content: [{ type: "text", text: falta, annotations: [{ type: "speech_metadata", style: estilo }] }] }],
           response_format: { type: "audio", mime_type: "audio/l16", sample_rate: 24_000 },
           generation_config: { speech_config: [{ voice: vozGeminiValida(voz) }] },
           stream: true,
         }),
       });
-      registrarUsoGemini("voz", modelo, r.status, r.ok ? "" : await r.clone().text().catch(() => ""));
+      anotarResposta(modelo, r, r.ok ? "" : await r.clone().text().catch(() => ""));
       if (!r.ok || !r.body) throw new Error(`respondeu ${r.status}`);
       const dec = new TextDecoder();
       let resto = "", sobra: number | null = null;
@@ -182,9 +234,9 @@ export function fluxoVozGemini(texto: string, voz: string, estilo: string, o: { 
         if (!l.startsWith("data:")) return;
         const dado = l.slice(5).trim(), audio = audioDoEvento(dado);
         if (!audio) { tipos.add(/"event_type"\s*:\s*"([\w.]+)"/.exec(dado)?.[1] ?? "?"); return; }
-        const j = juntarPcm(sobra, !f.pedacos.length && audio.subarray(0, 4).toString() === "RIFF" ? audio.subarray(44) : audio);
+        const j = juntarPcm(sobra, !saiu && audio.subarray(0, 4).toString() === "RIFF" ? audio.subarray(44) : audio);
         sobra = j.sobra;
-        if (j.pcm.length) { f.pedacos.push(j.pcm); avisarFluxo(f); }
+        if (j.pcm.length) { saiu = true; vigiar(PARADO_MS); f.pedacos.push(j.pcm); avisarFluxo(f); }
       };
       for await (const pedaco of r.body as unknown as AsyncIterable<Uint8Array>) {
         const linhas = (resto + dec.decode(pedaco, { stream: true })).split(/\r?\n/);
@@ -192,13 +244,12 @@ export function fluxoVozGemini(texto: string, voz: string, estilo: string, o: { 
         linhas.forEach(linha);
       }
       linha(resto);
-      if (!f.pedacos.length) throw new Error(`sem áudio (${[...tipos].join(", ")})`);
+      if (!saiu) throw new Error(`sem áudio (${[...tipos].join(", ")})`);
       return true;
     } catch (e) {
-      if (!o.sinal?.aborted) console.warn(`[voz-gemini] ${modelo} aos poucos:`, e instanceof Error ? e.message : e);
-      // Já saiu som (ou mandaram parar): recomeçar do zero em outro modelo repetiria a fala.
-      if (f.pedacos.length || o.sinal?.aborted) { fim(true); return true; }
+      if (o.sinal?.aborted) return false;
+      console.warn(`[voz-gemini] ${modelo} aos poucos${saiu ? ", caiu no meio" : ""}:`, e instanceof Error ? e.message : e);
       return false;
-    }
+    } finally { clearTimeout(relogio); }
   }
 }

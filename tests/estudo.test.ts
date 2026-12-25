@@ -177,10 +177,45 @@ describe("conteúdo pronto (21/12)", () => {
     }
     expect(PACOTE.obras).toHaveLength(9);
     for (const o of PACOTE.obras) { expect(o.q).toHaveLength(5); o.q.forEach((q) => confere(o.id, q)); }
-    // A certa não pode morar sempre na mesma letra.
+  });
+
+  it("banco de questões: sem repetição, sem pista pelo gabarito e cabendo na tela do celular", () => {
+    const todas = [
+      ...Object.entries(PACOTE.temas).flatMap(([onde, t]) => t.q.map((q) => ({ ...q, onde }))),
+      ...PACOTE.obras.flatMap((o) => o.q.map((q) => ({ ...q, onde: o.id }))),
+    ];
+    expect(todas.length).toBeGreaterThanOrEqual(800);
+    for (const id of Object.keys(PACOTE.temas)) expect(temaPorId(id), id).toBeTruthy();
+    for (const t of TEMAS) expect(PACOTE.temas[t.id].q.length, t.id).toBeGreaterThanOrEqual(8);
+
+    const limpo = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const enunciados = new Map<string, string>();
+    // Altura aproximada no Quiz: letra 16 num celular de 360 de largura, 6 entre parágrafos, 52 no mínimo por alternativa.
+    const linhas = (s: string, largura: number) => Math.ceil(s.length / largura) * 23;
+    const enunciado = (e: string) => e.split("\n\n").reduce((n, p) => n + linhas(p, 42) + 6, -6);
+    const altura = (q: { e: string; a: string[] }) => 176 + enunciado(q.e) + q.a.reduce((n, a) => n + Math.max(52, linhas(a, 34) + 20), 0);
     const letras = [0, 0, 0, 0, 0];
-    for (const t of Object.values(PACOTE.temas)) for (const q of t.q) letras[q.c]++;
-    for (const n of letras) expect(n).toBeGreaterThan(40);
+    let certaMaisLonga = 0;
+    for (const q of todas) {
+      const onde = `${q.onde}: ${q.e.slice(0, 80)}`;
+      expect(q.a, onde).toHaveLength(5);
+      expect(new Set(q.a.map((a) => a.toLowerCase().trim().replace(/\.$/, ""))).size, onde).toBe(5);
+      expect(enunciados.get(limpo(q.e)), `enunciado repetido, ${onde}`).toBeUndefined();
+      enunciados.set(limpo(q.e), q.onde);
+      expect(q.x.length, `explicação, ${onde}`).toBeGreaterThanOrEqual(40);
+      expect(q.x.length, `explicação, ${onde}`).toBeLessThanOrEqual(260);
+      expect(altura(q), `altura, ${onde}`).toBeLessThanOrEqual(700);
+      expect(q.a.join("\n"), onde).not.toMatch(/(todas|nenhuma|n\.?d\.?a)\b.*\b(anteriores|acima|alternativas)/i);
+      // As alternativas são embaralhadas: a explicação não pode citar a letra.
+      expect(q.x, onde).not.toMatch(/\b(alternativa|letra|opção) [A-E]\b/);
+      // Itálico colado no parêntese aparece com asterisco na tela do celular.
+      expect([q.e, q.x, ...q.a].join("\n"), onde).not.toMatch(/\(\*|\*\)/);
+      letras[q.c]++;
+      if (q.a.every((a, i) => i === q.c || a.length < q.a[q.c].length)) certaMaisLonga++;
+    }
+    for (const n of letras) { expect(n / todas.length).toBeGreaterThan(0.14); expect(n / todas.length).toBeLessThan(0.26); }
+    // Quem chuta a mais comprida não pode levar vantagem (o acaso daria uma em cinco).
+    expect(certaMaisLonga / todas.length).toBeLessThan(0.3);
   });
 
   it("data sem calendário oficial aparece como previsão", () => {

@@ -10,7 +10,7 @@ const NA_AREA = / (?:que (?:ta|esta|fica|tem) )?(?:ai |aqui )?(?:na|no|da|do) (?
 /** Entende o pedido, ou devolve null quando ele tem mais de uma parte ou não é abrir/clicar. */
 export function entender(pedido: string): { alvo: string; area: boolean; abrir: boolean; /** "Volta pras notas": se for um programa, é trazer para a frente. */ ir: boolean } | null {
   let t = limpo(pedido).replace(/^(?:(?:mano|cara|ei|o|lume|por favor|pode|consegue|quero que voce|voce) )+/, "").replace(/ (?:por favor|pra mim|para mim|ai)$/, "");
-  t = t.replace(/^(?:troc|mud|pass)\w* (?:de janela )?(?:pra|para) (?:o |a )?(?:(?:janela|tela) d[oa] )?(?!proxim|outr|aba)/, "volta pra ").replace(/^(?:traz|traga|coloc\w*|bot\w*|poe) (.+) (?:pra|para a|na) frente$/, "volta pra $1");
+  t = t.replace(/^(?:troc|mud|pass)\w* (?:de janela )?(?:pr[ao]|para) (?:o |a )?(?:(?:janela|tela) d[oa] )?(?!proxim|outr|aba|esquerd|direit)/, "volta pra ").replace(/^(?:traz|traga|coloc\w*|bot\w*|poe) (.+) (?:pra|para a|na) frente$/, "volta pra $1");
   const area = NA_AREA.test(t);
   t = t.replace(NA_AREA, "");
   const m = t.match(/^(abre|abrir|abra|entra|entrar|entre|clica|clicar|clique|acessa|acessar|vai|ir|volta|voltar|volte) (.+)$/);
@@ -45,7 +45,7 @@ export function pesquisaDireta(pedido: string, anterior = ""): { url: string; bu
     const url = buscaEm(cedo.slice(0, k).join(" ")), inicio = m[0].length + 3 + cedo.slice(0, k).join(" ").length;
     if (url) return pesquisaDireta(`pesquisa ${p.slice(inicio).trim().replace(/^(?:por|sobre) /i, "")} no ${cedo.slice(0, k).join(" ")}`);
   }
-  const onde = / (?:no|na|pelo|pela|do|la no) ((?:[\p{L}]+ ?){1,3})$/u.exec(n), ali = onde && buscaEm(onde[1]);
+  const fim = [...n.matchAll(/ (?:la no|no|na|pelo|pela|do) (?=((?:\p{L}+ ?){1,4})$)/gu)].find((x) => buscaEm(x[1])), onde = fim ?? / (?:no|na|pelo|pela|do|la no) ((?:[\p{L}]+ ?){1,3})$/u.exec(n), ali = fim && buscaEm(fim[1]);
   const antes = /^(?:abr\w*|entr\w*|acess\w*|vai) (?:n?[oa] )?(.+)$/.exec(limpo(anterior))?.[1] ?? "";
   // "Procura" sem dizer onde costuma ser aqui na tela ou nos arquivos dele.
   const base = ali ?? (m[1].startsWith("pesquis") || antes ? (antes ? buscaEm(antes) : onde && !/ (?:do|pela|pelo) /.test(onde[0]) ? undefined : anterior ? undefined : BUSCAS[0][1]) : undefined);

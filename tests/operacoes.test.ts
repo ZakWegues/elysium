@@ -23,6 +23,10 @@ describe("uma regra, um lugar (bloco 202)", () => {
     await expect(handleRpc("tarefas.concluir", { id: "nao-existe" }, { confirmed: false })).rejects.toMatchObject({ status: 404 });
   });
 
+  it("voz.medir só mede as três vozes da Ely", async () => {
+    await expect(handleRpc("voz.medir", { texto: "Oi.", voz: "robotica" }, { confirmed: false })).rejects.toMatchObject({ status: 400 });
+  });
+
   it("🔴 concluir pela VOZ uma tarefa que repete cria a próxima (antes só o celular criava)", async () => {
     const c = await handleRpc("tarefas.criar", { texto: "Regar as plantas", quando: amanha16(), repete: "semanal" }, { confirmed: false }) as { tarefa: Tarefa };
     const fala = await executarFerramenta("concluir_tarefa", { tarefa: "regar as plantas" });

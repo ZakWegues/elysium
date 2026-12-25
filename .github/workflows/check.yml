@@ -28,3 +28,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Install UI renderer dependencies
+        working-directory: ui-render
+        run: npm ci
+      - name: Check UI renderer types
+        working-directory: ui-render
+        run: npm run typecheck
+      - name: Test UI renderer
+        working-directory: ui-render
+        run: npm test
+      - name: Build UI renderer
+        working-directory: ui-render
+        run: npm run build

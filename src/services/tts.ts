@@ -6,10 +6,10 @@ function ehModoDeConta(): boolean {
 import { matematicaParaOuvido, paraOuvido } from "./falaParaOuvido";
 import { MsEdgeTTS, OUTPUT_FORMAT, ProsodyOptions } from "msedge-tts";
 import { getConfig, getGeminiKey } from "../main/config";
-import { estiloDaFala, fluxoVozGemini, sintetizarVozGemini, vozGeminiValida } from "./vozGemini";
+import { estiloDaFala, fluxoVozGemini, restoDaFala, sintetizarVozGemini, temVozGemini, vozGeminiValida } from "./vozGemini";
 import type { Humor } from "./humor";
 import { duracaoDoMp3, Palavra, palavrasDoMetadado, palavrasPeloTexto } from "./bolota";
-import { falarArquivo, falarFluxo, falarNoStudio, pararStudio, prepararNoStudio, usaStudio, type Fluxo } from "./vozStudioStream";
+import { falarArquivo, falarFluxo, falharStudio, msDoFluxo, pararStudio, pedirAoStudio, usaStudio, type Fluxo } from "./vozStudioStream";
 
 // 13/10: a Thalita Multilingual é a geração mais nova das vozes pt-BR do Edge (a Francisca é a
 // antiga) — o dono achou a voz "estranha" e pediu a melhor possível.
@@ -105,9 +105,50 @@ function chaveMp3(voz: string, limpo: string, p: ProsodyOptions): string {
 let _cancelFn: (() => void) | null = null;
 
 export function cancelSpeak(): void {
+  cortes++;
   if (_cancelFn) { _cancelFn(); _cancelFn = null; }
+  // 25/12: o que vinha para as próximas frases também para, senão a fala nova dividia a cota com a velha.
+  soltarGemini();
+  preparada = null;
+  daVez = null;
   // 12/11: o tocador do VoiceStudio também (e os beats).
   pararStudio();
+}
+
+/**
+ * 25/12: uma resposta, uma voz. As frases de uma resposta vêm emendadas; a voz que falou a última
+ * segura as próximas, e só uma falha troca, sempre para baixo nesta ordem. Sem isto, o descanso de
+ * uma voz acabava no meio da resposta e ela voltava na frase seguinte.
+ */
+const ORDEM = ["studio", "gemini", "edge"] as const;
+type Voz = (typeof ORDEM)[number];
+const EMENDA_MS = 8000;
+let daVez: { voz: Voz; escolha: string | undefined; ate: number } | null = null;
+function podeSer(voz: Voz): boolean {
+  if (!daVez || daVez.escolha !== getConfig().vozProvedor || Date.now() > daVez.ate) return true;
+  return ORDEM.indexOf(voz) >= ORDEM.indexOf(daVez.voz);
+}
+
+/** Cada corte avança; quem estava no meio de uma espera confere e desiste. */
+let cortes = 0;
+/** A frase que vem depois da que está tocando: se a voz trocar, ela é refeita na voz nova. */
+let preparada: { texto: string; humor?: Humor } | null = null;
+
+/**
+ * 25/12: nenhuma voz respondeu: a Ely fica só no texto por um tempo (cada frase esperaria tudo de
+ * novo) e a tela avisa uma vez, até ela voltar a falar.
+ */
+const SEM_VOZ_MS = 30_000;
+let semVozAte = 0;
+let avisouSemVoz = false;
+let ouvinteSemVoz: () => void = () => {};
+export function aoFicarSemVoz(fn: () => void): void { ouvinteSemVoz = fn; }
+function ficarSemVoz(): void {
+  semVozAte = Date.now() + SEM_VOZ_MS;
+  console.error("[TTS] nenhuma voz respondeu: fala só em texto por 30 s");
+  if (avisouSemVoz) return;
+  avisouSemVoz = true;
+  try { ouvinteSemVoz(); } catch { /* a tela fechada não trava a fala */ }
 }
 
 /**
@@ -119,26 +160,42 @@ export function cleanTextForSpeech(raw: string, conta = ehModoDeConta()): string
   // "*" da multiplicação e lia "3/4" como data.
   if (conta) raw = matematicaParaOuvido(raw);
   // Fase 18: depois de limpar o markdown, números, datas e unidades viram fala (falaParaOuvido.ts).
-  return paraOuvido(raw
+  const limpo = paraOuvido(raw
     .replace(/```[\s\S]*?```/g, "trecho de código")
-    .replace(/`[^`\n]+`/g, "código")
-    .replace(/https?:\/\/[^\s)>\]"']+/gi, "o link")
+    // Nome curto entre crases ("Ctrl+C", "config.json") é para ser dito; código de verdade, não.
+    .replace(/`([^`\n]+)`/g, (_m, c: string) => /^[\p{L}\d][\p{L}\d +.-]{0,30}$/u.test(c) ? c.replace(/([\p{L}\d])\+(?=[\p{L}\d])/gu, "$1 mais ") : "código")
+    .replace(/!?\[([^\]\n]+)\]\([^)\s]+\)/g, "$1")
+    .replace(/(?:https?:\/\/|\bwww\.)[^\s)>\]"']*[^\s)>\]"'.,;:!?]/gi, "o link")
+    .replace(/(?<!\p{L})em o link/giu, "no link")
     .replace(/[A-Za-z]:\\[^\s,;'"<>|]+/g, "o caminho")
-    .replace(/#{1,6}\s?/g, "")
+    .replace(/<\/?(?:br|b|i|u|p|a|em|strong|code|div|span|li|ul|ol|sub|sup|kbd|h[1-6])(?:\s[^<>\n]*)?\/?>/gi, " ")
+    .replace(/^\s*#{1,6}\s+(.*?)([.!?:…]?)[ \t]*$/gm, (_m, t: string, p: string) => t + (p || "."))
+    .replace(/(?<!\p{L})#{1,6}\s?/gu, "")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/\*([^*]+)\*/g, "$1")
-    .replace(/_([^_\n]+)_/g, "$1")
-    .replace(/[\u{1F000}-\u{1FFFF}]|[\u{2600}-\u{27BF}]|[\u{2300}-\u{23FF}]|[\u{1F300}-\u{1F9FF}]|[\u{FE00}-\u{FEFF}]/gu, "")
+    .replace(/__([^_\n]+)__/g, "$1")
+    .replace(/\*([^*\s][^*\n]*)\*/g, "$1")
+    .replace(/(?<![\p{L}\d])_([^_\n]+)_(?![\p{L}\d])/gu, "$1")
+    .replace(/(?<=[\p{L}\d])_(?=[\p{L}\d])/gu, " ")
+    .replace(/[\u{1F000}-\u{1FFFF}]|[\u{2600}-\u{27BF}]|[\u{2300}-\u{23FF}]|[\u{2B00}-\u{2BFF}]|[\u{FE00}-\u{FEFF}]|\u{20E3}|\u{200D}/gu, "")
     .replace(/[!?.]{3,}/g, ".")
+    // Tabela: a linha de traços some e as células viram uma lista.
+    .replace(/^[ \t]*\|?[ \t]*:?-{2,}[-:| \t]*$/gm, "")
+    .replace(/^[ \t]*\|(.+)\|[ \t]*$/gm, (_m, c: string) => c.split("|").map((x) => x.trim()).filter(Boolean).join(", "))
     .replace(/[-=_*~]{3,}/g, "")
-    .replace(/^[-*+>]\s+/gm, "")
-    .replace(/^\d+\.\s+/gm, "")
+    .replace(/~~/g, "")
+    // Lista e linha sem ponto no fim: uma pausa entre os itens, que antes saíam grudados.
+    .replace(/([^\s.,;:!?…])\s*\n\s*(?:[-*+>•]|\d{1,2}[.)])\s+/g, "$1, ")
+    .replace(/^\s*(?:[-*+>•]|\d{1,2}[.)])\s+/gm, "")
+    .replace(/([^\s.,;:!?…])\s*\n\s*(?=[\p{Lu}\d])/gu, "$1, ")
     // "Ely" (o nome da assistente, 02/10) é lido "Éli" — a voz pt-BR lia "Élai", como em inglês.
     .replace(/\bEly\b/gi, "Éli")
     .replace(/\s+/g, " ")
+    .replace(/ (?=[,.;:!?](?:\s|$))/g, "")
     .trim())
     // Teto DEPOIS de expandir ("16h" vira "16 horas"): folga para a parte de 1400 do celular.
     .substring(0, 2600);
+  // 25/12: "😉!" vira "!", e a voz devolvia vazio: parecia que nenhuma voz funcionava.
+  return /[\p{L}\d]/u.test(limpo) ? limpo : "";
 }
 
 // ── Voz para o celular (bloco 85) ────────────────────────────────────────────
@@ -198,7 +255,7 @@ function marcarVozRuim(voz: string): string {
  * em Ajustes → Voz. Falhou ou cota acabou → o Edge neural de sempre. Nunca a robótica.
  */
 function usarVozGemini(): boolean {
-  return getConfig().vozProvedor !== "edge" && !!getGeminiKey() && Date.now() >= geminiLentoAte;
+  return getConfig().vozProvedor !== "edge" && !!getGeminiKey() && Date.now() >= geminiLentoAte && temVozGemini();
 }
 
 /**
@@ -231,11 +288,16 @@ function fluxoDaFala(limpo: string, humor?: Humor): { f: Fluxo; parar: AbortCont
   return novo;
 }
 
+/** Corta os pedidos ao Gemini que ainda não ficaram prontos: ninguém mais vai ouvir. */
+function soltarGemini(): void {
+  for (const [chave, { f, parar }] of fluxos) if (!f.pronto) { fluxos.delete(chave); parar.abort(); }
+}
+
 /** O primeiro som chega a tempo? Pura com o fluxo. */
 export function comecouATempo(f: Fluxo, prazoMs: number): Promise<boolean> {
   return new Promise((ok) => {
     const fim = (v: boolean) => { clearTimeout(t); f.ouvintes.delete(ver); ok(v); };
-    const ver = () => { if (f.pedacos.length) fim(true); else if (f.falhou) fim(false); };
+    const ver = () => { if (f.pedacos.length) fim(true); else if (f.falhou || f.pronto) fim(false); };
     const t = setTimeout(() => fim(false), prazoMs);
     f.ouvintes.add(ver);
     ver();
@@ -287,9 +349,11 @@ async function sintetizarMp3Com(texto: string, voz: string, humor?: Humor): Prom
   const guardado = cacheMp3.get(chave);
   if (guardado) return guardado;
 
-  if (!_ttsCelular) _ttsCelular = new MsEdgeTTS();
+  // 25/12: o padrão da biblioteca (10 s para conectar, 60 s parada) deixava a Ely muda por meio minuto.
+  if (!_ttsCelular) _ttsCelular = new MsEdgeTTS({ connectionTimeoutMs: 4000, synthesisTimeoutMs: 8000 });
   await _ttsCelular.setMetadata(voz, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
-  const { audioStream, metadataStream } = _ttsCelular.toStream(limpo, prosodia);
+  // O pedido é XML: um "<" solto no texto derruba a síntese ("&" já virou "e" na limpeza).
+  const { audioStream, metadataStream } = _ttsCelular.toStream(limpo.replace(/</g, "&lt;").replace(/>/g, "&gt;"), prosodia);
   const palavras = coletarPalavras(metadataStream);
   const pedacos: Buffer[] = [];
   await new Promise<void>((ok, falha) => {
@@ -332,16 +396,23 @@ export function dividirEmFrases(texto: string, minimo = 110): string[] {
 }
 
 /**
- * Sintetiza a próxima frase enquanto a atual toca (02/10). Vai para o mesmo cache do MP3
- * do celular, que o `synthesize` consulta antes de abrir a conexão de novo.
+ * Sintetiza a próxima frase enquanto a atual toca (02/10), na MESMA voz que vai falar. Fica no
+ * estúdio, em `fluxos` ou no cache do MP3, que o `synthesize` consulta antes de pedir de novo.
  */
 export function preSintetizar(texto: string, humor?: Humor): void {
-  // 12/11: com o VoiceStudio, a frase seguinte já vai sendo gerada no estúdio.
-  if (usaStudio()) { prepararNoStudio(cleanTextForSpeech(texto)); return; }
-  // 21/12: na MESMA voz que vai falar (antes preparava sempre a do Edge, e o preparo ia para o lixo).
   const limpo = cleanTextForSpeech(texto);
-  if (limpo && usarVozGemini()) { fluxoDaFala(limpo, humor); return; }
-  sintetizarMp3(texto, humor).catch(() => { /* o synthesize tenta de novo na hora */ });
+  if (!limpo || Date.now() < semVozAte) return;
+  preparada = { texto, humor };
+  const corte = cortes;
+  void (async () => {
+    const noStudio = podeSer("studio") && await usaStudio();
+    if (corte !== cortes) return;
+    if (noStudio) pedirAoStudio(limpo); else prepararSemStudio(texto, limpo, humor);
+  })();
+}
+function prepararSemStudio(texto: string, limpo: string, humor?: Humor): void {
+  if (podeSer("gemini") && usarVozGemini()) fluxoDaFala(limpo, humor);
+  else sintetizarMp3(texto, humor).catch(() => { /* o synthesize tenta de novo na hora */ });
 }
 
 /** O MP3 do Edge com até 3 tentativas (a voz de reserva entra sozinha). `null` = fica só o texto. */
@@ -363,16 +434,20 @@ async function mp3ComTentativas(texto: string, humor: Humor | undefined, cancela
  */
 export async function synthesize(text: string, humor?: Humor): Promise<void> {
   const clean = text?.trim() ? cleanTextForSpeech(text) : "";
-  if (!clean) return;
+  if (preparada?.texto === text) preparada = null;
+  if (!clean || Date.now() < semVozAte) return;
   let parado = false;
   let soltar = () => {};
   const interrompida = new Promise<void>((r) => { soltar = r; });
   const parar = () => { if (parado) return; parado = true; pararStudio(); soltar(); };
   _cancelFn = parar;
-  let relogio = setTimeout(parar, TTS_TIMEOUT_MS);
+  // Preso sem nenhum som: vale como sem voz, senão a primeira frase sumia calada.
+  let relogio = setTimeout(() => { ficarSemVoz(); parar(); }, TTS_TIMEOUT_MS);
   /** Começou a sair: o prazo passa a ser o tamanho da fala. */
-  const comecou = (durMs: number, palavras: Palavra[] = []) => {
+  const comecou = (voz: Voz, durMs: number, palavras: Palavra[] = []) => {
     if (parado) return;
+    avisouSemVoz = false;
+    daVez = { voz, escolha: getConfig().vozProvedor, ate: Infinity };
     clearTimeout(relogio);
     relogio = setTimeout(parar, durMs * 2 + 15_000);
     avisarAudio({ texto: clean, durMs, palavras: palavras.length ? palavras : palavrasPeloTexto(clean, durMs) });
@@ -384,34 +459,106 @@ export async function synthesize(text: string, humor?: Humor): Promise<void> {
   } finally {
     clearTimeout(relogio);
     if (_cancelFn === parar) _cancelFn = null;
+    if (daVez) daVez.ate = Date.now() + EMENDA_MS;
   }
 }
 
-async function falarAgora(texto: string, clean: string, humor: Humor | undefined, cancelado: () => boolean, comecou: (durMs: number, palavras?: Palavra[]) => void): Promise<void> {
+/** O estúdio começa em ~1,6 s; carregando o modelo, passa de 10 s. */
+const ESPERA_DO_STUDIO_MS = 4000;
+
+/**
+ * Uma frase, pela primeira voz que responder: estúdio, Gemini, Edge. A de baixo já vem vindo quando
+ * a de cima demora, e o que uma voz não terminou de dizer a seguinte diz.
+ */
+async function falarAgora(texto: string, clean: string, humor: Humor | undefined, cancelado: () => boolean, comecou: (voz: Voz, durMs: number, palavras?: Palavra[]) => void): Promise<void> {
   const t0 = Date.now();
-  // 12/11: o VoiceStudio primeiro. Falhou antes de sair som → Gemini/Edge, nesta mesma fala.
-  if (usaStudio() && await falarNoStudio(clean, ehNoite() ? 0.7 : 1, comecou, cancelado)) return;
-  if (cancelado()) return;
-  if (usarVozGemini()) {
-    const { f, parar } = fluxoDaFala(clean, humor);
-    // Se ele demorar, a do Edge já vem vindo: a troca não custa outra espera.
-    const reserva = setTimeout(() => { if (!f.pedacos.length && !cancelado()) sintetizarMp3(texto, humor).catch(() => {}); }, 1300);
-    const aTempo = await comecouATempo(f, ESPERA_DO_GEMINI_MS);
+  /** Toca o fluxo até onde der; o que faltar, a voz de baixo diz. */
+  const tocar = async (voz: Voz, f: Fluxo, ganho: number): Promise<void> => {
+    console.log(`[TTS] ${voz === "studio" ? "VoiceStudio" : "Gemini"}: primeiro som em ${Date.now() - t0} ms`);
+    let falta = "";
+    const tocou = await falarFluxo(f, clean, ganho, (ms) => comecou(voz, ms), cancelado, (faladoMs) => {
+      falta = f.falta ?? restoDaFala(clean, faladoMs);
+      if (voz === "gemini") marcarGeminiLento("caiu no meio");
+      if (falta) prepararSemStudio(falta, falta, humor);
+    });
+    if (!tocou) falta = clean;
+    if (!falta || cancelado()) return;
+    trocar();
+    return falarAgora(falta, falta, humor, cancelado, comecou);
+  };
+  /** Esta voz não veio: a frase seguinte, que vinha nela, é refeita na de baixo. */
+  const trocar = () => {
+    if (!usarVozGemini()) soltarGemini();
+    if (preparada) preSintetizar(preparada.texto, preparada.humor);
+  };
+
+  if (podeSer("studio") && await usaStudio()) {
+    if (cancelado()) return;
+    const f = pedirAoStudio(clean);
+    const reserva = setTimeout(() => { if (!f.pedacos.length && !cancelado()) prepararSemStudio(texto, clean, humor); }, 2500);
+    const veio = await comecouATempo(f, ESPERA_DO_STUDIO_MS);
     clearTimeout(reserva);
-    if (cancelado()) { if (!f.pronto) parar.abort(); return; }
-    if (aTempo) {
-      geminiLento = 0;
-      console.log(`[TTS] Gemini: primeiro som em ${Date.now() - t0} ms`);
-      await falarFluxo(f, clean, ehNoite() ? 0.8 : 1, comecou, cancelado);
-      return;
-    }
-    if (!f.falhou) parar.abort();
-    marcarGeminiLento(f.falhou ? "não respondeu" : "demorou para começar");
+    if (cancelado()) return;
+    if (veio) return tocar("studio", f, ehNoite() ? 0.7 : 1);
+    if (!f.falhou && !f.pronto) falharStudio("demorou para começar");
+    trocar();
   }
-  const mp3 = await mp3ComTentativas(texto, humor, cancelado);
-  if (!mp3 || cancelado()) { if (!mp3) console.error("[TTS] síntese neural indisponível — fala só em texto desta vez"); return; }
+  if (cancelado()) return;
+
+  let mp3: Promise<Buffer | null> | undefined;
+  if (podeSer("gemini") && usarVozGemini()) {
+    const { f } = fluxoDaFala(clean, humor);
+    const reserva = () => (mp3 ??= mp3ComTentativas(texto, humor, () => cancelado() || f.pedacos.length > 0));
+    // Demorou, ou o primeiro modelo recusou: a do Edge já vem vindo, e a troca não custa outra espera.
+    const demora = setTimeout(reserva, 1300);
+    const tropeco = () => { if (f.tropecou && !f.pedacos.length) void reserva(); };
+    f.ouvintes.add(tropeco);
+    tropeco();
+    let veio = await comecouATempo(f, ESPERA_DO_GEMINI_MS);
+    clearTimeout(demora);
+    f.ouvintes.delete(tropeco);
+    // Passou do prazo: fala quem ficar pronta primeiro.
+    if (!veio && !f.falhou && !cancelado()) {
+      const exigir = <T>(v: T): T => { if (!v) throw new Error("não veio"); return v; };
+      veio = await Promise.any([comecouATempo(f, 12_000).then(exigir), reserva().then(exigir)]).then((v) => v === true, () => false);
+    }
+    if (cancelado()) return;
+    if (veio) {
+      geminiLento = 0;
+      return tocar("gemini", f, ehNoite() ? 0.8 : 1);
+    }
+    marcarGeminiLento(f.falhou ? "não respondeu" : "demorou para começar");
+    trocar();
+  }
+
+  const audio = await (mp3 ?? mp3ComTentativas(texto, humor, cancelado));
+  if (cancelado()) return;
+  if (!audio) { ficarSemVoz(); return; }
   const voz = vozUtilizavel(vozDoMomento());
   console.log(`[TTS] Edge: primeiro som em ${Date.now() - t0} ms`);
-  comecou(duracaoDoMp3(mp3.length), cachePalavras.get(chaveMp3(voz, clean, prosodiaAgora(voz, humor))));
-  await falarArquivo(mp3, 1);
+  comecou("edge", duracaoDoMp3(audio.length), cachePalavras.get(chaveMp3(voz, clean, prosodiaAgora(voz, humor))));
+  await falarArquivo(audio, 1);
+}
+
+/** 25/12: quanto uma voz demora até o primeiro som, sem tocar nada (`scripts/medirVoz.mjs`). `null` = não falou. */
+export async function medirVoz(texto: string, voz: string): Promise<{ voz: string; letras: number; primeiroMs: number | null; totalMs: number; falaMs: number }> {
+  const limpo = cleanTextForSpeech(texto), t0 = Date.now();
+  const r = (primeiroMs: number | null, falaMs: number) => ({ voz, letras: limpo.length, primeiroMs, totalMs: Date.now() - t0, falaMs });
+  if (voz === "edge") {
+    // Só toca com o MP3 inteiro na mão: o primeiro som é a síntese toda.
+    const mp3 = await sintetizarMp3(texto).catch(() => null);
+    return r(mp3 && Date.now() - t0, mp3 ? duracaoDoMp3(mp3.length) : 0);
+  }
+  if (voz === "studio" && !(await usaStudio())) return r(null, 0);
+  const cfg = getConfig();
+  const f = voz === "studio" ? pedirAoStudio(limpo) : fluxoVozGemini(limpo, vozGeminiValida(cfg.vozGemini), estiloDaFala({ noite: ehNoite(), velocidade: cfg.velocidadeFala }));
+  const primeiroMs = await comecouATempo(f, 15_000) ? Date.now() - t0 : null;
+  if (primeiroMs !== null) await new Promise<void>((ok) => {
+    const t = setTimeout(() => fim(), 30_000);
+    const fim = () => { clearTimeout(t); f.ouvintes.delete(ver); ok(); };
+    const ver = () => { if (f.pronto || f.falhou) fim(); };
+    f.ouvintes.add(ver);
+    ver();
+  });
+  return r(primeiroMs, msDoFluxo(f));
 }

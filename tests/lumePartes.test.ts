@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({ app: { getPath: () => "." }, shell: {}, nativeImage: {} }));
-import { acrescimo, dividir, emPartes, resumir } from "../src/services/lume/partes";
+import { acrescimo, dividir, emPartes, noPassado, resumir } from "../src/services/lume/partes";
 import { entender, pesquisaDireta } from "../src/services/lume/rapido";
 import { parteDaEly } from "../src/services/lume/ponte";
 import { contaDe } from "../src/services/lume/conta";
@@ -200,4 +200,10 @@ it("Enter na Calculadora e no bloco de notas não pede licença; numa conversa p
   expect(motivoParaConfirmar(enter, { escreveu: true, focado: { nome: "A exibição é 8", processo: "ApplicationFrameHost" } })).toBe("");
   expect(motivoParaConfirmar(enter, { escreveu: true, focado: { nome: "Editor de texto", processo: "Notepad" } })).toBe("");
   expect(motivoParaConfirmar(enter, { escreveu: true, focado: { nome: "Mensagem", processo: "Discord" } })).toContain("pode enviar");
+});
+it.each([["Minimizando a pasta Documentos. Minimizando a pasta Imagens.", "Minimizei a pasta Documentos. Minimizei a pasta Imagens."], ["Abrindo o Paint.", "Abri o Paint."], ["Clicando em Salvar.", "Cliquei em Salvar."], ["Ligando o Bluetooth.", "Liguei o Bluetooth."], ["Escrevendo oi no campo.", "Escrevi oi no campo."], ["Fazendo a conta. Vendo o resultado.", "Fiz a conta. Vi o resultado."], ["Começando a partida.", "Comecei a partida."], ["Tocando Numb.", "Tocando Numb."], ["Achei o vídeo rodando na tela.", "Achei o vídeo rodando na tela."], ["Quando quiser, continuo.", "Quando quiser, continuo."]])("o fim conta no passado: %s", (t, r) => { expect(noPassado(t)).toBe(r); });
+it("janelas iguais viram uma frase só", () => {
+  const f = (parte: string, texto: string) => ({ parte, r: { fim: "feito" as const, texto } });
+  expect(resumir([f("minimiza a pasta documentos", "Minimizei a pasta Documentos."), f("minimiza a pasta imagens", "Minimizei a pasta Imagens.")])).toBe("Minimizei as pastas Documentos e Imagens.");
+  expect(resumir([f("fecha o paint", "Fechei Paint."), f("fecha o discord", "Fechei Discord."), f("abre o word", "Abri Word.")])).toBe("Fechei Paint e Discord. Abri Word.");
 });
