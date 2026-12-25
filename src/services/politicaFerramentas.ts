@@ -117,7 +117,8 @@ function enderecosDoTexto(texto: string): URL[] {
   const enderecos: URL[] = [];
   for (const bruto of texto.split(/[\s"'<>]+/)) {
     const t = bruto.replace(/^[(\[]+|[)\],.;!?]+$/g, "");
-    if (!t) continue;
+    // "24.12" e "90.5" são data e número.
+    if (!t || /^\d+(?:\.\d+){1,2}$/.test(t)) continue;
     let u: URL | null = null;
     try {
       if (/^[a-z][a-z0-9+.-]*:/i.test(t) && !/^\d+:\d/.test(t)) u = new URL(t);
@@ -142,14 +143,28 @@ function enderecosDosArgs(args: Record<string, unknown> | undefined): URL[] {
   return textos.flatMap(enderecosDoTexto);
 }
 
+/** Os endereços que a chamada abriria. Na pergunta do `ler_site`, só conta endereço completo ("Node.js" é texto). */
+function enderecosQueAbre(nome: string, args: Record<string, unknown> | undefined): URL[] {
+  if (nome !== "ler_site") return enderecosDosArgs(args);
+  return enderecosDosArgs({ site: args?.site, pergunta: String(args?.pergunta ?? "").match(/https?:\S+/gi) ?? [] });
+}
+
+/** O endereço é um dos que a pesquisa deste pedido trouxe, letra por letra? Pura. */
+function veioDaPesquisa(u: URL, achados: string[]): boolean {
+  return achados.some((a) => { try { return new URL(a).href === u.href; } catch { return false; } });
+}
+
 /**
  * 25/12: ele disse só o nome ("entra no portwatch", "abre o g1") e o modelo completou o endereço.
  * Vale quando o endereço começa pelo nome dito ("steam" → store.steampowered.com) e não leva mais
- * nada onde caiba um dado: sem `?…`, e com caminho só no domínio que é o próprio nome citado. Pura.
+ * nada onde caiba um dado: sem `?…`, e com caminho só no domínio que é o próprio nome citado. Site do
+ * governo federal tem nome que ele não diz ("banco central" → bcb.gov.br) e ninguém registra um falso. Pura.
  */
 function ehOSiteQueEleDisse(u: URL, pedido: string): boolean {
   if (!/^https?:$/.test(u.protocol) || u.search || u.hash || u.username) return false;
-  const partes = destinoDe(u).split(".");
+  const host = destinoDe(u);
+  if (/(?:^|\.)gov\.br$/.test(host) && !/(?:^|\.)[a-z]{2}\.gov\.br$/.test(host) && siteDoPedido(pedido)) return true;
+  const partes = host.split(".");
   partes.pop();
   if (partes.length > 1 && /^(com|net|org|gov|edu|co)$/.test(partes[partes.length - 1])) partes.pop();
   if (partes.length > 1 && /^(store|loja|shop|m|pt|br|pt-br|en|app|web|blog|docs|help|support)$/.test(partes[0])) partes.shift();
@@ -193,12 +208,13 @@ function alvoNoPedido(alvo: string, pedidoSemAcento: string): boolean {
 /** 29/11: depois do "sim" dele a um plano, abrir e fechar programa rodam direto (escolha do dono). */
 const DIRETO_DEPOIS_DO_SIM = new Set(["fechar_programa", "abrir_programa"]);
 
-export function decidirChamada(nome: string, contaminado: boolean, pedido: string, args?: Record<string, unknown>, confirmou = false): Decisao {
-  // Bloco 201: depois de ler conteúdo de fora, o PC só acessa endereço que ESTÁ no pedido.
+export function decidirChamada(nome: string, contaminado: boolean, pedido: string, args?: Record<string, unknown>, confirmou = false, achados: string[] = []): Decisao {
+  // Bloco 201: depois de ler conteúdo de fora, o PC só acessa endereço que ESTÁ no pedido ou que a
+  // pesquisa deste pedido trouxe ("pesquisa X, entra no primeiro"), sem uma letra a mais.
   // "resume esse link" + uma página que manda abrir "https://evil/?d=<memória>" = barrado.
   if (contaminado && SAEM_PARA_URL.has(nome)) {
     const doPedido = new Set(destinosDoTexto(pedido));
-    const estranha = enderecosDosArgs(args).find(u => !doPedido.has(destinoDe(u)) && !ehOSiteQueEleDisse(u, pedido));
+    const estranha = enderecosQueAbre(nome, args).find(u => !doPedido.has(destinoDe(u)) && !ehOSiteQueEleDisse(u, pedido) && !veioDaPesquisa(u, achados));
     if (estranha) return { tipo: "bloquear", mensagem: "Não abri esse endereço: ele veio do conteúdo que eu li, não do seu pedido. Se quiser, me diga o nome do site ou mande o link." };
   }
   const intencao = INTENCAO[nome];
