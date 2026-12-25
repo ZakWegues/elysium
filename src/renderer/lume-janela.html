@@ -37,7 +37,7 @@
   #passos li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--b); }
   #passos li:last-child::before { background: var(--a); }
   /* Pedido de várias coisas: feito, não deu, fazendo agora e o que falta. */
-  #passos.lista { height: 176px; } #passos.lista li { color: var(--apagado); font-weight: 400; } #passos.lista li.agora { color: var(--texto); font-weight: 600; }
+  #passos.lista { height: 176px; scrollbar-color: var(--apagado) transparent; } #passos.lista li { color: var(--apagado); font-weight: 400; } #passos.lista li.agora { color: var(--texto); font-weight: 600; }
   #passos.lista li::before { box-sizing: border-box; width: 18px; height: 18px; background: none; border: 2px solid var(--b); align-self: center; font: 700 12px/14px "Segoe UI", sans-serif; text-align: center; }
   #passos.lista .feito::before { content: "✓"; background: var(--a); border-color: var(--a); color: var(--sobre); }
   #passos.lista .erro::before { content: "!"; background: #ff6b5e; border-color: #ff6b5e; color: #fff; }
