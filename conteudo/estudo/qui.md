@@ -15,18 +15,18 @@ Teste de chama e fogos de artifício (Bohr), datação por carbono-14, posição
 - Mudar o número de prótons muda o **elemento**; mudar o de elétrons, só a carga.
 
 ? As cores dos fogos de artifício são explicadas pelo modelo de Bohr, segundo o qual os elétrons
-* emitem luz ao voltar de um nível mais energético para um menos energético.
-- são destruídos pelo calor.
-- se transformam em prótons.
-- ficam parados em volta do núcleo.
-- saem do núcleo com a explosão.
+* emitem luz ao voltar para um nível de menor energia.
+- emitem luz ao saltar para um nível de maior energia.
+- emitem luz enquanto giram numa mesma órbita.
+- são destruídos pelo calor e viram luz colorida.
+- saem do núcleo com a explosão e liberam luz.
 > O calor excita os elétrons; na volta, a diferença de energia sai como luz, com cor própria de cada elemento.
 ? No experimento de Rutherford, a maior parte das partículas alfa atravessou a lâmina de ouro sem desvio. A conclusão foi que o átomo
 * é formado em sua maior parte por espaço vazio.
-- é uma esfera maciça.
-- não tem cargas elétricas.
-- tem elétrons no núcleo.
-- é indivisível.
+- é uma esfera maciça, com carga positiva uniforme.
+- não tem cargas elétricas, pois não houve desvio.
+- tem os elétrons concentrados no núcleo.
+- é indivisível, como Dalton havia proposto.
 > As poucas partículas muito desviadas indicaram um núcleo pequeno, denso e positivo.
 ? O íon Ca²⁺ (Z = 20) possui
 * 20 prótons e 18 elétrons.
@@ -41,13 +41,13 @@ Teste de chama e fogos de artifício (Bohr), datação por carbono-14, posição
 - 17.100 anos.
 - 2.850 anos.
 - 22.800 anos.
-> 100% → 50% → 25%: duas meias-vidas, 2 × 5.700.
+> 100% → 50% → 25%: duas meias-vidas, 2 × 5.700 = 11.400 anos. Em uma só meia-vida restariam 50%.
 ? Sódio (grupo 1) e cloro (grupo 17) estão no terceiro período. É correto afirmar que o cloro
 * é mais eletronegativo e tem raio menor que o sódio.
-- tem raio maior que o sódio.
-- perde elétrons com mais facilidade.
-- é um metal alcalino.
-- tem mais camadas eletrônicas.
+- é mais eletronegativo e tem raio maior que o sódio.
+- perde elétrons com mais facilidade que o sódio.
+- é menos eletronegativo e tem raio menor que o sódio.
+- tem mais camadas eletrônicas que o sódio.
 > No mesmo período, a carga do núcleo cresce para a direita e atrai mais os elétrons: o raio diminui e a eletronegatividade aumenta.
 ? O iodo-131, radioativo, é usado em exames da tireoide. O iodo-127, estável, é o que existe na natureza. Os dois têm número atômico 53. Em comparação com um átomo neutro de iodo-127, um átomo neutro de iodo-131 tem
 * 4 nêutrons a mais e o mesmo número de elétrons.
@@ -103,39 +103,39 @@ Por que o gelo flutua, por que óleo e água não se misturam, como age o sabão
 
 ? O ponto de ebulição da água (100 °C) é muito maior que o do H₂S (−60 °C). A diferença se deve
 * às ligações de hidrogênio entre as moléculas de água.
-- à maior massa da água.
-- às ligações iônicas da água.
-- à ausência de polaridade na água.
-- à geometria linear da água.
+- à maior massa das moléculas de água.
+- às ligações iônicas entre o hidrogênio e o oxigênio.
+- às forças de London, mais intensas entre moléculas leves.
+- à geometria linear e apolar da molécula de água.
 > O H₂S é mais pesado, mas só faz dipolo-dipolo. A ligação de hidrogênio exige mais energia para separar as moléculas.
 ? O sal de cozinha sólido não conduz corrente, mas sua solução em água conduz, porque
 * os íons ficam livres para se mover na solução.
-- a água pura é ótima condutora.
-- o sal vira metal na água.
-- surgem elétrons livres do sódio.
-- o sal deixa de ter cargas.
+- a água pura já é boa condutora de corrente.
+- os íons só se formam quando o sal se dissolve.
+- os átomos de sódio liberam elétrons na solução.
+- as moléculas de NaCl se movem e levam a carga.
 > No cristal, os íons estão presos. A dissolução separa Na⁺ e Cl⁻, que transportam a carga.
 ? O sabão remove gordura porque sua molécula
-* tem uma parte que interage com a água e outra que interage com o óleo.
-- é totalmente apolar.
-- é totalmente polar.
-- reage com a água e forma óleo.
+* tem uma parte com afinidade pela água e outra pela gordura.
+- é totalmente apolar, como a gordura, e a dissolve.
+- é totalmente polar e arrasta a gordura junto com a água.
+- reage com a gordura e a transforma em água e sal.
 - aumenta a tensão superficial da água.
 > A cauda apolar entra na gordura e a cabeça polar fica na água: formam-se micelas, levadas no enxágue.
 ? A molécula de CO₂ é apolar, embora suas ligações sejam polares, porque
 * a geometria linear faz os dipolos se anularem.
-- o carbono é metal.
-- não há diferença de eletronegatividade entre C e O.
-- ela forma ligações de hidrogênio.
-- a geometria é angular.
+- a geometria angular faz os dipolos se anularem.
+- carbono e oxigênio têm a mesma eletronegatividade.
+- as moléculas formam ligações de hidrogênio entre si.
+- as ligações são iônicas e as cargas se compensam.
 > Dois vetores iguais e opostos se cancelam. Na água, angular, eles se somam.
 ? O gelo flutua na água líquida porque, ao congelar, as moléculas
-* se organizam com mais espaço vazio, tornando o gelo menos denso.
-- ficam mais pesadas.
-- perdem as ligações de hidrogênio.
-- se aproximam ao máximo.
-- se quebram em hidrogênio e oxigênio.
-> A rede hexagonal do gelo ocupa mais volume. Isso mantém líquida a água sob a superfície congelada e protege a vida.
+* se organizam com mais espaço vazio entre elas.
+- ficam mais leves, pois perdem massa.
+- perdem as ligações de hidrogênio e se afastam.
+- se aproximam ao máximo e ocupam menos espaço.
+- prendem bolhas de ar, que fazem o gelo boiar.
+> A rede hexagonal do gelo ocupa mais volume, e ele fica menos denso que a água. A camada congelada isola a água líquida de baixo e protege a vida.
 ? Um fio de cobre conduz corrente elétrica no estado sólido, enquanto o sal de cozinha sólido não conduz. O cobre conduz porque tem
 * elétrons que se movem livremente por todo o metal.
 - íons que se deslocam de um lado ao outro do sólido.
@@ -206,19 +206,19 @@ CO₂ de combustível, remédio por comprimido, fertilizante, minério com impur
 - 1 mol.
 > 3 mol de H₂ reagem com 1 mol de N₂: o hidrogênio é o limitante e sobra 1 mol de N₂.
 ? Um prego enferrujado tem massa maior do que tinha antes. O fato
-* respeita a lei de Lavoisier, pois o oxigênio do ar foi incorporado.
-- contraria a lei da conservação da massa.
-- mostra que o ferro se multiplicou.
-- indica perda de elétrons com massa.
-- só ocorre em sistema fechado.
+* respeita a lei de Lavoisier: há oxigênio do ar na ferrugem.
+- contraria a lei de Lavoisier, pois a massa aumentou.
+- contraria a lei de Lavoisier, pois o sistema é aberto.
+- mostra que o ferro ganhou elétrons, que têm massa.
+- mostra que os átomos de ferro ficam mais pesados.
 > Somando-se o oxigênio e a água que reagiram, a massa total é a mesma. O sistema aberto é que engana.
-? O número de moléculas em 36 g de água (M = 18 g/mol) é de
+? Sendo a constante de Avogadro 6,0 × 10²³ mol⁻¹, o número de moléculas em 36 g de água (M = 18 g/mol) é de
 * 1,2 × 10²⁴.
 - 6,0 × 10²³.
 - 3,0 × 10²³.
 - 2,16 × 10²⁵.
 - 1,8 × 10²⁴.
-> 36/18 = 2 mol; 2 × 6,0 × 10²³ = 1,2 × 10²⁴ moléculas.
+> 36/18 = 2 mol; 2 × 6,0 × 10²³ = 1,2 × 10²⁴ moléculas. O erro comum é multiplicar a massa direto pela constante.
 ? A gasolina pode ser representada pelo octano, que queima segundo
 
 2 C₈H₁₈ + 25 O₂ → 16 CO₂ + 18 H₂O
@@ -300,7 +300,7 @@ Soro caseiro, poluição em ppm, carne salgada, sal na neve.
 - 58,5 g.
 - 2,9 g.
 - 0,1 g.
-> n = 0,2 × 0,5 = 0,1 mol; m = 0,1 × 58,5 = 5,85 g.
+> n = 0,2 × 0,5 = 0,1 mol; m = 0,1 × 58,5 = 5,85 g. Quem esquece que 500 mL é meio litro chega a 11,7 g.
 ? Adicionam-se 300 mL de água a 100 mL de suco com 80 g/L de açúcar. A nova concentração é de
 * 20 g/L.
 - 26,7 g/L.
@@ -310,17 +310,17 @@ Soro caseiro, poluição em ppm, carne salgada, sal na neve.
 > C₁V₁ = C₂V₂: 80 × 100 = C₂ × 400 → 20 g/L. O volume final é 400 mL, não 300.
 ? Salgar a carne ajuda a conservá-la porque o sal
 * retira água dos microrganismos por osmose.
-- aumenta a temperatura da carne.
-- mata as bactérias por radiação.
-- torna a carne mais ácida.
-- leva água para dentro das células.
+- aumenta a temperatura interna da carne.
+- aumenta a quantidade de água livre na carne.
+- mata os microrganismos por deixar a carne ácida.
+- leva água para dentro dos microrganismos por osmose.
 > No meio muito concentrado, a água sai das células dos microrganismos, que não conseguem se multiplicar.
 ? O despejo de água quente num rio prejudica os peixes porque
 * diminui a quantidade de oxigênio dissolvido.
-- aumenta a solubilidade do oxigênio.
-- torna a água salgada.
-- congela a superfície.
-- reduz a temperatura da água.
+- aumenta a quantidade de oxigênio dissolvido.
+- torna a água do rio mais salgada.
+- aumenta a quantidade de nitrogênio dissolvido.
+- diminui a evaporação da água do rio.
 > A solubilidade dos gases cai quando a temperatura sobe. É a poluição térmica.
 ? Uma água tem 0,05 mg de chumbo por litro. Como 1 L de água tem cerca de 1 kg, a concentração em ppm é de
 * 0,05.
@@ -395,23 +395,23 @@ Comprimido triturado, geladeira conservando comida, conversor catalítico, compa
 ? Um comprimido efervescente em pó se dissolve mais rápido que o inteiro porque o pó tem maior
 * superfície de contato.
 - energia de ativação.
-- massa.
-- temperatura.
+- quantidade de reagente.
+- temperatura inicial.
 - variação de entalpia.
 > Mais partículas expostas geram mais colisões por segundo. A quantidade de gás no fim é a mesma.
 ? O catalisador do escapamento dos carros acelera a transformação de gases tóxicos porque
 * oferece um caminho com menor energia de ativação.
 - aumenta a energia liberada pela reação.
-- é consumido no lugar dos gases.
-- diminui a temperatura do motor.
-- desloca os reagentes para o tanque.
+- é consumido no lugar dos gases tóxicos.
+- fornece calor e aumenta a energia de ativação.
+- desloca o equilíbrio e aumenta a quantidade de produto.
 > Ele participa das etapas e é recuperado no fim. O ΔH não muda.
 ? O suor refresca o corpo porque a evaporação da água é um processo
 * endotérmico, que retira calor da pele.
 - exotérmico, que libera calor para a pele.
-- que ocorre sem troca de calor.
-- químico, que consome oxigênio.
-- que aumenta a temperatura da pele.
+- físico, que ocorre sem troca de calor.
+- químico, que consome oxigênio da pele.
+- exotérmico, que retira calor da pele.
 > As moléculas precisam de energia para passar a vapor, e tiram essa energia do corpo.
 ? A combustão de 1 mol de etanol (46 g) libera cerca de 1.370 kJ. A queima de 92 g libera aproximadamente
 * 2.740 kJ.
@@ -419,13 +419,13 @@ Comprimido triturado, geladeira conservando comida, conversor catalítico, compa
 - 685 kJ.
 - 4.110 kJ.
 - 126.000 kJ.
-> 92 g são 2 mol; 2 × 1.370 = 2.740 kJ.
+> 92 g são 2 mol; 2 × 1.370 = 2.740 kJ. O calor liberado é proporcional à quantidade queimada.
 ? Guardar alimentos na geladeira retarda a deterioração porque a temperatura baixa
-* reduz a velocidade das reações e a atividade dos microrganismos.
-- mata todos os microrganismos.
-- aumenta a energia das moléculas.
-- impede qualquer reação química.
-- funciona como catalisador.
+* reduz a velocidade das reações e a ação dos microrganismos.
+- mata os microrganismos e interrompe todas as reações.
+- aumenta a energia de ativação e mata os microrganismos.
+- impede a entrada de oxigênio nos microrganismos.
+- retira a água dos alimentos e mata os microrganismos.
 > Menos agitação, menos colisões eficazes. A refrigeração atrasa, mas não esteriliza.
 ? Considere as reações, com valores de ΔH por mol:
 
@@ -496,24 +496,24 @@ Acidificação dos oceanos, chuva ácida, produção de amônia, refrigerante pe
 
 ? A produção de amônia, N₂(g) + 3 H₂(g) ⇌ 2 NH₃(g), é favorecida pelo aumento da pressão porque
 * há menos mols de gás no lado do produto.
-- a reação é endotérmica.
-- o catalisador é consumido.
-- a pressão muda o valor de K.
-- há mais mols de gás no produto.
+- a reação é endotérmica e absorve energia.
+- o catalisador age melhor sob pressão alta.
+- a pressão aumenta o valor da constante K.
+- há mais mols de gás no lado do produto.
 > São 4 mols de gás à esquerda e 2 à direita: o sistema se desloca para aliviar a pressão.
 ? Ao abrir uma garrafa de refrigerante, saem bolhas de CO₂. O fenômeno ocorre porque
 * a queda da pressão reduz a solubilidade do gás.
-- a temperatura sobe muito.
-- o açúcar reage com o ar.
-- o gás vira líquido.
-- a garrafa absorve oxigênio.
+- a queda da pressão aumenta a solubilidade do gás.
+- o oxigênio do ar reage com o açúcar e forma gás.
+- a temperatura sobe e expulsa o gás.
+- o gás carbônico se forma no contato com o ar.
 > O equilíbrio CO₂(g) ⇌ CO₂(aq) se desloca para o gás. Quente, o refrigerante perde gás ainda mais depressa.
 ? O aumento de CO₂ na atmosfera acidifica os oceanos porque
 * o gás reage com a água e aumenta a concentração de H⁺.
-- o gás retira sal da água.
-- o pH da água aumenta.
-- o CO₂ é uma base forte.
-- a água do mar evapora.
+- o gás reage com os sais e libera íons OH⁻.
+- o gás reage com a água e reduz a concentração de H⁺.
+- o gás expulsa o oxigênio, que neutralizava a acidez.
+- o gás aquece a água, e o calor eleva o pH.
 > Forma-se ácido carbônico, que libera H⁺ e reduz o carbonato disponível para corais e conchas.
 ? Uma chuva com pH 4 é, em relação à água de pH 6, 
 * 100 vezes mais ácida.
@@ -521,13 +521,13 @@ Acidificação dos oceanos, chuva ácida, produção de amônia, refrigerante pe
 - 20 vezes mais ácida.
 - 100 vezes menos ácida.
 - 1,5 vez mais ácida.
-> 10⁻⁴ / 10⁻⁶ = 10² = 100. A escala é logarítmica.
+> 10⁻⁴ / 10⁻⁶ = 10² = 100. A escala é logarítmica: cada unidade de pH vale 10 vezes, e duas valem 100.
 ? Num sistema em equilíbrio químico,
-* as reações direta e inversa continuam ocorrendo com a mesma velocidade.
-- as reações param.
-- as concentrações de reagentes e produtos são iguais.
-- só a reação direta acontece.
-- os reagentes se esgotam.
+* as reações direta e inversa ocorrem com a mesma velocidade.
+- as reações param, e as concentrações deixam de mudar.
+- as concentrações de reagentes e produtos ficam iguais.
+- a reação direta continua, e a inversa deixa de ocorrer.
+- a velocidade da reação direta supera a da reação inversa.
 > O equilíbrio é dinâmico: por fora nada muda, mas as duas reações seguem.
 ? Num recipiente fechado, a certa temperatura, estabelece-se o equilíbrio
 
@@ -594,14 +594,14 @@ Identificar funções numa molécula de remédio; biodiesel, sabão, plásticos.
 
 ? O vinho aberto por dias fica com gosto de vinagre porque o etanol sofre
 * oxidação, formando ácido acético.
-- redução, formando etano.
-- polimerização.
-- saponificação.
-- evaporação completa.
+- redução, formando ácido acético.
+- oxidação, formando gás carbônico.
+- esterificação, formando vinagre.
+- fermentação, formando mais etanol.
 > Bactérias acéticas usam o oxigênio do ar: etanol → etanal → ácido etanoico.
 ? A transesterificação de óleos vegetais com álcool produz biodiesel e
 * glicerol.
-- petróleo.
+- glicose.
 - etanol.
 - metano.
 - ácido sulfúrico.
@@ -615,17 +615,17 @@ Identificar funções numa molécula de remédio; biodiesel, sabão, plásticos.
 > Mesma fórmula molecular e grupos diferentes (álcool e éter), com propriedades distintas: o etanol ferve a 78 °C, o éter a −24 °C.
 ? O grupo –COOH, presente no vinagre e no ácido acetilsalicílico, caracteriza a função
 * ácido carboxílico.
-- aldeído.
-- cetona.
-- éster.
-- álcool.
+- aldeído aromático.
+- cetona alifática.
+- éster carboxílico.
+- álcool secundário.
 > A carbonila e a hidroxila no mesmo carbono formam a carboxila, que libera H⁺.
 ? O polietileno das sacolas plásticas é obtido pela união de muitas moléculas de eteno. A reação é de
 * polimerização por adição.
-- saponificação.
+- polimerização por condensação.
 - combustão incompleta.
 - hidrólise.
-- fermentação.
+- saponificação.
 > A dupla ligação se abre e as moléculas se encadeiam, sem formar subproduto.
 ? O paracetamol, usado contra dor e febre, tem um anel benzênico. A ele estão ligados diretamente um grupo OH e, na posição oposta, o nitrogênio do grupo NHCOCH₃, no qual esse nitrogênio se liga à carbonila (C=O). As funções orgânicas presentes são
 * fenol e amida.
@@ -694,17 +694,17 @@ Descarte de pilhas, navios protegidos com zinco, célula a combustível de hidro
 
 ? Cascos de navios de ferro recebem placas de zinco porque o zinco
 * oxida-se com mais facilidade e protege o ferro.
-- é mais nobre que o ferro.
-- impede a entrada de água.
-- reduz-se no lugar do ferro.
-- aumenta a massa do casco.
+- reduz-se com mais facilidade e protege o ferro.
+- é mais nobre que o ferro e não sofre corrosão.
+- isola o casco e impede o contato com a água.
+- forma com o ferro uma liga que não enferruja.
 > É o metal de sacrifício: com menor potencial de redução, ele perde elétrons no lugar do ferro.
 ? Na pilha de Daniell, Zn + Cu²⁺ → Zn²⁺ + Cu. O zinco
 * oxida-se no ânodo e é o agente redutor.
-- reduz-se no cátodo.
-- é o agente oxidante.
-- ganha elétrons.
-- não participa da reação.
+- reduz-se no cátodo e é o agente oxidante.
+- oxida-se no ânodo e é o agente oxidante.
+- reduz-se no ânodo e é o agente redutor.
+- oxida-se no cátodo e é o agente redutor.
 > O Zn passa de 0 a +2, perdendo elétrons, que seguem pelo fio até o cobre.
 ? Com E°(Ag⁺/Ag) = +0,80 V e E°(Zn²⁺/Zn) = −0,76 V, a pilha formada por prata e zinco tem ddp de
 * 1,56 V.
@@ -715,17 +715,17 @@ Descarte de pilhas, navios protegidos com zinco, célula a combustível de hidro
 > ΔE = 0,80 − (−0,76) = 1,56 V. O zinco oxida e a prata reduz.
 ? A produção de alumínio a partir da bauxita consome muita energia elétrica porque depende de
 * eletrólise, um processo não espontâneo.
-- uma pilha espontânea.
-- combustão do minério.
-- destilação.
-- fermentação.
+- eletrólise, um processo espontâneo.
+- uma pilha, um processo espontâneo.
+- combustão do minério a altas temperaturas.
+- destilação do minério fundido.
 > A corrente força a redução do Al³⁺. Reciclar latinhas gasta cerca de 5% dessa energia.
 ? Numa célula a combustível, o hidrogênio reage com o oxigênio. O produto formado e a vantagem ambiental são
 * água, sem emissão de CO₂ no uso.
-- CO₂, com menos fuligem.
-- metano, que é renovável.
-- ozônio, que protege do Sol.
-- monóxido de carbono, em pequena quantidade.
+- CO₂, com menos fuligem que a gasolina.
+- metano, que pode ser reaproveitado.
+- ozônio, que protege contra a radiação.
+- peróxido de hidrogênio, sem emissão de CO₂.
 > 2 H₂ + O₂ → 2 H₂O. O impacto total depende de como o hidrogênio foi obtido.
 ? Num tipo antigo de bafômetro, o íon dicromato, Cr₂O₇²⁻, alaranjado, transforma-se em Cr³⁺, verde, ao reagir com o etanol do ar expirado. Considerando nox −2 para o oxigênio, o nox do cromo passa de
 * +6 para +3, e o cromo sofre redução.
