@@ -137,6 +137,26 @@ describe("quem falha descansa cada vez mais (25/12)", () => {
   });
 });
 
+describe("resposta em pedaços (25/12)", () => {
+  const emPedacos = { ...direto, onToken: () => {} };
+  const corrente = (linha: string, cadaMs = 10) => { let id: NodeJS.Timeout; return new Response(new ReadableStream({ start(c) { id = setInterval(() => c.enqueue(new TextEncoder().encode(linha)), cadaMs); }, cancel() { clearInterval(id); } })); };
+
+  it("calado até o prazo conta como demora", async () => {
+    rede(() => new Response(new ReadableStream({ start() {} })));
+    await expect(callChat(emPedacos)).rejects.toThrow();
+    expect(latenciasAprendidas()[`openrouter/${OR}`]).toBe(30_000);
+  });
+
+  it("aviso de \"ainda processando\" não segura o prazo; linha de dados segura", async () => {
+    rede(() => corrente(": OPENROUTER PROCESSING\n\n"));
+    await expect(callChat(emPedacos)).rejects.toThrow();
+    zerarCotas();
+    let n = 0;
+    rede(() => { let id: NodeJS.Timeout; return new Response(new ReadableStream({ start(c) { id = setInterval(() => { n++; c.enqueue(new TextEncoder().encode(n < 8 ? 'data: {"choices":[{"delta":{}}]}\n\n' : 'data: {"choices":[{"delta":{"content":"oi"}}]}\n\n')); if (n === 8) { clearInterval(id); c.close(); } }, 10); } })); });
+    expect(await callChat(emPedacos)).toBe("oi");
+  }, 3000);
+});
+
 describe("todos de castigo (25/12)", () => {
   const conversa = () => naCadeia("conversa", (e) => callChat({ ...direto, provider: e.provider, model: e.model }));
   const LISTA = () => new Response(JSON.stringify({ models: ["gemini-3.5-flash", "gemini-3.5-flash-lite"].map((n) => ({ name: `models/${n}`, supportedGenerationMethods: ["generateContent"] })) }));

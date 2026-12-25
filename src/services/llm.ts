@@ -370,7 +370,7 @@ async function pedirNuvem(p: ChatPedido, prov: Nuvem, segunda = false): Promise<
   if (p.onToken) {
     let primeira = 0, erro: { code?: unknown } | undefined, fim: string | null | undefined;
     // SSE: linhas "data: {...}" separadas por linha em branco, terminando em "data: [DONE]".
-    const texto = await lerLinhas(res, p.timeoutMs ?? 30_000, (linha) => {
+    const { texto, calou } = await lerLinhas(res, p.timeoutMs ?? 30_000, (linha) => {
       if (!linha.startsWith("data:")) return null;
       const bruto = linha.slice(5).trim();
       if (!bruto || bruto === "[DONE]") return null;
@@ -384,6 +384,7 @@ async function pedirNuvem(p: ChatPedido, prov: Nuvem, segunda = false): Promise<
     // Quem perdeu a largada dupla não assina a resposta.
     if (p.sinal?.aborted) return texto;
     if (erro && !texto) throw falhaNoMeio(prov, modeloUsado, erro);
+    if (calou && !texto) { registrarFalha(prov, modeloUsado, { tempo: true }); throw networkError(`${prov}/${modeloUsado} não escreveu nada no prazo`); }
     anotarResposta(p, segunda, prov, modeloUsado, texto, fim);
     registrarModelo(`${prov}/${modeloUsado}`);
     return texto;
@@ -458,12 +459,12 @@ async function chamarOllama(pedido: ChatPedido): Promise<string> {
 
   if (p.onToken) {
     // NDJSON: um objeto por linha, `message.content` com o pedaço, `done: true` no fim.
-    return lerLinhas(res, p.timeoutMs ?? 60_000, (linha) => {
+    return (await lerLinhas(res, p.timeoutMs ?? 60_000, (linha) => {
       try {
         const j = JSON.parse(linha) as { message?: { content?: string }; done?: boolean };
         return j.message?.content ?? null;
       } catch { return null; }
-    }, p.onToken);
+    }, p.onToken)).texto;
   }
 
   const dados = await res.json() as { message?: { content?: string } };
@@ -471,9 +472,10 @@ async function chamarOllama(pedido: ChatPedido): Promise<string> {
 }
 
 /**
- * Lê o corpo linha a linha, entrega cada pedaço a `onToken` e devolve o texto inteiro.
+ * Lê o corpo linha a linha, entrega cada pedaço a `onToken` e devolve o texto inteiro (`calou` = o prazo venceu).
  *
- * O timeout é de inatividade: o cronômetro recomeça a cada byte que chega. Cancelar o
+ * O timeout é de inatividade: o cronômetro recomeça a cada linha de dados que chega. 25/12: o aviso
+ * ": OPENROUTER PROCESSING" não conta, senão um modelo mudo segura o pedido para sempre. Cancelar o
  * leitor aborta a conexão — o modelo local para de gerar, em vez de terminar a resposta
  * para ninguém e segurar a GPU.
  */
@@ -482,16 +484,16 @@ async function lerLinhas(
   inatividadeMs: number,
   extrair: (linha: string) => string | null,
   onToken: (token: string) => void,
-): Promise<string> {
+): Promise<{ texto: string; calou: boolean }> {
   const reader = res.body?.getReader();
-  if (!reader) return "";
+  if (!reader) return { texto: "", calou: false };
   const decoder = new TextDecoder();
-  let texto = "", resto = "";
+  let texto = "", resto = "", calou = false;
 
   let timer: NodeJS.Timeout | undefined;
   const rearmar = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => { reader.cancel("inatividade").catch(() => {}); }, inatividadeMs);
+    timer = setTimeout(() => { calou = true; reader.cancel("inatividade").catch(() => {}); }, inatividadeMs);
   };
   rearmar();
 
@@ -499,11 +501,12 @@ async function lerLinhas(
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
-      rearmar();
       resto += decoder.decode(value, { stream: true });
       const linhas = resto.split(/\r?\n/);
       resto = linhas.pop() ?? "";
       for (const linha of linhas) {
+        // SSE (nuvem) ou um objeto por linha (Ollama).
+        if (/^(data:|\{)/.test(linha)) rearmar();
         const pedaco = extrair(linha.trim());
         if (pedaco) { texto += pedaco; onToken(pedaco); }
       }
@@ -513,7 +516,7 @@ async function lerLinhas(
   } finally {
     clearTimeout(timer);
   }
-  return texto;
+  return { texto, calou };
 }
 
 export async function callChat(p: ChatPedido): Promise<string> {
