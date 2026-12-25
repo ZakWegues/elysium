@@ -11,7 +11,7 @@ vi.mock("../src/main/config", () => ({
   marcarModeloMorto: () => {},
 }));
 const { callChat, erroDoJson } = await import("../src/services/llm");
-const { elosLivres, montarCadeia, naCadeia } = await import("../src/services/cadeia");
+const { elosLivres, GROQ_FERRAMENTAS, montarCadeia, naCadeia } = await import("../src/services/cadeia");
 const { transcribe } = await import("../src/services/stt");
 const cotas = await import("../src/services/cotaProvedores");
 const { modeloBloqueado, registrarFalha, registrarSucesso, latenciasAprendidas, zerarCotas } = cotas;
@@ -117,6 +117,39 @@ describe("quem falha descansa cada vez mais (25/12)", () => {
     expect(await transcribe(new Uint8Array(5000), [])).toBe("abre o bloco de notas");
     expect(cotas.resumoDosProvedores().ultimo?.modelo).toBe("groq/da-conversa");
     expect(registrarFalha("groq", "whisper-large-v3-turbo", { tempo: true })).toBe(30_000);
+  });
+});
+
+describe("todos de castigo (25/12)", () => {
+  const conversa = () => naCadeia("conversa", (e) => callChat({ ...direto, provider: e.provider, model: e.model }));
+  const LISTA = () => new Response(JSON.stringify({ models: ["gemini-3.5-flash", "gemini-3.5-flash-lite"].map((n) => ({ name: `models/${n}`, supportedGenerationMethods: ["generateContent"] })) }));
+  const GROQS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", GROQ_FERRAMENTAS];
+  /** Tropeça duas vezes: o descanso de 10 min começa em `ha` ms atrás. */
+  const castigar = (p: string, m: string, ha: number) => { registrarFalha(p, m, { tempo: true }, Date.now() - ha - 60_000); registrarFalha(p, m, { tempo: true }, Date.now() - ha); };
+  beforeEach(() => { chaves.openrouter = ""; });
+
+  it("por demora: a conversa vai em quem volta primeiro, e o acerto o traz de volta", async () => {
+    GROQS.forEach((m, i) => castigar("groq", m, i === 1 ? 5 * 60_000 : 0));
+    rede(() => texto("oi"));
+    expect((await conversa()).elo.model).toBe("openai/gpt-oss-20b");
+    expect(modeloBloqueado("groq", "openai/gpt-oss-20b")).toBe(false);
+  });
+
+  it("vale para o Gemini, que se escolhe na hora", async () => {
+    chaves.groq = ""; chaves.gemini = "k";
+    castigar("gemini", "gemini-3.5-flash-lite", 0);
+    vi.stubGlobal("fetch", async (u: string) => (String(u).includes("pageSize") ? LISTA() : texto("oi")));
+    expect((await conversa()).valor).toBe("oi");
+  });
+
+  it("por cota ninguém insiste, e o fundo também não", async () => {
+    for (const m of GROQS) registrarFalha("groq", m, { status: 429, corpo: "tokens per day" });
+    rede(() => texto("oi"));
+    await expect(conversa()).rejects.toThrow(/nenhum provedor/);
+    zerarCotas();
+    for (const m of GROQS) castigar("groq", m, 0);
+    await expect(callChat(fundo)).rejects.toThrow(/nenhum provedor/);
+    expect(pedidos).toHaveLength(0);
   });
 });
 

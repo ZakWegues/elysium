@@ -27,7 +27,9 @@ export type Falha = { status?: number; corpo?: string; rede?: boolean; /** passo
 /** O que a Groq informou na última resposta de um modelo. */
 export type Limites = { pedidos?: number; pedidosDe?: number; pedidosVolta?: number; tokens?: number; tokensDe?: number; tokensVolta?: number };
 
-const bloqueios = new Map<string, { ate: number; motivo: string }>();
+/** `castigo`: fora por demora, vazio, queda ou rede. Não é cota: tentar antes da hora pode dar certo. */
+type Bloqueio = { ate: number; motivo: string; castigo?: boolean };
+const bloqueios = new Map<string, Bloqueio>();
 const usos = new Map<string, { ok: number; falhas: number; dia: string }>();
 const limites = new Map<string, Limites>();
 /** Falhas seguidas que são do modelo (25/12): cada uma aumenta o descanso; um acerto, ou um dia sem tropeço (`ate`), zera. */
@@ -79,6 +81,13 @@ export function usosDoDia(provedor: string, agora = Date.now()): number {
 export function modeloBloqueado(provedor: string, modelo: string, agora = Date.now()): boolean {
   const fora = (k: string) => (bloqueios.get(k)?.ate ?? 0) > agora;
   return fora(chave(provedor, modelo)) || fora(chave(provedor, CONTA));
+}
+
+/** 25/12: quem está fora só de castigo (não por cota), do que volta primeiro ao último. */
+export function deCastigo(agora = Date.now()): { provedor: string; modelo: string }[] {
+  return [...bloqueios].filter(([k, b]) => b.castigo && b.ate > agora && (bloqueios.get(chave(k.split("/")[0], CONTA))?.ate ?? 0) <= agora)
+    .sort((a, b) => a[1].ate - b[1].ate)
+    .map(([k]) => ({ provedor: k.split("/")[0], modelo: k.slice(k.indexOf("/") + 1) }));
 }
 
 /** "2m59.56s", "7.66s", "120ms", "1h2m" (o formato dos cabeçalhos da Groq) → ms. Pura. */
@@ -196,9 +205,10 @@ export function registrarFalha(provedor: string, modelo: string, f: Falha, agora
   let { ms, motivo } = pausaPorFalha(f, agora);
   contar(provedor, false, agora);
   let alvo = chave(provedor, modelo);
+  const culpa = culpaDoModelo(provedor, f);
   if (f.tempo) aprenderLatencia(provedor, modelo, DEMORA_MS);
   // Quem já está fora não tropeça de novo: são pedidos que tinham largado juntos.
-  if (culpaDoModelo(provedor, f) && !modeloBloqueado(provedor, modelo, agora)) {
+  if (culpa && !modeloBloqueado(provedor, modelo, agora)) {
     const t = tropecos.get(alvo), n = (t && t.ate > agora ? t.n : 0) + 1;
     if (n >= 2) ms = Math.max(ms, descanso(provedor, f, n, agora));
     // De castigo não há como tropeçar: o dia conta de quando ele volta.
@@ -211,7 +221,7 @@ export function registrarFalha(provedor: string, modelo: string, f: Falha, agora
     if (/per-min/i.test(f.corpo ?? "")) ms = 60_000;
   }
   if (ms > 0) {
-    if ((bloqueios.get(alvo)?.ate ?? 0) < agora + ms) bloqueios.set(alvo, { ate: agora + ms, motivo });
+    if ((bloqueios.get(alvo)?.ate ?? 0) < agora + ms) bloqueios.set(alvo, { ate: agora + ms, motivo, ...(culpa || f.rede ? { castigo: true } : {}) });
     gravar();
     console.warn(`[cadeia] ${alvo} fora por ${Math.round(ms / 1000)} s (${motivo})`);
   }
@@ -236,7 +246,7 @@ let gravadoEm = 0;
 export function ligarCotasNoDisco(caminho: string, agora = Date.now()): void {
   arquivo = caminho;
   try {
-    const j = JSON.parse(fs.readFileSync(caminho, "utf8")) as { bloqueios?: [string, { ate: number; motivo: string }][]; usos?: [string, { ok: number; falhas: number; dia: string }][]; limites?: [string, Limites][]; latencias?: [string, number][]; tropecos?: [string, { n: number; ate: number } | null][] };
+    const j = JSON.parse(fs.readFileSync(caminho, "utf8")) as { bloqueios?: [string, Bloqueio][]; usos?: [string, { ok: number; falhas: number; dia: string }][]; limites?: [string, Limites][]; latencias?: [string, number][]; tropecos?: [string, { n: number; ate: number } | null][] };
     for (const [k, b] of j.bloqueios ?? []) if (b.ate > agora) bloqueios.set(k, { ...b, ate: Math.min(b.ate, agora + 7 * DIA_MS) });
     for (const [k, u] of j.usos ?? []) if (u.dia === hoje(agora)) usos.set(k, u);
     for (const [k, l] of j.limites ?? []) limites.set(k, l);

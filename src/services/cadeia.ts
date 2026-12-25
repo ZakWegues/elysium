@@ -1,7 +1,8 @@
 import Store from "electron-store";
 import { getConfig } from "../main/config";
 import { chaveDoProvedor, Provider } from "./llm";
-import { cabeAgora, latenciasAprendidas, modeloBloqueado, sobraParaOFundo, usosDoDia } from "./cotaProvedores";
+import { cotaEsgotada } from "./cotaGemini";
+import { cabeAgora, deCastigo, latenciasAprendidas, modeloBloqueado, sobraParaOFundo, usosDoDia } from "./cotaProvedores";
 
 /**
  * A cadeia de provedores (10/12). O dono: "a cota estoura" e "priorizo muito a velocidade".
@@ -131,13 +132,20 @@ export function cadeiaDe(tarefa: Tarefa): Elo[] {
   });
 }
 
-/** Os elos livres agora (sem os que estão fora por cota ou erro). */
-export function elosLivres(tarefa: Tarefa, agora = Date.now()): Elo[] {
+/**
+ * Os elos livres agora (sem os que estão fora por cota ou erro). 25/12: com todos de castigo por demora
+ * ou queda, a conversa ficava sem ninguém por até meia hora; agora tenta os que voltam primeiro. O fundo espera.
+ */
+export function elosLivres(tarefa: Tarefa, agora = Date.now(), pular?: (elo: Elo) => boolean): Elo[] {
   // 15/12: o fundo (frase do Hoje, resumos, sugestões) gastava os 50 pedidos grátis do dia do
   // OpenRouter antes das 10 h, e o pedido de verdade ficava sem ele. Fundo usa no máximo 15.
   const orFundoEsgotado = tarefa === "fundo" && usosDoDia("openrouter", agora) >= OPENROUTER_FUNDO_POR_DIA;
+  const daVez = cadeiaDe(tarefa).filter((e) => !pular?.(e) && !(orFundoEsgotado && e.provider === "openrouter") && !(tarefa === "fundo" && !sobraParaOFundo(e.provider, e.model, agora)));
   // O Gemini troca de modelo sozinho (o Flash-Lite com cota da vez, `cotaGemini`): não se bloqueia aqui.
-  return cadeiaDe(tarefa).filter((e) => (e.provider === "gemini" || !modeloBloqueado(e.provider, e.model, agora)) && !(orFundoEsgotado && e.provider === "openrouter") && !(tarefa === "fundo" && !sobraParaOFundo(e.provider, e.model, agora)));
+  const livres = daVez.filter((e) => e.provider === "gemini" || !modeloBloqueado(e.provider, e.model, agora));
+  if (tarefa === "fundo" || livres.some((e) => e.provider !== "gemini")) return livres;
+  const castigo = deCastigo(agora).filter((d) => daVez.some((e) => e.provider === d.provedor && (e.provider === "gemini" ? /flash/.test(d.modelo) && !cotaEsgotada(d.modelo) : e.model === d.modelo)));
+  return [...livres, ...castigo.slice(0, 3).map((d) => ({ provider: d.provedor as Provider, model: d.modelo }))];
 }
 const OPENROUTER_FUNDO_POR_DIA = 15;
 
@@ -183,7 +191,7 @@ async function vezDoFundo(): Promise<void> {
  */
 export async function naCadeia<T>(tarefa: Tarefa, fn: (elo: Elo, corrida: Corrida) => Promise<T>, op: { pular?: (elo: Elo) => boolean; largadaMs?: number } = {}): Promise<{ valor: T; elo: Elo }> {
   if (tarefa === "fundo") await vezDoFundo();
-  const fila = elosLivres(tarefa).filter((e) => !op.pular?.(e));
+  const fila = elosLivres(tarefa, Date.now(), op.pular);
   if (tarefa === "fundo") {
     const t0 = Date.now();
     const r = await correr(tarefa, fila.slice(0, TENTATIVAS_DO_FUNDO), fn, op.largadaMs ?? 0);
