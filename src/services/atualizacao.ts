@@ -42,6 +42,7 @@ const PRIMEIRA_VERIFICACAO_MS = 90 * 1000;
 /** Falhou (a internet caiu, o PC acabou de ligar): tenta de novo logo, em vez de esperar as 6 h. */
 const DE_NOVO_MS = 15 * 60 * 1000;
 const MAX_DE_NOVO = 4;
+const NAO_CONFERE = "o arquivo baixado não confere com o da release (SHA-256)";
 /** O que tem de sobrar no disco depois do download: o instalador ainda abre uns 400 MB. */
 const FOLGA_NO_DISCO = 1024 ** 3;
 
@@ -280,7 +281,7 @@ async function baixarAsset(repo: string, asset: AssetGitHub, destino: string, tk
   const obtido = hash.digest("hex");
   if (esperado && esperado.toLowerCase() !== obtido) {
     fs.rmSync(temp, { force: true });
-    throw new Error("o arquivo baixado não confere com o da release (SHA-256)");
+    throw new Error(NAO_CONFERE);
   }
   fs.renameSync(temp, destino);
 }
@@ -334,7 +335,13 @@ let vezesDeNovo = 0;
 function tentarDeNovo(): void {
   if (!timer || deNovo || vezesDeNovo >= MAX_DE_NOVO) return;
   vezesDeNovo++;
-  deNovo = setTimeout(() => { deNovo = null; void verificarAtualizacoes(); }, DE_NOVO_MS);
+  // Com outro download rodando, a verificação não baixa nada: espera ele acabar, sem gastar a vez.
+  const tentar = () => {
+    if (baixando) { deNovo = setTimeout(tentar, DE_NOVO_MS); return; }
+    deNovo = null;
+    void verificarAtualizacoes();
+  };
+  deNovo = setTimeout(tentar, DE_NOVO_MS);
 }
 
 async function baixarPendentes(tk: string, assetPc?: AssetGitHub, assetCel?: AssetGitHub): Promise<void> {
@@ -343,7 +350,8 @@ async function baixarPendentes(tk: string, assetPc?: AssetGitHub, assetCel?: Ass
     const msg = e instanceof Error ? e.message : String(e);
     console.warn(`[atualizacao] download do ${oque} falhou:`, msg);
     mudar({ erro: `download do ${oque}: ${msg}` });
-    tentarDeNovo();
+    // O arquivo publicado está errado: baixar 100 MB de novo daqui a pouco daria no mesmo.
+    if (msg !== NAO_CONFERE) tentarDeNovo();
   };
   try {
     // Cada um no seu try (07/10): o .exe falhando não impede mais o APK do celular.
@@ -384,7 +392,8 @@ export async function verificarAtualizacoes(): Promise<EstadoAtualizacao> {
   mudar({ verificando: true, erro: undefined });
   try {
     const tk = await token();
-    if (!tk) { mudar({ semToken: true, verificadoEm: Date.now() }); return estadoAtualizacao(); }
+    // Com o PC acabando de ligar, o `gh` pode só ter demorado a responder.
+    if (!tk) { mudar({ semToken: true, verificadoEm: Date.now() }); tentarDeNovo(); return estadoAtualizacao(); }
 
     // Cada repositório por si (07/10): o token sem acesso a um deles não pode esconder o outro.
     const erros: string[] = [];

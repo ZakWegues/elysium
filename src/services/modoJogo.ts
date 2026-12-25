@@ -74,7 +74,9 @@ let ultimoLog: boolean | null = null;
 /** Roda e devolve a linha "estado, cobre, programa, desde"; `null` se falhou ou veio outra coisa. */
 function perguntar(programa: string, args: string[], prazoMs: number): Promise<string | null> {
   return new Promise((resolve) => {
-    execFile(programa, args, { windowsHide: true, timeout: prazoMs }, (erro, saida) => resolve(!erro && /^\d+\t(true|false)\t/i.test(String(saida)) ? String(saida) : null));
+    // Programa estragado estoura aqui, antes de rodar, e não no aviso de erro.
+    try { execFile(programa, args, { windowsHide: true, timeout: prazoMs }, (erro, saida) => resolve(!erro && /^\d+\t(true|false)\t/i.test(String(saida)) ? String(saida) : null)); }
+    catch { resolve(null); }
   });
 }
 
@@ -89,12 +91,12 @@ async function ler(): Promise<boolean> {
   return jogo;
 }
 
-/** Tem jogo/tela cheia na frente agora? Fora do Windows, nunca. */
+/** Tem jogo/tela cheia na frente agora? Fora do Windows, nunca. Nunca falha: sem resposta, não é jogo. */
 export function emJogo(): Promise<boolean> {
   if (process.platform !== "win32") return Promise.resolve(false);
   if (cache && Date.now() - cache.em < 15_000) return Promise.resolve(cache.v);
   if (lendo) return lendo;
-  lendo = ler().then((v) => {
+  lendo = ler().catch(() => false).then((v) => {
     cache = { em: Date.now(), v };
     if (v !== ultimoLog) { console.log(`[modo-jogo] ${v ? "ligado" : "desligado"}`); ultimoLog = v; }
     return v;
