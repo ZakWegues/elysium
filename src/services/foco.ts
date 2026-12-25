@@ -81,7 +81,8 @@ async function flagrar(app: string, titulo: string): Promise<void> {
   // Só pelo nome do programa: "WhatsApp Web" no título fecharia o navegador inteiro, com o trabalho junto.
   if (f.fechar && ehDistracao(app, "", f.apps)) {
     const r = await deps.fecharApp(app).catch(() => `Não consegui fechar ${app}.`);
-    deps.avisar("Modo foco", `${r} No foco, ${faltam(f.ate)}.`);
+    const quanto = faltam(f.ate);
+    deps.avisar("Modo foco", `${r} ${quanto[0].toUpperCase()}${quanto.slice(1)} de foco.`);
     // Fechado: se abrir de novo, avisa de novo.
     avisados.delete(normalizar(app));
   } else {

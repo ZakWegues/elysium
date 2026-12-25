@@ -78,6 +78,8 @@ function descarregar(): void {
  * quantos foram e a hora do último. Só avisos e erros: a ordem dos INFO conta a história.
  */
 const JUNTAR_MS = 10 * 60_000;
+/** Aviso com número ou hora no meio nunca repete: sem teto, a lista cresceria o dia todo. */
+const MAX_JUNTANDO = 300;
 const repetidos = new Map<string, { vezes: number; ultima: string; timer: NodeJS.Timeout }>();
 const horaDe = (d = new Date()) => d.toTimeString().slice(0, 8);
 const contagem = (linha: string, r: { vezes: number; ultima: string }) => `${horaDe()} ${linha.split("\n")[0]} (mais ${r.vezes} ${r.vezes > 1 ? "vezes" : "vez"}, a última às ${r.ultima})\n`;
@@ -94,7 +96,7 @@ function registrar(nivel: string, args: unknown[]): void {
   const linha = `${nivel} ${mascarar(formatar(args))}`;
   const r = repetidos.get(linha);
   if (r) { r.vezes++; r.ultima = horaDe(); return; }
-  if (nivel !== "INFO" && repetidos.size < 300) {
+  if (nivel !== "INFO" && repetidos.size < MAX_JUNTANDO) {
     const timer = setTimeout(() => fecharRepetido(linha), JUNTAR_MS);
     timer.unref();
     repetidos.set(linha, { vezes: 0, ultima: "", timer });

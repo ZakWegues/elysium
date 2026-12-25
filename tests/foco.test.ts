@@ -57,6 +57,7 @@ describe("modo foco", () => {
     await comecarFoco({ minutos: 25, apps: ["whatsapp"], fechar: true });
     await abrir("WhatsApp");
     expect(fechados).toEqual(["WhatsApp"]);
+    expect(avisos.at(-1)).toBe("Modo foco: WhatsApp fechado. Faltam 25 min de foco.");
     // Fechar o navegador inteiro por causa de uma aba levaria o trabalho junto.
     await abrir("chrome", "WhatsApp Web");
     expect(fechados).toEqual(["WhatsApp"]);
