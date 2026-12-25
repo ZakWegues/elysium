@@ -4,8 +4,8 @@ import { acharNaWeb } from "../services/pesquisa";
 const CONHECIDOS: Record<string, string> = {
   youtube: "youtube.com", youtubemusic: "music.youtube.com", google: "google.com", gmail: "mail.google.com", email: "mail.google.com", meuemail: "mail.google.com", googledrive: "drive.google.com", drive: "drive.google.com",
   googledocs: "docs.google.com", googlemaps: "maps.google.com", maps: "maps.google.com", googletradutor: "translate.google.com", tradutor: "translate.google.com",
-  googleclassroom: "classroom.google.com", classroom: "classroom.google.com", googleagenda: "calendar.google.com", instagram: "instagram.com", twitter: "x.com", x: "x.com",
-  facebook: "facebook.com", tiktok: "tiktok.com", whatsapp: "web.whatsapp.com", whatsappweb: "web.whatsapp.com", twitch: "twitch.tv", reddit: "reddit.com", pinterest: "pinterest.com",
+  googleclassroom: "classroom.google.com", classroom: "classroom.google.com", googleagenda: "calendar.google.com", instagram: "instagram.com", insta: "instagram.com", twitter: "x.com", x: "x.com",
+  facebook: "facebook.com", tiktok: "tiktok.com", whatsapp: "web.whatsapp.com", whatsappweb: "web.whatsapp.com", whats: "web.whatsapp.com", zap: "web.whatsapp.com", wpp: "web.whatsapp.com", yt: "youtube.com", face: "facebook.com", twitch: "twitch.tv", reddit: "reddit.com", pinterest: "pinterest.com",
   linkedin: "linkedin.com", netflix: "netflix.com", primevideo: "primevideo.com", disneyplus: "disneyplus.com", max: "max.com", crunchyroll: "crunchyroll.com", globoplay: "globoplay.globo.com",
   github: "github.com", chatgpt: "chatgpt.com", gemini: "gemini.google.com", spotify: "open.spotify.com", wikipedia: "pt.wikipedia.org", canva: "canva.com", figma: "figma.com", notion: "notion.so",
   mercadolivre: "mercadolivre.com.br", amazon: "amazon.com.br", shopee: "shopee.com.br", geoguessr: "geoguessr.com", openguessr: "openguessr.com", worldguessr: "worldguessr.com",

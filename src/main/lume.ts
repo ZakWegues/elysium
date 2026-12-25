@@ -422,7 +422,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   lembrar(pedido, r.texto);
   ultimo = { pedido, passos: r.fim === "feito" ? null : [...(feitos ?? []), ...estado.passos.slice(desde).map((p) => p.texto)].slice(-14), ...(minhaFila.length > 1 ? { partes: { fila: minhaFila, restricao: div.restricao, feitas } } : {}) };
   mudar({ trabalhando: false, agora: "", fim: r });
-  console.log(`[lume] ${r.fim} em ${Date.now() - t0} ms, ${estado.passos.length} passo(s), primeiro em ${primeiro} ms`);
+  console.log(`[lume] ${r.fim} em ${Date.now() - t0} ms, ${estado.passos.length} passo(s), primeiro em ${primeiro} ms${r.fim === "feito" ? "" : `: ${r.texto.slice(0, 80)}`}`);
   return r;
 }
 

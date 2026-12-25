@@ -10,6 +10,7 @@ export interface Programa { nome: string; appId: string; exe?: string }
 const APELIDOS: Record<string, string> = {
   notepad: "Bloco de notas", notas: "Bloco de notas", blocodenota: "Bloco de notas", calculator: "Calculadora", calc: "Calculadora",
   explorer: "Explorador de Arquivos", arquivos: "Explorador de Arquivos", meusarquivos: "Explorador de Arquivos", pastas: "Explorador de Arquivos", gerenciadordearquivos: "Explorador de Arquivos",
+  whats: "WhatsApp", zap: "WhatsApp", zapzap: "WhatsApp", wpp: "WhatsApp", insta: "Instagram", face: "Facebook",
   ajustes: "Configurações", settings: "Configurações", configuracaodopc: "Configurações", configuracoesdowindows: "Configurações", loja: "Microsoft Store", lojadowindows: "Microsoft Store",
   taskmanager: "Gerenciador de Tarefas", cmd: "Prompt de Comando", capturadetela: "Ferramenta de Captura", printdatela: "Ferramenta de Captura", gravadordevoz: "Gravador de Som",
 };
