@@ -12,7 +12,7 @@ import { execFile } from "node:child_process";
 /** `SHQueryUserNotificationState`: 2 = ocupado (tela cheia), 3 = Direct3D em tela cheia, 4 = apresentação. */
 const OCUPADO = new Set([2, 3, 4]);
 /** Quem cobre a tela sem ser jogo: a área de trabalho, o próprio ELYSIUM. */
-const NAO_E_JOGO = /^(explorer|elysium|electron|applicationframehost|shellexperiencehost|searchhost|startmenuexperiencehost|lockapp)$/i;
+export const NAO_E_JOGO = /^(explorer|elysium|electron|applicationframehost|shellexperiencehost|searchhost|startmenuexperiencehost|lockapp)$/i;
 
 /** A camada do Lume cobre a tela inteira e o Windows passa a dizer "ocupado": sem isto o Lume via um jogo e parava a si mesmo. */
 let nossaCamada: () => boolean = () => false;
@@ -25,7 +25,7 @@ export function jogoNaFrente(quns: number, cobreMonitor: boolean, processo: stri
 }
 
 /** 22/12: navegador e player em tela cheia não são jogo, e ficam abertos o dia todo: sem "jogando há". Pura. */
-const DE_VIDEO = /^(chrome|msedge|firefox|brave|opera|vivaldi|vlc|mpv|mpc-hc64|wmplayer|video\.ui|netflix|spotify|stremio|powerpnt)$/i;
+export const DE_VIDEO = /^(chrome|msedge|firefox|brave|opera|vivaldi|vlc|mpv|mpc-hc64|wmplayer|video\.ui|netflix|spotify|stremio|powerpnt)$/i;
 export function desdeQuando(jogo: boolean, processo: string, inicio: number): number | null {
   return jogo && inicio > 0 && !DE_VIDEO.test(processo.trim()) ? inicio : null;
 }
@@ -64,8 +64,6 @@ let cache: { em: number; v: boolean } | null = null;
 let lendo: Promise<boolean> | null = null;
 /** Desde quando o jogo da frente está aberto (na última leitura). */
 let desde: number | null = null;
-/** O programa da frente, na última leitura. */
-let daFrente = "";
 let ultimoLog: boolean | null = null;
 
 function ler(): Promise<boolean> {
@@ -75,15 +73,11 @@ function ler(): Promise<boolean> {
       if (erro) { resolve(false); return; }
       const [s, cobre, nome, ini] = String(saida).trim().split("\t");
       const jogo = jogoNaFrente(Number(s) || 0, /true/i.test(cobre ?? ""), nome ?? "", camada || nossaCamada());
-      daFrente = (nome ?? "").trim();
       desde = desdeQuando(jogo, nome ?? "", Number(ini) || 0);
       resolve(jogo);
     });
   });
 }
-
-/** Só jogo mesmo: vídeo ou site em tela cheia não conta (o Lume pode mexer neles quando ele pede). */
-export async function emJogoDeVerdade(): Promise<boolean> { return (await emJogo()) && !DE_VIDEO.test(daFrente); }
 
 /** Tem jogo/tela cheia na frente agora? Fora do Windows, nunca. */
 export function emJogo(): Promise<boolean> {

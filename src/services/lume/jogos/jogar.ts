@@ -3,7 +3,8 @@ import type { Fim, Foto, Janela, OpcoesDaTarefa } from "../tipos";
 import { naoPodeJogar, podeValerDinheiro, type NomeDoJogo, type PedidoDeJogo } from "./pedido";
 import { botaoDoPoker, ehBotaoDoPoker, NOMES_DO_POKER, type AcaoNoPoker } from "./botoes";
 import { cabemNoTermo, campoMinado, damas, fazerDamas, jogar2048, lancesDeDamas, mover2048, poker, quemGanhouVelha, sudoku, termo, velha, type Cor, type Damas, type LanceDeDamas } from "./cabecas";
-import { acharQuadriculado, acharXadrezado, aprenderInicio, agrupar, assinatura, centro, corDoFundo, diferenca, ehClara, endireitarGrade, Leitor, type Grade, type Imagem } from "./grade";
+import { acharQuadriculado, acharXadrezado, agrupar, assinatura, centro, corDoFundo, diferenca, ehClara, endireitarGrade, Leitor, type Grade, type Imagem } from "./grade";
+import { Pecas, type Casa } from "./pecas";
 import { PALAVRAS } from "./palavras";
 import { explicar2048, explicarDamas, explicarMinado, explicarPoker, explicarTermo, explicarVelha, explicarXadrez, passosDoSudoku } from "./explicar";
 import type { Stockfish } from "./stockfish";
@@ -147,21 +148,31 @@ const feito = (texto: string): Fim => ({ fim: "feito", texto }), erro = (texto: 
 // ---------- xadrez ----------
 const LETRA = ".PNBRQK";
 const letras = (p: Posicao): string[] => [...p.casas].map((v) => (v === 0 ? "." : v > 0 ? LETRA[v] : LETRA[-v].toLowerCase()));
-const PECAS: Record<string, string> = { vazia: ".", "peão": "P", cavalo: "N", bispo: "B", torre: "R", dama: "Q", rei: "K" };
+const PECAS: Record<string, string> = { "peão": "P", cavalo: "N", bispo: "B", torre: "R", dama: "Q", rei: "K" };
 async function xadrez(m: Mesa, forte: Stockfish | null): Promise<Fim> {
   let v = await m.olhar(); const g = acharXadrezado(v.im); if (!g) throw new SemJogo();
-  const leitor = new Leitor(); let brancas = aprenderInicio(v.im, g, leitor), pos: Posicao, vez: boolean;
-  const ver = (w: Vista): (string | null)[] => { const l = leitor.ler(Array.from({ length: 64 }, (_, i) => assinatura(w.im, g, i)), true); return brancas ? l : l.reverse(); };
-  const igual = (l: (string | null)[], p: Posicao, certas: number[] = []): boolean => { const e = letras(p); let n = 0; for (let i = 0; i < 64; i++) { if (l[i] === null) n++; else if (l[i] !== e[i]) return false; } return n <= 6 && certas.every((c) => l[c] !== null); };
-  if (brancas !== null) { pos = deFen(INICIO); vez = brancas; }
+  // No meio de uma animação há peça entre duas casas: olha de novo antes de desistir.
+  let pecas = new Pecas(v.im, g); for (let k = 0; k < 3 && !pecas.valida; k++) { await m.dormir(500); v = await m.olhar(); pecas = new Pecas(v.im, g); }
+  if (!pecas.valida) throw new SemJogo();
+  const { brancas } = pecas;
+  /** O que a foto mostra, na visão das brancas: vazia, clara ou escura. Vale em qualquer tema de peça. */
+  const ver = (w: Vista): Casa[] => { const l = pecas.ler(w.im); return brancas ? l : l.reverse(); };
+  const igual = (l: Casa[], p: Posicao, certas: number[] = []): boolean => { let n = 0; for (let i = 0; i < 64; i++) { if (l[i] === null) n++; else if (l[i] !== (p.casas[i] === 0 ? "." : p.casas[i] > 0 ? "b" : "p")) return false; } return n <= 6 && certas.every((c) => l[c] !== null); };
+  let t = pecas.nomes(), pos: Posicao, vez = true;
+  if (!t) {
+    m.d.avisar("estado", "Lendo as peças");
+    const onde = pecas.ocupadas, chaves = onde.map((_, i) => `c${i + 1}`);
+    for (let k = 0; k < 2 && !t; k++) {
+      const r = await m.d.ver(`A foto mostra ${onde.length} peças de xadrez recortadas de uma partida, cada uma com o seu número em cima, de 1 a ${onde.length}. O tema pode trocar as peças por personagens, bichos ou esculturas: guie-se pela silhueta e pelo tamanho. O desenho que mais se repete em cada cor é o peão; torre, cavalo e bispo aparecem até duas vezes por cor; rei e dama, uma, e são os mais altos. Desenhos iguais são a mesma peça. Diga qual é cada uma. Responda só JSON: {${chaves.map((c) => `"${c}":`).join(",")}}, usando somente estes valores: ${Object.keys(PECAS).join(", ")}.`,
+        { type: "object", properties: Object.fromEntries(chaves.map((c) => [c, { type: "string", enum: Object.keys(PECAS) }])), required: chaves }, m.d.folha(v.im, g, onde), m.d.sinal);
+      t = pecas.comNomes((i) => PECAS[String(r[chaves[onde.indexOf(i)]]).trim().toLowerCase()]);
+    }
+    if (!t) return erro("Achei o tabuleiro, mas fiquei em dúvida sobre qual peça é qual neste tema. Comece uma partida nova: do início eu leio pelo lugar delas.");
+  }
+  if (t.join("") === letras(deFen(INICIO)).join("")) { pos = deFen(INICIO); vez = brancas; }
   else {
-    const l = await m.ler(v, g, leitor, "um tabuleiro de xadrez", PECAS, false, (n, s) => (ehClara(s) ? n : n.toLowerCase()));
-    if (l.filter((x) => x === "K").length !== 1 || l.filter((x) => x === "k").length !== 1) return erro("Não consegui reconhecer as peças deste tabuleiro. Comece uma partida nova que eu leio do início.");
-    const linha = (c: string) => { const k = l.flatMap((x, i) => (x === c ? [i >> 3] : [])); return k.reduce((a, b) => a + b, 0) / (k.length || 1); };
-    brancas = l.includes("P") && l.includes("p") ? linha("P") > linha("p") : linha("K") >= linha("k");
-    const t = brancas ? l : [...l].reverse(), roq = (t[60] === "K" ? (t[63] === "R" ? "K" : "") + (t[56] === "R" ? "Q" : "") : "") + (t[4] === "k" ? (t[7] === "r" ? "k" : "") + (t[0] === "r" ? "q" : "") : "");
-    pos = deFen(Array.from({ length: 8 }, (_, i) => t.slice(i * 8, i * 8 + 8).join("").replace(/\.+/g, (x) => String(x.length))).join("/") + ` ${brancas ? "w" : "b"} ${roq || "-"} - 0 1`);
-    vez = true;
+    const roq = (t[60] === "K" ? (t[63] === "R" ? "K" : "") + (t[56] === "R" ? "Q" : "") : "") + (t[4] === "k" ? (t[7] === "r" ? "k" : "") + (t[0] === "r" ? "q" : "") : ""), n = t;
+    pos = deFen(Array.from({ length: 8 }, (_, i) => n.slice(i * 8, i * 8 + 8).join("").replace(/\.+/g, (x) => String(x.length))).join("/") + ` ${brancas ? "w" : "b"} ${roq || "-"} - 0 1`);
   }
   const vistas: string[] = [], casa = (c: number) => (brancas ? c : 63 - c); let meus = 0, antes: { pos: Posicao; nota: number } | null = null;
   /** Só vale o que continua igual na foto seguinte: no meio da animação a peça está entre duas casas. */
@@ -169,8 +180,8 @@ async function xadrez(m: Mesa, forte: Stockfish | null): Promise<Fim> {
     const a = f(w); if (!a) return null; await m.dormir(110);
     const b = f(await m.olhar()); return b && chaveDaPosicao(a) === chaveDaPosicao(b) ? b : null;
   };
-  /** Qual lance leva da posição ao que está na tela. */
-  const achar = (l: (string | null)[], p: Posicao): Lance | null => lances(p).find((x) => igual(l, fazer(p, x), [x.de, x.para])) ?? null;
+  /** Qual lance leva da posição ao que está na tela. Peão que chega ao fim vira dama, que é o que se faz. */
+  const achar = (l: Casa[], p: Posicao): Lance | null => { const c = lances(p).filter((x) => igual(l, fazer(p, x), [x.de, x.para])); return c.find((x) => x.promo === LETRA.indexOf("Q")) ?? c[0] ?? null; };
   for (;;) {
     if (!lances(pos).length || pos.lances50 >= 100) return feito(!emXeque(pos) ? "Empate." : pos.brancas === brancas ? "Levei xeque-mate. Boa partida do outro lado." : `Xeque-mate, ganhei em ${meus} lances.`);
     if (pos.brancas !== brancas || !vez) {

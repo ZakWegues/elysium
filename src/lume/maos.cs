@@ -70,6 +70,8 @@ static class Maos
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint como);
     [StructLayout(LayoutKind.Sequential)] struct MONITOR { public int Tam; public RECT Tudo, Util; public uint F; }
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITOR i);
+    [StructLayout(LayoutKind.Sequential)] struct CURSOR { public int Tam, F; public IntPtr Icone; public POINT Onde; }
+    [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CURSOR c);
 
     static readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
     static readonly BlockingCollection<Dictionary<string, object>> fila = new BlockingCollection<Dictionary<string, object>>();
@@ -189,6 +191,7 @@ static class Maos
             case "rolar": Retomar(); Liberada(); Rolar(I(c, "passos", -3)); break;
             case "escrever": Retomar(); Liberada(); Escrever(S(c, "texto"), I(c, "ritmo", 14)); break;
             case "tecla": Retomar(); Tecla(S(c, "combo")); break;
+            case "jogo": return Cheia(I(c, "ignorar", 0));
             case "caixa": { RECT q; GetWindowRect(Alvo(I(c, "ignorar", 0)), out q); return new Dictionary<string, object> { { "l", q.L }, { "t", q.T }, { "w", q.R - q.L }, { "h", q.B - q.T } }; }
             case "gravar": Gravador.Ligar(I(c, "ignorar", 0), Lista(c, "bloqueados")); break;
             case "gravado": return Gravador.Ler(I(c, "max", 1000));
@@ -373,6 +376,15 @@ static class Maos
         ControlType.Button, ControlType.SplitButton, ControlType.Hyperlink, ControlType.MenuItem, ControlType.TabItem,
         ControlType.ListItem, ControlType.TreeItem, ControlType.CheckBox, ControlType.RadioButton, ControlType.ComboBox,
         ControlType.Edit, ControlType.Document, ControlType.Slider, ControlType.DataItem };
+
+    // A janela da frente cobre o monitor, sem barra de título? E o cursor está escondido (partida em andamento)?
+    static Dictionary<string, object> Cheia(int ignorar)
+    {
+        var h = Alvo(ignorar); RECT r; var m = new MONITOR { Tam = Marshal.SizeOf(typeof(MONITOR)) }; var c = new CURSOR { Tam = Marshal.SizeOf(typeof(CURSOR)) };
+        bool cobre = h != IntPtr.Zero && GetWindowRect(h, out r) && GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Tudo.L && r.T <= m.Tudo.T && r.R >= m.Tudo.R && r.B >= m.Tudo.B
+            && (GetWindowLong(h, -16) & 0x00C00000) != 0x00C00000 && !IsZoomed(h);
+        return new Dictionary<string, object> { { "cobre", cobre }, { "processo", Processo(Pid(h)) }, { "titulo", Titulo(h) }, { "preso", GetCursorInfo(ref c) && (c.F & 1) == 0 } };
+    }
 
     static Dictionary<string, object> Janela(int ignorar, int max)
     {

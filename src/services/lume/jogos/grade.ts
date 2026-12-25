@@ -113,6 +113,11 @@ export function corDoFundo(im: Imagem, g: Grade, casa: number): Cor3 {
 }
 const longe = (a: ArrayLike<number>, b: ArrayLike<number>): number => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
 
+/** Quantas casas têm mesmo a cor da sua vez, e não só a mais parecida das duas. */
+function fieis(im: Imagem, g: Grade): number {
+  const cs = Array.from({ length: 64 }, (_, i) => corDoFundo(im, g, i)), meio = (r: number) => [0, 1, 2].map((k) => cs.filter((_, i) => ((i >> 3) + i) % 2 === r).map((c) => c[k]).sort((a, b) => a - b)[16]), m = [meio(0), meio(1)], d = longe(m[0], m[1]);
+  return cs.filter((c, i) => longe(c, m[((i >> 3) + i) % 2]) < d * 0.35).length;
+}
 /** Acha um tabuleiro xadrezado (8x8, duas cores alternadas) na tela, sem ajuda. */
 export function acharXadrezado(im: Imagem): Grade | null {
   const bom = (g: Grade): number => {
@@ -129,41 +134,116 @@ export function acharXadrezado(im: Imagem): Grade | null {
     const lado = c * 8, passo = Math.max(1, Math.floor(c / 5));
     for (let y = 0; y + lado <= h; y += passo) for (let x = 0; x + lado <= w; x += passo) {
       const cor = (l: number, k: number) => { const i = (Math.floor(y + (l + 0.12) * c) * w + Math.floor(x + (k + 0.12) * c)) * 4; return [px[i], px[i + 1], px[i + 2]]; };
-      const a = cor(3, 3), b = cor(3, 4); // o meio costuma estar vazio
-      if (longe(a, b) < 12 || longe(cor(4, 4), a) > 8 || longe(cor(4, 3), b) > 8 || longe(cor(2, 2), a) > longe(cor(2, 2), b) || longe(cor(5, 2), b) > longe(cor(5, 2), a)) continue;
+      // As quatro casas do meio, aceitando uma realçada (último lance), e depois as dezesseis.
+      const a = cor(3, 3), b = cor(3, 4), a2 = cor(4, 4), b2 = cor(4, 3), D = Math.max(longe(a, b), longe(a2, b2)), T = Math.max(8, D * 0.35); if (D < 12 || (longe(a, a2) > T && longe(b, b2) > T)) continue;
+      const dezesseis = Array.from({ length: 16 }, (_, i) => cor(2 + (i >> 2), 2 + (i & 3))), lado2 = (r: number) => dezesseis.filter((_, i) => ((i >> 2) + i) % 2 === r), meio = (l: number[][]) => [0, 1, 2].map((k) => l.map((q) => q[k]).sort((p, q) => p - q)[4]), A = lado2(0), B = lado2(1), mA = meio(A), mB = meio(B), d = longe(mA, mB);
+      if (d < 12 || A.filter((q) => longe(q, mA) < d * 0.4).length < 6 || B.filter((q) => longe(q, mB) < d * 0.4).length < 6) continue;
       const g = { x, y, w: lado, h: lado, col: 8, lin: 8 }, n = bom2(pq, g, bom);
       if (n > m + 0.02) { m = n; melhor = g; }
     }
-    if (m > 0.97) break;
+    if (m > 0.93) break; // com o último lance e a casa escolhida realçados ainda sobram 60
   }
   if (!melhor || m < 0.86) return null;
   const g = ajustarGrade(im, { ...melhor, x: melhor.x * f, y: melhor.y * f, w: melhor.w * f, h: melhor.h * f }, 0.09);
-  return Math.abs(g.w - g.h) < g.w * 0.03 ? g : null;
+  if (Math.abs(g.w - g.h) >= g.w * 0.03) return null;
+  // A barra em cima ou embaixo pode passar por fileira: ganha o lugar em que mais casas têm a cor certa.
+  let certo: Grade = g, n = 0; const c = g.w / 8;
+  for (const [i, j] of [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0], [0, -2], [0, 2], [-2, 0], [2, 0]]) {
+    const q = { ...g, x: g.x + i * c, y: g.y + j * c }; if (q.x < -c * 0.1 || q.y < -c * 0.1 || q.x + q.w > im.w + c * 0.1 || q.y + q.h > im.h + c * 0.1) continue;
+    const v = fieis(im, q); if (v > n) { n = v; certo = q; }
+  }
+  return certo === g ? g : ajustarGrade(im, certo, 0.03);
   function bom2(_i: Imagem, q: Grade, fn: (x: Grade) => number): number { const guarda = im; im = _i; try { return fn(q); } finally { im = guarda; } }
 }
 
+/** Como é a casa vazia clara e a escura neste tema: cor, textura e moldura. */
+export interface Fundo { casas: [Float32Array, Float32Array]; folga: number }
+const M = 40;
+/** A casa em M x M pontos, cada um a média de quatro: tira o grão da textura. */
+function amostra(im: Imagem, g: Grade, casa: number): Float32Array {
+  const cw = g.w / g.col, ch = g.h / g.lin, x0 = g.x + (casa % g.col) * cw, y0 = g.y + Math.floor(casa / g.col) * ch, s = new Float32Array(M * M * 3);
+  for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) {
+    const y = Math.max(0, Math.min(im.h - 2, Math.floor(y0 + (ch * (i + 0.5)) / M))), x = Math.max(0, Math.min(im.w - 2, Math.floor(x0 + (cw * (j + 0.5)) / M))), k = (y * im.w + x) * 4, l = k + im.w * 4;
+    for (let c = 0; c < 3; c++) s[(i * M + j) * 3 + c] = (im.px[k + c] + im.px[k + 4 + c] + im.px[l + c] + im.px[l + 4 + c]) / 4;
+  }
+  return s;
+}
+const meioDe = (l: number[]): number => l.sort((a, b) => a - b)[l.length >> 1];
+/** Quanto a casa inteira está mais clara ou escura que o normal (último lance, casa escolhida): medido na beirada. */
+function desvio(s: Float32Array, f: Float32Array): Cor3 {
+  const r: number[][] = [[], [], []];
+  for (let i = 2; i < M - 2; i++) for (const k of [i * M + 3, i * M + M - 4, 3 * M + i]) for (let c = 0; c < 3; c++) r[c].push(s[k * 3 + c] - f[k * 3 + c]);
+  return r.map(meioDe) as Cor3;
+}
+/** Aprende o fundo pelas casas que mais se repetem em cada cor: vazias há sempre muitas, e iguais entre si. */
+export function aprenderFundo(im: Imagem, g: Grade): Fundo {
+  const cs = Array.from({ length: g.col * g.lin }, (_, i) => amostra(im, g, i)), sobra: number[] = [];
+  const longe = (a: Float32Array, b: Float32Array): number => { const d = desvio(a, b); let t = 0; for (let i = 3; i < M - 3; i += 2) for (let j = 3 + (i % 4 >> 1); j < M - 3; j += 3) for (let c = 0; c < 3; c++) t += Math.abs(a[(i * M + j) * 3 + c] - b[(i * M + j) * 3 + c] - d[c]); return t; };
+  const casas = [0, 1].map((r) => {
+    const l = cs.filter((_, i) => (Math.floor(i / g.col) + i) % 2 === r), perto = l.map((a) => l.map((b) => ({ s: b, d: a === b ? 0 : longe(a, b) })).sort((x, y) => x.d - y.d).slice(0, 9)).sort((x, y) => x[8].d - y[8].d)[0], lisas = perto.map((x) => x.s), f = new Float32Array(M * M * 3);
+    for (let k = 0; k < f.length; k++) f[k] = meioDe(lisas.map((s) => s[k]));
+    for (const s of lisas) { const d = desvio(s, f); for (let k = 0; k < f.length; k += 3 * 7) sobra.push(Math.abs(s[k] - f[k] - d[0]) + Math.abs(s[k + 1] - f[k + 1] - d[1]) + Math.abs(s[k + 2] - f[k + 2] - d[2])); }
+    return f;
+  }) as [Float32Array, Float32Array];
+  return { casas, folga: Math.max(26, Math.min(80, sobra.sort((a, b) => a - b)[Math.floor(sobra.length * 0.98)] * 1.6)) };
+}
+
 const N = 18;
+/** A cor da casa atrás do desenho: peça clara em casa clara perde o miolo, e a comparação precisa saber disso. */
+const atras = new WeakMap<Float32Array, { cor: Cor3; folga: number }>();
 /** O desenho da casa em 18x18. O que tem a cor do fundo vira cinza, para a peça ser igual em casa clara ou escura (`comFundo`: a cor do fundo conta). */
-export function assinatura(im: Imagem, g: Grade, casa: number, comFundo = false): Float32Array {
-  const cw = g.w / g.col, ch = g.h / g.lin, x0 = g.x + (casa % g.col) * cw, y0 = g.y + Math.floor(casa / g.col) * ch, s = new Float32Array(N * N * 3), f = comFundo ? null : corDoFundo(im, g, casa);
+export function assinatura(im: Imagem, g: Grade, casa: number, comFundo = false, fundo?: Fundo): Float32Array {
+  const cw = g.w / g.col, ch = g.h / g.lin, x0 = g.x + (casa % g.col) * cw, y0 = g.y + Math.floor(casa / g.col) * ch, s = new Float32Array(N * N * 3), f = comFundo || fundo ? null : corDoFundo(im, g, casa);
+  const base = fundo?.casas[(Math.floor(casa / g.col) + casa) % 2], d = base ? desvio(amostra(im, g, casa), base) : null;
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const xa = x0 + cw * (0.12 + (0.76 * j) / N), ya = y0 + ch * (0.12 + (0.76 * i) / N), pw = (cw * 0.76) / N, ph = (ch * 0.76) / N; let q = 0; const t = [0, 0, 0];
     for (let y = Math.floor(ya); y <= ya + ph; y += Math.max(1, Math.floor(ph / 2))) for (let x = Math.floor(xa); x <= xa + pw; x += Math.max(1, Math.floor(pw / 2))) {
-      if (x < 0 || y < 0 || x >= im.w || y >= im.h) continue; const k = (y * im.w + x) * 4, fundo = f && Math.abs(im.px[k] - f[0]) + Math.abs(im.px[k + 1] - f[1]) + Math.abs(im.px[k + 2] - f[2]) < 36;
-      for (let c = 0; c < 3; c++) t[c] += fundo ? 128 : im.px[k + c]; q++;
+      if (x < 0 || y < 0 || x >= im.w || y >= im.h) continue; const k = (y * im.w + x) * 4, b = base ? (Math.max(0, Math.min(M - 1, Math.floor(((y - y0) / ch) * M))) * M + Math.max(0, Math.min(M - 1, Math.floor(((x - x0) / cw) * M)))) * 3 : 0;
+      const vazio = base && d ? Math.abs(im.px[k] - base[b] - d[0]) + Math.abs(im.px[k + 1] - base[b + 1] - d[1]) + Math.abs(im.px[k + 2] - base[b + 2] - d[2]) < fundo!.folga
+        : f && Math.abs(im.px[k] - f[0]) + Math.abs(im.px[k + 1] - f[1]) + Math.abs(im.px[k + 2] - f[2]) < 36;
+      for (let c = 0; c < 3; c++) t[c] += vazio ? 128 : im.px[k + c]; q++;
     }
     for (let c = 0; c < 3; c++) s[(i * N + j) * 3 + c] = t[c] / (q || 1);
   }
+  if (base && d) atras.set(s, { cor: [0, 1, 2].map((c) => base[((M >> 1) * M + (M >> 1)) * 3 + c] + d[c]) as Cor3, folga: fundo!.folga });
   return s;
+}
+/** A peça pela silhueta: a cor média com o miolo, mesmo quando ele tem a cor da casa, a altura em pontos (de 0 a 32) e onde cada linha dela começa e acaba. */
+export function silhueta(im: Imagem, g: Grade, casa: number, fundo: Fundo): { cor: Cor3; altura: number; borda: Int16Array } {
+  const s = amostra(im, g, casa), f = fundo.casas[(Math.floor(casa / g.col) + casa) % 2], d = desvio(s, f), t: Cor3 = [0, 0, 0], borda = new Int16Array((M - 8) * 2).fill(-1); let q = 0, altura = 0;
+  for (let i = 4; i < M - 4; i++) {
+    const um = (j: number, l = i) => { const k = (l * M + j) * 3; return Math.abs(s[k] - f[k] - d[0]) + Math.abs(s[k + 1] - f[k + 1] - d[1]) + Math.abs(s[k + 2] - f[k + 2] - d[2]) >= fundo.folga; }, e = (j: number) => um(j) && (um(j - 1) || um(j + 1) || um(j, i - 1) || um(j, i + 1)); // ponto solto é ruído; contorno fino tem vizinho em cima ou embaixo
+    let a = 5, b = M - 6; while (a < b && !e(a)) a++; while (b > a && !e(b)) b--;
+    if (b - a <= 2) continue;
+    altura++; borda[(i - 4) * 2] = a; borda[(i - 4) * 2 + 1] = b; for (let j = a; j <= b; j++) { for (let c = 0; c < 3; c++) t[c] += s[(i * M + j) * 3 + c]; q++; }
+  }
+  return { cor: t.map((x) => x / (q || 1)) as Cor3, altura, borda };
+}
+/** Quanto dois contornos diferem, em pontos por linha, aceitando a peça um pouco fora do lugar. */
+export function contornos(a: Int16Array, b: Int16Array): number {
+  const n = a.length / 2; let m = Infinity;
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -2; dx <= 2; dx++) {
+    let s = 0, q = 0;
+    for (let i = 0; i < n; i++) {
+      const j = i + dy, x = a[i * 2] >= 0, y = j >= 0 && j < n && b[j * 2] >= 0; if (!x && !y) continue; q++;
+      s += x && y ? Math.min(12, Math.abs(a[i * 2] - b[j * 2] - dx) + Math.abs(a[i * 2 + 1] - b[j * 2 + 1] - dx)) : 12;
+    }
+    if (q) m = Math.min(m, s / q + Math.abs(dy) * 0.05);
+  }
+  return m;
 }
 /** Quanto da casa é desenho, e não fundo. */
 export const tinta = (v: Float32Array): number => { let s = 0; for (let i = 0; i < v.length; i++) s += Math.abs(v[i] - 128); return s / v.length; };
 /** Diferença entre duas casas, aceitando um pixel de desvio. */
 export function diferenca(a: Float32Array, b: Float32Array, comFundo = false): number {
-  let m = Infinity;
+  let m = Infinity; const fa = atras.get(a), fb = atras.get(b), some = (v: Float32Array, k: number, f?: { cor: Cor3; folga: number }) => !!f && Math.abs(v[k] - f.cor[0]) + Math.abs(v[k + 1] - f.cor[1]) + Math.abs(v[k + 2] - f.cor[2]) < f.folga, oco = (v: Float32Array, k: number) => v[k] === 128 && v[k + 1] === 128 && v[k + 2] === 128;
   for (const [dy, dx] of [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]]) {
     let s = 0, q = 0;
-    for (let i = Math.max(0, dy); i < N + Math.min(0, dy); i++) for (let j = Math.max(0, dx); j < N + Math.min(0, dx); j++) for (let c = 0; c < 3; c++) { s += Math.abs(a[(i * N + j) * 3 + c] - b[((i - dy) * N + j - dx) * 3 + c]); q++; }
+    for (let i = Math.max(0, dy); i < N + Math.min(0, dy); i++) for (let j = Math.max(0, dx); j < N + Math.min(0, dx); j++) {
+      const k = (i * N + j) * 3, l = ((i - dy) * N + j - dx) * 3; q += 3;
+      if ((fa && oco(a, k) && some(b, l, fa)) || (fb && oco(b, l) && some(a, k, fb))) continue; // na outra casa esse pedaço também sumiria
+      for (let c = 0; c < 3; c++) s += Math.abs(a[k + c] - b[l + c]);
+    }
     m = Math.min(m, s / q);
   }
   // Peça pequena muda poucos pixels: a conta é sobre o tamanho do desenho, não sobre a casa toda.
@@ -194,19 +274,4 @@ export class Leitor {
     return g.map((k, i) => ja[i] ?? certo.get(k)!);
   }
   esquecer(): void { this.mem = []; }
-}
-
-/** No começo da partida de xadrez as peças têm lugar certo: aprende sem a IA. Devolve se as brancas estão embaixo. */
-export function aprenderInicio(im: Imagem, g: Grade, leitor: Leitor): boolean | null {
-  const cs = Array.from({ length: 64 }, (_, i) => assinatura(im, g, i)), cheia = cs.map((c) => tinta(c) > 2.5), d = (a: number, b: number) => diferenca(cs[a], cs[b]);
-  if (cheia.some((c, i) => c !== (i < 16 || i > 47))) return null;
-  // As peças repetidas têm de se parecer bem mais entre si do que com as vizinhas.
-  const iguais = Math.max(...[0, 56].flatMap((l) => [d(l, l + 7), d(l + 1, l + 6), d(l + 2, l + 5)]), ...[8, 48].flatMap((l) => [1, 2, 3, 4, 5, 6, 7].map((c) => d(l, l + c))));
-  const vizinhas = Math.min(...[0, 56].flatMap((l) => [d(l, l + 1), d(l + 1, l + 2), d(l, l + 2), d(l + 3, l + 4)])); if (iguais > 6 || iguais > vizinhas * 0.8) return null;
-  // A peça clara é a branca.
-  const luz = (l: number) => cs.slice(l, l + 8).reduce((t, c) => t + c.reduce((x, y) => x + y - 128, 0), 0), brancas = luz(48) > luz(8);
-  const fundo = brancas ? "rnbqkbnr" : "RNBKQBNR", perto = brancas ? "RNBQKBNR" : "rnbkqbnr", v = [...fundo, ...(brancas ? "p" : "P").repeat(8), ...".".repeat(32), ...(brancas ? "P" : "p").repeat(8), ...perto];
-  // Guarda cada peça na casa clara e na escura: na hora de ler vale a mais parecida.
-  cs.forEach((c, i) => { if (i < 18 || i > 47) leitor.guardar(c, v[i]); });
-  return brancas;
 }

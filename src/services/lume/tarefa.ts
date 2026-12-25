@@ -234,7 +234,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     if (p.acao === "escrever" && focado && NAO_ESCREVE.includes(focado.tipo)) { passos.push(`não escrevi: o foco está em "${focado.nome}", que não é um campo de texto. Clique no campo antes`); p.corta = true; return null; }
     if (p.acao === "escrever" && focado && soPagina(focado, atual)) { passos.push("não escrevi: nenhum campo está com o cursor. Mande o id do campo junto com o texto"); p.corta = true; return null; }
     // Nenhum campo na tela e o foco na página: o texto se perderia. Avisa uma vez; se ele insistir, é um editor que não se deixa ler.
-    if (p.acao === "escrever" && focado?.tipo === "Document" && !avisouSemCampo && !/^(winword|soffice|notepad)/i.test(focado.processo) && !atual.elementos.some((e) => ["Edit", "ComboBox"].includes(e.tipo))) {
+    if (p.acao === "escrever" && focado?.tipo === "Document" && !d.cena && !avisouSemCampo && !/^(winword|soffice|notepad)/i.test(focado.processo) && !atual.elementos.some((e) => ["Edit", "ComboBox"].includes(e.tipo))) {
       avisouSemCampo = true; p.corta = true;
       passos.push("não escrevi: não há nenhum campo de texto aberto nesta tela. Abra antes o lugar certo (a conversa, o documento)"); return null;
     }
@@ -267,7 +267,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       }
     }
     if (p.x != null && Math.max(semEfeito.get(p.alvo ?? "") ?? 0, semEfeito.get(noPonto(p) ?? "") ?? 0) >= 2) {
-      passos.push(`não cliquei de novo em "${p.alvo}": já cliquei duas vezes e nada mudou. Use OUTRO controle, mesmo que o nome não seja igual ao do pedido`);
+      passos.push(`não cliquei de novo em "${p.alvo}": já cliquei ${d.cena ? "quatro" : "duas"} vezes e nada mudou. Use OUTRO controle, mesmo que o nome não seja igual ao do pedido`);
       p.corta = true; parada++; return null;
     }
     if (semPedir(p.x != null ? [p.alvo, nomeNoPonto] : /enter|espaco/.test(p.tecla ?? "") ? [focado?.nome] : [], pedidoAgora)) {
@@ -433,7 +433,11 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
         if (certo && !ouvir()) return { fim: "feito", texto: roteiro.fim };
         roteiro = null; continue; // o caminho rápido falhou: o cérebro assume
       }
-      if (antes && antes.fez) {
+      if (antes?.fez && d.cena) {
+        // Insistir quatro vezes no mesmo ponto é não ter percebido que não funciona.
+        for (const k of [antes.alvo, antes.ponto]) if (k) semEfeito.set(k, (semEfeito.get(k) ?? 0) + 0.5);
+        passos[passos.length - 1] += " → confira na foto se funcionou";
+      } else if (antes && antes.fez) {
         if (mudou(antes, agora)) { parada = 0; semEfeito.clear(); if (antes.igual) valeu.add(antes.igual); if (antes.alvo) valeu.add(antes.alvo); surgiu = novoItem(antes, agora, palavras); passos[passos.length - 1] += ` → ${diferenca(antes.janela, agora.janela)}${surgiu ? `. Abriu mais opções; "${surgiu}" ainda não foi clicado` : antes.alvo ? ". Funcionou: se era só isso, conclua, sem clicar outra vez" : ""}`; }
         else if (senhaPosta) { /* bolinhas não mudam a leitura da tela: escrever a senha valeu */ }
         else { passos[passos.length - 1] += antes.rolou ? " → já está no fim, não há mais nada para rolar" : antes.alvo && valeu.has(antes.alvo) ? ` → a tela não mudou, porque "${antes.alvo}" já tinha funcionado antes: já está aberto. Se o pedido era isso, conclua` : " → a tela não mudou"; parada++; for (const k of [antes.alvo, antes.ponto]) if (k) semEfeito.set(k, (semEfeito.get(k) ?? 0) + 1); }

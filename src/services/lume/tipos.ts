@@ -72,6 +72,8 @@ export interface OpcoesDaTarefa {
   ficha?: Record<string, string>;
   /** A senha guardada para onde o cursor está agora, ou por que não tem. */
   senha?(onde: { url: string; urls?: string[]; processo: string }): { valor: string; usuario?: string } | { falta: string };
+  /** Um jogo na tela: o cenário se mexe sozinho, então "a tela mudou" não prova nada. */
+  cena?: boolean;
   /** A tela é a do celular, não a do PC. */
   celular?: boolean;
   /** Mais motivos para perguntar antes, além dos de sempre. */
