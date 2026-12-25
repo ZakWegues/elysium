@@ -16,38 +16,38 @@ Endossimbiose (mitocôndria e cloroplasto vieram de bactérias), osmose na célu
 
 ? Mitocôndrias e cloroplastos têm DNA próprio, circular, e se dividem sozinhos. Esses dados apoiam a hipótese
 * da endossimbiose, segundo a qual descendem de bactérias.
-- da geração espontânea.
-- de que são vírus.
-- da criação independente das organelas.
-- de que se originaram do núcleo.
+- da geração espontânea, segundo a qual surgem da matéria sem vida.
+- da origem viral, segundo a qual descendem de vírus.
+- da compartimentação, segundo a qual surgiram de dobras da membrana.
+- da origem nuclear, segundo a qual se soltaram do núcleo.
 > A dupla membrana e os ribossomos parecidos com os de bactérias reforçam a ideia, defendida por Lynn Margulis.
 ? Uma hemácia colocada em água destilada
 * incha e pode se romper, pois a água entra por osmose.
-- murcha, pois perde água.
-- não se altera.
-- ganha parede celular.
-- divide-se por mitose.
+- murcha, pois a água sai da célula por osmose.
+- não se altera, pois a membrana impede a passagem de água.
+- incha, mas não se rompe, pois a parede celular a protege.
+- murcha, pois os sais entram e expulsam a água.
 > O meio é hipotônico, e a célula animal não tem parede para segurar a pressão. A vegetal ficaria túrgida.
 ? Células que produzem e exportam muitas proteínas, como as do pâncreas, têm bem desenvolvidos
 * o retículo rugoso e o complexo golgiense.
-- os cloroplastos e a parede celular.
+- os ribossomos livres no citoplasma e os lisossomos.
 - os lisossomos e o vacúolo central.
-- o retículo liso, apenas.
-- os centríolos e os flagelos.
+- os peroxissomos e o retículo liso.
+- os centríolos e o citoesqueleto.
 > O retículo rugoso fabrica e o Golgi modifica, empacota e envia a secreção.
 ? A meiose contribui para a variabilidade genética por causa
-* da permutação (crossing-over) e da separação aleatória dos cromossomos.
-- da formação de células idênticas.
-- da duplicação do número de cromossomos.
-- da ausência de divisão do núcleo.
-- da produção de células do corpo.
-> Cada gameta é uma combinação nova; a fecundação amplia ainda mais a diversidade.
+* da permutação e da separação aleatória dos cromossomos.
+- da formação de quatro células idênticas à célula-mãe.
+- da duplicação do número de cromossomos em cada gameta.
+- da separação das cromátides, que produz células iguais.
+- da produção de células do corpo, como as da pele.
+> Na permutação (crossing-over), os cromossomos trocam pedaços. Cada gameta vira uma combinação nova, e a fecundação amplia ainda mais a diversidade.
 ? Durante a noite, uma planta
-* respira, consumindo oxigênio, mas não faz a etapa luminosa da fotossíntese.
-- faz fotossíntese mais intensa.
-- não realiza nenhum processo.
-- produz só oxigênio.
-- deixa de ter mitocôndrias.
+* respira, mas não faz a etapa luminosa da fotossíntese.
+- faz fotossíntese, mas deixa de respirar até o amanhecer.
+- interrompe a respiração e a fotossíntese.
+- respira pelas raízes e faz fotossíntese pelas folhas.
+- faz fotossíntese com o gás carbônico que guardou de dia.
 > A respiração é contínua, em todas as células vivas. Durante o dia, a fotossíntese costuma superá-la.
 ? Raízes absorvem potássio mesmo quando ele já está mais concentrado dentro da célula que no solo. Num teste, uma substância que bloqueia a respiração celular fez essa absorção parar.
 
@@ -132,17 +132,17 @@ Heredograma, transfusão, probabilidade com casais, debate ético.
 > Ela é portadora (XᴰXᵈ). O filho homem recebe o X da mãe: metade das vezes, o Xᵈ.
 ? Uma pessoa de sangue tipo O recebe transfusão de tipo A. A reação é perigosa porque
 * seu plasma tem anticorpos anti-A.
-- suas hemácias têm antígeno A.
+- suas hemácias têm antígenos A e B.
 - seu plasma não tem anticorpos.
 - o sangue A não tem antígenos.
-- todo sangue O é Rh positivo.
+- suas hemácias têm anticorpos anti-A.
 > Os anticorpos aglutinam as hemácias recebidas. Quem é O tem anti-A e anti-B; por isso só recebe O.
 ? Uma bactéria transgênica que produz insulina humana recebeu
 * o gene humano responsável por essa proteína.
-- a célula inteira do pâncreas.
-- a insulina pronta, por injeção.
-- um vírus da gripe.
-- anticorpos de um paciente.
+- o núcleo de uma célula do pâncreas humano.
+- a insulina humana pronta, por injeção.
+- o RNA de uma bactéria do intestino humano.
+- os ribossomos de uma célula do pâncreas humano.
 > O código genético é praticamente universal, e o ribossomo bacteriano lê o gene humano.
 ? No cruzamento AaBb × AaBb, com genes independentes, a fração de descendentes com os dois traços recessivos é
 * 1/16.
@@ -232,18 +232,18 @@ Bactérias resistentes a antibióticos; leitura de cladogramas.
 - Evolução não é progresso nem tem meta. Humanos e chimpanzés têm um ancestral comum.
 
 ? O uso incorreto de antibióticos favorece bactérias resistentes porque o medicamento
-* elimina as sensíveis e deixa se multiplicarem as que já eram resistentes.
-- provoca nas bactérias a necessidade de se defender.
-- transforma vírus em bactérias.
-- ensina as bactérias a resistir.
-- aumenta a imunidade do paciente.
+* elimina as sensíveis, e as que já eram resistentes se multiplicam.
+- provoca nas bactérias a necessidade de se defender do remédio.
+- causa nas bactérias as mutações de que elas precisam para viver.
+- acostuma as bactérias, que passam a resistência aos filhos.
+- enfraquece as defesas do paciente, e as bactérias se fortalecem.
 > A variação existe antes. O remédio é o agente da seleção; dizer que elas "se acostumam" é uma leitura lamarckista.
 ? O braço humano, a nadadeira da baleia e a asa do morcego têm os mesmos ossos, em proporções diferentes. São estruturas
 * homólogas, que indicam ancestral comum.
-- análogas, que indicam a mesma função.
-- vestigiais, sem uso.
-- idênticas, sem evolução.
-- artificiais, selecionadas pelo ser humano.
+- análogas, que indicam ancestral comum.
+- vestigiais, que perderam a função original.
+- análogas, que indicam apenas função igual.
+- homólogas, que indicam apenas função igual.
 > Mesma origem com funções diferentes é divergência adaptativa. Já a asa do inseto é análoga à da ave.
 ? "A girafa esticou o pescoço para comer e passou essa característica aos filhos." A frase expressa ideias de
 * Lamarck.
@@ -254,17 +254,17 @@ Bactérias resistentes a antibióticos; leitura de cladogramas.
 > É uso e desuso com herança do adquirido. Para Darwin, já havia girafas de pescoços diferentes, e as de pescoço maior deixaram mais filhotes.
 ? Uma população é dividida por um rio, e os grupos passam milhares de anos separados. Ao se reencontrarem, não geram descendentes férteis. Ocorreu
 * especiação por isolamento geográfico.
-- seleção artificial.
-- mimetismo.
-- extinção em massa.
-- clonagem natural.
+- seleção artificial por isolamento.
+- convergência adaptativa dos dois grupos.
+- extinção por competição entre os grupos.
+- deriva genética sem formação de espécies.
 > Sem troca de genes, as diferenças se acumulam até surgir o isolamento reprodutivo.
 ? Afirmar que "o ser humano veio do macaco" é impreciso porque
-* humanos e outros primatas atuais descendem de um ancestral comum.
-- não há parentesco entre eles.
-- os macacos surgiram depois dos humanos.
-- a evolução só ocorre em plantas.
-- os fósseis humanos não existem.
+* humanos e macacos atuais descendem de um ancestral comum.
+- humanos e outros primatas não têm parentesco entre si.
+- os macacos surgiram depois dos humanos e descendem deles.
+- a seleção natural não atuou na origem da espécie humana.
+- os humanos descendem do chimpanzé, e não do gorila.
 > Somos ramos diferentes da mesma árvore. O chimpanzé é parente próximo, não antepassado.
 ? Num cladograma, um ramo leva aos lagartos. O outro ramo só se divide depois, dando origem aos crocodilos e às aves.
 
@@ -332,39 +332,39 @@ Texto sobre rio poluído, gráfico de população, mudança do clima.
 
 ? O despejo de esgoto num lago provoca a morte de peixes. A sequência correta é
 * excesso de nutrientes → algas em excesso → decomposição → falta de oxigênio.
-- falta de nutrientes → morte das algas → excesso de oxigênio.
-- aumento de peixes → falta de algas → água limpa.
-- excesso de oxigênio → morte das bactérias.
-- queda da temperatura → congelamento da água.
+- falta de nutrientes → morte das algas → decomposição → excesso de oxigênio.
+- excesso de nutrientes → falta de algas → menos decomposição → falta de oxigênio.
+- excesso de algas → excesso de oxigênio → morte das bactérias → falta de nutrientes.
+- queda da temperatura → morte das algas → decomposição → excesso de nutrientes.
 > É a eutrofização. As bactérias que decompõem as algas mortas consomem o oxigênio da água.
 ? Em rios contaminados por mercúrio do garimpo, a maior concentração do metal é encontrada
 * nos peixes carnívoros, no fim da cadeia.
-- nas algas microscópicas.
-- nos peixes herbívoros.
-- na água.
-- nas plantas da margem.
+- nas algas microscópicas, na base da cadeia.
+- nos peixes herbívoros, no meio da cadeia.
+- na água do rio, onde o metal é despejado.
+- nas plantas da margem, que absorvem a água.
 > Cada predador acumula o mercúrio de muitas presas. Comunidades que comem esses peixes ficam em risco.
 ? As leguminosas são usadas na rotação de culturas porque
-* abrigam nas raízes bactérias que fixam nitrogênio no solo.
-- retiram todo o nitrogênio do solo.
-- não precisam de água.
-- eliminam os decompositores.
-- produzem mais gás carbônico.
-> A relação com *Rhizobium* é mutualismo e reduz a necessidade de adubo.
+* abrigam nas raízes bactérias que fixam o nitrogênio do ar.
+- retiram do solo o excesso de nitrogênio.
+- absorvem o nitrogênio do ar diretamente pelas folhas.
+- abrigam nas raízes fungos que eliminam os decompositores.
+- liberam no solo gás carbônico, que serve de adubo.
+> A relação com *Rhizobium* é mutualismo. O nitrogênio fixado enriquece o solo e reduz a necessidade de adubo.
 ? Numa cadeia capim → gafanhoto → sapo → cobra, a menor quantidade de energia disponível está
 * na cobra.
 - no capim.
 - no gafanhoto.
 - no sapo.
-- igualmente em todos.
+- no gafanhoto e no sapo, por igual.
 > Só cerca de 10% passa de um nível ao seguinte; o resto se perde como calor e nos restos.
 ? Orquídeas que vivem sobre os galhos de árvores, sem retirar delas alimento, exemplificam
-* comensalismo (epifitismo).
+* comensalismo.
 - parasitismo.
 - predação.
 - competição.
 - mutualismo obrigatório.
-> Elas ganham luz, e a árvore não é prejudicada. A erva-de-passarinho, que suga seiva, é hemiparasita.
+> A orquídea é epífita: ganha luz, e a árvore não é prejudicada. A erva-de-passarinho, que suga seiva, é hemiparasita.
 ? Num campo, os ratos comem grãos, e as cobras comem os ratos. Moradores mataram quase todas as cobras da região.
 
 Nos meses seguintes, o resultado mais provável é
@@ -457,38 +457,38 @@ Diabetes, efeito do álcool na urina, vacinação, métodos contraceptivos.
 
 ? Alguém picado por cobra recebe soro, e não vacina, porque o soro
 * fornece anticorpos prontos, de ação imediata.
-- estimula a memória imunológica.
-- contém o veneno enfraquecido.
-- dura a vida toda.
-- é feito só de água e sais.
+- estimula o corpo a produzir anticorpos, com memória.
+- contém o veneno enfraquecido, que ensina o corpo a reagir.
+- protege por toda a vida, sem novas doses.
+- destrói o veneno com antibióticos, em poucos minutos.
 > Não há tempo para o corpo produzir a defesa. A vacina previne; o soro trata.
 ? No diabetes tipo 1, a glicose se acumula no sangue porque
 * o pâncreas deixa de produzir insulina.
-- o fígado deixa de produzir bile.
-- há excesso de insulina.
-- o intestino não absorve açúcar.
-- os rins produzem glucagon.
+- o pâncreas deixa de produzir glucagon.
+- o pâncreas produz insulina em excesso.
+- o intestino absorve açúcar em excesso.
+- as células resistem à insulina, que é abundante.
 > Sem insulina, a glicose não entra bem nas células. No tipo 2, em geral há resistência ao hormônio.
 ? O consumo de álcool aumenta o volume de urina porque o álcool
 * inibe a liberação do hormônio antidiurético (ADH).
-- aumenta a produção de ADH.
-- impede a filtração do sangue.
-- bloqueia a sede.
-- transforma-se em água nos rins.
+- aumenta a liberação do hormônio antidiurético (ADH).
+- impede a filtração do sangue nos rins.
+- estimula os rins a reabsorver mais água.
+- transforma-se em água ao ser filtrado nos rins.
 > Com menos ADH, os rins reabsorvem menos água. A desidratação contribui para a ressaca.
 ? A veia pulmonar se diferencia das demais veias do corpo porque transporta sangue
 * rico em oxigênio.
 - pobre em oxigênio.
 - que sai do coração.
-- sem hemácias.
-- para os rins.
+- rico em gás carbônico.
+- do coração para o pulmão.
 > Veia é o vaso que chega ao coração. A pulmonar vem dos pulmões, com sangue já oxigenado.
 ? Ao tocar numa panela quente, a pessoa retira a mão antes de sentir dor porque
 * a resposta é comandada pela medula, num arco reflexo.
-- o cérebro decide mais depressa que o normal.
-- a pele não tem receptores.
-- o cerebelo provoca a dor.
-- o músculo age sem nervos.
+- a resposta é comandada pelo cérebro, que decide mais rápido.
+- a pele demora a perceber o calor da panela.
+- a resposta é comandada pelo cerebelo, sem passar pela medula.
+- o músculo reage ao calor sozinho, sem a ação de nervos.
 > O caminho curto (neurônio sensitivo → medula → motor) protege o corpo; o cérebro é informado logo depois.
 ? Um tubo recebeu amido e saliva fresca. Outro recebeu amido e saliva que havia sido fervida. Depois de um tempo, só no primeiro o amido tinha sido digerido.
 
@@ -571,17 +571,17 @@ Fruta verde embrulhada em jornal, anel retirado do tronco, adaptações da Caati
 
 ? Embrulhar bananas verdes em jornal acelera o amadurecimento porque
 * concentra o etileno liberado pelas frutas.
-- aumenta a entrada de luz.
+- aquece as frutas e acelera a fotossíntese da casca.
 - impede a respiração das frutas.
-- fornece água às frutas.
-- diminui a temperatura.
+- concentra a auxina liberada pelas frutas.
+- retém o gás carbônico, que amadurece as frutas.
 > O etileno é um hormônio gasoso: preso no embrulho, estimula o amadurecimento e a liberação de mais etileno.
 ? A retirada de um anel completo da casca do tronco de uma árvore leva à morte, com o tempo, porque
 * interrompe o floema, e as raízes deixam de receber açúcar.
-- interrompe o xilema, e as folhas secam no mesmo dia.
-- impede a fotossíntese nas folhas.
-- impede a entrada de gás carbônico.
-- elimina os estômatos.
+- interrompe o xilema, e as folhas deixam de receber água.
+- interrompe o floema, e as folhas deixam de receber água.
+- interrompe o xilema, e as raízes deixam de receber açúcar.
+- retira os estômatos, e a planta deixa de absorver gás carbônico.
 > O anel de Malpighi remove a casca com o floema. O xilema, mais interno, continua levando água por algum tempo.
 ? Um grupo de plantas que tem vasos condutores, mas não produz sementes e precisa de água para a fecundação, é o das
 * pteridófitas.
@@ -593,16 +593,16 @@ Fruta verde embrulhada em jornal, anel retirado do tronco, adaptações da Caati
 ? Folhas transformadas em espinhos, comuns em cactos da Caatinga, são uma adaptação que
 * reduz a perda de água por transpiração.
 - aumenta a fotossíntese nas folhas.
-- atrai polinizadores.
-- absorve água do ar.
+- atrai polinizadores durante a seca.
+- armazena água para os meses de seca.
 - aumenta o número de estômatos.
 > Menos superfície de folha, menos transpiração. A fotossíntese passa a ocorrer no caule verde.
 ? Numa planta colocada perto da janela, o caule se curva para a luz porque a auxina
 * se acumula no lado sombreado e alonga suas células.
 - se acumula no lado iluminado e alonga suas células.
-- é destruída em toda a planta.
-- faz a raiz crescer para cima.
-- fecha os estômatos do lado escuro.
+- se acumula no lado sombreado e encurta suas células.
+- se acumula no lado iluminado e impede seu crescimento.
+- é destruída pela luz, e o caule todo para de crescer.
 > O lado da sombra cresce mais e empurra o caule em direção à luz: é o fototropismo positivo.
 ? O pinhão, comum nas festas juninas do Sul e do Sudeste, vem da araucária. Ele é uma semente que se forma nas pinhas, sem ficar dentro de um fruto.
 
@@ -658,31 +658,31 @@ Ligar doença, causador, transmissão e política pública (SUS, saneamento, vac
 
 ? Tratar gripe com antibiótico é inadequado porque
 * a gripe é causada por vírus, e o antibiótico age sobre bactérias.
-- a gripe é causada por fungos.
-- o antibiótico é um tipo de vacina.
-- os vírus são resistentes desde que nascem por mutação do remédio.
-- o antibiótico só age em vermes.
+- a gripe é causada por fungos, e o antibiótico age em vermes.
+- o antibiótico funciona como vacina e só previne a doença.
+- a gripe é causada por bactérias já resistentes a antibióticos.
+- o antibiótico age sobre vírus, mas só antes dos sintomas.
 > Sem parede nem ribossomos próprios, o vírus não tem os alvos do remédio. O uso errado ainda seleciona bactérias resistentes.
 ? Eliminar água parada ajuda a controlar a dengue porque
 * impede a reprodução do mosquito transmissor.
-- mata o vírus dentro da pessoa.
-- elimina o caramujo hospedeiro.
-- evita o contato com bactérias.
-- torna a água potável.
+- mata o vírus presente no sangue do doente.
+- impede a reprodução do caramujo transmissor.
+- evita o contato com a bactéria da doença.
+- impede a multiplicação do vírus na água parada.
 > O *Aedes aegypti* põe ovos em água parada. Sem vetor, o ciclo se interrompe.
 ? Uma pessoa desenvolve cisticercose quando
 * ingere ovos de tênia, em água ou alimentos contaminados.
-- come carne de porco bem cozida.
-- é picada por mosquito.
-- nada em lagoa com caramujos.
-- anda descalça em solo arenoso.
+- come carne de porco ou de boi malpassada, com larvas de tênia.
+- é picada por mosquito infectado com larvas de tênia.
+- nada em lagoa com caramujos que hospedam a tênia.
+- anda descalça em solo com larvas de tênia.
 > Os ovos liberam larvas, que podem se alojar no cérebro. Carne malpassada com larvas causa teníase.
 ? A doença de Chagas pode ser transmitida pelas fezes do barbeiro e, em surtos recentes, pelo consumo de
 * açaí ou caldo de cana contaminados.
-- carne bovina crua.
-- água com caramujos.
-- ovos crus.
-- leite pasteurizado.
+- carne de porco com larvas de tênia.
+- água de lagoas com caramujos.
+- ovos crus ou malcozidos.
+- leite pasteurizado ou queijo curado.
 > O inseto, ou suas fezes, é triturado com o alimento. Higiene e pasteurização da polpa evitam o contágio.
 ? Altas taxas de vacinação protegem também quem não pode se vacinar. O fenômeno se chama
 * imunidade coletiva.
@@ -690,7 +690,7 @@ Ligar doença, causador, transmissão e política pública (SUS, saneamento, vac
 - seleção artificial.
 - resistência bacteriana.
 - endemia controlada.
-> Com muita gente imune, o agente encontra poucos hospedeiros e circula menos. A queda na vacinação trouxe o sarampo de volta.
+> Com muita gente imune, o agente encontra poucos hospedeiros e circula menos. Quando a vacinação cai, doenças como o sarampo voltam.
 ? Depois de uma enchente, a prefeitura pediu que os moradores usassem botas e luvas de borracha para limpar a lama das casas, por causa do risco de leptospirose.
 
 A recomendação faz sentido porque essa doença é transmitida
