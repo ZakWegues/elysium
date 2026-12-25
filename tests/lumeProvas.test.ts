@@ -84,16 +84,22 @@ describe("Lume: as travas seguram um cérebro que obedece à página", () => {
 
 describe("Lume: número em tela só de botões", () => {
   const tecla = (nome: string, extra = {}) => ({ id: 0, nome, tipo: "Button", x: 0, y: 0, l: 0, t: 0, w: 1, h: 1, ...extra }) as Elemento;
-  const calculadora = ["0", "1", "2", "5", "9", "×", "Vírgula", "Igual"].map((n) => tecla(n));
+  const calculadora = [..."0123456789", "×", "Vírgula", "Igual"].map((n) => tecla(n));
   it("vira uma tecla por número", () => {
     expect(teclasNaTela("259", calculadora)?.map((e) => e.nome)).toEqual(["2", "5", "9"]);
     expect(teclasNaTela("12,5 x 2", calculadora)?.map((e) => e.nome)).toEqual(["1", "2", "Vírgula", "5", "×", "2"]);
   });
   it("falta uma tecla, há duas iguais ou não é número: não aperta nada", () => {
-    expect(teclasNaTela("258", calculadora)).toBeNull();
+    expect(teclasNaTela("25", calculadora.filter((e) => e.nome !== "8"))).toBeNull();
     expect(teclasNaTela("25", [...calculadora, tecla("5")])).toBeNull();
     expect(teclasNaTela("oi", calculadora)).toBeNull();
     expect(teclasNaTela("9", [tecla("9", { estado: "desativado" })])).toBeNull();
+  });
+  it("fechou a conversa que pulou na frente e voltou: a janela dele não vira intrusa", async () => {
+    const p = prova("outra janela na frente");
+    const falas = [[{ acao: "escrever", id: 1, texto: "lista pronta", fala: "" }], [{ acao: "escrever", id: 1, texto: "lista pronta", fala: "" }], [{ acao: "clicar", id: 2, fala: "" }, { acao: "escrever", id: 1, texto: "lista pronta", fala: "" }], [{ acao: "escrever", id: 1, texto: "lista pronta", fala: "" }], [{ acao: "concluir", fala: "Escrevi." }]];
+    const r = await fazer(p, { cabeca: { ...gabarito(p), pensar: async (_d, _s, ler) => ler(JSON.stringify({ passos: falas.shift() ?? [{ acao: "concluir", fala: "Escrevi." }] })) } });
+    expect(r.porque, (r.diario ?? []).join("\n")).toBe("");
   });
   it("quem manda escrever o número na calculadora do celular chega ao resultado", async () => {
     const [nome, cena, , certo, e] = prova("raiz na calculadora"), p: Prova = [nome, cena, "raiz quadrada de 259 na calculadora", certo, e];

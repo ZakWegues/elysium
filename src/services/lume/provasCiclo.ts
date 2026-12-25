@@ -59,7 +59,7 @@ export function maosDe(pagina: Pagina, foto: () => Promise<Foto>, bloqueado: boo
     },
     rolar: async ({ passos }) => { await js(`document.querySelector("main")?.scrollBy(0,${-passos * 100})`); },
     assentar: async () => { await pausa(250); },
-    endereco: async () => ({ url: `https://mundo.teste/${(await js(`S.pag==="login"&&!S.entrou`)) ? "login" : ""}`, processo: "app" }),
+    endereco: async () => ({ url: `https://${(await js(`S.titulo==="Chess.com"`)) ? "www.chess.com" : "mundo.teste"}/${(await js(`S.pag==="login"&&!S.entrou`)) ? "login" : ""}`, processo: "app" }),
     area: async () => ({ elementos: [] }),
   };
   return { js, pedir: async <T>(cmd: string, d: Record<string, unknown> = {}) => ((await cmds[cmd]?.(d)) ?? {}) as T };
@@ -136,7 +136,7 @@ export async function rodarNaTela(p: Prova, tela: Tela, o: OpcoesDaProva): Promi
     const div = dividir(dito);
     return (await emPartes({
       fila: div.partes, restricao: div.restricao, sinal: fim.signal, achar: (q, p, t) => o.cabeca.achar(q, p, t, fim.signal),
-      fazer: async (parte, contexto) => { const c = mesa && programaCitado(parte, ["Calculadora", "Bloco de notas", ...NA_MESA.slice(2)]); if (c) await d.abrir(c); const l = o.soCerebro ? null : loginDe(parte); return rodar({ ...d, login: l && "url" in l ? { nome: l.nome, direta: false } : undefined, pedido: comRestricao(parte, div.restricao), contexto: contexto || undefined }); },
+      fazer: async (parte, contexto) => { const c = mesa && programaCitado(parte, ["Calculadora", "Bloco de notas", ...NA_MESA.slice(2)]); if (c) await d.abrir(c); const l = o.soCerebro ? null : loginDe(parte); return rodar({ ...d, login: l && "url" in l ? { nome: l.nome, url: l.url, direta: false } : undefined, pedido: comRestricao(parte, div.restricao), contexto: contexto || undefined }); },
     })).fim;
   };
   const tudo = async (): Promise<Fim> => {

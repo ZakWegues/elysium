@@ -77,7 +77,7 @@ export interface OpcoesDaTarefa {
   /** A senha guardada para onde o cursor está agora, ou por que não tem. */
   senha?(onde: { url: string; urls?: string[]; processo: string }): { valor: string; usuario?: string } | { falta: string };
   /** O pedido é entrar numa conta, e a página de entrar já foi aberta. */
-  login?: { nome: string; direta: boolean };
+  login?: { nome: string; url: string; direta: boolean };
   /** No fim, para o registro: o que aconteceu, sem nada da tela nem do que foi escrito. */
   relato?(r: { passos: string[]; parou: string }): void;
   /** Um jogo na tela: o cenário se mexe sozinho, então "a tela mudou" não prova nada. */
