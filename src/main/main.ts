@@ -2158,7 +2158,7 @@ app.on("ready", async () => {
   const olharDesejos = async (): Promise<void> => {
     if (new Date().getHours() < 9) return;
     const a = await (await import("../services/biblioteca/ofertas")).conferirDesejos();
-    if (a) { notify(a.titulo, a.corpo); mandarAoCelular("aviso", a.titulo, a.corpo, { push: "reminder" }); }
+    if (a) { notify(a.titulo, a.corpo); mandarAoCelular("aviso", a.titulo, a.corpo, { push: "reminder" }); registrarFalaDaEly(`${a.titulo}: ${a.corpo}`); }
   };
   aCada(2 * 3_600_000, "jogos-desejos", olharDesejos);
   // Quem liga o PC por menos de duas horas também fica sabendo.
