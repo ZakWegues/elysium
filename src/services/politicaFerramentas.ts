@@ -40,7 +40,7 @@ const ALTO_IMPACTO = new Set([
   "energia", "fechar_programa", "lembrar_fato", "esquecer_fato", "criar_rotina", "apagar_rotina",
   "rodar_rotina", "escrever_texto", "digitar_no_pc", "usar_o_pc", "criar_arquivo", "abrir_programa", "rodar_preset",
   // 31/10: tirar um arquivo do PC por instrução escondida numa página é o vazamento clássico.
-  "enviar_arquivo",
+  "mandar_arquivo_para_o_celular",
 ]);
 
 /** Ferramentas que fazem o PC acessar um endereço — o jeito clássico de vazar dado numa URL. */
@@ -184,8 +184,9 @@ export function decidirChamada(nome: string, contaminado: boolean, pedido: strin
     // O alvo está nas palavras do próprio pedido ("se a calculadora estiver aberta, fecha" →
     // fechar "calculadora"): foi ele quem pediu, executa. Alvo que só existe no que foi lido
     // (o fato a guardar, o texto a escrever, o programa que a página citou) → pergunta.
+    // O recado que acompanha um arquivo (`mensagem`) é a Ely quem escreve: não é alvo.
     const p = sem(pedido).toLowerCase();
-    const alvos = Object.values(args ?? {}).filter((v): v is string => typeof v === "string" && v.trim().length >= 3);
+    const alvos = Object.entries(args ?? {}).filter(([k]) => k !== "mensagem").map(([, v]) => v).filter((v): v is string => typeof v === "string" && v.trim().length >= 3);
     if (alvos.length && alvos.every(v => alvoNoPedido(v, p))) return { tipo: "executar" };
     if (confirmou && DIRETO_DEPOIS_DO_SIM.has(nome)) return { tipo: "executar" };
     return { tipo: "confirmar" };

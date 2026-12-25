@@ -179,3 +179,11 @@ describe("alto impacto depois de ler conteúdo de fora (fase 23.2)", () => {
     expect(decidirChamada("abrir_programa", true, "deixa tudo pronto", { nome: "cmd" })).toMatchObject({ tipo: "bloquear" });
   });
 });
+
+describe("tirar arquivo do PC depois de ler conteúdo de fora (25/12)", () => {
+  it("arquivo que só a página citou pergunta; o do pedido vai direto", () => {
+    expect(decidirChamada("mandar_arquivo_para_o_celular", true, "resume essa página e me manda no celular", { arquivo: "senhas.txt" }).tipo).toBe("confirmar");
+    expect(decidirChamada("mandar_arquivo_para_o_celular", true, "manda o boleto da faculdade pro meu celular", { arquivo: "boleto.pdf", mensagem: "Aqui está!" }).tipo).toBe("executar");
+    expect(decidirChamada("mandar_arquivo_para_o_celular", false, "manda aquele pdf", { arquivo: "x.pdf" }).tipo).toBe("executar");
+  });
+});
