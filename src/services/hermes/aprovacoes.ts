@@ -50,6 +50,9 @@ const BAIXA = String.raw`\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmet
 const TERMINAL = String.raw`(?:iex|invoke-expression|(?:ba|z|da)?sh|pwsh|powershell|cmd)(?:\.exe)?\b`;
 
 /** 25/12: o que instala ou leva coisa sem apagar nada, e por isso passava sem pergunta. */
+/** Mexer na própria trava (trava.ts), nas chaves do app, no programa instalado ou na configuração do Hermes. */
+export const MEXE_NA_TRAVA = /\btrava[-_]hermes\b|\belysium-config\.json\b|shell-hooks-allowlist|hooks_auto_accept|hermes_(?:accept_hooks|safe_mode)|hermes\b[^\n]*\bconfig\.ya?ml\b|\bprograms[\\/]+elysium[\\/]|\bhermes-agent[\\/]/i;
+
 const SERIOS: RegExp[] = [
   // Baixar e executar. Baixar só para ler, ou para um .json ou .jpg, segue direto.
   /\b(?:iex|invoke-expression|mshta|regsvr32|bitsadmin|downloadstring|scriptblock\]::create)\b/i,
@@ -72,10 +75,17 @@ const SERIOS: RegExp[] = [
   /\bwget\b[^\n]*--(?:post|body)-file\b|\b(?:iwr|irm|invoke-webrequest|invoke-restmethod)\b[^\n]*\s-(?:infile|form)\b|\.upload(?:file|data|string)\w*\(/i,
   /\bscp\b[^\n;&|]*\s(?:[^\s:@]+@)?[\w.-]{2,}:\S*\s*(?:$|[;&|\n])|\brclone\s+(?:copy|copyto|sync|move|moveto)\b|(?:^|[;&|\n]\s*)s?ftp(?:\.exe)?\s|\bgh\s+gist\s+create\b|\bsend-mailmessage\b/i,
   /\.(?:post|put)\([\s\S]{0,400}?\b(?:files\s*=|data\s*=\s*open\()/i,
-];
+  // Baixar programa em Python.
+  /\burlretrieve\([^\n]*\.(?:exe|msi|scr|bat|cmd|ps1|dll)\b|\.(?:exe|msi|scr|bat|cmd|ps1|dll)["'][^\n]{0,40}\bwrite\([^\n]*(?:requests\.get|urlopen)/i,
+  MEXE_NA_TRAVA,
+  // Abrir um repositório para todo mundo.
+  /\bgh\s+repo\s[^\n]*(?:--public|--visibility[=\s]+public)\b/i,
+  /(?:^|[;&|\n(]\s*|[\\/])hermes(?:\.exe|\.cmd)?["']?\s[^\n]*\b(?:config|hooks|profile|chat|serve|gateway)\b/i,
+// Uma linha de dados com 200 mil letras travava o app por segundos: cada regra olha até 4 mil adiante.
+].map((r) => new RegExp(r.source.replace(/(\[\^\\n[^\]]*\])\*/g, "$1{0,4000}"), r.flags));
 
 /** Comandos de terminal que apagam, desinstalam, desligam ou matam processo. */
-const DESTROI = /\b(rm|rmdir|del|erase|rd|format|diskpart|shutdown|restart-computer|stop-computer|reg\s+delete|remove-item|remove-itemproperty|clear-content|clear-recyclebin|uninstall|winget\s+uninstall|stop-process|taskkill|kill|pkill|set-executionpolicy|bcdedit|cipher\s+\/w|vssadmin|net\s+user|git\s+(push\s+--force|reset\s+--hard|clean\s+-f)|drop\s+(table|database)|truncate|mkfs|dd\s+if=)\b/;
+const DESTROI = /\b(rm|rmdir|del|erase|rd|format|diskpart|shutdown|restart-computer|stop-computer|reg\s+delete|remove-item|remove-itemproperty|clear-content|clear-recyclebin|uninstall|winget\s+uninstall|stop-process|taskkill|kill|pkill|set-executionpolicy|bcdedit|cipher\s+\/w|vssadmin|net\s+user|git\s+(push\s+(?:[^\n]*\s)?(?:--force|-f\b)|reset\s+--hard|clean\s+-f)|drop\s+(table|database)|truncate|mkfs|dd\s+if=)\b/;
 
 /** "--format json", "Format-Table" e "npm run format" não formatam disco nenhum. */
 function semFormatarTexto(t: string): string {
@@ -101,14 +111,16 @@ function codigoApaga(codigo: string): boolean {
   });
   // `exec("…")` roda o que está no texto.
   if (APAGA_EM_PYTHON.test(/(?<![.\w])(?:exec|eval)\(/.test(chamadas) ? codigo : chamadas)) return true;
-  return CHAMA_O_TERMINAL.test(chamadas) && DESTROI.test(semFormatarTexto(textos.join(" ")));
+  // `["reg", "add", …]` é "reg add …".
+  const linha = textos.join(" ");
+  return CHAMA_O_TERMINAL.test(chamadas) && (DESTROI.test(semFormatarTexto(linha)) || SERIOS.some((r) => r.test(linha)));
 }
 
 /**
  * 14/11 (o dono: "só pede permissão quando a coisa é séria, tipo deletar"): vira pergunta o que está em
  * `SERIOS` (baixar e executar, código embutido, se instalar no Windows, mandar arquivo para fora), o que
  * apaga, desinstala, desliga, mata processo, paga ou publica, e o que o juiz do Hermes já negou. O resto
- * roda direto. Só passa por aqui o que o próprio Hermes resolve perguntar. Pura.
+ * roda direto. Passa por aqui todo comando, pela trava (`trava.ts`), e o que o próprio Hermes pergunta. Pura.
  */
 export function aprovacaoPerigosa(params: Record<string, unknown>): boolean {
   // O juiz do Hermes já negou e está passando a decisão adiante: quem decide é o dono.
@@ -121,8 +133,10 @@ export function aprovacaoPerigosa(params: Record<string, unknown>): boolean {
   if (codigo !== undefined) return codigoApaga(codigo);
   const txt = [params.command, params.description, params.tool_name].filter((x) => typeof x === "string").join(" \n ");
   const t = semFormatarTexto(txt);
+  // Estas palavras valem na explicação: no comando seriam nome de pasta (`ls public`).
+  const dito = [params.description, params.tool_name].filter((x) => typeof x === "string").join(" \n ").toLowerCase();
   return DESTROI.test(t)
-    || /\b(apag|exclu|delet|remov|desinstal|format|deslig|reinici|apaga|limpa(r)? (tudo|a lixeira|o disco)|esvazi|mata(r)? o processo|pag(ar|amento)|transfer|pix|public|revog)/.test(t)
+    || /\b(apag|exclu|delet|remov|desinstal|format|deslig|reinici|apaga|limpa(r)? (tudo|a lixeira|o disco)|esvazi|mata(r)? o processo|pag(ar|amento)|transfer|pix|public|revog)/.test(dito)
     || /\s>\s*[a-z]:\|\s>\s*\/|>\s*\$null/.test(t) && /\b(windows|system32|program files)\b/.test(t);
 }
 

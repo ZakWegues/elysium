@@ -121,11 +121,16 @@ export function rodarTurno(
     pedidos.aguardar((metodo, params, responder) => {
       sinal = true;
       clearTimeout(tSinal);
-      // Esperando o "sim" do dono: o silêncio do Hermes é normal; volta a vigiar na resposta.
+      // Esperando o "sim" do dono: o silêncio do Hermes é normal; volta a vigiar na resposta. E o tempo
+      // que ele leva para responder não gasta o do trabalho.
+      if (!esperandoDono) { clearTimeout(tTurno); faltaMs -= Date.now() - desde; }
       esperandoDono = true;
       if (tSilencio) clearTimeout(tSilencio);
       const responderOriginal = responder;
-      responder = (r: unknown) => { esperandoDono = false; vigiarSilencio(); responderOriginal(r); };
+      responder = (r: unknown) => {
+        if (esperandoDono && !acabou) { esperandoDono = false; vigiarSilencio(); contarTurno(); }
+        responderOriginal(r);
+      };
       // O turno "acaba" para quem perguntou, com a pergunta; o resto continua numa promessa nova.
       const anterior = resolverAtual;
       const resto = new Promise<FimDoTurno>((r) => { resolverAtual = r; });
@@ -143,10 +148,17 @@ export function rodarTurno(
       void con.chamar("session.interrupt", { session_id: sessionId }, 5_000).catch(() => {});
       terminar({ tipo: "erro", motivo: "o Hermes demorou para começar" });
     }, op.prazoSinalMs);
-    const tTurno = setTimeout(() => {
-      void con.chamar("session.interrupt", { session_id: sessionId }, 5_000).catch(() => {});
-      terminar(acumulado.trim() ? { tipo: "resposta", texto: acumulado.trim() } : { tipo: "erro", motivo: "o Hermes não terminou a tempo" });
-    }, op.prazoTurnoMs ?? PRAZO_TURNO_MS);
+    let faltaMs = op.prazoTurnoMs ?? PRAZO_TURNO_MS, desde = 0;
+    let tTurno: ReturnType<typeof setTimeout>;
+    const contarTurno = () => {
+      desde = Date.now();
+      clearTimeout(tTurno);
+      tTurno = setTimeout(() => {
+        void con.chamar("session.interrupt", { session_id: sessionId }, 5_000).catch(() => {});
+        terminar(acumulado.trim() ? { tipo: "resposta", texto: acumulado.trim() } : { tipo: "erro", motivo: "o Hermes não terminou a tempo" });
+      }, faltaMs);
+    };
+    contarTurno();
 
     con.chamar<{ status?: string }>("prompt.submit", { session_id: sessionId, text: texto }, 15_000)
       .then((r) => { if (r?.status && r.status !== "streaming" && r.status !== "queued") console.warn(`[hermes] prompt.submit: ${r.status}`); })
