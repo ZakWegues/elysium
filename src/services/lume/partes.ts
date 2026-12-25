@@ -1,5 +1,6 @@
 import { siteConhecido } from "../../actions/sites";
 import { acharNome } from "../acharApp";
+import { contaDe, continuaConta } from "./conta";
 import { semAcento } from "../texto";
 import { falaDeJogo, jogoDoPedido } from "./jogos/pedido";
 import type { Fim } from "./tipos";
@@ -79,6 +80,8 @@ function arrumar(p: string): string {
   const q = /^(?:depois que|assim que|logo que|quando) (?:voce |vc )?(?=(?:abr|fech|minimiz|maximiz|entr)\w*r [^,]+, )/.exec(semAcento(t)); if (q) t = t.slice(q[0].length);
   const n = semAcento(t); if (!mesma(t)) return p;
   if (!/(?:^| )(?:escrev|digit|anot|mand|respond|envi)/.test(n)) { const s = SOBRA.exec(n); if (s) t = t.slice(0, s.index); }
+  // "Abre os três: Discord, Spotify e Steam"; "abre o Discord, se não tiver aberto" (se estiver, ele só vem para a frente).
+  t = t.replace(/^(abr\S*) (?:[oa]s )?(?:dois|duas|tr[eê]s|quatro|cinco)(?: programas| apps| aplicativos| sites| coisas)?: ?/i, "$1 ").replace(/^(abr[^,]*?),? (?:s[oó] )?se (?:j[aá] )?n[aã]o (?:tiver|estiver) abert[oa]s?$/i, "$1");
   t = t.replace(/^(abr\S*) (?:[oa] )?(?:chrome|navegador|google|edge|brave|opera|firefox) (?:n[oa]|em) (?=site|p[aá]gina)/i, "$1 o ");
   return t.replace(/^(abr\S*) (?:\S+ )?(?:abas?|guias?) (?:no|na) ([^:,]{3,25}?)(?:: ?|, ?| com )(?:uma (?:com|d[oa]) )?(?=\S)/i, "$1 o $2, ");
 }
@@ -108,6 +111,12 @@ function paraCadaUm(parte: string): string[] {
   const quem1 = sem.slice(i1, i1 + m[4].length), msg1 = sem.slice(a, a + m[2].length), j = i1 + m[4].length + 3, msg2 = m[5] ? sem.slice(j, j + m[5].length) : msg1;
   return [`${m[1]} ${msg1} ${m[3]} ${quem1}${app}`, `${m[1]} ${msg2} ${m[6]} ${quem2}${app}`];
 }
+/** "Abre o Discord e o Spotify, espera e minimiza os dois": um gesto para cada um que ele acabou de abrir. */
+function osDois(parte: string, i: number, l: string[]): string[] {
+  const m = /^((?:fech|minimiz|maximiz)\w*) (?:(?:os|as) (dois|duas|tres|quatro)|eles|elas)(?: de novo)?[.!]?$/.exec(semAcento(parte)); if (!m) return [parte];
+  const nomes = l.slice(0, i).filter((x) => ABRIR.test(`${semAcento(x)} `)).map((x) => x.replace(/^.*?\babr\S*\s+(?:a[ií] )?/i, "")), n = m[2] ? { dois: 2, duas: 2, tres: 3, quatro: 4 }[m[2]]! : nomes.length;
+  return nomes.length && nomes.length >= n ? nomes.slice(-n).map((x) => `${parte.slice(0, m[1].length)} ${x}`) : [parte];
+}
 /** "Bota o Chrome na esquerda e o Word na direita": um de cada vez. */
 function cadaLado(parte: string): string[] {
   const m = /^(\S+) (.+? (?:n[oa]|pr[oa]) (?:lado )?(?:esquerd|direit)[oa]) e (.+ (?:n[oa]|pr[oa]) (?:lado )?(?:esquerd|direit)[oa])$/i.exec(parte);
@@ -134,6 +143,8 @@ function ladoALado(l: string[]): string[] {
 /** "Desliga o wifi e liga de novo", "cria a pasta X e abre ela", "tira um print e abre no Paint": o que ficou subentendido. */
 function completar(parte: string, i: number, l: string[], conhece: (nome: string) => boolean): string[] {
   const n = semAcento(parte), antes = l[i - 1]; if (!antes) return [parte];
+  // A conta já responde sozinha: "faz 25 vezes 4 e me fala o resultado".
+  if (/^(?:me )?(?:fal|diz|cont|mostr)\w*(?: (?:a resposta|o resultado|quanto (?:deu|da)|o que deu))?[.!?]*$/.test(n) && contaDe(antes)) return [];
   // "Pesquisa quanto custa um PS5 e me fala": a resposta sai da página que abriu.
   if (/^(?:me )?(?:fal|diz|cont|mostr)\w*(?: (?:a resposta|o resultado|o que (?:deu|achou|apareceu)))?[.!?]*$/.test(n)) { const q = /^(?:pesquis|procur|busc)\S* (?:por |sobre )?(.+?)(?: n[oa] \S+)?$/i.exec(antes); return [q ? `lê a página e me fala: ${q[1]}` : "me fala o que apareceu na tela"]; }
   if (/^volt\w* pr[oa] anterior$/.test(n) && /\baba\b/.test(semAcento(antes))) return ["vai pra aba anterior"];
@@ -207,7 +218,7 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
   }
   guardar(p.length);
   const restricao = restricoes.join("; ");
-  const abrirProgramas = partes.map((x) => (ABRIR.test(`${semAcento(x)} `) ? x.replace(/ em (?:uma|outra|nova)(?: nova)?(?: aba| guia)?$/i, "") : x)).flatMap(emCadaLugar).flatMap(cadaLado).flatMap((x) => colados(x, conhece)).map((x) => { const m = /^(?:inici|rod|execut)\S* (?:o |a )?(.+)$/i.exec(x); return m && acharNome(m[1], programas) ? `abre ${m[1]}` : x; });
+  const abrirProgramas = partes.map((x) => (ABRIR.test(`${semAcento(x)} `) ? x.replace(/ em (?:uma|outra|nova)(?: nova)?(?: aba| guia)?$/i, "") : x)).flatMap((x) => { const m = /^(abr\S* .+?) (?:em |n)uma (?:nova )?(aba|janela|guia) (an[oô]nima|privada)$/i.exec(x); return m ? [m[1], `abre uma ${m[2]} ${m[3]}`] : [x]; }).flatMap(osDois).reduce<string[]>((l, x) => { if (l.length && continuaConta(x) && contaDe(l[l.length - 1])) l[l.length - 1] += `, ${x}`; else l.push(x); return l; }, []).flatMap(emCadaLugar).flatMap(cadaLado).flatMap((x) => colados(x, conhece)).map((x) => { const m = /^(?:inici|rod|execut)\S* (?:o |a )?(.+)$/i.exec(x); return m && acharNome(m[1], programas) ? `abre ${m[1]}` : x; });
   const todas = ladoALado(abrirProgramas).flatMap(paraCadaUm).flatMap((x) => { const m = /^(abr\S* .+?) n?a (outra tela|segunda tela|outro monitor)[.!]?$/i.exec(x); return m ? [m[1], `passa a janela pra ${m[2]}`] : [x]; }).flatMap((x, i, l) => completar(x, i, l, conhece)).flatMap(videoNoYoutube).map(fecharOQue)
     // A busca e o site já abrem em aba própria: a aba nova ficaria vazia.
     .filter((x, i, l) => !(i + 1 < l.length && /^(?:abr|cri)\w* (?:uma |outra )?(?:nova aba|aba(?: nova)?)$/.test(semAcento(x)) && /^(?:pesquis|abr|entr|acess|vai )/.test(semAcento(l[i + 1]))));

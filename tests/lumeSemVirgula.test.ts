@@ -1,3 +1,4 @@
+import { contaDe, continuaConta } from "../src/services/lume/conta";
 import { describe, expect, it } from "vitest";
 import { dividir } from "../src/services/lume/partes";
 import { entender } from "../src/services/lume/rapido";
@@ -47,6 +48,29 @@ describe("mudou de ideia na própria fala, e outros jeitos de pedir", () => {
     ["abre duas janelas do chrome uma no youtube e outra no gmail", ["abre o youtube", "abre o gmail"]],
     ["abre o youtube em uma aba e o gmail em outra", ["abre o youtube", "abre o gmail"]],
     ["abre o spotify e deixa em segundo plano", ["abre o spotify", "minimiza o spotify"]],
+    ["abre o discord e o spotify, espera 3 segundos e minimiza os dois", ["abre o discord", "abre o spotify", "espera 3 segundos", "minimiza o discord", "minimiza o spotify"]],
+    ["abre o paint, a calculadora e o steam e fecha as duas", ["abre o paint", "abre a calculadora", "abre o steam", "fecha a calculadora", "fecha o steam"]],
+    ["minimiza os dois", ["minimiza os dois"]],
+    ["abre os três: discord, spotify e steam", ["abre discord", "abre spotify", "abre steam"]],
+    ["abre o chrome em uma aba anônima", ["abre o chrome", "abre uma aba anônima"]],
+    ["abre o discord, se não tiver aberto", ["abre o discord"]],
     ["fecha a aba e volta pra anterior", ["fecha a aba", "vai pra aba anterior"]],
   ])("%s", (t, r) => { expect(partes(t)).toEqual(r); });
+});
+describe("conta em sequência na Calculadora", () => {
+  it.each([
+    ["faz 15% de 240, depois multiplica por 3", "108", "15/100*240*3"],
+    ["faz 12 vezes 8, soma 10 e divide por 2", "53", "12*8+10/2"],
+    ["quanto é 100 mais 50 e tira 30", "120", "100+50-30"],
+    ["10 dividido por 4 e soma 1,5", "4", "10/4+1,5"],
+  ])("%s", (t, valor, digitar) => { const c = contaDe(t); expect(c?.valor).toBe(valor); expect(c?.digitar).toBe(digitar); });
+  it("não vira conta o que não é", () => {
+    for (const t of ["soma 10", "abre o paint e soma 10", "divide por 2", "escreve 12 vezes 8 e soma 10 no word"]) expect(contaDe(t), t).toBeNull();
+    expect(continuaConta("soma 10 e divide por 2")).toBe(true); expect(continuaConta("tira um print")).toBe(false); expect(continuaConta("abre o paint")).toBe(false);
+  });
+  it("fica junta no pedido, e \"me fala\" não pensa de novo", () => {
+    expect(partes("abre a calculadora, faz 15% de 240, depois multiplica por 3 e me fala")).toEqual(["abre a calculadora", "faz 15% de 240, depois multiplica por 3"]);
+    expect(partes("faz 12 vezes 8, soma 10 e divide por 2")).toEqual(["faz 12 vezes 8, soma 10 e divide por 2"]);
+    expect(partes("abre a calculadora, faz 25 vezes 4 e me fala o resultado")).toEqual(["abre a calculadora", "faz 25 vezes 4"]);
+  });
 });

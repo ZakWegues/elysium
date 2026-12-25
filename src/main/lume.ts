@@ -14,7 +14,7 @@ import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, perigoNo
 import { ehDaEly, ehTarefaDoLume, parteDaEly } from "../services/lume/ponte";
 import { acrescimo, comRestricao, dividir, emPartes, type Feita } from "../services/lume/partes";
 import { fazerGesto, gestoDeJanela, paginaDeAjustes, pastaComum } from "../services/lume/janelas";
-import { abrirPrograma, acharPrograma, ehNavegador, programaCitado, type JanelaAberta } from "../services/lume/programas";
+import { abrirPrograma, acharPrograma, ehNavegador, NAVEGADORES, programaCitado, type JanelaAberta } from "../services/lume/programas";
 import { appsInstalados, abrirInstalado } from "../actions/appsInstalados";
 import { acharNome } from "../services/acharApp";
 import { acharSite } from "../actions/sites";
@@ -243,8 +243,14 @@ async function abrirSite(m: Pick<MaosDoWindows, "pedir">, nome: string): Promise
 async function irPara(m: Pick<MaosDoWindows, "pedir">, url: string, fim = ""): Promise<Atalho> {
   const casa = new URL(url).hostname.replace(/^www\./, "");
   await shell.openExternal(url);
-  for (const fim = Date.now() + 8_000; Date.now() < fim;) {
+  let volta = 0;
+  for (const fim = Date.now() + 12_000; Date.now() < fim;) {
     await new Promise((ok) => setTimeout(ok, 300));
+    // O navegador pode ter aberto a aba atrás de outra janela, ou estar abrindo agora: traz ele para a frente.
+    if (++volta % 4 === 0) {
+      const { janelas = [] } = await m.pedir<{ janelas?: { h: number; processo: string; frente?: boolean; bloqueada?: boolean }[] }>("janelas", { ignorar: process.pid }).catch(() => ({ janelas: [] })), nav = janelas.find((j) => NAVEGADORES.test(j.processo.toLowerCase()) && !j.bloqueada);
+      if (nav && !nav.frente) await m.pedir("trazer", { h: nav.h }).catch(() => {});
+    }
     await m.pedir("ativar", { ignorar: process.pid }).catch(() => {});
     if ((await m.pedir<{ url: string }>("endereco").catch(() => ({ url: "" }))).url?.includes(casa.split(".").slice(-2).join("."))) break;
   }
@@ -328,7 +334,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       const apps = await appsInstalados().catch(() => []);
       return fazerGesto(g, { telas: screen.getAllDisplays().length, maos: m, pid: process.pid, abrir: programa, nome: (x) => acharPrograma(x, apps), esperar: dormir, confirmar: async (motivo) => { mudar({ confirma: motivo }); o.aoPerguntar?.(motivo); return (await esperar<boolean>()) === true; } });
     }
-    const q = entender(parte), alvo = q?.abrir && !q.area ? q.alvo : "", ajuste = paginaDeAjustes(alvo), pasta = pastaComum(alvo);
+    const q = entender(parte), alvo = q?.abrir && !q.area ? q.alvo : "", ajuste = paginaDeAjustes(alvo), pasta = pastaComum(/\bpasta\b/i.test(parte) ? `pasta ${alvo}` : alvo);
     if (!ajuste && !pasta) return null;
     if (ajuste) await shell.openExternal(ajuste.uri); else if (await shell.openPath(app.getPath(pasta!.chave as "downloads"))) return null;
     await dormir(700); await m.pedir("assentar", { max: 1500 });

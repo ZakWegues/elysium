@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
-const v = vi.hoisted(() => ({ url: "", aberto: [] as string[], triar: null as unknown as (o: { pedido: string }) => Promise<unknown>, rodou: [] as { pedido: string; feitos?: string[] }[], fim: { fim: "feito", texto: "Feito." }, passo: "", jogo: {} as object, janelas: [] as string[], ligou: 0 }));
-vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getAppPath: () => "", isPackaged: false, on: () => {} }, globalShortcut: { register: () => true, unregister: () => {} }, nativeTheme: {}, safeStorage: {}, screen: { getAllDisplays: () => [{}, {}],}, shell: { openExternal: async (u: string) => { v.aberto.push(u); v.url = u; } }, ipcMain: { on: () => {} }, BrowserWindow: class {} }));
+const v = vi.hoisted(() => ({ trouxe: [] as number[], depois: "", abertas: [] as unknown[], url: "", aberto: [] as string[], triar: null as unknown as (o: { pedido: string }) => Promise<unknown>, rodou: [] as { pedido: string; feitos?: string[] }[], fim: { fim: "feito", texto: "Feito." }, passo: "", jogo: {} as object, janelas: [] as string[], ligou: 0 }));
+vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getAppPath: () => "", isPackaged: false, on: () => {} }, globalShortcut: { register: () => true, unregister: () => {} }, nativeTheme: {}, safeStorage: {}, screen: { getAllDisplays: () => [{}, {}],}, shell: { openExternal: async (u: string) => { v.aberto.push(u); if (!v.depois) v.url = u; } }, ipcMain: { on: () => {} }, BrowserWindow: class {} }));
 vi.mock("node:child_process", async (o) => ({ ...(await o<object>()), execFile: (_a: unknown, _b: unknown, _c: unknown, f: (e: null, s: string) => void) => f(null, "Calculadora\n") }));
 vi.mock("../src/actions/appsInstalados", async (o) => ({ ...(await o<object>()), appsInstalados: async () => [{ nome: "Calculadora", appId: "calc" }] }));
 vi.mock("../src/main/config", () => ({ getConfig: () => ({ lumeBloqueados: [], lumeCor: "#fff", lumeVelocidade: 50, lumeFalaNoJogo: true }), lerCofre: () => null, gravarCofre: () => {} }));
@@ -8,7 +8,7 @@ vi.mock("../src/main/fala", () => ({ estaFalando: () => false, falar: async () =
 vi.mock("../src/main/lumeCamada", () => ({ abrirCamada: () => {}, areaDaCamada: () => null, enviarAoLume: () => {}, protegerCamada: () => {} }));
 vi.mock("../src/main/lumeJanela", () => ({ abrirJanelaDoLume: () => {}, devolverJanela: () => {}, recolherJanela: () => {} }));
 vi.mock("../src/services/lume/cerebro", () => ({ pensar: null, localizar: null, ver: null, triar: (o: { pedido: string; janela: string }) => { v.janelas.push(o.janela); return v.triar(o); } }));
-vi.mock("../src/services/lume/maos", () => ({ MaosDoWindows: class { ligar(): void { v.ligou++; } fechar(): void {} async pedir(c: string): Promise<unknown> { return c === "jogo" ? v.jogo : c === "endereco" ? { url: v.url } : c === "area" ? { elementos: [] } : { titulo: "Bloco", processo: "x", elementos: [] }; } } }));
+vi.mock("../src/services/lume/maos", () => ({ MaosDoWindows: class { ligar(): void { v.ligou++; } fechar(): void {} async pedir(c: string, q?: { h?: number }): Promise<unknown> { if (c === "trazer") { v.trouxe.push(q?.h ?? 0); v.url = v.depois; } return c === "janelas" ? { janelas: v.abertas } : c === "jogo" ? v.jogo : c === "endereco" ? { url: v.url } : c === "area" ? { elementos: [] } : { titulo: "Bloco", processo: "x", elementos: [] }; } } }));
 vi.mock("../src/services/lume/tarefa", () => ({ rodar: async (d: { pedido: string; feitos?: string[]; atalho(j: unknown, pedido: string): Promise<{ fim: string } | null>; avisar(e: string, d: unknown): void }) => {
   v.rodou.push({ pedido: d.pedido, feitos: d.feitos }); if (v.passo) d.avisar("passo", { texto: v.passo });
   const a = await d.atalho({ titulo: "", processo: "", elementos: [] }, d.pedido); return a ? { fim: "feito", texto: a.fim } : v.fim; } }));
@@ -98,4 +98,9 @@ it("no jogo: música no meio do pedido vai para a Ely", async () => {
   v.jogo = { cobre: true, processo: "FortniteClient-Win64-Shipping", titulo: "Fortnite", preso: false };
   const ely = vi.fn(async () => "Tocando Numb."); await pedirAoLume("equipa a skin do Thor e toca uma música", { ely });
   expect(v.rodou.map((x) => x.pedido)).toEqual(["equipa a skin do Thor"]); expect(ely).toHaveBeenCalledWith("toca uma música");
+});
+it("pesquisa que abriu atrás de outra janela: o navegador vem para a frente", async () => {
+  v.jogo = null as never; v.url = ""; v.depois = "https://www.google.com/search?q=x"; v.trouxe = []; v.abertas = [{ h: 5, processo: "explorer", frente: true }, { h: 7, processo: "chrome", frente: false }];
+  await pedirAoLume("pesquisa a capital da austrália no google e me fala"); v.abertas = []; v.depois = "";
+  expect(v.trouxe).toEqual([7]);
 });

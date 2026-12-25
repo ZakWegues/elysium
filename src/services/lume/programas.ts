@@ -17,7 +17,7 @@ const APELIDOS: Record<string, string> = {
 /** "O navegador", sem dizer qual. */
 export const ehNavegador = (t: string): boolean => /^(?:o |a |meu )?(navegador|internet|web|browser)$/.test(semAcento(t).trim());
 const junto = (t: string): string => semAcento(t).replace(/[^a-z0-9]/g, "");
-const NAVEGADORES = /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/;
+export const NAVEGADORES = /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/;
 
 /** "Escreve o resultado NAS NOTAS": o programa citado pelo nome certo (nada de parecido), ou null. Pura. */
 export function programaCitado(pedido: string, nomes: readonly string[]): string | null {

@@ -17,6 +17,7 @@ export type Gesto =
   | { op: "tecla"; combo: string; fala: string; soNavegador: boolean };
 
 const TECLAS: [RegExp, string, string, boolean][] = [
+  [/^(?:abr\w*|cri\w*) (?:uma |outra )?(?:nova )?(?:aba|janela|guia) (?:anonima|privada)$/, "ctrl+shift+n", "Abri uma janela anônima", true],
   [/^(?:abr\w*|cri\w*) (?:uma |mais uma |outra )?(?:nova aba|aba nova|aba)$/, "ctrl+t", "Abri uma aba nova", true],
   [/^fech\w* (?:a |essa |esta )?(?:aba|guia)(?: atual| aberta)?$/, "ctrl+w", "Fechei a aba", true],
   [/^(?:reabr\w*|abr\w* de novo) (?:a |essa )?(?:ultima )?aba(?: fechada| que (?:eu )?fechei)?$/, "ctrl+shift+t", "Reabri a aba", true],
