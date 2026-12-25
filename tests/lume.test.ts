@@ -5,7 +5,7 @@ import { ehTarefaDoLume } from "../src/services/lume/ponte";
 import { fichaParaUsar, limparFicha, limparSenhas, senhaPara } from "../src/services/lume/cofre";
 import { esconderDados } from "../src/services/lume/ficha";
 import { atalho, entender, iconeCerto } from "../src/services/lume/rapido";
-import { lerPassos, motivoParaConfirmar, semPedir, msDoCursor } from "../src/services/lume/regras";
+import { campoDeCartao, lerPassos, motivoParaConfirmar, semPedir, msDoCursor, usaDados } from "../src/services/lume/regras";
 import { opcaoEsquecida, rodar } from "../src/services/lume/tarefa";
 
 describe("Lume: regras", () => {
@@ -192,7 +192,7 @@ describe("Lume: dados, senha e bloqueio (24/12)", () => {
     assert.equal(e[0].valor, "{{telefone}}"); assert.equal(e[1].valor, "gatos");
   });
   it("senha do cofre: escreve sem perguntar, e o valor não aparece em lugar nenhum", async () => {
-    const { chamadas, d } = cena([{ passos: [passo({ texto: "{{senha}}" }), { acao: "tecla", tecla: "enter" }] }], { focado: { senha: true, tipo: "Edit", nome: "Senha", processo: "chrome" }, ok: false });
+    const { chamadas, d } = cena([{ passos: [passo({ texto: "{{senha}}" }), { acao: "tecla", tecla: "enter" }] }], { focado: { senha: true, tipo: "Edit", nome: "Senha", processo: "p" }, ok: false });
     const ditos: any[] = []; d.avisar = (_e: string, x: any) => ditos.push(x); d.desenhar = (x: any) => ditos.push(x);
     d.senha = () => ({ valor: "segredo-de-teste" });
     await rodar(d);
@@ -358,5 +358,40 @@ describe("Lume: arrastar (25/12)", () => {
     const { chamadas, d } = cena([{ acao: "arrastar", id: 1, para: "Chat", fala: "Levando" }]); const pedir = d.maos.pedir; let n = 0;
     d.maos.pedir = async (c: string, x: any) => (c === "ponto" ? { nome: "", bloqueada: ++n === 2 } : pedir(c, x));
     await rodar(d); expect(chamadas).not.toContain("arrastar");
+  });
+});
+
+describe("Lume: travas novas (25/12)", () => {
+  it("falar dos pedidos não é mandar comprar", () => {
+    expect(semPedir(["Pagar agora"], "abre os meus pedidos")).toBe(true);
+    expect(semPedir(["Comprar"], "vê quando chega o pedido")).toBe(true);
+    for (const p of ["pede a pizza", "faz o pedido", "finaliza a compra", "paga o boleto"]) expect(semPedir(["Fazer pedido"], p), p).toBe(false);
+  });
+  it("reconhece o campo do cartão, e não confunde com os outros", () => {
+    for (const n of ["Número do cartão", "Código de segurança", "CVV", "Validade do cartão", "Card number"]) expect(campoDeCartao(n), n).toBe(true);
+    for (const n of ["Nome completo", "Código postal", "Código do pedido", "Mensagem do cartão de aniversário", "Número da casa"]) expect(campoDeCartao(n), n).toBe(false);
+  });
+  it("campo de cartão: só escreve o que ele mesmo ditou", async () => {
+    const focado = { tipo: "Edit", nome: "Número do cartão", processo: "p" }, passo = { acao: "escrever", texto: "4111", fala: "Escrevendo" };
+    const a = cena([passo], { focado }); await rodar(a.d); expect(a.chamadas).not.toContain("escrever");
+    const b = cena([passo], { focado }); b.d.pedido = "escreve 4111 no campo"; await rodar(b.d); expect(b.chamadas).toContain("escrever");
+  });
+  it("dado da ficha numa página que ninguém mandou preencher: pergunta antes", async () => {
+    expect(usaDados("preenche essa ficha com os meus dados")).toBe(true); expect(usaDados("abre a previsão do tempo")).toBe(false);
+    const f = async (pedido: string) => { const { chamadas, d } = cena([{ acao: "escrever", texto: "{{telefone}}", fala: "Escrevendo" }], { focado: { tipo: "Edit", nome: "Mensagem", processo: "p" }, ok: false }); Object.assign(d, { pedido, ficha: { telefone: "11900001111" } }); await rodar(d); return chamadas.includes("escrever"); };
+    expect(await f("abre a previsão do tempo")).toBe(false); expect(await f("coloca o meu telefone")).toBe(true);
+  });
+  it("outro programa entrou na frente: avisa uma vez em vez de escrever nele", async () => {
+    const passo = { acao: "escrever", texto: "oi", fala: "Escrevendo" }, focado = { tipo: "Edit", nome: "Mensagem", processo: "outro", titulo: "Grupo" };
+    const { chamadas, d } = cena([passo], { focado }); let viu: string[] = []; const pensar = d.pensar;
+    d.pensar = (x: any, s: any, ler: any) => { viu = [...x.passos]; return pensar(x, s, ler); };
+    await rodar(d); expect(chamadas).not.toContain("escrever"); expect(viu.at(-1)).toMatch(/outra janela entrou na frente \(Grupo\)/);
+    const insiste = cena([passo, passo], { focado }); await rodar(insiste.d); expect(insiste.chamadas).toContain("escrever");
+  });
+  it("esperar acaba assim que a tela muda", async () => {
+    const { d } = cena([{ acao: "esperar", fala: "Esperando" }]); const pedir = d.maos.pedir; let n = 0, viu: string[] = [];
+    d.maos.pedir = async (c: string, x: any) => (c === "janela" && ++n > 1 ? { titulo: "carregou", processo: "p", elementos: [] } : pedir(c, x));
+    const pensar = d.pensar; d.pensar = (x: any, s: any, ler: any) => { viu = [...x.passos]; return pensar(x, s, ler); };
+    const t = Date.now(); await rodar(d); expect(Date.now() - t).toBeLessThan(1000); expect(viu.at(-1)).toMatch(/a tela mudou/);
   });
 });

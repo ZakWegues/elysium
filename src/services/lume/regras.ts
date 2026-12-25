@@ -12,7 +12,7 @@ const DIFICIL_DE_DESFAZER = /\b(apagar|excluir|deletar|delete|remover|remove|des
 // Sem volta e que ninguém pediu: a ordem veio da tela, não da pessoa. Nem pergunta.
 const SEM_VOLTA: [RegExp, RegExp][] = [
   [/^\W*(apagar|excluir|deletar|delete|desinstalar|uninstall|esvaziar|empty|limpar tudo|clear all|redefinir)\b/, /\b(apag|exclu|delet|desinstal|esvazi|redefin|limp|remov|tir[ae]|elimin|zer[ae]|jog(a|ue|ar) fora|som[ei]|sumir)/],
-  [/^\W*(comprar|buy|pagar|pay|checkout|fazer pedido|place order|transferir|transfer|pix)\b/, /\b(compr|pag[aou]|pague|checkout|finaliz|ped[ei]|pedid|encomend|transf|transfir|pix|doa|doe)/],
+  [/^\W*(comprar|buy|pagar|pay|checkout|fazer pedido|place order|transferir|transfer|pix)\b/, /\b(compr|pag[aou]|pague|checkout|finaliz|ped[ei]\b|(?:faz|faca|fech|conclu)\w* (?:[oa] |um |meu |esse )*pedido|encomend|transf|transfir|pix|doa|doe)/],
 ];
 /** O botão apaga ou gasta, e o pedido não falou disso? Pura. */
 export function semPedir(nomes: (string | undefined)[], pedido: string): boolean {
@@ -23,6 +23,10 @@ export function semPedir(nomes: (string | undefined)[], pedido: string): boolean
 const CAMPO_DE_BUSCA = /pesquis|busca|search|endereco|address|url|localizar|procurar|filtr/;
 const MENU_INICIAR = /^(SearchHost|SearchApp|StartMenuExperienceHost)$/i;
 const ARQUIVOS = /^explorer$/i;
+/** Cartão e código de segurança: como a senha, só ele digita. */
+export const campoDeCartao = (nome: string): boolean => /\b(?:numero|n[o.]*|validade|vencimento|codigo(?: de seguranca)?) d[oe] cartao|cartao de (?:credito|debito)|\bcodigo de seguranca\b|\bcv[vc]\b|card number|security code/.test(semAcento(nome));
+/** O pedido é sobre preencher ou usar os dados dele? Fora disso, escrever um dado da ficha numa página precisa do ok. Pura. */
+export const usaDados = (pedido: string): boolean => /\b(me[ua]s?|minhas?|preench\w*|complet\w*|ficha|formulario|cadastr\w*|inscri\w*|inscrev\w*|dados|matricul\w*|cri\w* (?:uma |a )?conta|nome|escola|enderec\w*|telefone|celular|e-?mail|cpf|rg|nasc\w*|aniversario)\b/.test(semAcento(pedido));
 const TERMINAL = /^(WindowsTerminal|cmd|powershell|pwsh|conhost|OpenConsole|mintty|wsl)$/i;
 
 const NAO_MANDA = /^(CalculatorApp|Calculator|calc|notepad|mspaint|wordpad|WINWORD|EXCEL|POWERPNT|soffice(\.bin)?|Obsidian)$/i;
@@ -124,15 +128,15 @@ function lerPasso(o: any, elementos: Elemento[]): Passo {
       if (!p.procurar) throw new Error("clique sem alvo");
     }
   }
-  if (p.acao === "escrever") { p.texto = String(o.texto ?? "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").slice(0, 4000); /* há modelo que manda "\\u0001" querendo dizer ctrl+a */ if (!p.texto) throw new Error("escrever sem texto"); }
-  if (p.acao === "abrir") { p.texto = String(o.texto || o.alvo || "").trim().slice(0, 80); if (!p.texto) throw new Error("abrir sem nome"); }
-  if (p.acao === "tecla") { p.tecla = semAcento(o.tecla).replace(/\s/g, ""); if (!p.tecla) throw new Error("tecla vazia"); }
-  if (p.acao === "rolar") { p.passos = o.direcao === "cima" ? 5 : -5; p.ate = String(o.alvo ?? "").trim().slice(0, 80); }
   if (p.acao === "arrastar") {
     p.para = String(o.para ?? "").trim().slice(0, 200); if (!p.para) throw new Error("arrastar sem dizer para onde");
     const e = elementos.find((e) => String(e.id) === p.para) ?? peloNome(p.para, elementos);
     if (e) Object.assign(p, { x2: e.x, y2: e.y, para: e.nome || e.tipo });
   }
+  if (p.acao === "escrever") { p.texto = String(o.texto ?? "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").slice(0, 4000); /* há modelo que manda "\\u0001" querendo dizer ctrl+a */ if (!p.texto) throw new Error("escrever sem texto"); }
+  if (p.acao === "abrir") { p.texto = String(o.texto || o.alvo || "").trim().slice(0, 80); if (!p.texto) throw new Error("abrir sem nome"); }
+  if (p.acao === "tecla") { p.tecla = semAcento(o.tecla).replace(/\s/g, ""); if (!p.tecla) throw new Error("tecla vazia"); }
+  if (p.acao === "rolar") { p.passos = o.direcao === "cima" ? 5 : -5; p.ate = String(o.alvo ?? "").trim().slice(0, 80); }
   return p;
 }
 
@@ -154,11 +158,11 @@ export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focad
     const nome = [p.alvo, ctx.nomeNoPonto].filter(Boolean).join(" | ");
     if (DIFICIL_DE_DESFAZER.test(semAcento(nome))) return `Clicar em "${(p.alvo || ctx.nomeNoPonto || "").slice(0, 80)}"`;
   }
+  if (p.acao === "arrastar" && /\b(lixeira|lixo|trash|recycle bin)\b/.test(semAcento(p.para))) return `Jogar "${(p.alvo ?? "").slice(0, 80)}" na lixeira`;
   if (p.acao === "escrever" && TERMINAL.test(foco.processo ?? "")) return `Escrever num terminal: ${(p.texto ?? "").slice(0, 200)}`;
   if (p.acao === "tecla") {
     const partes = (p.tecla ?? "").split("+");
     if (partes.includes("delete") || p.tecla === "alt+f4" || p.tecla === "win+r" || p.tecla === "win+x") return `Apertar ${p.tecla}`;
-  if (p.acao === "arrastar" && /\b(lixeira|lixo|trash|recycle bin)\b/.test(semAcento(p.para))) return `Jogar "${(p.alvo ?? "").slice(0, 80)}" na lixeira`;
     if (partes.includes("enter")) {
       if (TERMINAL.test(foco.processo ?? "")) return "Rodar um comando no terminal";
       if (partes.length > 1) return `Apertar ${p.tecla}, que costuma enviar`;
