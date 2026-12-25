@@ -557,11 +557,19 @@
       "destructive": false
     },
     {
+      "method": "jogos.jogarComLume",
+      "destructive": false
+    },
+    {
       "method": "jogos.marcar",
       "destructive": false
     },
     {
       "method": "jogos.ofertas",
+      "destructive": false
+    },
+    {
+      "method": "jogos.placarDoLume",
       "destructive": false
     },
     {

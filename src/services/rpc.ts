@@ -108,6 +108,7 @@ import { askAboutImage, askAboutScreen } from "./vision";
 import { searchWeb } from "./webSearch";
 import { listarSugestoes } from "./sugestoes";
 import { jogandoDesde } from "./modoJogo";
+import { JOGOS_DO_LUME, jogarComLume, placaresDoLume } from "./biblioteca/comLume";
 import { abrirMeuJogo, abrirPastaDoMeuJogo, capaDoMeuJogo, confirmarAchado, marcarJogo, retratoDosJogos } from "./biblioteca/estado";
 import { buscarNaSteam, desejar, ofertas, tirarDesejo } from "./biblioteca/ofertas";
 import { bolhasDoChat } from "./perguntas";
@@ -1853,6 +1854,9 @@ const METHODS: Record<string, MethodDef> = {
   "jogos.buscar": { handler: async (params) => ({ jogos: await buscarNaSteam(requireString(params, "termo")).catch(() => { throw new RpcError(502, "Não consegui falar com a Steam."); }) }) },
   // Sem `alvo`, avisa em qualquer desconto.
   "jogos.desejar": { handler: async (params) => emJogos(async () => ({ desejos: await desejar(requireInt(params, "appid"), params["alvo"] == null ? null : requireNumber(params, "alvo")) })) },
+  // Sem confirmar: o pedido é sempre uma destas frases prontas, nunca um texto de fora.
+  "jogos.jogarComLume": { handler: async (params) => emJogos(async () => jogarComLume(requireEnum(params, "jogo", [...JOGOS_DO_LUME]), { ensinar: params["ensinar"] === true, facil: params["facil"] === true })) },
+  "jogos.placarDoLume": { handler: async () => ({ placares: placaresDoLume() }) },
   "jogos.tirarDesejo": { handler: async (params) => ({ desejos: tirarDesejo(requireInt(params, "appid")) }) },
   // Academia (20/12, Fase 4): o treino da vez com a última vez e o recorde de cada exercício,
   // o registro das séries ("supino 4x10 com 40") e a ficha por foto ou texto.
