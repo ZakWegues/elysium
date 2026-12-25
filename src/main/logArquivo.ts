@@ -1,5 +1,6 @@
 import { app } from "electron";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 
 /**
@@ -152,33 +153,43 @@ export function gravarLogAgora(): void {
 // `sessao.json` marca a sessão aberta e, a cada minuto, até quando ela estava viva; o
 // encerramento normal apaga o arquivo. Se ao abrir ele ainda está lá, a anterior foi morta
 // (travou, foi fechada à força, o PC desligou) — e o log diz quando.
+// 25/12: das 6 marcas perdidas em 7 dias, nenhuma era queda do app (2 vezes o Windows desligando,
+// 4 vezes o PC apagando). Se o PC ligou depois da última batida, o mais provável é que foi o PC, mas o
+// app pode ter caído antes: a frase diz só que o PC foi ligado de novo.
 
 export interface MarcaDeSessao { versao: string; inicio: number; vivoEm: number }
 
 const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
 
-/** A frase do aviso de sessão que não fechou. Pura. */
-export function fraseDaSessaoPerdida(s: MarcaDeSessao): string {
-  return `[sessao] a anterior (${s.versao}, aberta às ${hhmm(s.inicio)}) terminou sem fechar; viva pela última vez às ${hhmm(s.vivoEm)}`;
+/** A frase do aviso de sessão que não fechou. `ligadoEm`: quando o Windows subiu. Pura. */
+export function fraseDaSessaoPerdida(s: MarcaDeSessao, ligadoEm = 0): string {
+  const depois = ligadoEm > s.vivoEm ? `; o PC foi ligado de novo às ${hhmm(ligadoEm)}` : "";
+  return `[sessao] a anterior (${s.versao}, aberta às ${hhmm(s.inicio)}) terminou sem fechar; viva pela última vez às ${hhmm(s.vivoEm)}${depois}`;
 }
 
 function arquivoDaSessao(): string { return path.join(pasta, "sessao.json"); }
+let batida: NodeJS.Timeout | null = null;
 
 /** Só na instância principal (uma segunda cópia que fecha na trava não pode mexer na marca). */
-export function abrirSessao(): void {
+export function abrirSessao(ligadoEm = Date.now() - os.uptime() * 1000): void {
   if (!pasta) return;
   try {
     const antes = JSON.parse(fs.readFileSync(arquivoDaSessao(), "utf8")) as MarcaDeSessao;
-    if (typeof antes.inicio === "number" && typeof antes.vivoEm === "number") console.warn(fraseDaSessaoPerdida(antes));
-  } catch { /* não havia: a anterior fechou direito */ }
+    if (typeof antes.inicio === "number" && typeof antes.vivoEm === "number") console.warn(fraseDaSessaoPerdida(antes, ligadoEm));
+  } catch (e) {
+    // Não havia: a anterior fechou direito. Havia e não dá para ler: parou no meio da gravação.
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.warn("[sessao] a anterior terminou sem fechar; marca ilegível");
+  }
   const marca: MarcaDeSessao = { versao: app.getVersion(), inicio: Date.now(), vivoEm: Date.now() };
   const gravar = () => { marca.vivoEm = Date.now(); try { fs.writeFileSync(arquivoDaSessao(), JSON.stringify(marca)); } catch { /* sem disco */ } };
   gravar();
-  setInterval(gravar, 60_000).unref();
+  batida = setInterval(gravar, 60_000);
+  batida.unref();
 }
 
 /** Encerramento normal: a sessão fechou direito. */
 export function fecharSessao(motivo: string): void {
+  if (batida) { clearInterval(batida); batida = null; } // o Windows demora a desligar: a marca não pode voltar
   console.log(`[sessao] fechando (${motivo})`);
   gravarLogAgora();
   try { fs.unlinkSync(arquivoDaSessao()); } catch { /* já não existia */ }
