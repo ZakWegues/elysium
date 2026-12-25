@@ -361,7 +361,7 @@ function desenharAtualizacao() {
       </div>
       <details class="atu-token">
         <summary>Token do GitHub ${e.tokenProprio ? "(guardado)" : "(opcional)"}</summary>
-        <p class="cfg-nota">Os repositórios são privados. Sem token, o ELYSIUM usa o login do <code>gh</code> deste PC. Para outro PC: um token "fine-grained" só com leitura de Contents nos dois repositórios. Ele fica ao lado da chave da Groq e não vai no backup.</p>
+        <p class="cfg-nota">Os repositórios são públicos, então funciona sem token. Com um token, ou com o login do <code>gh</code> deste PC, o GitHub aceita mais consultas por hora. Se for guardar um, use o "fine-grained", só com leitura de Contents nos dois repositórios. Ele fica ao lado da chave da Groq e não vai no backup.</p>
         <form data-atu-form class="atu-form">
           <input type="password" name="token" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
           <button type="submit">Guardar</button>
