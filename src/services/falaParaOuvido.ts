@@ -48,12 +48,39 @@ const PEDE_ORDINAL = "(?=\\s+(?:lugar|dia|ano|andar|turno|colocad|semestre|bimes
 
 const digitos = (...partes: string[]) => partes.map((p) => [...p].join(" ")).join(", ");
 
-/** "2x1" é placar, "3x10" é treino, "1920x1080" é medida: decide pelo tamanho e pelo que veio antes. */
-function porOuSeries(a: string, sinal: string, b: string, antes: string): string {
-  if (Number(a) > 10) return `${a} por ${b}`;
-  const treino = /s[ée]rie|treino|supino|agacha|rosca|remada|desenvolv|repeti|exerc/i.test(antes);
+const qtd = (n: number | string, um: string) => `${Number(n)} ${um}${Number(n) === 1 ? "" : "s"}`;
+
+/** "2x1" é placar, "3x10" é treino, "1920x1080" é medida, "2x3 = 6" é conta: decide pelo tamanho e pelo que há em volta. */
+function porOuSeries(a: string, sinal: string, b: string, antes: string, depois: string): string {
+  if (/^\s*=/.test(depois) || /(?:quanto (?:é|dá|são)|=)\s*$/i.test(antes)) return `${a} vezes ${b}`;
+  if (/(?<!\p{L})(?:foto|carro|jipe|picape|tração|escala|jornada|sala|mesa|tabela|matriz)\p{L}*(?:\s+\p{L}+)?\s+$/iu.test(antes)) return `${a} por ${b}`;
+  const treino = /s[ée]rie|treino|supino|agacha|rosca|remada|desenvolv|repeti|exerc|faça/i.test(antes);
   const placar = /placar|ganh|venc|perd|empat|jogo|derrot|termin|virou|gol/i.test(antes);
+  if (Number(a) > 10) return `${a} ${placar && !treino && Number(a) < 200 ? "a" : "por"} ${b}`;
   return !treino && (placar || (sinal === "x" && Number(b) <= 4)) ? `${a} a ${b}` : `${a} séries de ${b}`;
+}
+
+/** "3/4 de xícara", "1/2 kg": o que se mede em fração. As femininas levam "meia". */
+const FEMININAS = "xícara|colher|hora|polegada|lata|dúzia|garrafa";
+const FRACAO = new RegExp(`(?<![\\d/.,])(\\d{1,2})/(\\d{1,2})(?![\\d/]|,\\d)(?:\\s+(?:de\\s+)?(${FEMININAS}|copo|litro|quilo|metro|kg|km|cm|ml|[gmLl])(?!\\p{L}))?`, "gu");
+
+/**
+ * 25/12: "3/4" é data até prova em contrário: conta ("x = 3/4"), medida ("1/2 xícara") ou parte de alguma
+ * coisa ("2/3 do bolo", mas não "prova 2/3 da ETEC").
+ */
+function fracaoOuData(m: string, a: string, b: string, medida: string | undefined, i: number, todo: string): string {
+  const antes = todo.slice(0, i), depois = todo.slice(i + m.length);
+  if (Number(a) >= Number(b)) return m;
+  if (medida) {
+    const nome = UNIDADES[medida]?.[0] ?? medida;
+    return a === "1" && b === "2" ? `${new RegExp(`^(?:${FEMININAS})$`).test(medida) ? "meia" : "meio"} ${nome}` : `${fracao(a, b)} de ${nome}`;
+  }
+  if (/^[\d\s/+*×.,−-]*=\s*\d/.test(depois) || /(?:\d|(?<!\p{L})\p{L})\s*=\s*$/u.test(antes)) return fracao(a, b);
+  const parte = /^\s+d[ao](s?)\s+(?!ano|mês|semana)\p{L}/u.exec(depois);
+  if (!parte || !/^[23458]$/.test(b)) return m;
+  if (/(?<!\p{L})(?:dia|data|prova|aula|consulta|reunião|entrega|jogo|festa|até|desde|nota|parte|parcela|etapa|passo|página|capítulo|episódio)\s+$/iu.test(antes)) return m;
+  if (!parte[1] && /(?<!\p{L})(?:em|de)\s+$/iu.test(antes)) return m;
+  return a === "1" && b === "2" ? "metade" : fracao(a, b);
 }
 
 // ── matemática (fase 20, bloco 206) ────────────────────────────────────────────────
@@ -156,9 +183,13 @@ export function paraOuvido(texto: string): string {
     .replace(/\b(\d{2})\s(9\d{4})-?(\d{4})\b/g, (_m, d: string, a: string, b: string) => digitos(d, a, b))
     .replace(/\b(9\d{4})-(\d{4})\b|\b(\d{5})-(\d{3})\b/g, (_m, a?: string, b?: string, c?: string, d?: string) => digitos(a ?? c!, b ?? d!))
     .replace(/\b(0800)\s?(\d{3})\s?(\d{4})\b/g, (_m, a: string, b: string, c: string) => digitos(a, b, c))
+    // CPF e CNPJ também.
+    .replace(/\b(\d{3})\.(\d{3})\.(\d{3})-(\d{2})\b/g, (_m, ...g: string[]) => digitos(...g.slice(0, 4)))
+    .replace(/\b(\d{2})\.(\d{3})\.(\d{3})\/(\d{4})-(\d{2})\b/g, (_m, ...g: string[]) => digitos(...g.slice(0, 5)))
     // Faixa de preço e de horário: "R$ 10-20" → "10 a 20 reais"; "8h-12h" → "8 horas ao meio-dia".
     .replace(/(R\$|US\$|€)\s?(\d+)\s*[-–]\s*(?=\d)/g, "$2 a $1 ")
     .replace(/(\d{1,2}h(?:\d{2})?)\s*[-–]\s*(?=\d{1,2}h)/g, "$1 às ")
+    .replace(/((?:US\$|R\$|€)\s?(\d+)(?:,\d{1,2})?)\s?([mb]i)(?!\p{L})/gu, (_m, v: string, n: string, e: string) => `${v} ${e}lh${Number(n) < 2 ? "ão" : "ões"}`)
     // Dinheiro: "R$ 1.234,50" → "1234 reais e 50 centavos"; "R$ 2,5 milhões" → "2,5 milhões de reais".
     // Milhar com ponto primeiro; senão o número inteiro (sem isso "R$ 12345" virava "123 reais45").
     .replace(/(US\$|R\$|€)\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?(?!\d)(?:\s*(mil(?:h(?:ão|ões))?|bilh(?:ão|ões))(?!\p{L}))?/gu, (_m, moeda: string, inteiro: string, cent?: string, escala?: string) => {
@@ -168,27 +199,39 @@ export function paraOuvido(texto: string): string {
       if (n === "0" && c) return centavos;
       return `${n} ${n === "1" ? um : varios}${c ? ` e ${centavos}` : ""}`;
     })
-    .replace(/(?<=real|reais|centavos?|dólar|dólares|euros?|\d)\/(mês|dia|semana|hora|ano|pessoa|noite|aula|kg)(?!\p{L})/gu, (_m, u: string) => ` por ${u === "kg" ? "quilo" : u}`)
+    .replace(/(?<=real|reais|centavos?|dólar|dólares|euros?|\d)\/(mês|dia|semana|hora|ano|pessoa|noite|aula|kg|L|l)(?!\p{L})/gu, (_m, u: string) => ` por ${UNIDADES[u]?.[0] ?? u}`)
+    // Nota, parcela, página: "7,5/10" e "parcela 10/12" → "de". "Parcela 10/5" é o vencimento.
+    .replace(/(\d,\d+|(?<![\d.])\d+\.\d)\/(\d{1,3})(?![\d/]|,\d)/g, "$1 de $2")
+    .replace(FRACAO, fracaoOuData)
+    .replace(/((?<!\p{L})(?:nota|média|avaliação|vale(?:ndo|u)?|acert\p{L}*|fez|fiz|tir\p{L}+|errou|errei|parcela|página|capítulo|episódio|etapa|parte|passo)(?:\s+(?:foi|é))?:?\s+)(\d{1,3})\/(\d{1,3})(?![\d/]|,\d)/giu, (m, antes: string, a: string, b: string) => Number(a) <= Number(b) ? `${antes}${a} de ${b}` : m)
+    // Conta com resultado: "5 - 3 = 2", "10 / 2 = 5".
+    .replace(/(\d)\s+[-−–]\s+(?=\d[\d\s.,+*×x/−–-]*=\s*\d)/g, "$1 menos ")
+    .replace(/(\d)\s*\/\s*(?=\d[\d\s.,+*×x/−–-]*=\s*\d)/g, "$1 dividido por ")
     // Datas: "15/10/2026", "15/10/26", "2026-10-15" e "15/10". "8/10 questões" é nota, "24/7" é sempre.
     .replace(/\b(20\d{2})-(\d{2})-(\d{2})\b/g, "$3/$2/$1")
     .replace(/\b24\/7\b(?!\/)/g, "24 por 7")
     .replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\b/g, (m, d: string, mes: string, ano: string | undefined, i: number, todo: string) => {
       const n = Number(mes);
-      if (!ano && (/(?:nota|acert\p{L}*|fez|fiz|tir\p{L}+|errou|errei|etapa|parte|passo|aula)\s+$/iu.test(todo.slice(0, i))
-        || /^\s*(?:quest|ponto|acerto|certa|pergunta|exerc|tarefa|ite[mn]|feit|conclu)/i.test(todo.slice(i + m.length)))) return `${d} de ${mes}`;
+      if (!ano && /^\s*(?:quest|ponto|acerto|certa|pergunta|exerc|tarefa|ite[mn]|feit|conclu)/i.test(todo.slice(i + m.length))) return `${d} de ${mes}`;
       if (n < 1 || n > 12 || Number(d) < 1 || Number(d) > 31) return m;
       return `${Number(d) === 1 ? "primeiro" : Number(d)} de ${MESES[n - 1]}${ano ? ` de ${ano.length === 2 ? `20${ano}` : ano}` : ""}`;
     })
     .replace(new RegExp(`(?<![\\d.,])0?1 (?=de (?:${MESES.join("|")})(?!\\p{L}))`, "gu"), "primeiro ")
     // Horas: "16:30", "16h30", "16h" → "16 e 30", "16 horas". Sem "às", "2h15" pode ser duração.
-    .replace(/\b(\d{1,2})h(\d{2})\s?min\b/g, (_m, h: string, m: string) => `${Number(h)} hora${Number(h) === 1 ? "" : "s"} e ${Number(m)} minutos`)
-    .replace(/(?<!\p{L})(às|as|das|pelas)\s+(0{1,2}|12)(?:h(?:00)?|:00)(?![\d\p{L}])/giu, (_m, art: string, h: string) => {
-      const [dia, noite] = ARTIGO[art.toLowerCase()], novo = h === "12" ? `${dia} meio-dia` : `${noite} meia-noite`;
+    // Cronômetro: "1:23:45", "1:32.450", "25min30s".
+    .replace(/\b(\d{1,2}):([0-5]\d):([0-5]\d)\b/g, (_m, h: string, m: string, s: string) => `${qtd(h, "hora")}, ${qtd(m, "minuto")} e ${qtd(s, "segundo")}`)
+    .replace(/\b(\d{1,2}):([0-5]\d)\.(\d{3})\b/g, (_m, m: string, s: string, ms: string) => `${qtd(m, "minuto")}, ${qtd(s, "segundo")} e ${qtd(ms, "milésimo")}`)
+    .replace(/\b(\d+)\s?min\s?([0-5]?\d)\s?s\b/g, (_m, m: string, s: string) => `${qtd(m, "minuto")} e ${qtd(s, "segundo")}`)
+    .replace(/(?<!\p{L})(às|as|das|pelas)\s+(?:(0{1,2})(?:h([0-5]\d)?(?:\s?min)?|:([0-5]\d))|12(?:h(?:00)?|:00))(?![\d\p{L}])/giu, (_m, art: string, zero?: string, m1?: string, m2?: string) => {
+      const [dia, noite] = ARTIGO[art.toLowerCase()], novo = zero ? `${noite} ${hora(0, Number(m1 ?? m2 ?? 0))}` : `${dia} meio-dia`;
       return /^\p{Lu}/u.test(art) ? novo[0].toUpperCase() + novo.slice(1) : novo;
     })
+    .replace(/\b(\d{1,2})h(\d{2})\s?min\b/g, (_m, h: string, m: string) => `${Number(h) ? `${qtd(h, "hora")} e ` : ""}${qtd(m, "minuto")}`)
     .replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, (_m, h: string, m: string) => hora(Number(h), Number(m)))
     .replace(/((?<!\p{L})(?:às|as|das|pelas|até)\s+)?\b([01]?\d|2[0-3])h([0-5]\d)?\b/giu, (_m, art: string | undefined, h: string, m?: string) => {
       const n = Number(h), min = Number(m ?? 0);
+      // "0h45" é duração; "00h45", relógio.
+      if (!art && h === "0" && min) return qtd(min, "minuto");
       return (art ?? "") + (!art && min && n > 0 && n < 13 ? `${n} hora${n === 1 ? "" : "s"} e ${min}` : hora(n, min));
     })
     // Medida: "10x15 cm" e "30 cm x 40 cm" → "por".
@@ -196,7 +239,8 @@ export function paraOuvido(texto: string): string {
     // Séries de treino: "2 aquec. + 3×4–6" → "2 de aquecimento mais 3 séries de 4 a 6".
     .replace(/(\d+)\s*aquec\.?\s*\+\s*/g, "$1 de aquecimento mais ")
     .replace(/(\d+)\s*[×x]\s*(\d+)\s*[–-]\s*(\d+)/g, "$1 séries de $2 a $3")
-    .replace(/(\d+)\s*([×x])\s*(\d+)\b/g, (_m, a: string, sinal: string, b: string, i: number, todo: string) => porOuSeries(a, sinal, b, todo.slice(Math.max(0, i - 40), i)))
+    .replace(/(\d+)[×x](\d+)[×x](?=\d)/g, "$1 por $2 por ")
+    .replace(/(\d+)\s*([×x])\s*(\d+)\b/g, (m, a: string, sinal: string, b: string, i: number, todo: string) => porOuSeries(a, sinal, b, todo.slice(Math.max(0, i - 40), i), todo.slice(i + m.length)))
     .replace(/(\d+)\s?x(?=\s+(?:de|sem|no|na|com|mais|menos|por|ao)\b|[.,;!?)]|$)/g, (_m, n: string) => `${n} ${n === "1" ? "vez" : "vezes"}`)
     .replace(/(?<=\p{L}) (?:x|vs\.?) (?=\p{Lu})/gu, " contra ")
     // Intervalo numérico: "4–6" e "10-15" → "4 a 6".
@@ -205,8 +249,12 @@ export function paraOuvido(texto: string): string {
     .replace(/(^|[\s(])[-−](?=\d)/g, "$1menos ")
     .replace(/(^|[\s(])\+(?=\d)/g, "$1mais ")
     .replace(/~\s?(?=\d)/g, "cerca de ")
-    // "2.500" → "2500"; versão ("2.116.0") e casa decimal ficam.
-    .replace(/(?<![\d.,])(?<!vers[ãa]o )(?<!\bv)\d{1,3}(?:\.\d{3})+(?!\.?\d)/gi, (n) => n.replace(/\./g, ""))
+    .replace(/(\d{1,3}(?:\.\d{3})+)-(?=\d{1,3}(?:\.\d{3})+(?![\d/-]))/g, "$1 a ")
+    // "2.500" → "2500"; versão ("2.116.0"), casa decimal, lei ("14.133/2021") e IP ficam.
+    .replace(/(?<![\d.,])(?<!vers[ãa]o )(?<!\bv)\d{1,3}(?:\.\d{3})+(?!\.?\d|[-/]\d)/gi, (n) => {
+      const g = n.split(".");
+      return g.length === 4 && g.every((x) => Number(x) < 256) ? n : g.join("");
+    })
     .replace(/(?<![\d.,])(\d+(?:,\d+)?)k\b(?: de(?= ))?/g, (m, n: string) => /^[248]$/.test(n) ? m : `${n} mil`)
     .replace(/(\d)\s?%/g, "$1 por cento")
     .replace(UNIDADE, (m, n: string, u: string) => {
@@ -219,9 +267,9 @@ export function paraOuvido(texto: string): string {
     .replace(/\b(\d{1,2})([ºª])(?!\s?C)/g, (_m, n: string, g: string) => ordinal(n, g === "º" ? "o" : "a"))
     .replace(/(?<![\d.,])(\d+(?:,\d+)?)\s*[°º](?:\s?C\b)?/g, (m, n: string) => /º$/.test(m) ? m : `${n} grau${n === "1" ? "" : "s"}`)
     // Conta solta no meio da conversa.
-    .replace(/(\d)\s*\+\s*(?=\d)/g, "$1 mais ")
+    .replace(/(\d)\s*\+\s*(?=\d)|\s\+\s(?=\d)/g, (_m, n?: string) => `${n ?? ""} mais `)
     .replace(/(\d)\s*\*\s*(?=\d)/g, "$1 vezes ")
-    .replace(/(\d)\s*=\s*(?=\d)/g, "$1 igual a ")
+    .replace(/([\p{L}\d])\s*=\s*(?=\d)/gu, "$1 igual a ")
     // Separadores visuais viram pausa.
     .replace(/\s*·\s*/g, ", ")
     .replace(/\s*(?:→|[-=]>)\s*/g, ", ")
