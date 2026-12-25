@@ -95,7 +95,7 @@ describe("Gemini (24/10)", () => {
     expect(fontesDoGrounding(undefined)).toEqual([]);
   });
 
-  it("25/12: Gemini mudo ou caído na busca → uma tentativa só, e a próxima nem tenta", async () => {
+  it("25/12: Gemini mudo na busca → uma tentativa só; a próxima vai em outro, e com todos travados nem tenta", async () => {
     zerarListaGemini();
     let gerou = 0;
     const busca = async (url: string) => {
@@ -104,10 +104,10 @@ describe("Gemini (24/10)", () => {
       throw new DOMException("sem resposta", "TimeoutError");
     };
     const p = { mensagens: [{ papel: "user" as const, texto: "x" }], buscar: true };
-    expect(await gerarGemini(p, busca as never, "k")).toBeNull();
-    expect(gerou).toBe(1);
-    expect(await gerarGemini(p, busca as never, "k")).toBeNull();
-    expect(gerou).toBe(1);
+    for (const total of [1, 2, 3, 3, 3]) {
+      expect(await gerarGemini(p, busca as never, "k")).toBeNull();
+      expect(gerou).toBe(total);
+    }
   });
 
   it("25/12: a lista de modelos fora do ar não é pedida de novo a cada chamada", async () => {

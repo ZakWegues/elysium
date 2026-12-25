@@ -230,9 +230,8 @@ export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave =
   const todos = ordemDeTentativa(p.leve ? [...ordenarPorVelocidade(lite, ms), ...ordenarPorVelocidade(flash, ms)] : [...ordenarPorVelocidade(flash, ms), ...ordenarPorVelocidade(lite, ms)], ms);
   // 09/11: sem cota (do dia ou numa pausa de 429) nem entra — ia para o fim, mas com três
   // tentativas no máximo ainda gastava uma ou duas antes de desistir.
-  const comCota = todos.filter((m) => !cotaEsgotada(m)).sort((a, b) => Number(engasgado(a)) - Number(engasgado(b)));
-  // 25/12: na busca há reserva pronta: Gemini que acabou de travar nem é tentado.
-  if (comBusca && comCota.some(engasgado)) return null;
+  // 25/12: na busca há reserva pronta: Gemini que acabou de travar nem é tentado; com todos travados, reserva direto.
+  const comCota = todos.filter((m) => !cotaEsgotada(m) && !(comBusca && engasgado(m))).sort((a, b) => Number(engasgado(a)) - Number(engasgado(b)));
   // 25/11: nenhum com cota → direto para a reserva de quem chamou, sem três tentativas perdidas.
   // 21/12: os Flash costumam travar juntos (medido: três mudos por 40 s enquanto o Lite respondia em
   // 3 s). Sem um Lite entre os três, ele entra em segundo.
