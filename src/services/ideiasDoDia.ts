@@ -37,6 +37,12 @@ async function perguntar(sistema: string, usuario: string): Promise<string | nul
   }
 }
 
+/** Da lista pronta, nunca a que já está na tela (sem internet, "outra" às vezes repetia a mesma). */
+function daReserva(lista: string[], n: number, atual?: string): string {
+  const outras = lista.filter((x) => x !== atual);
+  return outras[n % outras.length];
+}
+
 // ── dica do corpo ────────────────────────────────────────────────────────────
 
 let dica: { chave: string; texto: string; em: number } | null = null;
@@ -62,9 +68,7 @@ export async function dicaDoCorpo(nova = false, agora = new Date()): Promise<{ t
     "Você é a Ely, assistente pessoal com jeito de FRIDAY (Tony Stark): direta e animada sem exagero. Dê UMA dica prática e específica de treino, alimentação, recuperação ou corrida para o momento do dia, em uma ou duas frases curtas (até 200 caracteres), em português do Brasil. Baseie-se nos fatos; nada de promessa milagrosa, nada de suplemento caro, nada de dieta extrema. Sem emoji, sem aspas, sem saudação.",
     `Fatos:\n${fatos.map(f => `- ${f}`).join("\n")}${nova && dica ? `\nNão repita esta dica: ${dica.texto}` : ""}`,
   );
-  const reserva = DICAS_RESERVA[momento];
-  const indice = (agora.getHours() + (nova ? Math.floor(Math.random() * reserva.length) + 1 : 0)) % reserva.length;
-  dica = { chave, texto: texto ?? reserva[indice], em: Date.now() };
+  dica = { chave, texto: texto ?? daReserva(DICAS_RESERVA[momento], nova ? Math.floor(Math.random() * 100) : agora.getHours(), dica?.texto), em: Date.now() };
   return dica;
 }
 
@@ -89,8 +93,7 @@ export async function ideiaDoDia(fatos: string[], nova = false, agora = new Date
     "Você é a Ely, assistente pessoal com jeito de FRIDAY (Tony Stark). Sugira UMA coisa legal, concreta e possível de fazer HOJE — lazer, aprender algo, cuidar de si, um projeto pessoal, algo com amigos — levando em conta os fatos (clima, dia da semana, compromissos). Uma ou duas frases curtas (até 200 caracteres), português do Brasil, tom leve. Não repita o que já está nos compromissos. Sem emoji, sem aspas, sem saudação.",
     `Agora: ${agora.toLocaleString("pt-BR", { weekday: "long", hour: "2-digit", minute: "2-digit" })}.\nFatos:\n${fatos.length ? fatos.map(f => `- ${f}`).join("\n") : "- dia livre"}${nova && ideia ? `\nNão repita esta ideia: ${ideia.texto}` : ""}`,
   );
-  const reserva = IDEIAS_RESERVA[(agora.getDate() + (nova ? Math.floor(Math.random() * 5) + 1 : 0)) % IDEIAS_RESERVA.length];
-  ideia = { dia, texto: texto ?? reserva };
+  ideia = { dia, texto: texto ?? daReserva(IDEIAS_RESERVA, nova ? Math.floor(Math.random() * 100) : agora.getDate(), ideia?.texto) };
   return ideia.texto;
 }
 
