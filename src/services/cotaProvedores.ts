@@ -30,8 +30,8 @@ export type Limites = { pedidos?: number; pedidosDe?: number; pedidosVolta?: num
 const bloqueios = new Map<string, { ate: number; motivo: string }>();
 const usos = new Map<string, { ok: number; falhas: number; dia: string }>();
 const limites = new Map<string, Limites>();
-/** Falhas seguidas que são do modelo (25/12): cada uma aumenta o descanso; um acerto zera. */
-const tropecos = new Map<string, number>();
+/** Falhas seguidas que são do modelo (25/12): cada uma aumenta o descanso; um acerto, ou um dia sem tropeço (`ate`), zera. */
+const tropecos = new Map<string, { n: number; ate: number }>();
 const latencias = new Map<string, number>();
 let ultimo: { modelo: string; em: number } | null = null;
 const CONTA = "*";
@@ -184,9 +184,10 @@ function culpaDoModelo(provedor: string, f: Falha): boolean {
 }
 
 const DIA_MS = 24 * 60 * 60_000;
-/** O descanso da 2ª falha seguida em diante. O grátis que demora fica fora por dias; os da conversa, no máximo 30 min. Pura. */
+/** O descanso da 2ª falha seguida em diante. Pura. */
 function descanso(provedor: string, f: Falha, seguidas: number, agora: number): number {
-  if (f.tempo && provedor === "openrouter") return Math.min(7 * DIA_MS, ateMeiaNoite(agora) + (2 ** (seguidas - 2) - 1) * DIA_MS);
+  // O grátis que demora fica fora por dias; os da conversa voltam logo.
+  if (f.tempo) return provedor === "openrouter" ? Math.min(7 * DIA_MS, ateMeiaNoite(agora) + (2 ** (seguidas - 2) - 1) * DIA_MS) : 10 * 60_000;
   return Math.min((provedor === "openrouter" ? 120 : 30) * 60_000, ((f.status ?? 0) >= 500 ? 2 : 10) * 60_000 * 3 ** (seguidas - 2));
 }
 
@@ -198,10 +199,11 @@ export function registrarFalha(provedor: string, modelo: string, f: Falha, agora
   if (f.tempo) aprenderLatencia(provedor, modelo, DEMORA_MS);
   // Quem já está fora não tropeça de novo: são pedidos que tinham largado juntos.
   if (culpaDoModelo(provedor, f) && !modeloBloqueado(provedor, modelo, agora)) {
-    const n = (tropecos.get(alvo) ?? 0) + 1;
-    tropecos.set(alvo, n);
+    const t = tropecos.get(alvo), n = (t && t.ate > agora ? t.n : 0) + 1;
     if (n >= 2) ms = Math.max(ms, descanso(provedor, f, n, agora));
-    else if (!ms) gravar();
+    // De castigo não há como tropeçar: o dia conta de quando ele volta.
+    tropecos.set(alvo, { n, ate: agora + ms + DIA_MS });
+    if (!ms) gravar();
   }
   // A cota grátis do OpenRouter é da conta: trocar de modelo lá dentro não adianta.
   if (provedor === "openrouter" && f.status === 429 && /free-models-per-(day|min)/i.test(f.corpo ?? "")) {
@@ -234,12 +236,12 @@ let gravadoEm = 0;
 export function ligarCotasNoDisco(caminho: string, agora = Date.now()): void {
   arquivo = caminho;
   try {
-    const j = JSON.parse(fs.readFileSync(caminho, "utf8")) as { bloqueios?: [string, { ate: number; motivo: string }][]; usos?: [string, { ok: number; falhas: number; dia: string }][]; limites?: [string, Limites][]; latencias?: [string, number][]; tropecos?: [string, number][] };
-    for (const [k, b] of j.bloqueios ?? []) if (b.ate > agora) bloqueios.set(k, b);
+    const j = JSON.parse(fs.readFileSync(caminho, "utf8")) as { bloqueios?: [string, { ate: number; motivo: string }][]; usos?: [string, { ok: number; falhas: number; dia: string }][]; limites?: [string, Limites][]; latencias?: [string, number][]; tropecos?: [string, { n: number; ate: number } | null][] };
+    for (const [k, b] of j.bloqueios ?? []) if (b.ate > agora) bloqueios.set(k, { ...b, ate: Math.min(b.ate, agora + 7 * DIA_MS) });
     for (const [k, u] of j.usos ?? []) if (u.dia === hoje(agora)) usos.set(k, u);
     for (const [k, l] of j.limites ?? []) limites.set(k, l);
     for (const [k, l] of j.latencias ?? []) latencias.set(k, l);
-    for (const [k, n] of j.tropecos ?? []) tropecos.set(k, n);
+    for (const [k, t] of j.tropecos ?? []) if (t && t.ate > agora) tropecos.set(k, t);
   } catch { /* primeira vez */ }
 }
 

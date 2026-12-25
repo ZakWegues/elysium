@@ -59,7 +59,11 @@ describe("quem falha descansa cada vez mais (25/12)", () => {
     cotas.ligarCotasNoDisco(arq, meioDia);
     expect(registrarFalha("groq", "m", { tempo: true }, meioDia)).toBe(30_000);
     expect(registrarFalha("groq", "m", { tempo: true }, meioDia + min)).toBe(10 * min);
-    expect(registrarFalha("groq", "m", { tempo: true }, meioDia + 20 * min)).toBe(30 * min);
+    // Quem atende a conversa volta logo: a demora nunca passa de 10 min.
+    expect(registrarFalha("groq", "m", { tempo: true }, meioDia + 20 * min)).toBe(10 * min);
+    expect(registrarFalha("groq", "s", { status: 503 }, meioDia)).toBe(30_000);
+    expect(registrarFalha("groq", "s", { status: 503 }, meioDia + min)).toBe(2 * min);
+    expect(registrarFalha("groq", "s", { status: 503 }, meioDia + 20 * min)).toBe(6 * min);
     registrarFalha("openrouter", "x:free", { tempo: true }, meioDia);
     expect(registrarFalha("openrouter", "x:free", { tempo: true }, meioDia + min)).toBe(dia / 2 - min);
     zerarCotas();
@@ -85,6 +89,25 @@ describe("quem falha descansa cada vez mais (25/12)", () => {
     expect(registrarFalha("gemini", "l", { status: 503 }, 1000)).toBe(30_000);
     expect(registrarFalha("gemini", "l", { status: 503 }, 1200)).toBe(30_000);
     expect(registrarFalha("gemini", "l", { status: 503 }, 40_000)).toBe(2 * 60_000);
+  });
+
+  it("um dia sem tropeço zera a conta", () => {
+    const dia = 24 * 60 * 60_000;
+    registrarFalha("groq", "m", { tempo: true }, 1000);
+    expect(registrarFalha("groq", "m", { tempo: true }, 1000 + 2 * dia)).toBe(30_000);
+    expect(registrarFalha("groq", "m", { tempo: true }, 1000 + 2 * dia + 60_000)).toBe(10 * 60_000);
+  });
+
+  it("o bloqueio lido do disco vale no máximo 7 dias, e arquivo estragado não derruba", () => {
+    const arq = path.join(os.tmpdir(), `merito-lido-${process.pid}.json`), dia = 24 * 60 * 60_000;
+    fs.writeFileSync(arq, JSON.stringify({ bloqueios: [["groq/x", { ate: 99_999_999_999_999, motivo: "m" }]], tropecos: [["groq/m", null], ["groq/n", 5]] }));
+    cotas.ligarCotasNoDisco(arq, 1000);
+    expect(modeloBloqueado("groq", "x", 1000 + 6 * dia)).toBe(true);
+    expect(modeloBloqueado("groq", "x", 1000 + 7 * dia)).toBe(false);
+    expect(registrarFalha("groq", "m", { tempo: true }, 1000)).toBe(30_000);
+    expect(registrarFalha("groq", "n", { tempo: true }, 1000)).toBe(30_000);
+    zerarCotas();
+    fs.rmSync(arq);
   });
 
   it("a transcrição que dá certo zera o tropeço, sem virar \"o último modelo\"", async () => {
