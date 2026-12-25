@@ -20,10 +20,10 @@
 ? "A cidade cresceu tanto que já não cabia nos próprios sapatos. Trocou-os por viadutos." (texto para esta questão)
 O trecho sugere, com humor, que o crescimento urbano
 * foi rápido e respondido com grandes obras viárias.
-- diminuiu o número de carros.
-- valorizou quem anda a pé.
-- respeitou o planejamento original.
-- foi interrompido por falta de espaço.
+- foi lento e acompanhado de mais espaço para os pedestres.
+- foi interrompido porque já não havia onde construir.
+- seguiu o planejamento original, sem surpreender ninguém.
+- diminuiu os carros e devolveu as ruas a quem anda a pé.
 > A imagem dos sapatos apertados indica crescimento acelerado; a "troca" por viadutos aponta a solução escolhida, voltada aos carros, e não às pessoas a pé.
 ? "Pedro voltou a chegar atrasado." A palavra que permite concluir que ele já se atrasava antes é
 * voltou.
@@ -32,27 +32,27 @@ O trecho sugere, com humor, que o crescimento urbano
 - atrasado.
 - a.
 > "Voltar a" pressupõe que a ação já acontecia. O pressuposto fica marcado na própria língua, diferente do subentendido.
-? Numa tirinha, um menino passa o dia inteiro no celular. No último quadro, diz ao pai: "Não reclama, estou lendo!" — e a tela mostra uma lista de notificações. O humor nasce
-* do contraste entre o que se entende por leitura e o que ele faz.
-- da elogiável dedicação do menino aos livros.
-- da falta de tecnologia na casa.
-- da concordância entre pai e filho.
-- do tom informativo do quadrinho.
+? Numa tirinha, um menino passa o dia inteiro no celular. No último quadro, diz ao pai: "Não reclama, estou lendo!", e a tela mostra uma lista de notificações. O humor nasce
+* do contraste entre o sentido comum de ler e o que ele faz.
+- da surpresa do pai ao descobrir que o filho lê muitos livros.
+- da troca de papéis, em que o pai pede licença ao filho.
+- do tom sério com que o menino explica uma notícia ao pai.
+- do engano do pai, que vê um celular onde há um livro.
 > "Lendo" é verdade só no sentido literal. A quebra de expectativa entre o sentido comum e a imagem produz a graça.
 ? "O brasileiro lê pouco, dizem. Talvez fosse mais justo dizer que o livro, no Brasil, custa caro e mora longe." (texto para esta questão)
 A segunda frase tem a função de
-* deslocar a responsabilidade do leitor para as condições de acesso.
-- confirmar que o brasileiro não gosta de ler.
-- elogiar o preço dos livros no país.
-- descrever a localização das livrarias.
-- negar que existam livros no Brasil.
+* trocar a culpa do leitor pela dificuldade de acesso ao livro.
+- confirmar, com outras palavras, que o brasileiro não gosta de ler.
+- mostrar que o livro é caro porque há poucos leitores no país.
+- explicar em que regiões do país faltam livrarias e bibliotecas.
+- sugerir que o leitor prefira livros mais baratos e próximos.
 > "Talvez fosse mais justo" introduz a tese do autor: o problema é preço e distância, não falta de interesse.
 ? "Que beleza! O ônibus atrasou só quarenta minutos hoje." A frase é irônica porque
 * o elogio expressa, na verdade, uma crítica ao atraso.
-- o falante gosta de esperar o ônibus.
-- quarenta minutos é um atraso pequeno.
-- o ônibus chegou antes do horário.
-- a frase descreve um fato sem opinião.
+- o falante acha curto um atraso de quarenta minutos.
+- o falante se alegra por o ônibus ter chegado mais cedo.
+- a frase informa o tempo de atraso sem dar opinião.
+- o exagero do número mostra a pressa de quem espera.
 > Na ironia, o contexto mostra que se quer dizer o contrário do que está dito. O "só" reforça a crítica.
 ? Meu avô consertava rádios. Quando o último freguês morreu, ele continuou abrindo a oficina às oito, varrendo o chão e ligando os aparelhos. "Vai que alguém aparece", dizia. Ninguém aparecia, mas a rua inteira acertava o relógio pela porta que subia.
 
@@ -207,18 +207,18 @@ A Fuvest passou a oferecer duas propostas de redação, uma delas em outro gêne
 - emotiva.
 > O objetivo é testar e manter o contato, o canal da comunicação.
 ? Um poema que fala sobre a dificuldade de escrever poemas exemplifica a função
-* metalinguística.
-- conativa.
-- fática.
-- referencial.
-- injuntiva.
+* metalinguística, centrada no código.
+- conativa, centrada em quem lê o poema.
+- fática, centrada no contato com o leitor.
+- referencial, centrada no assunto tratado.
+- injuntiva, centrada na ordem ao leitor.
 > A linguagem explica ou comenta a própria linguagem. Também é o caso do dicionário e do filme sobre fazer filmes.
 ? A crônica se distingue da notícia porque
-* parte do cotidiano para refletir ou divertir, com marcas pessoais do autor.
-- deve informar com total impessoalidade.
-- exige a presença de dados estatísticos.
-- é escrita sempre em versos.
-- não pode partir de fatos reais.
+* parte do cotidiano e deixa ver o olhar pessoal do autor.
+- informa fatos recentes sem deixar ver a opinião do autor.
+- precisa apresentar dados e depoimentos que provem o fato.
+- trata de casos inventados, sem ligação com o que acontece.
+- defende a opinião do jornal sobre um tema da atualidade.
 > A crônica pode nascer de uma notícia, mas o olhar do cronista é o centro; a notícia busca o relato impessoal.
 ? Um temporal derrubou cerca de vinte árvores no centro de Vila Nova na noite de terça-feira. Ninguém se feriu. A prefeitura informou que a limpeza das ruas termina na quinta.
 
@@ -321,24 +321,24 @@ Não basta dar o nome: a prova pede o **efeito de sentido** no texto.
 > Dor que não se sente é contradição na mesma realidade. O amor aparece como experiência que escapa à lógica.
 ? Em "Leio Machado desde os quinze anos", ocorre
 * metonímia, pois o autor está no lugar da obra.
-- metáfora, pois há comparação implícita.
-- hipérbole, pois há exagero.
-- personificação, pois um objeto ganha vida.
-- antítese, pois há ideias opostas.
+- metáfora, pois autor e livro são comparados sem conectivo.
+- hipérbole, pois ninguém leria um autor por tanto tempo.
+- personificação, pois o livro age.
+- antítese, pois a idade jovem se opõe à obra antiga.
 > A troca se dá por proximidade real entre autor e livros, não por semelhança.
 ? "O vento sussurrava segredos na janela." O efeito da personificação é
-* dar ao vento uma intenção humana e criar clima de mistério.
-- informar a velocidade do vento.
-- suavizar uma notícia ruim.
-- contradizer a ideia de silêncio.
-- exagerar a força da tempestade.
+* dar ao vento uma intenção humana e criar mistério.
+- informar ao leitor a velocidade e a direção do vento.
+- suavizar uma notícia ruim trazida pela tempestade.
+- exagerar a força do vento para assustar quem lê.
+- comparar o vento à janela para criar um tom cômico.
 > Sussurrar e guardar segredos são ações humanas; a cena fica íntima e misteriosa.
 ? "E o olhar aflito, e a mão trêmula, e a voz que falha, e o medo." A repetição da conjunção constitui
-* polissíndeto, que intensifica o acúmulo de sensações.
-- assíndeto, que acelera a frase.
-- zeugma, que evita repetir o verbo.
-- eufemismo, que suaviza o medo.
-- hipérbato, que inverte a ordem.
+* polissíndeto, que reforça o acúmulo de sensações.
+- assíndeto, que acelera a frase e separa as sensações.
+- zeugma, que evita repetir um verbo já mencionado.
+- eufemismo, que suaviza o medo descrito na cena.
+- hipérbato, que inverte a ordem normal dos termos.
 > A conjunção repetida desacelera e soma os elementos. Assíndeto é a ausência dela.
 ? "Ele foi convidado a se retirar da empresa." Dito de quem foi demitido, o trecho usa
 * eufemismo.
@@ -417,19 +417,19 @@ O Enem cobra respeito à diversidade; a Fuvest pede o efeito literário da fala 
 ## Pegadinhas
 - Reconhecer a variação não é dizer que a norma-padrão é dispensável: ela é exigida em certas situações, e é um direito aprendê-la.
 
-? Em "Nóis num semo tatu", de Adoniran Barbosa, o registro popular
-* dá voz e identidade às personagens da periferia paulistana.
-- revela desconhecimento da gramática pelo compositor.
-- impede a compreensão da canção.
-- segue a norma-padrão escrita.
-- ridiculariza os moradores do centro.
-> É escolha estética e social. Tratar como erro ignora a função da linguagem na obra.
+? Em "Nóis não semos tatu!", do *Samba do Arnesto*, de Adoniran Barbosa, o registro popular
+* dá voz e identidade a personagens populares de São Paulo.
+- mostra que o compositor desconhecia as regras da gramática.
+- dificulta a compreensão da letra para quem vive na cidade.
+- segue a norma-padrão usada nos jornais daquela época.
+- indica que a canção foi escrita em outra região do país.
+> É escolha estética e social: a fala do samba é a da gente simples que ele retrata. Tratar como erro ignora a função da linguagem na obra.
 ? A mesma pessoa escreve "Prezada diretora, solicito..." no e-mail e "ô, me manda aquilo" ao amigo. Esse é um caso de variação
 * diafásica, ligada à situação de comunicação.
-- diacrônica, ligada ao tempo.
-- diatópica, ligada à região.
+- diastrática, ligada ao grupo social do falante.
+- diacrônica, ligada à passagem do tempo.
+- diatópica, ligada à região de quem fala.
 - histórica, ligada à origem do português.
-- fonética, ligada à pronúncia.
 > O mesmo falante muda o registro conforme o contexto e o interlocutor.
 ? "Mandioca", "aipim" e "macaxeira" nomeiam a mesma raiz em lugares diferentes do Brasil. O exemplo ilustra a variação
 * diatópica.
@@ -439,18 +439,18 @@ O Enem cobra respeito à diversidade; a Fuvest pede o efeito literário da fala 
 - de gênero textual.
 > *Topos* é lugar em grego. São palavras regionais, todas legítimas.
 ? Preconceito linguístico, segundo Marcos Bagno, ocorre quando
-* se desvaloriza alguém por falar uma variedade sem prestígio social.
-- um professor ensina a norma-padrão.
-- uma palavra cai em desuso.
-- se corrige um erro de digitação.
-- duas línguas têm origem comum.
+* se desvaloriza alguém por falar uma variedade sem prestígio.
+- um professor ensina a norma-padrão para situações formais.
+- um falante troca palavras antigas por outras mais recentes.
+- alguém adapta a fala ao lugar e à pessoa com quem conversa.
+- uma região usa palavras que outra região não conhece bem.
 > O julgamento recai sobre o falante, e quase sempre repete outras discriminações de classe, região ou raça.
 ? "Vossa mercê" passou a "vosmecê" e hoje é "você" ou "cê". A mudança mostra que
-* a língua se transforma ao longo do tempo pelo uso.
-- o português está se deteriorando.
-- as gramáticas determinam a fala do povo.
-- só a escrita sofre modificações.
-- a forma mais antiga é a única correta.
+* a língua se transforma com o uso ao longo do tempo.
+- a língua perde qualidade quando as palavras encurtam.
+- as gramáticas decidem como cada geração deve falar.
+- a escrita muda com o tempo, mas a fala permanece igual.
+- a forma mais antiga de uma palavra é a mais correta.
 > É variação diacrônica. Mudar é próprio de toda língua viva; não é decadência.
 ? E-mail enviado ao setor de seleção de uma empresa: "E aí, beleza? Vi a vaga e tô dentro. Me chama aí que a gente troca uma ideia. Valeu!"
 
@@ -533,10 +533,10 @@ Relação entre a conjunção e o sentido do argumento, e a diferença que uma v
 
 ? Compare: (I) "Os alunos que estudaram passaram." (II) "Os alunos, que estudaram, passaram." A diferença é que, em II,
 * todos os alunos estudaram e passaram.
-- só parte dos alunos passou.
-- nenhum aluno estudou.
-- a oração indica condição.
-- o sujeito é indeterminado.
+- só os alunos que estudaram passaram.
+- nenhum dos alunos estudou nem passou.
+- a oração indica a condição para passar.
+- o sujeito de "passaram" é indeterminado.
 > Com vírgulas, a oração é explicativa e vale para todos; sem elas, é restritiva e seleciona um grupo.
 ? "Embora chovesse, fomos à praia." Mantido o sentido, a frase pode ser reescrita como
 * "Chovia, mas fomos à praia."
@@ -547,10 +547,10 @@ Relação entre a conjunção e o sentido do argumento, e a diferença que uma v
 > A concessão admite um obstáculo que não impede o fato; a adversativa preserva essa oposição. As outras criam causa, condição, consequência e finalidade.
 ? Em "Havia muitos problemas naquela proposta", o termo "muitos problemas" é
 * objeto direto, e a oração não tem sujeito.
-- sujeito simples do verbo haver.
-- sujeito indeterminado.
-- predicativo do sujeito.
-- adjunto adverbial de modo.
+- sujeito simples, e o verbo deveria ir ao plural.
+- objeto indireto, e o sujeito está indeterminado.
+- sujeito posposto ao verbo haver.
+- predicativo, e o sujeito da oração é "proposta".
 > "Haver" no sentido de existir é impessoal, por isso fica no singular. Com "existir", "muitos problemas" seria sujeito: *existiam*.
 ? "Estudou tanto que passou em primeiro lugar." A segunda oração exprime
 * consequência.
@@ -562,9 +562,9 @@ Relação entre a conjunção e o sentido do argumento, e a diferença que uma v
 ? "É necessário que todos participem." A oração introduzida por "que" funciona como
 * sujeito da oração principal.
 - objeto direto do verbo ser.
-- adjunto adverbial.
-- aposto de "necessário".
-- complemento nominal.
+- adjunto adverbial de modo.
+- aposto que explica "necessário".
+- complemento nominal de "necessário".
 > *Isso é necessário*: a oração ocupa a posição de sujeito (subordinada substantiva subjetiva).
 ? "À medida que a cidade cresce, os rios somem debaixo do asfalto."
 
@@ -636,35 +636,35 @@ Reescritas na norma-padrão e desvios comuns em textos jornalísticos.
 - Fazem três anos que não haviam tantas inscrições.
 - Fazem três anos que não havia tantas inscrições.
 - Faz três anos que não haviam tantas inscrições.
-- Fazem três ano que não haviam tanta inscrições.
-> "Fazer" indicando tempo e "haver" com sentido de existir são impessoais: ficam no singular.
+- Faz três anos que não existia tantas inscrições.
+> "Fazer" indicando tempo e "haver" com sentido de existir são impessoais: ficam no singular. Já "existir" tem sujeito e concorda: *existiam*.
 ? Assinale a frase em que a regência segue a norma-padrão.
 * Prefiro estudar de manhã a estudar à noite.
 - Prefiro mais estudar de manhã do que à noite.
-- O filme que assisti ganhou prêmios.
-- Os filhos devem obedecer os pais.
-- A decisão implicou em demissões.
-> *Preferir* pede "a" e dispensa "mais". O padrão seria: filme **a que** assisti; obedecer **aos** pais; implicou demissões.
+- O filme que assisti ontem ganhou três prêmios.
+- Os filhos devem obedecer os pais em casa.
+- A professora aspirava um cargo melhor na escola.
+> *Preferir* pede "a" e dispensa "mais". O padrão seria: filme **a que** assisti; obedecer **aos** pais; aspirava **a** um cargo (no sentido de desejar).
 ? Em "Precisa-se de professores", o verbo está no singular porque
-* o "se" indetermina o sujeito de um verbo transitivo indireto.
-- "professores" é o sujeito da oração.
-- a frase está na voz passiva.
-- o verbo é impessoal como "haver".
-- o sujeito está oculto na primeira pessoa.
+* o "se" indetermina o sujeito, e o verbo pede preposição.
+- "professores" é o sujeito, mas vem depois do verbo.
+- a frase está na voz passiva, e o agente foi omitido.
+- o verbo é impessoal, como "haver" no sentido de existir.
+- o sujeito oculto é "eu", que precisa de professores.
 > Com preposição (de professores) não há passiva; o sujeito é indeterminado. Compare com "Contratam-se professores".
 ? "A maioria dos candidatos ______ antes das cinco horas." Pela norma-padrão, preenche a lacuna
-* tanto "saiu" quanto "saíram".
-- somente "saíram".
-- somente "saiu".
-- nem "saiu" nem "saíram".
-- "sairão-se".
+* "saiu" ou "saíram", pois as duas são aceitas.
+- só "saiu", pois "maioria" é singular.
+- só "saíram", pois "candidatos" é plural.
+- só "saíram", pois "maioria" indica muitos.
+- só "saiu", pois o verbo "sair" é impessoal.
 > Com expressões partitivas (a maioria de, parte de) o verbo concorda com o núcleo ou com o especificador; as duas formas são aceitas.
 ? Complete: "Ela estava ______ nervosa, porque já era meio-dia e ______, e os documentos seguiam ______."
-* meio — meia — anexos
-- meia — meia — anexo
-- meio — meio — anexos
-- meia — meio — anexo
-- meio — meia — anexo
+* meio, meia, anexos
+- meia, meia, anexo
+- meio, meio, anexos
+- meia, meio, anexo
+- meio, meia, anexo
 > *Meio* (um pouco) é advérbio e não varia; *meia* concorda com "hora"; *anexos* concorda com "documentos".
 ? "A qualidade dos produtos vendidos nas lojas do centro ______ muito nos últimos meses."
 
@@ -730,10 +730,10 @@ Pela norma-padrão, ela fica: "Chegamos ____ estádio, assistimos ____ jogo e ob
 
 ? O acento grave está empregado corretamente em:
 * Às vezes, ele chega à escola às sete horas.
-- Ele começou à estudar cedo.
-- Entreguei o livro à ele.
-- Andava à cavalo pela fazenda.
-- Refiro-me à pessoas honestas.
+- Ele começou à estudar cedo para as provas finais.
+- Entreguei o livro à ele na saída da biblioteca.
+- Andava à cavalo pela fazenda todos os domingos.
+- Refiro-me à pessoas honestas e trabalhadoras.
 > Não há crase antes de verbo, pronome pessoal, palavra masculina nem de plural com "a" no singular.
 ? A vírgula está em desacordo com a norma-padrão em:
 * Os moradores do bairro, reclamaram do barulho.
@@ -743,25 +743,25 @@ Pela norma-padrão, ela fica: "Chegamos ____ estádio, assistimos ____ jogo e ob
 - Moradores, reclamem do barulho!
 > Não se separa sujeito de verbo com uma única vírgula. Nas outras há aposto/predicativo, adjunto deslocado, enumeração e vocativo.
 ? "Não, espere." e "Não espere." têm sentidos opostos. A vírgula, na primeira frase,
-* separa a negação do verbo, transformando a frase em um pedido para esperar.
-- reforça a proibição de esperar.
-- isola o sujeito da oração.
-- indica que o verbo foi omitido.
-- não altera o sentido.
+* separa o "não" do verbo, e a frase pede que se espere.
+- reforça a negação, e a frase proíbe com mais força.
+- isola o sujeito "não", que vem antes do verbo.
+- indica que um verbo foi omitido depois de "espere".
+- marca só uma pausa da fala, sem alterar o sentido.
 > Sem vírgula, "não" nega "espere". Com vírgula, "não" responde a algo anterior e "espere" é ordem afirmativa.
 ? Em "O autor defende uma ideia simples: ler muda o modo de ver o mundo", os dois-pontos
 * introduzem a explicação da ideia anunciada.
-- separam o sujeito do verbo.
-- marcam a fala de um personagem.
-- indicam uma enumeração de itens.
-- substituem uma conjunção adversativa.
-> O que vem depois diz qual é a "ideia simples".
+- separam o sujeito do verbo na oração.
+- marcam a fala de um personagem do texto.
+- indicam uma enumeração de vários itens.
+- substituem uma conjunção de sentido contrário.
+> O que vem depois diz qual é a "ideia simples". Não há lista, fala nem oposição entre as partes.
 ? Assinale a frase em que o uso da crase é facultativo.
 * Entregou o convite à sua irmã.
-- Saiu às oito horas.
-- Voltou à noite.
-- Obedeceu à lei.
-- Ficou à espera do ônibus.
+- Saiu de casa às oito horas em ponto.
+- Voltou à noite, depois da reunião.
+- Obedeceu à lei sem reclamar.
+- Ficou à espera do ônibus na esquina.
 > Antes de possessivo feminino singular o artigo é opcional: *a sua irmã* ou *à sua irmã*. Nas demais, a crase é obrigatória.
 ? "Os mais velhos preferem o rádio; os mais novos, o celular."
 
@@ -827,11 +827,11 @@ Somar: *além disso*. Opor: *no entanto, contudo*. Concluir: *portanto, assim*. 
 - Texto coeso pode ser incoerente: frases bem ligadas que não fazem sentido juntas.
 
 ? "Ana encontrou Bia quando saía do cinema." A frase é ambígua porque
-* não fica claro qual das duas saía do cinema.
-- "cinema" tem dois significados.
-- o verbo "encontrar" é impessoal.
-- falta um sujeito para "encontrou".
-- "quando" indica condição.
+* não se sabe qual das duas saía do cinema.
+- "cinema" pode ser o prédio ou a arte de filmar.
+- "encontrou" não tem sujeito expresso na frase.
+- a oração com "quando" não tem verbo nem sujeito.
+- "quando" pode indicar tempo ou condição.
 > O sujeito oculto de "saía" pode ser Ana ou Bia. "Ao sair do cinema, Ana encontrou Bia" resolve.
 ? "O projeto é caro. ______, seus benefícios compensam o investimento." O conectivo adequado é
 * No entanto
@@ -842,24 +842,24 @@ Somar: *além disso*. Opor: *no entanto, contudo*. Concluir: *portanto, assim*. 
 > As duas ideias se opõem: custo × benefício. "Portanto" faria do benefício uma conclusão do preço.
 ? No trecho "Comprou o jornal, dobrou-o e saiu", o pronome "o"
 * retoma "jornal", evitando a repetição.
-- anuncia um termo que virá depois.
-- é artigo de um substantivo oculto.
-- retoma o sujeito da oração.
-- indica o interlocutor.
-> É coesão referencial anafórica, na função de objeto direto.
+- anuncia um termo que só aparece depois dele.
+- é artigo definido de um substantivo omitido.
+- retoma o sujeito da oração, que está oculto.
+- indica a pessoa com quem o narrador fala.
+> É coesão referencial anafórica: aponta para trás, para "jornal", na função de objeto direto.
 ? "O juiz ______ a sentença: confirmou tudo o que havia decidido." Completa a frase com sentido adequado
 * ratificou
 - retificou
-- infligiu
-- deferiu-se
-- descriminou
-> *Ratificar* é confirmar; *retificar* é corrigir. São parônimos: parecidos na forma, diferentes no sentido.
+- infringiu
+- revogou
+- diferiu
+> *Ratificar* é confirmar; *retificar*, corrigir; *infringir*, desobedecer; *revogar*, anular; *diferir*, adiar. Cuidado com os parecidos na forma.
 ? Um anúncio de colchões diz: "Quem dorme bem acorda para a vida." O recurso explorado é
-* a polissemia de "acordar", nos sentidos literal e figurado.
-- o emprego de termos técnicos.
-- a contradição entre as orações.
-- a ausência de sujeito.
-- o uso de linguagem arcaica.
+* o duplo sentido de "acordar", literal e figurado.
+- a oposição entre "dormir" e "vida", que se excluem.
+- a ausência de sujeito nas duas orações da frase.
+- o emprego de termos técnicos do ramo de colchões.
+- a repetição de sons que imita alguém dormindo.
 > Acordar = despertar do sono e também tomar consciência. O duplo sentido liga o produto a uma vida melhor.
 ? "Só peço isto: que ninguém desista no meio do caminho."
 
