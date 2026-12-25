@@ -17,7 +17,7 @@ export function podeAbrir(a: Abrir | null): a is Abrir {
   return "url" in a ? PORTA.test(a.url) : path.win32.isAbsolute(a.exe) && /\.exe$/i.test(a.exe);
 }
 
-export interface Portas { url(u: string): Promise<unknown>; exe(arq: string, args: string[]): Promise<unknown>; existe(arq: string): boolean }
+export interface Portas { url(u: string): Promise<unknown>; exe(arq: string, args: string[]): Promise<unknown>; existe(arq: string): boolean; pasta(p: string): Promise<unknown> }
 const deVerdade: Portas = {
   url: (u) => shell.openExternal(u),
   exe: async (arq, args) => {
@@ -28,7 +28,17 @@ const deVerdade: Portas = {
     });
   },
   existe: (arq) => fs.existsSync(arq),
+  pasta: async (p) => { if (await shell.openPath(p)) throw new Error("O Windows não abriu a pasta."); },
 };
+
+/** Abre no Explorador a pasta do jogo deste id. Só pasta de verdade: um arquivo no lugar dela seria executado. */
+export async function abrirPastaDoJogo(id: string, lista: readonly Jogo[], portas: Portas = deVerdade, ehPasta = (p: string): boolean => { try { return fs.statSync(p).isDirectory(); } catch { return false; } }): Promise<Jogo> {
+  const j = lista.find((x) => x.id === id);
+  if (!j) throw new Error("Esse jogo não está na sua lista.");
+  if (!path.win32.isAbsolute(j.pasta) || !ehPasta(j.pasta)) throw new Error("A pasta do jogo não está mais aí.");
+  await portas.pasta(j.pasta);
+  return j;
+}
 
 /** Abre o jogo deste id. O que não está na lista não abre, venha o pedido de onde vier. */
 export async function abrirJogo(id: string, lista: readonly Jogo[], portas: Portas = deVerdade): Promise<Jogo> {

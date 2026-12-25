@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { abrirJogo, podeAbrir, type Portas } from "../src/services/biblioteca/abrir";
+import { abrirJogo, abrirPastaDoJogo, podeAbrir, type Portas } from "../src/services/biblioteca/abrir";
 import type { Jogo } from "../src/services/biblioteca/lojas";
 
 const jogo = (id: string, x: Partial<Jogo> = {}): Jogo => ({ id, nome: id, loja: "steam", pasta: `C:/${id}`, processos: [id], exe: null, bytes: 1, ultimoUso: null, abrir: { url: "steam://rungameid/10" }, ...x });
 
 describe("abrir", () => {
-  const portas = (): Portas & { url: ReturnType<typeof vi.fn>; exe: ReturnType<typeof vi.fn> } => ({ url: vi.fn(async () => {}), exe: vi.fn(async () => {}), existe: () => true });
+  const portas = (): Portas & { url: ReturnType<typeof vi.fn>; exe: ReturnType<typeof vi.fn>; pasta: ReturnType<typeof vi.fn> } => ({ pasta: vi.fn(async () => {}), url: vi.fn(async () => {}), exe: vi.fn(async () => {}), existe: () => true });
   it("vai pela loja; id fora da lista não abre nada", async () => {
     const p = portas();
     await abrirJogo("a", [jogo("a")], p);
@@ -20,6 +20,15 @@ describe("abrir", () => {
     expect(podeAbrir({ exe: "jogo.exe" })).toBe(false);
     expect(podeAbrir({ exe: "D:\\x\\jogo.bat" })).toBe(false);
     expect(podeAbrir(null)).toBe(false);
+  });
+  it("a pasta: só a de um jogo da lista, e só se for pasta mesmo", async () => {
+    const p = portas(), l = [jogo("a", { pasta: "D:\\Jogos\\A" }), jogo("b", { pasta: "relativa" })];
+    await abrirPastaDoJogo("a", l, p, () => true);
+    expect(p.pasta).toHaveBeenCalledWith("D:\\Jogos\\A");
+    await expect(abrirPastaDoJogo("C:\\Windows", l, p, () => true)).rejects.toThrow("não está na sua lista");
+    await expect(abrirPastaDoJogo("a", l, p, () => false)).rejects.toThrow("não está mais aí");
+    await expect(abrirPastaDoJogo("b", l, p, () => true)).rejects.toThrow("não está mais aí");
+    expect(p.pasta).toHaveBeenCalledTimes(1);
   });
   it("executável que sumiu: diz, sem tentar", async () => {
     const p = { ...portas(), existe: () => false };

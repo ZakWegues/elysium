@@ -1,5 +1,5 @@
 import Store from "electron-store";
-import { abrirJogo } from "./abrir";
+import { abrirJogo, abrirPastaDoJogo } from "./abrir";
 import { capaDoJogo, type Capa } from "./capas";
 import { jogosInstalados, type Jogo, type Loja } from "./lojas";
 import { desejos, importarDesejos, ofertas, ofertasGuardadas, type Desejo, type JogoGratis, type Ofertas } from "./ofertas";
@@ -69,6 +69,9 @@ export async function retratoDosJogos(): Promise<RetratoJogos> {
 
 export async function abrirMeuJogo(id: string): Promise<{ nome: string }> {
   return { nome: (await abrirJogo(id, (await meusJogos()).jogos)).nome };
+}
+export async function abrirPastaDoMeuJogo(id: string): Promise<{ nome: string }> {
+  return { nome: (await abrirPastaDoJogo(id, (await meusJogos()).jogos)).nome };
 }
 export async function capaDoMeuJogo(id: string): Promise<Capa | null> {
   const j = (await meusJogos()).jogos.find((x) => x.id === id);
