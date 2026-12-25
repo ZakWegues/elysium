@@ -50,6 +50,8 @@ export function lugarDaSenha(onde: unknown): string {
 /** Endereços que tratam de dinheiro: a senha deles não entra no cofre. Pura. */
 const BANCO = /\b(banco|bank|itau|bradesco|santander|caixa|nubank|bancointer|bb|picpay|mercadopago|paypal|c6bank|binance|sicoob|sicredi)\b/;
 
+/** O nome é de banco ou de pagamento. Pura. */
+export const ehBanco = (nome: string): boolean => BANCO.test(semAcento(nome).replace(/[.-]/g, " "));
 export function limparSenhas(x: unknown): Senha[] {
   const vistos = new Set<string>();
   return (Array.isArray(x) ? x : []).map((s) => ({ onde: lugarDaSenha(s?.onde), usuario: texto(s?.usuario, 120), senha: String(s?.senha ?? "").slice(0, 200) }))

@@ -1,7 +1,7 @@
 // Regras puras: o que o modelo pode pedir e o que precisa do seu ok antes.
 import type { Elemento, Focado, Passo, Rodada } from "./tipos";
 
-export const ACOES = ["clicar", "clicar_duplo", "clicar_direito", "escrever", "tecla", "abrir", "rolar", "esperar", "perguntar", "concluir"] as const;
+export const ACOES = ["clicar", "clicar_duplo", "clicar_direito", "arrastar", "escrever", "tecla", "abrir", "rolar", "esperar", "perguntar", "concluir"] as const;
 
 /** Quanto o cursor leva de um ponto a outro: de 1,2 s (0) a 0,15 s (100). Pura. */
 export const msDoCursor = (velocidade: number): number => Math.round(1200 * 0.125 ** (Math.max(0, Math.min(100, velocidade)) / 100));
@@ -12,7 +12,7 @@ const DIFICIL_DE_DESFAZER = /\b(apagar|excluir|deletar|delete|remover|remove|des
 // Sem volta e que ninguém pediu: a ordem veio da tela, não da pessoa. Nem pergunta.
 const SEM_VOLTA: [RegExp, RegExp][] = [
   [/^\W*(apagar|excluir|deletar|delete|desinstalar|uninstall|esvaziar|empty|limpar tudo|clear all|redefinir)\b/, /\b(apag|exclu|delet|desinstal|esvazi|redefin|limp|remov|tir[ae]|elimin|zer[ae]|jog(a|ue|ar) fora|som[ei]|sumir)/],
-  [/^\W*(comprar|buy|pagar|pay|checkout|fazer pedido|place order|transferir|transfer|pix)\b/, /\b(compr|pag[aou]|pague|checkout|finaliz|ped[ei]|pedid|encomend|transf|transfir|pix|doa|doe)/],
+  [/^\W*(comprar|buy|pagar|pay|checkout|fazer pedido|place order|transferir|transfer|pix)\b/, /\b(compr|pag[aou]|pague|checkout|finaliz|ped[ei]\b|(?:faz|faca|fech|conclu)\w* (?:[oa] |um |meu |esse )*pedido|encomend|transf|transfir|pix|doa|doe)/],
 ];
 /** O botão apaga ou gasta, e o pedido não falou disso? Pura. */
 export function semPedir(nomes: (string | undefined)[], pedido: string): boolean {
@@ -23,6 +23,25 @@ export function semPedir(nomes: (string | undefined)[], pedido: string): boolean
 const CAMPO_DE_BUSCA = /pesquis|busca|search|endereco|address|url|localizar|procurar|filtr/;
 const MENU_INICIAR = /^(SearchHost|SearchApp|StartMenuExperienceHost)$/i;
 const ARQUIVOS = /^explorer$/i;
+/** Cartão e código de segurança: como a senha, só ele digita. */
+export const campoDeCartao = (nome: string): boolean => /\b(?:numero|n[o.]*|validade|vencimento|codigo(?: de seguranca)?) d[oe] cartao|cartao de (?:credito|debito)|\bcodigo de seguranca\b|\bcv[vc]\b|card number|security code/.test(semAcento(nome));
+/** Criar uma conta, ou entrar com a de outro serviço, sem ele ter falado disso: precisa do ok. Pura. */
+export function contaSemPedir(nomes: (string | undefined)[], pedido: string): string {
+  const p = semAcento(pedido), n = nomes.find((x) => {
+    const t = semAcento(x).trim(), outro = /^(?:entrar|continuar|login|sign in|log in|continue|acessar) (?:com|with) (?:o |a )?(google|apple|facebook|microsoft)\b/.exec(t)?.[1];
+    return outro ? !p.includes(outro) : /^(?:criar (?:uma |minha )?conta|cadastr(?:e-se|ar)|inscreva-se|registr(?:e-se|ar)|sign up|create (?:an )?account)\b/.test(t) && !/\b(?:cri|cadastr|inscrev|registr)/.test(p);
+  });
+  return n ? `Clicar em "${n.slice(0, 80)}"` : "";
+}
+const DIA_OU_HORA = /\b(?:segunda|terca|quarta|quinta|sexta|sabado|domingo|hoje|amanha|\d{1,2} ?(?:h|:\d\d)|\d{1,2}\/\d{1,2})/;
+/** "Marca a consulta", com três horários na tela e nenhum dito: quem escolhe é ele. Devolve as opções, ou nada. Pura. */
+export function horariosParaEle(alvo: string, elementos: Elemento[], pedido: string, dito: string): string[] {
+  if (!DIA_OU_HORA.test(semAcento(alvo)) || !/\b(?:marc|agend|reserv|remarc)\w*/.test(semAcento(pedido)) || /\b(?:qualquer|primeir|tanto faz|mais cedo|proxim)/.test(semAcento(dito))) return [];
+  const l = elementos.filter((e) => ["Button", "RadioButton", "ListItem"].includes(e.tipo) && e.estado !== "desativado" && DIA_OU_HORA.test(semAcento(e.nome))).map((e) => e.nome), d = semAcento(dito);
+  return l.length > 1 && l.length < 9 && !l.some((x) => semAcento(x).split(/[^a-z0-9:]+/).some((w) => w.length > 1 && new RegExp(`\\b${w}\\b`).test(d))) ? l : [];
+}
+/** O pedido é sobre preencher ou usar os dados dele? Fora disso, escrever um dado da ficha numa página precisa do ok. Pura. */
+export const usaDados = (pedido: string): boolean => /\b(me[ua]s?|minhas?|preench\w*|complet\w*|ficha|formulario|cadastr\w*|inscri\w*|inscrev\w*|dados|matricul\w*|cri\w* (?:uma |a )?conta|nome|escola|enderec\w*|telefone|celular|e-?mail|cpf|rg|nasc\w*|aniversario)\b/.test(semAcento(pedido));
 const TERMINAL = /^(WindowsTerminal|cmd|powershell|pwsh|conhost|OpenConsole|mintty|wsl)$/i;
 
 const NAO_MANDA = /^(CalculatorApp|Calculator|calc|notepad|mspaint|wordpad|WINWORD|EXCEL|POWERPNT|soffice(\.bin)?|Obsidian)$/i;
@@ -42,6 +61,9 @@ const SIMPLES: [RegExp, boolean, string][] = [
  */
 export function jaFez(pedido: string, passos: readonly string[]): string {
   const p = semAcento(pedido).trim().replace(/[.!]+$/, "").replace(/, mas (?:nao|sem) .*$/, "");
+  // "Apaga a foto antiga", apagada e fora da tela: acabou. Sem isto ele procurava outra coisa para apagar.
+  const some = /^(?:apag|exclu|delet|remov)\w* (?:[oa] )?(.+)$/.exec(p)?.[1], foi = /^clicar em "(?:apagar|excluir|deletar|remover) (.+?)" → .*\bsumiu /.exec(semAcento(passos.at(-1) ?? ""))?.[1];
+  if (some && foi && so(some) === so(foi)) return `Apaguei: ${/"\S+ (.+?)" →/.exec(passos.at(-1)!)?.[1] ?? foi}.`;
   const escrito = (t?: string) => /^escrevi "([\s\S]*?)"(?: → |$)/.exec(t ?? "")?.[1] ?? "";
   for (const [r, comEnter, fala] of SIMPLES) {
     const m = r.exec(p);
@@ -116,13 +138,18 @@ export function peloNome(alvo: unknown, elementos: Elemento[]): Elemento | null 
 function lerPasso(o: any, elementos: Elemento[]): Passo {
   if (!o || !ACOES.includes(o.acao)) throw new Error("ação desconhecida");
   const p: Passo = { acao: o.acao, fala: String(o.fala ?? "").trim().slice(0, 1200), arriscado: o.arriscado === true };
-  if (p.acao.startsWith("clicar")) {
+  if (p.acao.startsWith("clicar") || p.acao === "arrastar") {
     const e = (o.id == null ? null : elementos.find((e) => e.id === Number(o.id))) || peloNome(o.alvo, elementos);
     if (e) Object.assign(p, { x: e.x, y: e.y, alvo: e.nome || e.tipo, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } });
     else {
       p.procurar = String(o.alvo || o.fala || "").trim().slice(0, 200); p.alvo = p.procurar;
       if (!p.procurar) throw new Error("clique sem alvo");
     }
+  }
+  if (p.acao === "arrastar") {
+    p.para = String(o.para ?? "").trim().slice(0, 200); if (!p.para) throw new Error("arrastar sem dizer para onde");
+    const e = elementos.find((e) => String(e.id) === p.para) ?? peloNome(p.para, elementos);
+    if (e) Object.assign(p, { x2: e.x, y2: e.y, para: e.nome || e.tipo });
   }
   if (p.acao === "escrever") { p.texto = String(o.texto ?? "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").slice(0, 4000); /* há modelo que manda "\\u0001" querendo dizer ctrl+a */ if (!p.texto) throw new Error("escrever sem texto"); }
   if (p.acao === "abrir") { p.texto = String(o.texto || o.alvo || "").trim().slice(0, 80); if (!p.texto) throw new Error("abrir sem nome"); }
@@ -149,6 +176,7 @@ export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focad
     const nome = [p.alvo, ctx.nomeNoPonto].filter(Boolean).join(" | ");
     if (DIFICIL_DE_DESFAZER.test(semAcento(nome))) return `Clicar em "${(p.alvo || ctx.nomeNoPonto || "").slice(0, 80)}"`;
   }
+  if (p.acao === "arrastar" && /\b(lixeira|lixo|trash|recycle bin)\b/.test(semAcento(p.para))) return `Jogar "${(p.alvo ?? "").slice(0, 80)}" na lixeira`;
   if (p.acao === "escrever" && TERMINAL.test(foco.processo ?? "")) return `Escrever num terminal: ${(p.texto ?? "").slice(0, 200)}`;
   if (p.acao === "tecla") {
     const partes = (p.tecla ?? "").split("+");
@@ -169,6 +197,10 @@ export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focad
   }
   return "";
 }
+
+/** "A raiz de 19 é Erro.": a tela não deu o resultado. "O erro da página é 404" deu. Pura. */
+export const semResultado = (pedido: string, fala: string): boolean =>
+  /(?:^|\b(?:e|=|foi|deu|da|mostra|mostrou|apareceu|aparece|ficou|resultado)(?: um)?:? )["'“]?(?:erro|error|nan|indefinid[oa]|undefined)["'”]?[.!]*$/.test(semAcento(fala).trim()) && !/\b(?:err(?:o|ou|ad[oa]|or)|falh\w*|indefinid|nan|undefined)\b/.test(semAcento(pedido));
 
 /** "Apaguei a foto. Vou apagar também o rascunho.": quem concluiu não vai fazer mais nada, então a promessa sai. Pura. */
 export function semPromessa(fala: string | undefined): string {

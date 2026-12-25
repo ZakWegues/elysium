@@ -1,18 +1,18 @@
 import { beforeEach, expect, it, vi } from "vitest";
-const v = vi.hoisted(() => ({ trouxe: [] as number[], depois: "", abertas: [] as unknown[], url: "", aberto: [] as string[], triar: null as unknown as (o: { pedido: string }) => Promise<unknown>, rodou: [] as { pedido: string; feitos?: string[] }[], fim: { fim: "feito", texto: "Feito." }, passo: "", jogo: {} as object, janelas: [] as string[], ligou: 0 }));
+const v = vi.hoisted(() => ({ trouxe: [] as number[], gestos: [] as string[], depois: "", abertas: [] as unknown[], url: "", aberto: [] as string[], triar: null as unknown as (o: { pedido: string }) => Promise<unknown>, rodou: [] as { pedido: string; feitos?: string[] }[], fim: { fim: "feito", texto: "Feito." }, passo: "", jogo: {} as object, janelas: [] as string[], ligou: 0 }));
 vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getAppPath: () => "", isPackaged: false, on: () => {} }, globalShortcut: { register: () => true, unregister: () => {} }, nativeTheme: {}, safeStorage: {}, screen: { getAllDisplays: () => [{}, {}],}, shell: { openExternal: async (u: string) => { v.aberto.push(u); if (!v.depois) v.url = u; } }, ipcMain: { on: () => {} }, BrowserWindow: class {} }));
 vi.mock("node:child_process", async (o) => ({ ...(await o<object>()), execFile: (_a: unknown, _b: unknown, _c: unknown, f: (e: null, s: string) => void) => f(null, "Calculadora\n") }));
-vi.mock("../src/actions/appsInstalados", async (o) => ({ ...(await o<object>()), appsInstalados: async () => [{ nome: "Calculadora", appId: "calc" }] }));
+vi.mock("../src/actions/appsInstalados", async (o) => ({ ...(await o<object>()), appsInstalados: async () => [{ nome: "Calculadora", appId: "calc" }, { nome: "Paint", appId: "paint" }], abrirInstalado: async (id: string) => { v.gestos.push(`abrir ${id}`); v.abertas.unshift({ h: { calc: 2, paint: 1 }[id], titulo: { calc: "Calculadora", paint: "Paint" }[id], processo: id }); } }));
 vi.mock("../src/main/config", () => ({ getConfig: () => ({ lumeBloqueados: [], lumeCor: "#fff", lumeVelocidade: 50, lumeFalaNoJogo: true }), lerCofre: () => null, gravarCofre: () => {} }));
 vi.mock("../src/main/fala", () => ({ estaFalando: () => false, falar: async () => {}, interromperTudo: () => {} }));
 vi.mock("../src/main/lumeCamada", () => ({ abrirCamada: () => {}, areaDaCamada: () => null, enviarAoLume: () => {}, protegerCamada: () => {} }));
 vi.mock("../src/main/lumeJanela", () => ({ abrirJanelaDoLume: () => {}, devolverJanela: () => {}, recolherJanela: () => {} }));
 vi.mock("../src/services/lume/cerebro", () => ({ pensar: null, localizar: null, ver: null, triar: (o: { pedido: string; janela: string }) => { v.janelas.push(o.janela); return v.triar(o); } }));
-vi.mock("../src/services/lume/maos", () => ({ MaosDoWindows: class { ligar(): void { v.ligou++; } fechar(): void {} async pedir(c: string, q?: { h?: number }): Promise<unknown> { if (c === "trazer") { v.trouxe.push(q?.h ?? 0); v.url = v.depois; } return c === "janelas" ? { janelas: v.abertas } : c === "jogo" ? v.jogo : c === "endereco" ? { url: v.url } : c === "area" ? { elementos: [] } : { titulo: "Bloco", processo: "x", elementos: [] }; } } }));
-vi.mock("../src/services/lume/tarefa", () => ({ rodar: async (d: { pedido: string; feitos?: string[]; atalho(j: unknown, pedido: string): Promise<{ fim: string } | null>; avisar(e: string, d: unknown): void }) => {
-  v.rodou.push({ pedido: d.pedido, feitos: d.feitos }); if (v.passo) d.avisar("passo", { texto: v.passo });
+vi.mock("../src/services/lume/maos", () => ({ MaosDoWindows: class { ligar(): void { v.ligou++; } fechar(): void {} async pedir(c: string, q?: { h?: number; acao?: string }): Promise<unknown> { if (c === "gesto") { v.gestos.push(`${q!.acao} ${q!.h}`); if (q!.acao === "fechar") v.abertas = v.abertas.filter((j) => (j as { h: number }).h !== q!.h); return {}; } if (c === "trazer") { v.trouxe.push(q?.h ?? 0); v.url = v.depois; } return c === "janelas" ? { janelas: v.abertas } : c === "jogo" ? v.jogo : c === "endereco" ? { url: v.url } : c === "area" ? { elementos: [] } : { titulo: "Bloco", processo: "x", elementos: [] }; } } }));
+vi.mock("../src/services/lume/tarefa", () => ({ rodar: async (d: { pedido: string; login?: unknown; feitos?: string[]; atalho(j: unknown, pedido: string): Promise<{ fim: string } | null>; avisar(e: string, d: unknown): void }) => {
+  v.rodou.push({ pedido: d.pedido, feitos: d.feitos, login: d.login } as never); if (v.passo) d.avisar("passo", { texto: v.passo });
   const a = await d.atalho({ titulo: "", processo: "", elementos: [] }, d.pedido); return a ? { fim: "feito", texto: a.fim } : v.fim; } }));
-import { atenderNoLume, estadoDoLume, pararLume, pedirAoLume, podeRetomar, responderAoLume } from "../src/main/lume";
+import { atenderNoLume, estadoDoLume, pararLume, pedirAoLume, podeRetomar, recadoAoLume, responderAoLume } from "../src/main/lume";
 import { definirLume, type PonteDoLume } from "../src/services/lume/ponte";
 
 beforeEach(() => { v.url = ""; v.aberto = []; v.rodou = []; v.passo = ""; v.jogo = {}; v.janelas = []; v.fim = { fim: "feito", texto: "Feito." }; v.triar = async () => { throw new Error("não era para pensar"); }; definirLume({ ensinada: () => false, retoma: podeRetomar } as unknown as PonteDoLume); });
@@ -113,3 +113,44 @@ it("tarefas seguidas: \"e o YouTube também\" vale o pedido de antes, sem pensar
   const r = await atenderNoLume("e o youtube também");
   expect(r.fim).toBe("feito"); expect(v.aberto.concat(v.rodou.map((x) => x.pedido)).join(" ")).toMatch(/youtube/i);
 });
+it("nove pedidos seguidos: \"ele\", \"os dois\" e \"desfaz\" acertam a janela e nunca tocam nas outras", async () => {
+  await atenderNoLume("quanto é 1 mais 1"); // solta o que ficou do teste de antes
+  v.abertas = [{ h: 1, titulo: "Sem título - Paint", processo: "mspaint" }, { h: 2, titulo: "Calculadora", processo: "ApplicationFrameHost" }, { h: 9, titulo: "Trabalho - Google Chrome", processo: "chrome", frente: true }];
+  const fez = async (p: string) => { v.gestos = []; v.trouxe = []; const r = await atenderNoLume(p); return [...v.gestos, ...v.trouxe.map((h) => `trazer ${h}`)].join() || r.texto; };
+  expect(await fez("abre o paint")).toBe("trazer 1");
+  expect(await fez("e a calculadora também")).toBe("trazer 2");
+  expect(await fez("minimiza os dois")).toBe("minimizar 1,minimizar 2");
+  expect(estadoDoLume().fim!.texto).toBe("Minimizei Paint e Calculadora.");
+  expect(await fez("abre ele de novo")).toBe("trazer 2");
+  expect(await fez("agora fecha ele")).toBe("fechar 2");
+  expect(await fez("desfaz")).toBe("abrir calc,trazer 2");
+  expect(await fez("fecha os dois")).toBe("fechar 1,fechar 2");
+  expect(await fez("quanto é 15% de 240")).toContain("= 36.");
+  expect(await fez("abre de novo")).toBe("abrir paint,abrir calc,trazer 1,trazer 2");
+  expect(v.rodou.map((x) => x.pedido).filter((x) => !/(abre|minimiza|fecha) o (paint|calculadora)$|quanto/.test(x))).toEqual([]);
+}, 20_000);
+it("pastas e site: minimiza os dois na hora, e fechar o site fecha só a aba dele", async () => {
+  v.abertas = [{ h: 5, titulo: "Documentos e mais 1 guia - Explorador de Arquivos", processo: "explorer" }, { h: 6, titulo: "Imagens - Explorador de Arquivos", processo: "explorer" }, { h: 9, titulo: "Trabalho - Google Chrome", processo: "chrome", frente: true }];
+  v.gestos = [];
+  expect((await atenderNoLume("minimiza a pasta documentos e a pasta imagens")).texto).toBe("Minimizei as pastas Documentos e Imagens."); expect(v.gestos).toEqual(["minimizar 5", "minimizar 6"]);
+  v.abertas = [{ h: 9, titulo: "YouTube - Google Chrome", processo: "chrome", frente: true }]; v.gestos = [];
+  expect((await atenderNoLume("fecha o youtube")).texto).toBe("Fechei a aba do youtube.com."); expect(v.gestos).toEqual([]);
+});
+it("\"fecha ele\" sem ninguém na conversa: pergunta qual, com as janelas abertas, e só mexe na escolhida", async () => {
+  await atenderNoLume("escreve oi nesse campo"); const antes = Date.now, agora = antes(); vi.spyOn(Date, "now").mockImplementation(() => agora + 400_000);
+  v.abertas = [{ h: 1, titulo: "Paint", processo: "mspaint" }, { h: 2, titulo: "Calculadora", processo: "x" }]; v.gestos = []; v.rodou = [];
+  const fim = atenderNoLume("fecha ele"); await vi.waitFor(() => expect(estadoDoLume()).toMatchObject({ pergunta: "Fechar qual?", opcoes: ["Paint", "Calculadora"] }));
+  vi.restoreAllMocks(); recadoAoLume("a Calculadora"); expect((await fim).texto).toBe("Fechei Calculadora."); expect(v.gestos).toEqual(["fechar 2"]);
+  // Sem nada aberto para listar: diz o que falta, sem pensar.
+  vi.spyOn(Date, "now").mockImplementation(() => agora + 900_000); v.abertas = [];
+  expect((await atenderNoLume("fecha os três")).texto).toContain("Diga o nome"); vi.restoreAllMocks();
+});
+it("fecha um programa que não está aberto: responde na hora, sem procurar na tela", async () => {
+  v.abertas = [{ h: 9, titulo: "Trabalho - Google Chrome", processo: "chrome", frente: true }]; v.gestos = [];
+  expect((await atenderNoLume("fecha o paint")).texto).toBe("Não achei Paint entre as janelas abertas."); expect(v.gestos).toEqual([]);
+});
+it("login no PC: abre a página de entrar e entrega ao ciclo já sabendo de que site é", async () => {
+  v.abertas = [{ h: 9, titulo: "Trabalho - Google Chrome", processo: "chrome", frente: true }]; v.rodou = [];
+  await atenderNoLume("me ajuda a fazer login no chess.com, no site");
+  expect(v.rodou).toHaveLength(1); expect((v.rodou[0] as unknown as { login?: unknown }).login).toEqual({ nome: "chess.com", url: "https://www.chess.com/login", direta: true });
+}, 20_000);

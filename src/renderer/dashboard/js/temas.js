@@ -128,7 +128,7 @@ function gravarFundo(f) {
   const bruto = JSON.stringify(f);
   aplicarFundo(bruto);
   cfgAtual.fundoDash = bruto;
-  window.nx.setConfig({ fundoDash: bruto }).catch(() => {});
+  window.nx.setConfig({ fundoDash: bruto }).catch(() => showToast("Não consegui salvar.", true));
   renderThemeSwatches();
 }
 
@@ -168,7 +168,7 @@ function renderThemeSwatches() {
   if (!wrap) return;
   wrap.innerHTML = "";
   const atual = THEMES[currentTheme], doGrupo = (g) => Object.keys(THEMES).filter(id => THEMES[id].grupo === g);
-  const escolher = (id) => { applyTheme(id); cfgAtual.theme = id; window.nx.setConfig({ theme: id }).catch(() => {}); desenharHub(); };
+  const escolher = (id) => { applyTheme(id); cfgAtual.theme = id; window.nx.setConfig({ theme: id }).catch(() => showToast("Não consegui salvar.", true)); desenharHub(); };
   const bloco = (titulo, html) => { const el = document.createElement("div"); el.className = "theme-bloco"; el.innerHTML = `<h3 class="u-sec theme-familia">${titulo}</h3>${html}`; wrap.appendChild(el); return el; };
 
   // Estilo: um cartão por família, com uma miniatura dela. Trocar de estilo mantém a posição da cor.
@@ -182,7 +182,7 @@ function renderThemeSwatches() {
   if (atual.claro) bloco("Claro ou escuro", uSeg("tema-modo", [["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]], modoDoTema)).addEventListener("click", (e) => {
     const b = e.target.closest("[data-v]"); if (!b) return;
     modoDoTema = cfgAtual.temaModo = b.dataset.v;
-    window.nx.setConfig({ temaModo: modoDoTema }).catch(() => {});
+    window.nx.setConfig({ temaModo: modoDoTema }).catch(() => showToast("Não consegui salvar.", true));
     applyTheme(currentTheme);
   });
 

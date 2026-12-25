@@ -2,6 +2,7 @@
 
 import { defineComponent, useIsStreaming, useTriggerAction } from "@openuidev/react-lang";
 import katex from "katex";
+import "katex/contrib/mhchem"; // \ce{H2O}
 import "katex/dist/katex.min.css";
 import { Check, ChevronLeft, ChevronRight, Copy } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";

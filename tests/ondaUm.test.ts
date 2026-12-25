@@ -11,7 +11,7 @@ describe("velocidade e precisão (25/11)", () => {
     expect(pausaDepoisDe(3, null)).toBe(240_000);
     expect(pausaDepoisDe(20, null)).toBe(30 * 60_000);
     expect([0, 1, 2, 3, 12].map(pausaDoHermes)).toEqual([0, 0, 120_000, 240_000, 15 * 60_000]);
-    expect([1, 2, 10].map(pausaDoStudio)).toEqual([60_000, 30 * 60_000, 30 * 60_000]);
+    expect([1, 2, 10].map(pausaDoStudio)).toEqual([5 * 60_000, 10 * 60_000, 30 * 60_000]);
   });
   it("áudio sem fala não vira pedido", () => {
     expect(semFala({ text: "Obrigado.", segments: [{ no_speech_prob: 0.5, avg_logprob: -0.4 }] })).toBe(true);

@@ -23,11 +23,12 @@ const { corpoDoGemini, registrarDecodificador, textoDaInteracao, transcribe } = 
 const evento = (pcm: Buffer) => `data: ${JSON.stringify({ event_type: "step.delta", delta: { type: "audio", data: pcm.toString("base64") } })}\n\n`;
 const sse = (partes: string[]) => new Response(new ReadableStream({ start(c) { for (const p of partes) c.enqueue(new TextEncoder().encode(p)); c.close(); } }));
 
+const { zerarCotas } = await import("../src/services/cotaProvedores");
 const saiu: string[] = [];
 registrarTocador({ pcm: () => { saiu.push("gemini"); }, arquivo: (id) => { saiu.push("edge"); tocou(id); }, fim: (id) => tocou(id), parar: () => {} });
 
 describe("a fala começa no primeiro pedaço (21/12)", () => {
-  beforeEach(() => { saiu.length = 0; });
+  beforeEach(() => { saiu.length = 0; zerarCotas(); });
 
   it("só o step.delta de áudio conta", () => {
     expect(audioDoEvento('{"event_type":"step.delta","delta":{"type":"audio","data":"AAA="}}')?.length).toBe(2);

@@ -77,8 +77,10 @@ async function drenar(): Promise<void> {
     const item = fila.shift()!;
     falandoAgora = item.inteira ?? item.text;
     try {
+      // Esta primeiro, a seguinte depois: o estúdio gera uma por vez, na ordem dos pedidos.
+      const saindo = synthesize(item.text, item.humor);
       if (fila[0]) preSintetizar(fila[0].text, fila[0].humor);
-      await synthesize(item.text, item.humor);
+      await saindo;
     } catch { /* best-effort: o próximo pedaço segue */ }
     item.resolve();
   }

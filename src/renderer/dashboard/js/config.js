@@ -62,8 +62,8 @@ function ligarCapturaDeAtalho(input, hint, chave) {
     const combo = parts.join("+");
     input.value = combo;
     input.blur();
-    hint.textContent = "Salvo: " + combo;
-    try { await window.nx.setConfig({ [chave]: combo }); } catch { /* ignore */ }
+    try { await window.nx.setConfig({ [chave]: combo }); hint.textContent = "Salvo: " + combo; }
+    catch { hint.textContent = "Não consegui salvar. Tente de novo."; }
   });
 }
 ligarCapturaDeAtalho(shortcutInput, document.getElementById("shortcut-hint"), "shortcut");

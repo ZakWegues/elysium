@@ -20,14 +20,18 @@ export async function runPreset(presetName: string): Promise<string> {
     console.warn(`[presets] "${presetName}" não roda: cadeia de presets em laço ou funda demais.`);
     return `O preset "${presetName}" chamaria a si mesmo — pulei para não entrar em laço.`;
   }
+  let falhas = 0;
   await cadeia.run([...emExecucao, chave], async () => {
     for (const action of preset.actions) {
       try {
         await routeAction(action);
         await new Promise<void>((r) => setTimeout(r, 600));
-      } catch { /* continua mesmo se uma ação falhar */ }
+      } catch (e) { falhas++; console.warn(`[presets] "${presetName}": uma parte falhou: ${e instanceof Error ? e.message : e}`); }
     }
   });
 
+  const total = preset.actions.length;
+  if (falhas && falhas === total) return `${preset.description}: não consegui fazer nenhuma parte.`;
+  if (falhas) return `${preset.description} ativado, mas ${falhas} de ${total} partes não ${falhas === 1 ? "deu" : "deram"} certo.`;
   return `${preset.description} ativado!`;
 }

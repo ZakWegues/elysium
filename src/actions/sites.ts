@@ -9,7 +9,7 @@ const CONHECIDOS: Record<string, string> = {
   linkedin: "linkedin.com", netflix: "netflix.com", primevideo: "primevideo.com", disneyplus: "disneyplus.com", max: "max.com", crunchyroll: "crunchyroll.com", globoplay: "globoplay.globo.com",
   github: "github.com", chatgpt: "chatgpt.com", gemini: "gemini.google.com", spotify: "open.spotify.com", wikipedia: "pt.wikipedia.org", canva: "canva.com", figma: "figma.com", notion: "notion.so",
   mercadolivre: "mercadolivre.com.br", amazon: "amazon.com.br", shopee: "shopee.com.br", geoguessr: "geoguessr.com", openguessr: "openguessr.com", worldguessr: "worldguessr.com",
-  chess: "chess.com", chesscom: "chess.com", lichess: "lichess.org", termo: "term.ooo", "2048": "play2048.co", sudoku: "sudoku.com", roblox: "roblox.com",
+  chess: "chess.com", chesscom: "chess.com", lichess: "lichess.org", termo: "term.ooo", "2048": "play2048.co", sudoku: "sudoku.com", roblox: "roblox.com", g1: "g1.globo.com", kabum: "kabum.com.br",
 };
 const DO_WINDOWS = /^(notepad|bloconotas|paint|explorer|explorador|terminal|cmd|calculadora|configuracoes|lixeira|camera|relogio|fotos)$/;
 const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -24,7 +24,7 @@ export function diferenca(a: string, b: string): number {
   for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(l[j] + 1, n[j - 1] + 1, l[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); l = n; }
   return Math.min(3, l[b.length]);
 }
-const parecido = (a: string, b: string): boolean => a === b || (a.length >= 7 && diferenca(a, b) <= 2) || (a.length >= 5 && diferenca(a, b) <= 1);
+export const parecido = (a: string, b: string): boolean => a === b || (a.length >= 7 && diferenca(a, b) <= 2) || (a.length >= 5 && diferenca(a, b) <= 1);
 
 /** Já é um endereço, ou é dos conhecidos (mesmo com uma letra trocada)? Pura. */
 export function siteConhecido(nome: string): string | null {
