@@ -100,7 +100,7 @@ import { aoMudarModo, modoParaCliente } from "../services/modos";
 import { iniciarRotinas, pararRotinas, enfileirarEntrega, listarRotinas, type Entrega } from "../services/rotinas";
 import { avaliarCondicao, executarComPolitica } from "../services/agente";
 import { definicoesDeFerramentas } from "../services/ferramentas";
-import { definirUrlDoMcp, iniciarHermes, tarefaNoHermes, interromperHermes, pararHermes, pedidoDoHermes, aplicarConfigHermes, reiniciarHermesPorModelo } from "../services/hermes/cerebro";
+import { definirUrlDoMcp, iniciarHermes, tarefaNoHermes, interromperHermes, ligarTravaDoHermes, pararHermes, pedidoDoHermes, aplicarConfigHermes, reiniciarHermesPorModelo } from "../services/hermes/cerebro";
 import { buscarNovidades } from "../services/novidades";
 import { emitirEvento, MARCOS_OCIOSO } from "../services/eventos";
 import { getRunningApps } from "../actions/systemInfo";
@@ -2194,6 +2194,8 @@ app.on("ready", async () => {
     executar: (nome, args) => executarComPolitica(nome, args, true, pedidoDoHermes()),
   });
   definirUrlDoMcp(`http://127.0.0.1:${cfg.serverPort ?? 4200}/mcp/${mcpToken}`);
+  // 25/12: o gancho do Hermes pergunta aqui antes de cada comando.
+  void ligarTravaDoHermes();
   void iniciarHermes();
   // Fase 23: as novidades do dia (IA, cinema, em alta) — depois que o Hermes subiu; vira às 6h.
   setTimeout(() => { void buscarNovidades().catch(() => {}); }, 90_000).unref?.();
