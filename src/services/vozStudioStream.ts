@@ -67,10 +67,14 @@ export interface Fluxo {
   taxa: number;
   pronto: boolean;
   falhou: boolean;
+  /** O primeiro modelo recusou e outro está tentando: vai demorar mais que o normal. */
+  tropecou?: boolean;
   ouvintes: Set<() => void>;
 }
 export function novoFluxo(taxa = 24000): Fluxo { return { pedacos: [], taxa, pronto: false, falhou: false, ouvintes: new Set() }; }
 export function avisarFluxo(p: Fluxo): void { for (const f of [...p.ouvintes]) f(); }
+/** Quanto de fala já chegou (ms). */
+export function msDoFluxo(p: Fluxo): number { return Math.round(p.pedacos.reduce((n, c) => n + c.length / 2, 0) / p.taxa * 1000); }
 
 /** Uma frase pedida ao estúdio. */
 interface Pedido extends Fluxo { texto: string }

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("electron", () => ({ app: { getPath: () => process.env.TEMP ?? "." } }));
+// Pasta que não existe: a cota do teste fica na memória e não passa para a próxima rodada.
+vi.mock("electron", () => ({ app: { getPath: () => "Z:/nao-existe" } }));
 vi.mock("../src/main/config", () => ({ getGeminiKey: () => "chave-de-teste" }));
 const { audioDaInteracao, audioDoGenerate, duracaoDoWav, estiloDaFala, pcmParaWav, sintetizarVozGemini, vozGeminiValida } = await import("../src/services/vozGemini");
 const { diaDaCota, limiteDo429, tipoDo429, usoNoLogDoHermes } = await import("../src/services/cotaGemini");
@@ -79,5 +80,32 @@ describe("cota do Gemini (26/10)", () => {
     const r = usoNoLogDoHermes(log, new Date("2026-10-26T05:00:00"));
     expect(r.uso).toEqual({ "gemini-3.5-flash-lite": 2 });
     expect(r.esgotados).toEqual(["gemini-3.6-flash"]);
+  });
+});
+
+describe("cota e queda da voz do Gemini (25/12)", async () => {
+  const { fluxoVozGemini, restoDaFala, temVozGemini } = await import("../src/services/vozGemini");
+  const { zerarCotas } = await import("../src/services/cotaProvedores");
+  const evento = (ms: number) => `data: ${JSON.stringify({ event_type: "step.delta", delta: { type: "audio", data: Buffer.alloc(ms * 48).toString("base64") } })}\n\n`;
+
+  it("o prazo do servidor (retry in, no corpo) tira só quem recusou", async () => {
+    zerarCotas();
+    const modelos: string[] = [];
+    const busca = async (_u: string, init?: RequestInit) => {
+      const m = JSON.parse(String(init?.body)).model as string;
+      modelos.push(m);
+      return m.includes("lite") ? new Response('{"error":{"message":"Please retry in 600.5s."}}', { status: 429 }) : new Response(evento(100));
+    };
+    for (const t of ["um", "dois"]) { const f = fluxoVozGemini(t, "Kore", "x", { busca }); await vi.waitFor(() => expect(f.pronto).toBe(true)); }
+    expect(modelos).toEqual(["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.8-flash-tts"]);
+    expect(temVozGemini()).toBe(true);
+    zerarCotas();
+  });
+
+  it("o que falta dizer volta à pausa mais próxima ou ao começo da palavra", () => {
+    expect(restoDaFala("Hoje tem prova, amanhã tem aula de química.", 1700)).toBe("amanhã tem aula de química.");
+    expect(restoDaFala("uma frase comprida sem nenhuma pausa para respirar", 2000)).toBe("nenhuma pausa para respirar");
+    expect(restoDaFala("Oi, tudo bem?", 5000)).toBe("");
+    expect(restoDaFala("Oi, tudo bem?", 0)).toBe("Oi, tudo bem?");
   });
 });
