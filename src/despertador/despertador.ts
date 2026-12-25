@@ -26,6 +26,9 @@ app.disableHardwareAcceleration();
 // 01/12: sem janela nenhuma — nem processo de GPU nem rasterizador de reserva.
 app.commandLine.appendSwitch("disable-gpu");
 app.commandLine.appendSwitch("disable-software-rasterizer");
+// 25/12: mesmo assim o Electron abria um processo de vídeo e um de rede (~100 MB). Aqui a rede é a do Node.
+app.commandLine.appendSwitch("in-process-gpu");
+app.commandLine.appendSwitch("enable-features", "NetworkServiceInProcess2");
 
 const dados = app.getPath("userData");
 const arquivoDeLog = path.join(dados, "logs", "despertador.log");
