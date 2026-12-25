@@ -391,6 +391,17 @@ describe("nada para dizer, ou preso", () => {
     expect(aviso).not.toHaveBeenCalled();
   });
 
+  it("a síntese travou por 30 s: avisa já na primeira frase", async () => {
+    // Cada tentativa são 8 s na voz escolhida e 8 s na reserva: o relógio da fala acaba antes delas.
+    cfg.vozProvedor = "edge"; cfg.voice = "pt-BR-ThalitaMultilingualNeural"; edge.trava = true;
+    const app = await abrirApp();
+    const aviso = vi.fn();
+    app.aoFicarSemVoz(aviso);
+    let soltou = false;
+    void app.synthesize("Uma.").then(() => { soltou = true; }); await passar(30_000);
+    expect(soltou).toBe(true);
+    expect(aviso).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("interromper (item 5)", () => {

@@ -436,7 +436,8 @@ export async function synthesize(text: string, humor?: Humor): Promise<void> {
   const interrompida = new Promise<void>((r) => { soltar = r; });
   const parar = () => { if (parado) return; parado = true; pararStudio(); soltar(); };
   _cancelFn = parar;
-  let relogio = setTimeout(parar, TTS_TIMEOUT_MS);
+  // Preso sem nenhum som: vale como sem voz, senão a primeira frase sumia calada.
+  let relogio = setTimeout(() => { ficarSemVoz(); parar(); }, TTS_TIMEOUT_MS);
   /** Começou a sair: o prazo passa a ser o tamanho da fala. */
   const comecou = (voz: Voz, durMs: number, palavras: Palavra[] = []) => {
     if (parado) return;
