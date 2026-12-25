@@ -2151,6 +2151,13 @@ app.on("ready", async () => {
       for (const a of avisos) { notify(a.titulo, a.corpo); mandarAoCelular("aviso", a.titulo, a.corpo, { push: "reminder" }); registrarFalaDaEly(`${a.titulo}: ${a.corpo}`); }
     }).catch(() => {});
   });
+  // 25/12: aba Jogos. O tempo de cada jogo, e o aviso de preço da lista de desejos (um por dia, de dia).
+  aCada(60_000, "jogos-tempo", async () => (await import("../services/biblioteca/estado")).contarTempo(powerMonitor.getSystemIdleTime() > 300));
+  aCada(2 * 3_600_000, "jogos-desejos", async () => {
+    if (new Date().getHours() < 9) return;
+    const a = await (await import("../services/biblioteca/ofertas")).conferirDesejos();
+    if (a) { notify(a.titulo, a.corpo); mandarAoCelular("aviso", a.titulo, a.corpo, { push: "reminder" }); }
+  });
   // 10/12: memória que se arruma — de madrugada, PC parado, fora de jogo (services/memoriaArrumada.ts).
   aCada(15 * 60_000, "memoria-arrumada", () => {
     void (async () => {
