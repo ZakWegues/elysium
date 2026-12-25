@@ -9,7 +9,7 @@ const CONHECIDOS: Record<string, string> = {
   linkedin: "linkedin.com", netflix: "netflix.com", primevideo: "primevideo.com", disneyplus: "disneyplus.com", max: "max.com", crunchyroll: "crunchyroll.com", globoplay: "globoplay.globo.com",
   github: "github.com", chatgpt: "chatgpt.com", gemini: "gemini.google.com", spotify: "open.spotify.com", wikipedia: "pt.wikipedia.org", canva: "canva.com", figma: "figma.com", notion: "notion.so",
   mercadolivre: "mercadolivre.com.br", amazon: "amazon.com.br", shopee: "shopee.com.br", geoguessr: "geoguessr.com", openguessr: "openguessr.com", worldguessr: "worldguessr.com",
-  chess: "chess.com", chesscom: "chess.com", lichess: "lichess.org", termo: "term.ooo", "2048": "play2048.co", sudoku: "sudoku.com", roblox: "roblox.com",
+  chess: "chess.com", chesscom: "chess.com", lichess: "lichess.org", termo: "term.ooo", "2048": "play2048.co", sudoku: "sudoku.com", roblox: "roblox.com", g1: "g1.globo.com", kabum: "kabum.com.br",
 };
 const DO_WINDOWS = /^(notepad|bloconotas|paint|explorer|explorador|terminal|cmd|calculadora|configuracoes|lixeira|camera|relogio|fotos)$/;
 const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

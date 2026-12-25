@@ -127,6 +127,7 @@ export function ordemPara(p: Passo): string {
   switch (p.acao) {
     case "clicar_duplo": return `Dê dois cliques em ${onde}`;
     case "clicar_direito": return `Clique com o botão direito em ${onde}`;
+    case "arrastar": return `Arraste ${onde} até "${p.para ?? ""}"`;
     case "escrever": return /\{\{\s*senha\s*\}\}/i.test(p.texto ?? "") ? "Digite a sua senha" : `Escreva: ${(p.texto ?? "").slice(0, 90)}`;
     case "tecla": return p.tecla === "win" ? "Aperte a tecla do Windows" : `Aperte ${p.tecla}`;
     case "rolar": return `Role para ${(p.passos ?? 0) > 0 ? "cima" : "baixo"}${p.ate ? ` até aparecer "${p.ate}"` : ""}`;

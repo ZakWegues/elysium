@@ -386,6 +386,7 @@ static class Maos
         return new Dictionary<string, object> { { "cobre", cobre }, { "processo", Processo(Pid(h)) }, { "titulo", Bloqueada(h) ? "" : Titulo(h) }, { "preso", GetCursorInfo(ref c) && (c.F & 1) == 0 } };
     }
 
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<IntPtr, int> contados = new System.Collections.Concurrent.ConcurrentDictionary<IntPtr, int>();
     static Dictionary<string, object> Janela(int ignorar, int max)
     {
         var h = Alvo(ignorar);
@@ -409,9 +410,12 @@ static class Maos
                 for (int volta = 0; volta < 2; volta++)
                 {
                     LerControles(h, max, true, achados);
-                    if (achados.Count > 6) break;
-                    Thread.Sleep(400); // Chrome e Electron só montam a lista depois do primeiro pedido
-                    if (volta == 0) lock (achados) achados.Clear();
+                    int antes; bool vazia = achados.Count <= 6, jaEra = contados.TryGetValue(h, out antes) && antes <= 6;
+                    contados[h] = achados.Count;
+                    // Chrome e Electron só montam a lista depois do primeiro pedido. Numa janela que já era assim, não adianta esperar de novo.
+                    if (!vazia || jaEra || volta == 1) break;
+                    Thread.Sleep(400);
+                    lock (achados) achados.Clear();
                 }
             }
             catch { }
