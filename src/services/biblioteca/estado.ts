@@ -2,8 +2,8 @@ import Store from "electron-store";
 import { abrirJogo } from "./abrir";
 import { capaDoJogo, type Capa } from "./capas";
 import { jogosInstalados, type Jogo, type Loja } from "./lojas";
-import { desejos, ofertas, ofertasGuardadas, type Desejo, type JogoGratis, type Ofertas } from "./ofertas";
-import { conferirTempo, jogandoAgora, resumoDoJogo, tempos, type Tempos } from "./tempo";
+import { desejos, importarDesejos, ofertas, ofertasGuardadas, type Desejo, type JogoGratis, type Ofertas } from "./ofertas";
+import { conferirTempo, importarTempos, jogandoAgora, resumoDoJogo, tempos, type Tempos } from "./tempo";
 
 /**
  * O retrato da aba Jogos (25/12): um só, igual para o PC e para o celular. A tela só desenha; quem
@@ -89,6 +89,21 @@ export async function confirmarAchado(id: string, sim: boolean): Promise<void> {
   if (!a) throw new Error("Essa pasta não está mais aí.");
   loja().set("confirmados", [...e.confirmados.filter((x) => x.id !== id), ...(sim ? [a] : [])]);
   loja().set("recusados", comOuSem(e.recusados, id, !sim));
+}
+
+/** O que vai na cópia de segurança. A pasta que ele confirmou não vai: o caminho é deste PC. */
+export interface CopiaDosJogos { favoritos: string[]; escondidos: string[]; desejos: Desejo[]; tempos: Tempos }
+export const exportarJogos = (): CopiaDosJogos => ({ favoritos: escolhas().favoritos, escondidos: escolhas().escondidos, desejos: desejos(), tempos: { ...tempos(), aberta: null } });
+/** Soma, sem trocar o que já está aqui. Devolve quantos favoritos e desejos entraram. */
+export function importarJogos(c: Partial<CopiaDosJogos>): number {
+  let n = 0;
+  for (const k of ["favoritos", "escondidos"] as const) {
+    const antes = escolhas()[k], novos = [...new Set((Array.isArray(c[k]) ? c[k] : []).filter((x) => typeof x === "string" && x.length < 300))].filter((x) => !antes.includes(x));
+    if (novos.length) loja().set(k, [...antes, ...novos]);
+    if (k === "favoritos") n += novos.length;
+  }
+  importarTempos(c.tempos);
+  return n + importarDesejos(c.desejos);
 }
 
 /** De minuto em minuto, pelo relógio do app. */

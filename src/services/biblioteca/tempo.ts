@@ -72,6 +72,27 @@ let store: Store<{ tempos: Tempos }> | null = null;
 const loja = (): Store<{ tempos: Tempos }> => (store ??= new Store<{ tempos: Tempos }>({ name: "jogos-tempo", defaults: { tempos: { desde: null, aberta: null, jogos: {} } } }));
 export const tempos = (): Tempos => loja().get("tempos");
 
+const numero = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0;
+/**
+ * O tempo que veio da cópia de segurança entra no daqui. Sessão que já está aqui (mesma hora de começo)
+ * não soma de novo: importar duas vezes dá o mesmo resultado. Item estragado fica de fora. Pura.
+ */
+export function somarTempos(t: Tempos, veio: unknown, agora: number): Tempos {
+  const v = (veio && typeof veio === "object" ? veio : {}) as Partial<Tempos>, jogos = { ...t.jogos };
+  for (const [id, x] of Object.entries(v.jogos && typeof v.jogos === "object" ? v.jogos : {})) {
+    if (!x || !numero(x.ms) || !numero(x.maior) || !numero(x.ultima)) continue;
+    const j = jogos[id] ?? { ms: 0, maior: 0, ultima: 0, sessoes: [] }, tem = new Set(j.sessoes.map((s) => s.inicio));
+    const novas = (Array.isArray(x.sessoes) ? x.sessoes : []).filter((s) => s && numero(s.inicio) && numero(s.fim) && numero(s.ms) && !tem.has(s.inicio) && agora - s.fim < 35 * DIA);
+    jogos[id] = {
+      ms: Math.max(j.ms + novas.reduce((a, s) => a + s.ms, 0), x.ms), maior: Math.max(j.maior, x.maior), ultima: Math.max(j.ultima, Math.min(x.ultima, agora)),
+      sessoes: [...j.sessoes, ...novas.map(({ inicio, fim, ms }) => ({ inicio, fim, ms }))].sort((a, b) => a.inicio - b.inicio).slice(-200),
+    };
+  }
+  const desde = [t.desde, v.desde].filter(numero);
+  return { ...t, desde: desde.length ? Math.min(...desde) : null, jogos };
+}
+export function importarTempos(veio: unknown): void { loja().set("tempos", somarTempos(tempos(), veio, Date.now())); }
+
 /** Só os nomes: esta lista vem pronta do Windows, sem abrir processo nenhum. null = não deu para olhar. */
 function programasAbertos(): Promise<Set<string> | null> {
   return new Promise((ok) => {

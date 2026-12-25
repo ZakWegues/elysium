@@ -124,6 +124,18 @@ export async function desejar(appid: number, alvo: number | null, agora = Date.n
   loja().set("desejos", [novo, ...desejos().filter((d) => d.appid !== appid)]);
   return desejos();
 }
+/** Os da cópia de segurança que ainda não estão aqui. O preço volta a ser conferido na próxima olhada. */
+export function importarDesejos(l: unknown): number {
+  const tem = new Set(desejos().map((d) => d.appid)), num = (x: unknown): number | null => (typeof x === "number" && x >= 0 && x < 100_000 ? x : null), novos: Desejo[] = [];
+  for (const d of (Array.isArray(l) ? l : []) as Partial<Desejo>[]) {
+    if (!d || !Number.isInteger(d.appid) || d.appid! <= 0 || typeof d.nome !== "string" || !d.nome.trim() || tem.has(d.appid!)) continue;
+    tem.add(d.appid!);
+    novos.push({ appid: d.appid!, nome: d.nome.trim().slice(0, 100), imagem: typeof d.imagem === "string" && d.imagem.startsWith("https://") ? d.imagem : null, alvo: num(d.alvo) || null, preco: num(d.preco), de: num(d.de), desconto: num(d.desconto) ?? 0, em: Number(d.em) || 0, sabe: num(d.sabe) });
+  }
+  const cabem = novos.slice(0, Math.max(0, MAX_DESEJOS - desejos().length));
+  if (cabem.length) loja().set("desejos", [...desejos(), ...cabem]);
+  return cabem.length;
+}
 export function tirarDesejo(appid: number): Desejo[] {
   loja().set("desejos", desejos().filter((d) => d.appid !== appid));
   return desejos();
