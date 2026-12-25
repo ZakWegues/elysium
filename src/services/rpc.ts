@@ -1284,7 +1284,7 @@ const METHODS: Record<string, MethodDef> = {
     },
   },
   "lume.estado": { handler: async () => lume().estado() },
-  "lume.parar": { handler: async () => { lume().parar(); return { ok: true }; } },
+  "lume.parar": { handler: async (p) => { lume().parar((p ?? {}) as { id?: unknown; motivo?: unknown }); return { ok: true }; } },
   "lume.recado": { destructive: true, handler: async (p) => ({ ok: lume().recado(String((p as { texto?: unknown })?.texto ?? "").trim().slice(0, 1000)) }) },
   "lume.responder": { destructive: true, handler: async (p) => ({ ok: lume().responder((p as { sim?: unknown })?.sim === true) }) },
   "lume.ajustes": { destructive: true, handler: async (p) => lume().ajustes(p && typeof p === "object" && Object.keys(p).length ? p as Record<string, unknown> : undefined) },
