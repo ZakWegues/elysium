@@ -18,7 +18,7 @@ export function entender(pedido: string): { alvo: string; area: boolean; abrir: 
   let alvo = m[2].replace(/^(?:so|apenas|somente) /, "").replace(/^(?:em|no|na|nos|nas|pras?|para|pros?|ate|ao|a|o|as|os) /, "").replace(/^(?:em|as?|os?) /, "")
     .replace(/^(?:pasta|botao|aba|parte|icone|programa|aplicativo|app|arquivo|link|pagina|tela|menu|opcao|jogo) (?:(?:do|da|de|dos|das|chamad[oa]) )?/, "").trim();
   // Mais de uma ordem, ou uma descrição em vez de um nome: fica para o cérebro.
-  if (!alvo || alvo.split(" ").length > 5 || /^(?:el[ea]s?|iss[oa]|ess[ea]|est[ea]|de novo)$/.test(alvo) || /^(?:primeir|segund|terceir|quart|quint|ultim)[oa]s?\b/.test(alvo) || /\b(depois|entao|que|quando|escreve|escrever|manda|mandar|procura|pesquisa|e (?:clica|abre|entra|escreve|manda|vai|fecha|procura|pesquisa))\b/.test(alvo)) return null;
+  if (!alvo || alvo.split(" ").length > 5 || /^(?:el[ea]s?|iss[oa]|ess[ea]|est[ea]|de novo)$/.test(alvo) || /^(?:primeir|segund|terceir|quart|quint|ultim|mesm)[oa]s?\b/.test(alvo) || /\b(depois|entao|que|quando|escreve|escrever|manda|mandar|procura|pesquisa|e (?:clica|abre|entra|escreve|manda|vai|fecha|procura|pesquisa))\b/.test(alvo)) return null;
   return { alvo, area, abrir: /^(abr|acess)/.test(m[1]), ir: /^(vai|ir|volt|entr)/.test(m[1]) };
 }
 

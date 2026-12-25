@@ -27,3 +27,21 @@ describe("pedido falado, sem vírgula", () => {
     expect(acharPrograma("zap", [{ nome: "WhatsApp" } as never])?.nome).toBe("WhatsApp");
   });
 });
+describe("mudou de ideia na própria fala, e outros jeitos de pedir", () => {
+  it.each([
+    ["abre o youtube, não, abre a twitch", ["abre a twitch"]],
+    ["abre o discord, quer dizer, o whatsapp e manda oi pra ana", ["abre o whatsapp", "manda oi pra ana"]],
+    ["abre o steam e abre o discord, aliás, o spotify", ["abre o steam", "abre o spotify"]],
+    ["manda pro joão que não, quer dizer, talvez eu vá", ["manda pro joão que não, quer dizer, talvez eu vá"]],
+    ["escreve não, obrigado", ["escreve não, obrigado"]],
+    ["pesquisa quanto custa um ps5 no google e me fala", ["pesquisa quanto custa um ps5 no google", "lê a página e me fala: quanto custa um ps5"]],
+    ["manda feliz natal pra ana, pedro e joão no whatsapp", ["manda feliz natal para ana no whatsapp", "manda feliz natal para pedro no whatsapp", "manda feliz natal para joão no whatsapp"]],
+    ["manda oi pra ana, tudo bem pro pedro e tchau pro joão", ["manda oi pra ana, tudo bem pro pedro e tchau pro joão"]],
+    ["manda oi pra ana pro pedro e pra minha mãe", ["manda oi para ana", "manda oi para pedro", "manda oi para minha mãe"]],
+    ["manda oi pra ana e fecha o whatsapp", ["manda oi pra ana", "fecha o whatsapp"]],
+    ["abre duas janelas do chrome uma no youtube e outra no gmail", ["abre o youtube", "abre o gmail"]],
+    ["abre o youtube em uma aba e o gmail em outra", ["abre o youtube", "abre o gmail"]],
+    ["abre o spotify e deixa em segundo plano", ["abre o spotify", "minimiza o spotify"]],
+    ["fecha a aba e volta pra anterior", ["fecha a aba", "vai pra aba anterior"]],
+  ])("%s", (t, r) => { expect(partes(t)).toEqual(r); });
+});

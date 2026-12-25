@@ -11,7 +11,7 @@ import type { Fim } from "./tipos";
  */
 export interface Divisao { partes: string[]; /** "mas não envia": vale para todas. */ restricao: string }
 
-const VERBO = new RegExp(/^(?:(?:me|voce|pode|vai|ja|la|tambem|agora) )*(abr[aei]r?|entr[ae]r?|acess[ae]r?|volt[ae]r?|v[ae]i? (?:em|na|no|nas|nos|ate|pra|pras|pro|pros|para)|cri[ae]r?|mov[ea]|arrast[ae]|renomei[ae]|organiz[ae]|preench[ea]|clic[ae]|clique|apert[ae]|selecion[ae]|escolh[ea]|marc[ae]|desmarc[ae]|rol[ae]|desc[ea] (?:a|ate)|fech[ae]|maximiz[ae]|minimiz[ae]|escrev[ea]|digit[ae]|anot[ae]|copi[ae]|col[ae]|apag[ae]|exclu[ia]|baix[ae]|envi[ae]|mand[ae]|respond[ea]|lig[ae]|deslig[ae]|ativ[ae]|desativ[ae]|export[ae]|salv[ae]|troc[ae]|mud[ae]|jog[ae]|procur[ae]|pesquis[ae]|busc[ae]|coloc[ae]|bot[ae]|poe|toc[ae]|aument[ae]|abaix[ae]|diminu[ia]|paus[ae]|faz|faca|v[ae]?e|vej[ao]|olh[ae]|le|leia|diz|diga|fal[ae]|cont[ae]|mostr[ae]|calcul[ae]|som[ae]|curt[ae]|coment[ae]|trac[ae]|filtr[ae]|adicion[ae]|inclu[ia]|tir[ae]|lembr[ae]|cancel[ae]|confirm[ae]|instal[ae]|comec[ae]|inici[ae]|compartilh[ae]|traduz|esper[ae]|aguard[ae]|orden[ae]|classific[ae]|compar[ae]|resum[ae]|explic[ae]|limp[ae]|desenh[ae]|pint[ae]|edit[ae]|esvazi[ae]|imprim[ae]|assist[ae]|execut[ae]|coloque|toque|marque|busque|jogue|troque|ligue|desligue|explique|da (?:play|enter|ok)):? \S/.source.replace(/\[([a-z]+)\](?=[|)])/g, "[$1]r?")); // "fecha", "feche" e "fechar"
+const VERBO = new RegExp(/^(?:(?:me|voce|pode|vai|ja|la|tambem|agora) )*(abr[aei]r?|entr[ae]r?|acess[ae]r?|volt[ae]r?|v[ae]i? (?:em|na|no|nas|nos|ate|pra|pras|pro|pros|para)|cri[ae]r?|mov[ea]|arrast[ae]|renomei[ae]|organiz[ae]|preench[ea]|clic[ae]|clique|apert[ae]|selecion[ae]|escolh[ea]|marc[ae]|desmarc[ae]|rol[ae]|desc[ea] (?:a|ate)|fech[ae]|maximiz[ae]|minimiz[ae]|escrev[ea]|digit[ae]|anot[ae]|copi[ae]|col[ae]|apag[ae]|exclu[ia]|baix[ae]|envi[ae]|mand[ae]|respond[ea]|lig[ae]|deslig[ae]|ativ[ae]|desativ[ae]|export[ae]|salv[ae]|troc[ae]|mud[ae]|jog[ae]|procur[ae]|pesquis[ae]|busc[ae]|coloc[ae]|bot[ae]|poe|toc[ae]|aument[ae]|abaix[ae]|diminu[ia]|paus[ae]|faz|faca|v[ae]?e|vej[ao]|olh[ae]|le|leia|diz|diga|fal[ae]|cont[ae]|mostr[ae]|calcul[ae]|som[ae]|curt[ae]|coment[ae]|trac[ae]|filtr[ae]|adicion[ae]|inclu[ia]|tir[ae]|mut[ae]|desmut[ae]|silenci[ae]|lembr[ae]|cancel[ae]|confirm[ae]|instal[ae]|comec[ae]|inici[ae]|compartilh[ae]|traduz|esper[ae]|aguard[ae]|orden[ae]|classific[ae]|compar[ae]|resum[ae]|explic[ae]|limp[ae]|desenh[ae]|pint[ae]|edit[ae]|esvazi[ae]|imprim[ae]|assist[ae]|execut[ae]|coloque|toque|marque|busque|jogue|troque|ligue|desligue|explique|da (?:play|enter|ok)):? \S/.source.replace(/\[([a-z]+)\](?=[|)])/g, "[$1]r?")); // "fecha", "feche" e "fechar"
 const ABRIR = /^(?:(?:mano|cara|ei|o|lume|por favor|pode|agora|tambem|voce),? )*(?:abr[aei]r?|abre ai|acess[ae]r?) /;
 /** "Fecha o Discord e o Paint": a lista vale para estes também. */
 const EM_LISTA = /^(?:(?:lume|agora|pode|por favor),? )*(fech\w*|minimiz\w*|maximiz\w*) /;
@@ -46,6 +46,26 @@ function pontuar(p: string, conhece: (nome: string) => boolean): string {
   return nega && /(?:^| )(?:escrev|digit|mand|respond|coment)/.test(n.slice(0, nega.index)) ? `${p.slice(0, nega.index)},${p.slice(nega.index)}` : p;
 }
 
+/** Corrigiu na própria fala: "abre o Discord, quer dizer, o WhatsApp", "abre o YouTube, não, abre a Twitch". Vale o último. Pura. */
+function corrigirFala(p: string): string {
+  const n = semAcento(p); if (n.length !== p.length || /["“”]/.test(p)) return p;
+  const m = /,? (?:nao,? )?(?:quer dizer|ou melhor|digo|alias|pera(?:i)?|opa),? (?=\S)|, nao,? (?=\S)/.exec(n); if (!m) return p;
+  const antes = n.slice(0, m.index), resto = p.slice(m.index + m[0].length).replace(/^n[aã]o,? /i, ""), r = semAcento(resto);
+  const de = Math.max(0, ...[...antes.matchAll(/(?:, (?:e |depois )?| e (?:depois )?| depois )(?=\S)/g)].map((x) => x.index + x[0].length)), ordem = antes.slice(de);
+  if (ESCREVER.test(ordem.replace(ENCHE, "")) || !VERBO.test(ordem)) return p;
+  if (VERBO.test(r)) return p.slice(0, de) + resto;
+  const verbo = /^(?:(?:mano|cara|ei|lume|por favor|pode|agora),? )*(?:abr|fech|minimiz|maximiz|entr|acess|toc|pesquis|procur)\S*(?: n[oa](?= ))?/.exec(ordem);
+  // Sem outra ordem depois, a correção é só do nome.
+  return verbo && r.split(" ").length <= 12 ? `${p.slice(0, de + verbo[0].length)} ${/ n[oa]$/.test(verbo[0]) ? resto.replace(/^(?:n?[oa]) /i, "") : resto}` : p;
+}
+/** Jeitos de dizer que são outra coisa: "abre duas janelas do Chrome, uma no X e outra no Y", "vê no Google que horas são". Pura. */
+function traduzir(p: string): string {
+  const uma = /^(abr\S*) (?:duas|dois|2) (?:janelas|abas|guias) (?:d[oa]|n[oa]) [^,:]{3,20}?[,:]? uma (?:n[oa]|com|com [oa]|d[oa]) (.{2,30}?),? e (?:a )?outra (?:n[oa]|com|com [oa]|d[oa]) (.{2,30})$/i.exec(p);
+  if (uma) return `${uma[1]} o ${uma[2]}, ${uma[1]} o ${uma[3]}`;
+  const ve = /^(?:v[eê]|olha|confere|checa) no google (?:pra mim )?(?:se |sobre )?(.{3,120})$/i.exec(p);
+  return ve ? `pesquisa ${ve[1]} no google e me fala` : p;
+}
+
 /** Tira o que é só jeito de falar: "quero que você abra", "primeiro", "pra mim?", "abre 3 abas: X, Y e Z". Pura. */
 function arrumar(p: string): string {
   const mesma = (t: string) => semAcento(t).length === t.length;
@@ -71,6 +91,13 @@ function colados(parte: string, conhece: (nome: string) => boolean): string[] {
 function paraCadaUm(parte: string): string[] {
   const n = semAcento(parte), P = "(?:pra|pro|para o|para a|para)", G = "([^,\"“:]{2,30}?)";
   const m = new RegExp(`^((?:mand|envi)\\w*) (?!${P} )([^,"“:]{1,40}?) (${P}) ${G} e (?:([^,"“:]{1,40}?) )?(${P}) ${G}( n[oa] (?:whats\\w*|zap|discord|telegram|instagram))?$`).exec(n);
+  // "Manda feliz natal pra Ana, Pedro e João no WhatsApp": uma para cada.
+  const l = new RegExp(`^((?:mand|envi)\\S* (?!${P} )[^,"“:]{1,40}? )(${P}) ([^"“:]{5,80}?)( n[oa] (?:whats\\w*|zap|discord|telegram|instagram|insta))?$`).exec(n);
+  // Nome seguido de "pro" sem "e" nem vírgula, depois de um que não tinha: é outro recado ("pra Ana e tudo bem pro Pedro").
+  if (l && n.length === parte.length && !/\bque\b/.test(n) && !/(?:, | e )(?!e |pr[ao] )[^,]+? pr[ao] /.test(l[3])) {
+    const de = l[1].length + l[2].length + 1, nomes = parte.slice(de, de + l[3].length).split(/, (?:e )?| e | (?=pr[ao] )/i).map((x) => x.replace(/^pr[ao] /i, "").trim());
+    if (nomes.length > 2 && nomes.length < 9 && nomes.every((x) => x && x.split(" ").length < 4 && !VERBO.test(semAcento(x)))) return nomes.map((x) => `${parte.slice(0, l[1].length)}para ${x}${l[4] ? parte.slice(-l[4].length) : ""}`);
+  }
   if (!m || n.length !== parte.length || /\bque\b/.test(n)) return [parte];
   const app = parte.slice(parte.length - (m[8]?.length ?? 0)), sem = parte.slice(0, parte.length - app.length), quem2 = sem.slice(-m[7].length), a = m[1].length + 1, i1 = a + m[2].length + 1 + m[3].length + 1;
   const quem1 = sem.slice(i1, i1 + m[4].length), msg1 = sem.slice(a, a + m[2].length), j = i1 + m[4].length + 3, msg2 = m[5] ? sem.slice(j, j + m[5].length) : msg1;
@@ -102,6 +129,11 @@ function ladoALado(l: string[]): string[] {
 /** "Desliga o wifi e liga de novo", "cria a pasta X e abre ela", "tira um print e abre no Paint": o que ficou subentendido. */
 function completar(parte: string, i: number, l: string[], conhece: (nome: string) => boolean): string[] {
   const n = semAcento(parte), antes = l[i - 1]; if (!antes) return [parte];
+  // "Pesquisa quanto custa um PS5 e me fala": a resposta sai da página que abriu.
+  if (/^(?:me )?(?:fal|diz|cont|mostr)\w*(?: (?:a resposta|o resultado|o que (?:deu|achou|apareceu)))?[.!?]*$/.test(n)) { const q = /^(?:pesquis|procur|busc)\S* (?:por |sobre )?(.+?)(?: n[oa] \S+)?$/i.exec(antes); return [q ? `lê a página e me fala: ${q[1]}` : "me fala o que apareceu na tela"]; }
+  if (/^volt\w* pr[oa] anterior$/.test(n) && /\baba\b/.test(semAcento(antes))) return ["vai pra aba anterior"];
+  const alvo = /^(?:coloc|bot|poe)\w* n[oa] (.+)$/.exec(n); if (alvo && ABRIR.test(`${semAcento(antes)} `) && siteConhecido(alvo[1])) return [`abre o ${parte.slice(-alvo[1].length)}`];
+  if (/^deix\w* (?:el[ea] )?(?:minimizad[oa]|em segundo plano)$/.test(n)) { const abriu = l.slice(0, i).reverse().find((x) => ABRIR.test(`${semAcento(x)} `)); return [abriu ? `minimiza ${abriu.replace(/^.*?\babr\S*\s+(?:a[ií] )?/i, "")}` : "minimiza"]; }
   const denovo = /^(?:re)?(?:lig|deslig|ativ|desativ|abr|fech)\w* (?:de novo|novamente|dnv|outra vez)$/.test(n);
   if (denovo && /^\S+ \S/.test(antes)) return [`${parte.split(" ")[0]} ${antes.replace(/^\S+ /, "")}`];
   // "Liga a lanterna e desliga depois de 5 segundos".
@@ -137,7 +169,7 @@ function fecharOQue(parte: string, i: number, l: string[]): string {
 export function dividir(pedido: string, programas: readonly string[] = []): Divisao {
   const conhece = (nome: string) => COMUM.test(nome) || !!siteConhecido(nome) || !!acharNome(nome, programas);
   // "No YouTube pesquisa lofi", "no Paint, desenha uma casa": primeiro abre o lugar.
-  const la = arrumar(pedido.normalize("NFC").trim()), k = [1, 2, 3].map((q) => new RegExp(`^n([oa]) ((?:[^\\s,]+ ){${q - 1}}[^\\s,]+)(?:, ?| )(?=\\S)`, "i").exec(la)).find((m) => m && conhece(semAcento(m[2])) && VERBO.test(semAcento(la.slice(m[0].length))));
+  const la = traduzir(corrigirFala(arrumar(pedido.normalize("NFC").trim()))), k = [1, 2, 3].map((q) => new RegExp(`^n([oa]) ((?:[^\\s,]+ ){${q - 1}}[^\\s,]+)(?:, ?| )(?=\\S)`, "i").exec(la)).find((m) => m && conhece(semAcento(m[2])) && VERBO.test(semAcento(la.slice(m[0].length))));
   const p = pontuar(k ? `abre ${k[1]} ${k[2]}, ${la.slice(k[0].length)}` : la, conhece), n = semAcento(p), so: Divisao = { partes: [p], restricao: "" };
   if (n.length !== p.length || p.length > 1500) return so;
   // Texto entre aspas é ditado: não se divide.
@@ -154,7 +186,7 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
     let corta = false, lista = "", negaAgora = false;
     // Num texto ditado, "quero ir mas não posso" é o texto; "mas não envia" é ordem.
     if (NEGA.test(resto) && (!ESCREVER.test(atual) || /^(?:mas )?(?:nao|sem) (?:(?:me|precisa) )?(?:envi|mand|salv|public|post|fech|apert|clic|confirm|apag)/.test(resto))) corta = negaAgora = true;
-    else if (VERBO.test(resto) || /^(?:maximiz|minimiz|fech|instal|baix|resum|salv|imprim|esvazi|copi)\w*[.!]?$|^deix\w* [^,;.]*\b(?:lado a lado|esquerda|direita|minimizad[oa]|maximizad[oa]|tocando)\b/.test(resto)) {
+    else if (VERBO.test(resto) || /^(?:maximiz|minimiz|fech|instal|baix|resum|salv|imprim|esvazi|copi)\w*[.!]?$|^deix\w* [^,;.]*\b(?:lado a lado|esquerda|direita|minimizad[oa]|maximizad[oa]|tocando|segundo plano)\b|^(?:me )?(?:fal|diz|cont|mostr)\w*(?: (?:a resposta|o resultado|o que (?:deu|achou|apareceu)))?[.!?]*$/.test(resto)) {
       const ditado = ESCREVER.test(atual);
       // "Clica em salvar e fechar", "anota que preciso abrir a conta e fechar o contrato": só é outra ordem se a primeira também veio assim ("quero fechar X e abrir Y").
       const solto = !forte && /^[a-z]+[aei]r\b/.test(resto) && !/^[a-z]+[aei]r\b/.test(atual);
@@ -171,7 +203,7 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
   }
   guardar(p.length);
   const restricao = restricoes.join("; ");
-  const abrirProgramas = partes.flatMap(emCadaLugar).flatMap(cadaLado).flatMap((x) => colados(x, conhece)).map((x) => { const m = /^(?:inici|rod|execut)\S* (?:o |a )?(.+)$/i.exec(x); return m && acharNome(m[1], programas) ? `abre ${m[1]}` : x; });
+  const abrirProgramas = partes.map((x) => (ABRIR.test(`${semAcento(x)} `) ? x.replace(/ em (?:uma|outra|nova)(?: nova)?(?: aba| guia)?$/i, "") : x)).flatMap(emCadaLugar).flatMap(cadaLado).flatMap((x) => colados(x, conhece)).map((x) => { const m = /^(?:inici|rod|execut)\S* (?:o |a )?(.+)$/i.exec(x); return m && acharNome(m[1], programas) ? `abre ${m[1]}` : x; });
   const todas = ladoALado(abrirProgramas).flatMap(paraCadaUm).flatMap((x) => { const m = /^(abr\S* .+?) n?a (outra tela|segunda tela|outro monitor)[.!]?$/i.exec(x); return m ? [m[1], `passa a janela pra ${m[2]}`] : [x]; }).flatMap((x, i, l) => completar(x, i, l, conhece)).flatMap(videoNoYoutube).map(fecharOQue)
     // A busca e o site já abrem em aba própria: a aba nova ficaria vazia.
     .filter((x, i, l) => !(i + 1 < l.length && /^(?:abr|cri)\w* (?:uma |outra )?(?:nova aba|aba(?: nova)?)$/.test(semAcento(x)) && /^(?:pesquis|abr|entr|acess|vai )/.test(semAcento(l[i + 1]))));
