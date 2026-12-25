@@ -12,6 +12,7 @@ import { Habito, importarHabitos, listarHabitos, listarMetas, Meta } from "./hab
 import { Episodio, importarEpisodios, listarEpisodios } from "./episodios";
 import { importarModos, modosParaBackup, type Modo } from "./modos";
 import { importarCartoes, listarCartoes, type Cartao } from "./cartoes";
+import { exportarJogos, importarJogos, type CopiaDosJogos } from "./biblioteca/estado";
 
 /**
  * Exportar e importar tudo o que é do dono (bloco 96) — o seguro contra formatar o PC.
@@ -57,6 +58,8 @@ export interface Backup {
   modos?: Modo[];
   /** Fase 20: cartões de revisão, com a caixa e o dia de voltar. */
   cartoes?: Cartao[];
+  /** 25/12: jogos favoritos e escondidos, tempo jogado e lista de desejos. */
+  jogos?: Partial<CopiaDosJogos>;
 }
 
 export interface ResumoImportacao {
@@ -77,6 +80,8 @@ export interface ResumoImportacao {
   /** Modos criados por ele restaurados (fase 20). */
   modos?: number;
   cartoes?: number;
+  /** Jogos favoritos e desejos restaurados. */
+  jogos?: number;
   /** Itens que não deu para restaurar (inválidos ou que falharam) — antes sumiam calados. */
   pulados?: number;
 }
@@ -106,6 +111,7 @@ export function montarBackup(): Backup {
     episodios: listarEpisodios(),
     modos: modosParaBackup(),
     cartoes: listarCartoes(),
+    jogos: exportarJogos(),
   };
 }
 
@@ -130,6 +136,7 @@ export function lerBackup(bruto: unknown): Backup {
     episodios: Array.isArray(b.episodios) ? b.episodios : [],
     modos: Array.isArray(b.modos) ? b.modos : [],
     cartoes: Array.isArray(b.cartoes) ? b.cartoes : [],
+    jogos: b.jogos && typeof b.jogos === "object" ? b.jogos : {},
   };
 }
 
@@ -196,6 +203,7 @@ export function aplicarBackup(b: Backup): ResumoImportacao {
     resumo.cartoes = importarCartoes(b.cartoes ?? []);
     resumo.pulados = (resumo.pulados ?? 0) + m.pulados;
   } catch { pulou(); }
+  try { resumo.jogos = importarJogos(b.jogos ?? {}); } catch { pulou(); }
   // Corpo: só restaura se aqui ainda não há treino — não sobrescreve o que já está em uso.
   try { if (b.corpo && !listarTreinos().length) { importarCorpo(b.corpo); resumo.corpo = listarTreinos().length; } } catch { pulou(); }
 
