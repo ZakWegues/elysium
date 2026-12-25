@@ -1,16 +1,23 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { bibliotecasDaSteam, idDaPasta, lerJogoXbox, lerManifestoEpic, lerManifestoSteam, lerVdf, pastaDoGamingRoot, urlDaEpic, varrer, type Varreduras } from "../src/services/biblioteca/lojas";
+import { bibliotecasDaSteam, completar, idDaPasta, lerJogoXbox, lerManifestoEpic, lerManifestoSteam, lerVdf, pastaDoGamingRoot, procurarExes, urlDaEpic, varrer, type Falta, type Raizes, type Varreduras } from "../src/services/biblioteca/lojas";
+
+// O tamanho é só anunciado: truncar para 400 MB ocuparia o disco de verdade.
+const tamanhos = vi.hoisted(() => new Map<string, number>());
+vi.mock("node:fs/promises", async (original) => {
+  const f = await original<typeof import("node:fs/promises")>();
+  return { ...f, stat: async (p: string) => { const s = await f.stat(p); return tamanhos.has(p) ? Object.assign(s, { size: tamanhos.get(p) }) : s; } };
+});
 
 let raiz = "";
 const p = (...x: string[]): string => path.join(raiz, ...x);
-/** Arquivo de mentira; o tamanho é só anunciado (o disco não grava os zeros). */
+/** Arquivo de mentira. */
 function arq(caminho: string, conteudo: string | number = ""): void {
   fs.mkdirSync(path.dirname(caminho), { recursive: true });
   fs.writeFileSync(caminho, typeof conteudo === "string" ? conteudo : "");
-  if (typeof conteudo === "number") fs.truncateSync(caminho, conteudo);
+  if (typeof conteudo === "number") tamanhos.set(path.normalize(caminho), conteudo);
 }
 const MB = 1024 * 1024;
 const acf = (appid: number, name: string, dir: string, flags = 4, build = "1"): string =>
@@ -80,12 +87,45 @@ describe("os arquivos das lojas", () => {
     expect(pastaDoGamingRoot(b)).toBe("pcgames");
     expect(pastaDoGamingRoot(Buffer.from("nada disso aqui"))).toBe(null);
     expect(lerJogoXbox("<Game/>")).toBe(null);
+    expect(lerJogoXbox('<Identity Name="a" Version="1"/><Executable Name="a.exe"/><ShellVisuals DefaultDisplayName="Nuts &amp; Bolts"/>')?.nome).toBe("Nuts & Bolts");
   });
 });
 
+/** Como no app: lista na hora, procura por trás, lista de novo. */
+async function varrerTudo(r: Raizes, g: Varreduras = {}) {
+  const falta: Falta[] = [];
+  await varrer(r, g, falta);
+  await completar(falta, (p, v) => { g[p] = v; });
+  return varrer(r, g);
+}
+
 describe("varrer", () => {
+  it("a lista sai na hora; a procura nas pastas vem depois, uma por uma", async () => {
+    const falta: Falta[] = [], prontas: string[] = [], r = await varrer(raizes(), {}, falta);
+    expect(r.jogos.map((j) => j.id).sort()).toEqual(["epic:Jogo", "steam:10", "xbox:Fab.Corrida"]);
+    expect(r.achados).toEqual([]);
+    expect(falta.map((f) => path.basename(f.pasta)).sort()).toEqual(["Jogo", "Mira", "Sobra", "Sobra com exe", "Solto"]);
+    await completar(falta, (p) => prontas.push(path.basename(p)));
+    expect(prontas.sort()).toEqual(["Jogo", "Mira", "Sobra", "Sobra com exe", "Solto"]);
+  });
+  it("java, python e outros de uso geral não são o jogo; Crash Bandicoot é", async () => {
+    for (const x of ["Torre/Torre.exe", "Torre/jre/bin/java.exe", "Torre/jre/bin/Torre2.exe", "Torre/javaw.exe", "Torre/lib/python39/pythonw.exe", "Torre/ffmpeg.exe", "Torre/node.exe", "Torre/7za.exe", "Bandi/CrashBandicootNSaneTrilogy.exe", "Bandi/CrashReportClient.exe", "Bandi/UnityCrashHandler64.exe", "Bandi/CrashSender1403.exe", "Bandi/crashpad_handler.exe"]) arq(p("Avulsos", x), 9);
+    const nomes = async (d: string) => (await procurarExes(p("Avulsos", d))).exes.map((e) => path.basename(e.arq));
+    expect(await nomes("Torre")).toEqual(["Torre.exe"]);
+    expect(await nomes("Bandi")).toEqual(["CrashBandicootNSaneTrilogy.exe"]);
+  });
+  it("procura vazia ou cortada no meio vale só por um dia", async () => {
+    const g: Varreduras = {}, falta: Falta[] = [], vazia = { pasta: p("Vazia"), chave: "1", solta: false };
+    fs.mkdirSync(vazia.pasta, { recursive: true });
+    await completar([vazia], (x, v) => { g[x] = v; });
+    expect(g[vazia.pasta]).toMatchObject({ incerta: true, exes: [] });
+    expect(await procurarExes(p("Lib2/steamapps/common/Solto"), 1)).toMatchObject({ inteira: false });
+    const mira = p("Lib2/steamapps/common/Mira"), so = async (em: number) => { falta.length = 0; await varrer(raizes(), { [mira]: { chave: "1", em, exes: [], incerta: true } }, falta); return falta.some((f) => f.pasta === mira); };
+    expect(await so(Date.now())).toBe(false);
+    expect(await so(Date.now() - 25 * 3_600_000)).toBe(true);
+  });
   it("só jogo de verdade entra, com o processo certo", async () => {
-    const r = await varrer(raizes());
+    const r = await varrerTudo(raizes());
     expect(r.jogos.map((j) => j.id).sort()).toEqual(["epic:Jogo", "steam:10", "xbox:Fab.Corrida"]);
     const mira = r.jogos.find((j) => j.id === "steam:10")!, jogo = r.jogos.find((j) => j.id === "epic:Jogo")!, corrida = r.jogos.find((j) => j.loja === "xbox")!;
     expect(mira.processos).toEqual(["mira"]);
@@ -96,18 +136,18 @@ describe("varrer", () => {
     expect(corrida.abrir).toEqual({ exe: p("Xbox/Corrida/Content/gamelaunchhelper.exe") });
   });
   it("pasta sem manifesto: só a que tem executável e peso de jogo", async () => {
-    const r = await varrer(raizes());
+    const r = await varrerTudo(raizes());
     expect(r.achados.map((a) => a.nome)).toEqual(["Solto"]);
     expect(r.achados[0]).toMatchObject({ id: idDaPasta(p("Lib2/steamapps/common/Solto")), processos: ["solto-win64-shipping"] });
   });
   it("a segunda leitura usa a varredura guardada; versão nova varre de novo", async () => {
     const g: Varreduras = {};
-    await varrer(raizes(), g);
+    await varrerTudo(raizes(), g);
     const pasta = p("Lib2/steamapps/common/Mira");
     g[pasta] = { ...g[pasta], exes: [{ arq: path.join(pasta, "Guardado.exe"), bytes: 1, unity: false }] };
-    expect((await varrer(raizes(), g)).jogos.find((j) => j.id === "steam:10")!.processos).toEqual(["guardado"]);
+    expect((await varrerTudo(raizes(), g)).jogos.find((j) => j.id === "steam:10")!.processos).toEqual(["guardado"]);
     arq(p("Lib2/steamapps/appmanifest_10.acf"), acf(10, "Mira", "Mira", 4, "2"));
-    expect((await varrer(raizes(), g)).jogos.find((j) => j.id === "steam:10")!.processos).toEqual(["mira"]);
+    expect((await varrerTudo(raizes(), g)).jogos.find((j) => j.id === "steam:10")!.processos).toEqual(["mira"]);
   });
   it("PC sem loja nenhuma: lista vazia, sem erro", async () => {
     expect(await varrer({ steam: null, epic: p("x"), riot: p("y"), xbox: [] })).toEqual({ jogos: [], achados: [] });

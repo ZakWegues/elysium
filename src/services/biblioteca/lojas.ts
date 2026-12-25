@@ -8,8 +8,8 @@ import Store from "electron-store";
  * Os jogos instalados neste PC (25/12), lendo só os arquivos que as lojas deixam no disco. Nada aqui
  * abre jogo, processo ou programa de loja: com antitrapaça, até olhar o processo do jogo é má ideia.
  *
- * O caro é procurar o executável dentro da pasta (milhares de arquivos): fica guardado e só se repete
- * quando a versão do jogo muda.
+ * O caro é procurar o executável dentro da pasta (milhares de arquivos): acontece por trás, sem segurar
+ * a lista, fica guardado e só se repete quando a versão do jogo muda.
  */
 
 export type Loja = "steam" | "epic" | "xbox" | "riot" | "pasta";
@@ -29,8 +29,10 @@ export interface Jogo {
 }
 export interface Raizes { steam: string | null; epic: string; riot: string; xbox: string[] }
 export interface Exe { arq: string; bytes: number; unity: boolean }
-interface Varrida { chave: string; em: number; exes: Exe[]; bytes?: number }
+interface Varrida { chave: string; em: number; exes: Exe[]; bytes?: number; /** Nada achado, ou parou no meio: não vale para sempre. */ incerta?: true }
 export type Varreduras = Record<string, Varrida>;
+/** Pasta que ainda falta procurar por dentro. */
+export interface Falta { pasta: string; chave: string; solta: boolean }
 
 // ── os arquivos das lojas ───────────────────────────────────────────────────────────
 
@@ -97,8 +99,9 @@ export const urlDaEpic = (m: Pick<ManifestoEpic, "app" | "espaco" | "item">): st
 /** O `MicrosoftGame.config` de um jogo do Xbox no PC. Pura. */
 export function lerJogoXbox(xml: string): { id: string; nome: string; exe: string; versao: string } | null {
   const tag = (t: string): string => new RegExp(`<${t}\\b[^>]*>`).exec(xml)?.[0] ?? "", attr = (t: string, a: string): string => new RegExp(`\\b${a}="([^"]*)"`).exec(t)?.[1] ?? "";
+  const texto = (s: string): string => s.replace(/&(amp|lt|gt|quot|apos);/g, (_, e: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[e]!);
   const id = attr(tag("Identity"), "Name"), exe = attr(tag("Executable"), "Name");
-  return id && exe && !exe.includes("..") ? { id, nome: attr(tag("ShellVisuals"), "DefaultDisplayName"), exe, versao: attr(tag("Identity"), "Version") } : null;
+  return id && exe && !exe.includes("..") ? { id, nome: texto(attr(tag("ShellVisuals"), "DefaultDisplayName")), exe: texto(exe), versao: attr(tag("Identity"), "Version") } : null;
 }
 
 /** O `.GamingRoot` de cada disco diz em que pasta o Xbox instala ("RGBX", versão e o nome em UTF-16). Pura. */
@@ -116,21 +119,23 @@ const DA_RIOT = [
 // ── o executável dentro da pasta ────────────────────────────────────────────────────
 
 /** Instalador, relatório de erro e antitrapaça moram na pasta do jogo e não são o jogo. */
-const NAO_E_O_JOGO = /unins|redist|crash|setup|install|dxweb|touchup|cleanup|helper|webview|cefprocess|handler|easyanticheat|battleye|beservice|start_protected_game|vconsole|benchmark/i;
+const NAO_E_O_JOGO = /unins|redist|crash_?(report|handler|pad|send|dump)|setup|install|dxweb|touchup|cleanup|helper|webview|cefprocess|handler|easyanticheat|battleye|beservice|start_protected_game|vconsole|benchmark/i;
+/** Programa de uso geral que vem junto. Aberto por qualquer outra coisa, contaria tempo deste jogo. */
+const DE_USO_GERAL = /^(javaw?|pythonw?|node|ffmpeg|ffprobe|dotnet|7z[ag]?|curl|git|cmd|powershell|adb)\.exe$/i;
 const ABRIDOR = /launcher|bootstrap/i;
-const PASTA_SEM_EXE = /^(engine|_commonredist|commonredist|redist|\.egstore|easyanticheat|battleye|paks|movies|streamingassets|locale|.*_data)$/i;
+const PASTA_SEM_EXE = /^(engine|_commonredist|commonredist|redist|\.egstore|easyanticheat|battleye|paks|movies|streamingassets|locale|.*_data|jre.*|jdk.*|python.*)$/i;
 
 /** Os executáveis do jogo, do maior para o menor. Anda em largura, com teto de itens e de tempo. */
-export async function procurarExes(pasta: string, maxItens = 4000, prazoMs = 4000): Promise<Exe[]> {
+export async function procurarExes(pasta: string, maxItens = 4000, prazoMs = 4000): Promise<{ exes: Exe[]; inteira: boolean }> {
   const exes: Exe[] = [], fila: [string, number][] = [[pasta, 0]], fim = performance.now() + prazoMs;
-  let itens = 0;
-  for (let i = 0; i < fila.length && itens < maxItens && performance.now() < fim; i++) {
+  let itens = 0, i = 0;
+  for (; i < fila.length && itens < maxItens && performance.now() < fim; i++) {
     const [dir, nivel] = fila[i], l = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
     itens += l.length;
     const pastas = new Set(l.filter((e) => e.isDirectory()).map((e) => e.name.toLowerCase()));
     for (const e of l) {
       if (e.isDirectory()) { if (nivel < 5 && !PASTA_SEM_EXE.test(e.name)) fila.push([path.join(dir, e.name), nivel + 1]); continue; }
-      if (!/\.exe$/i.test(e.name) || NAO_E_O_JOGO.test(e.name)) continue;
+      if (!/\.exe$/i.test(e.name) || NAO_E_O_JOGO.test(e.name) || DE_USO_GERAL.test(e.name)) continue;
       const arq = path.join(dir, e.name), s = await fs.stat(arq).catch(() => null);
       // Jogo de Unity: o executável é pequeno e tem a pasta "<nome>_Data" ao lado.
       if (s) exes.push({ arq, bytes: s.size, unity: pastas.has(`${e.name.slice(0, -4).toLowerCase()}_data`) });
@@ -139,7 +144,7 @@ export async function procurarExes(pasta: string, maxItens = 4000, prazoMs = 400
   exes.sort((a, b) => Number(b.unity) - Number(a.unity) || b.bytes - a.bytes);
   // O abridor fica aberto sem o jogo: só vale se não houver mais nada.
   const semAbridor = exes.filter((e) => !ABRIDOR.test(path.basename(e.arq)));
-  return (semAbridor.length ? semAbridor : exes).slice(0, 8);
+  return { exes: (semAbridor.length ? semAbridor : exes).slice(0, 8), inteira: i >= fila.length };
 }
 
 /** A pasta passa de `minimo` bytes? Para de somar assim que passar. */
@@ -157,14 +162,23 @@ async function pesaMaisQue(pasta: string, minimo: number): Promise<number> {
 }
 
 const nomeDeProcesso = (arq: string): string => path.basename(arq).replace(/\.exe$/i, "").toLowerCase();
-const DIA = 86_400_000;
+const DIA = 86_400_000, MB = 1024 * 1024;
 
-async function exesDe(pasta: string, versao: string, guardadas: Varreduras): Promise<Exe[]> {
-  const g = guardadas[pasta];
-  if (g && g.chave === versao) return g.exes;
-  const exes = await procurarExes(pasta);
-  guardadas[pasta] = { chave: versao, em: Date.now(), exes };
-  return exes;
+/** O que já se sabe desta pasta, mesmo de uma versão atrás. Se não serve mais, entra em `falta`. */
+function sabido(f: Falta, guardadas: Varreduras, falta: Falta[]): Varrida | undefined {
+  const g = guardadas[f.pasta];
+  // Na pasta solta, o que muda lá dentro nem sempre mexe na data dela: confere de novo uma vez por dia.
+  if (!g || g.chave !== f.chave || ((f.solta || g.incerta) && Math.abs(Date.now() - g.em) > DIA)) falta.push(f);
+  return g;
+}
+const exesDe = (pasta: string, versao: string, guardadas: Varreduras, falta: Falta[]): Exe[] => sabido({ pasta, chave: versao, solta: false }, guardadas, falta)?.exes ?? [];
+
+/** Procura por dentro de cada pasta que falta, uma por vez, e entrega cada uma assim que acaba. */
+export async function completar(falta: readonly Falta[], pronta: (pasta: string, v: Varrida) => void): Promise<void> {
+  for (const f of falta) {
+    const { exes: todos, inteira } = await procurarExes(f.pasta), exes = f.solta ? todos.filter((e) => e.unity || e.bytes >= 5 * MB) : todos;
+    pronta(f.pasta, { chave: f.chave, em: Date.now(), exes, ...(f.solta ? { bytes: exes.length ? await pesaMaisQue(f.pasta, 150 * MB) : 0 } : {}), ...(!exes.length || !inteira ? { incerta: true as const } : {}) });
+  }
 }
 
 // ── loja por loja ───────────────────────────────────────────────────────────────────
@@ -174,7 +188,7 @@ const existe = (p: string): Promise<boolean> => fs.access(p).then(() => true, ()
 const listar = (p: string): Promise<string[]> => fs.readdir(p).catch(() => []);
 const montar = (exes: Exe[]): Pick<Jogo, "processos" | "exe"> => ({ processos: [...new Set(exes.map((e) => nomeDeProcesso(e.arq)))], exe: exes[0]?.arq ?? null });
 
-async function daSteam(raiz: string, guardadas: Varreduras): Promise<{ jogos: Jogo[]; achados: Jogo[] }> {
+async function daSteam(raiz: string, guardadas: Varreduras, falta: Falta[]): Promise<{ jogos: Jogo[]; achados: Jogo[] }> {
   const vdf = await ler(path.join(raiz, "steamapps", "libraryfolders.vdf"));
   const vistas = new Set<string>(), jogos: Jogo[] = [], achados: Jogo[] = [];
   for (const lib of [raiz, ...bibliotecasDaSteam(vdf ?? "")]) {
@@ -188,43 +202,36 @@ async function daSteam(raiz: string, guardadas: Varreduras): Promise<{ jogos: Jo
       donos.add(m.pasta.toLowerCase());
       const pasta = path.join(apps, "common", m.pasta);
       if (!m.jogo || !m.pronto || !await existe(pasta)) continue;
-      jogos.push({ id: `steam:${m.appid}`, nome: m.nome, loja: "steam", pasta, ...montar(await exesDe(pasta, m.versao, guardadas)), bytes: m.bytes, ultimoUso: m.ultimoUso, abrir: { url: `steam://rungameid/${m.appid}` } });
+      jogos.push({ id: `steam:${m.appid}`, nome: m.nome, loja: "steam", pasta, ...montar(exesDe(pasta, m.versao, guardadas, falta)), bytes: m.bytes, ultimoUso: m.ultimoUso, abrir: { url: `steam://rungameid/${m.appid}` } });
     }
     for (const nome of await listar(path.join(apps, "common"))) {
       if (donos.has(nome.toLowerCase()) || /^(steamworks shared|steam controller configs|screenshots)$/i.test(nome)) continue;
-      const a = await acharNaPasta(path.join(apps, "common", nome), guardadas);
+      const a = await acharNaPasta(path.join(apps, "common", nome), guardadas, falta);
       if (a) achados.push(a);
     }
   }
   return { jogos, achados };
 }
 
-const MB = 1024 * 1024;
 /**
  * Pasta sem manifesto: quase sempre é sobra (configuração, trapo de instalação). Só conta com um
  * executável de jogo E peso de jogo: o que sobrou do GTA IV tem o executável, mas a pasta toda tem 37 MB.
  */
-async function acharNaPasta(pasta: string, guardadas: Varreduras): Promise<Jogo | null> {
+async function acharNaPasta(pasta: string, guardadas: Varreduras, falta: Falta[]): Promise<Jogo | null> {
   const s = await fs.stat(pasta).catch(() => null);
   if (!s?.isDirectory()) return null;
-  const chave = `solta:${Math.round(s.mtimeMs)}`;
-  let g = guardadas[pasta];
-  // O que muda lá dentro nem sempre mexe na data da pasta: confere de novo uma vez por dia.
-  if (!g || g.chave !== chave || Math.abs(Date.now() - g.em) > DIA) {
-    const exes = (await procurarExes(pasta)).filter((e) => e.unity || e.bytes >= 5 * MB);
-    g = guardadas[pasta] = { chave, em: Date.now(), exes, bytes: exes.length ? await pesaMaisQue(pasta, 150 * MB) : 0 };
-  }
-  if (!g.exes.length || (g.bytes ?? 0) < 150 * MB) return null;
+  const g = sabido({ pasta, chave: `solta:${Math.round(s.mtimeMs)}`, solta: true }, guardadas, falta);
+  if (!g?.exes.length || (g.bytes ?? 0) < 150 * MB) return null;
   return { id: idDaPasta(pasta), nome: path.basename(pasta), loja: "pasta", pasta, ...montar(g.exes), bytes: null, ultimoUso: null, abrir: { exe: g.exes[0].arq } };
 }
 export const idDaPasta = (pasta: string): string => `pasta:${createHash("sha1").update(path.normalize(pasta).toLowerCase()).digest("hex").slice(0, 12)}`;
 
-async function daEpic(raiz: string, guardadas: Varreduras): Promise<Jogo[]> {
+async function daEpic(raiz: string, guardadas: Varreduras, falta: Falta[]): Promise<Jogo[]> {
   const jogos: Jogo[] = [], dir = path.join(raiz, "Manifests");
   for (const f of (await listar(dir)).filter((n) => /\.item$/i.test(n))) {
     const m = lerManifestoEpic(await ler(path.join(dir, f)) ?? "");
     if (!m || !await existe(m.pasta)) continue;
-    const pasta = path.normalize(m.pasta), exes = await exesDe(pasta, m.versao, guardadas);
+    const pasta = path.normalize(m.pasta), exes = exesDe(pasta, m.versao, guardadas, falta);
     jogos.push({ id: `epic:${m.app}`, nome: m.nome, loja: "epic", pasta, ...montar(exes.length ? exes : [{ arq: path.join(pasta, m.exe), bytes: 0, unity: false }]), bytes: m.bytes, ultimoUso: null, abrir: { url: urlDaEpic(m) } });
   }
   return jogos;
@@ -252,9 +259,9 @@ async function daRiot(raiz: string): Promise<Jogo[]> {
   return jogos;
 }
 
-/** Tudo o que há nestas pastas. `guardadas` é lida e completada. */
-export async function varrer(r: Raizes, guardadas: Varreduras = {}): Promise<{ jogos: Jogo[]; achados: Jogo[] }> {
-  const [steam, epic, xbox, riot] = await Promise.all([r.steam ? daSteam(r.steam, guardadas) : { jogos: [], achados: [] }, daEpic(r.epic, guardadas), doXbox(r.xbox), daRiot(r.riot)]);
+/** Tudo o que as lojas dizem que há, na hora. O que falta procurar por dentro das pastas sai em `falta`. */
+export async function varrer(r: Raizes, guardadas: Varreduras = {}, falta: Falta[] = []): Promise<{ jogos: Jogo[]; achados: Jogo[] }> {
+  const [steam, epic, xbox, riot] = await Promise.all([r.steam ? daSteam(r.steam, guardadas, falta) : { jogos: [], achados: [] }, daEpic(r.epic, guardadas, falta), doXbox(r.xbox), daRiot(r.riot)]);
   return { jogos: [...steam.jogos, ...epic, ...xbox, ...riot], achados: steam.achados };
 }
 
@@ -291,16 +298,27 @@ export const PASTA_DA_EPIC = "C:/ProgramData/Epic/EpicGamesLauncher/Data";
 
 let ultima: { em: number; v: { jogos: Jogo[]; achados: Jogo[] } } | null = null;
 let lendo: Promise<{ jogos: Jogo[]; achados: Jogo[] }> | null = null;
-/** Os jogos deste PC. A lista vale 30 s; pedidos ao mesmo tempo dividem a mesma leitura. */
-export function jogosInstalados(denovo = false): Promise<{ jogos: Jogo[]; achados: Jogo[] }> {
+let completando = false;
+/**
+ * Os jogos deste PC. O relógio do tempo de jogo aceita uma lista de até 10 minutos; a tela pede uma mais
+ * nova por `vale`. Pedidos ao mesmo tempo dividem a mesma leitura.
+ */
+export function jogosInstalados(vale = 10 * 60_000): Promise<{ jogos: Jogo[]; achados: Jogo[] }> {
   if (process.platform !== "win32") return Promise.resolve({ jogos: [], achados: [] });
-  if (!denovo && ultima && Date.now() - ultima.em < 30_000 && Date.now() >= ultima.em) return Promise.resolve(ultima.v);
+  if (ultima && Date.now() - ultima.em < vale && Date.now() >= ultima.em) return Promise.resolve(ultima.v);
   return (lendo ??= (async () => {
-    const guardadas = { ...loja().get("varreduras") }, antes = JSON.stringify(guardadas);
-    const v = await varrer({ steam: await acharSteam(), epic: PASTA_DA_EPIC, riot: "C:/Riot Games", xbox: await pastasDoXbox() }, guardadas);
-    for (const p of Object.keys(guardadas)) if (!await existe(p)) delete guardadas[p];
-    if (JSON.stringify(guardadas) !== antes) loja().set("varreduras", guardadas);
+    const guardadas = loja().get("varreduras"), falta: Falta[] = [];
+    const v = await varrer({ steam: await acharSteam(), epic: PASTA_DA_EPIC, riot: "C:/Riot Games", xbox: await pastasDoXbox() }, guardadas, falta);
     ultima = { em: Date.now(), v };
+    if (falta.length && !completando) {
+      completando = true;
+      // Cada pasta é gravada na hora: fechar o app no meio não joga fora o que já foi procurado.
+      void completar(falta, (p, x) => { loja().set("varreduras", { ...loja().get("varreduras"), [p]: x }); ultima = null; }).then(async () => {
+        const g = { ...loja().get("varreduras") }, sumiram: string[] = [];
+        for (const p of Object.keys(g)) if (!await existe(p)) sumiram.push(p);
+        if (sumiram.length) { for (const p of sumiram) delete g[p]; loja().set("varreduras", g); }
+      }).catch((e) => console.warn("[jogos] procura nas pastas:", e)).finally(() => { completando = false; });
+    }
     return v;
   })().finally(() => { lendo = null; }));
 }
