@@ -58,6 +58,10 @@ const contar = () => { try { mudou?.(tarefasDeFundo()); } catch { /* quem ouve n
 export function tarefasDeFundo(agora = Date.now()): TarefaDeFundo[] {
   return tarefas.filter((t) => t.fimEm === null || agora - t.fimEm < 60 * 60_000).slice(-6).reverse().map((t) => ({ ...t }));
 }
+/** As que ainda rodam e as que acabaram de `ms` para cá: o que o painel perdeu enquanto estava fora da memória. */
+export function tarefasDesde(ms: number): TarefaDeFundo[] {
+  return tarefas.filter((t) => t.fimEm === null || t.fimEm >= ms).reverse().map((t) => ({ ...t }));
+}
 export function tarefaDeFundo(id: string): TarefaDeFundo | null { return tarefas.find((t) => t.id === id) ?? null; }
 
 export function porEmSegundoPlano(pedido: string, op: { tipo?: "ely" | "hermes"; agora?: number } = {}): string {
