@@ -14,6 +14,7 @@ const { callChat, erroDoJson } = await import("../src/services/llm");
 const { elosLivres, GROQ_FERRAMENTAS, montarCadeia, naCadeia } = await import("../src/services/cadeia");
 const { transcribe } = await import("../src/services/stt");
 const { consultaDaConversa } = await import("../src/services/pesquisa");
+const { medirProvedores } = await import("../src/services/medirProvedores");
 const cotas = await import("../src/services/cotaProvedores");
 const { modeloBloqueado, registrarFalha, registrarSucesso, latenciasAprendidas, zerarCotas } = cotas;
 import * as fs from "node:fs";
@@ -306,5 +307,21 @@ describe("o fundo não atrapalha a conversa (25/12)", () => {
     soltar();
     await Promise.all([dele, deFundo]);
     expect(ordem).toEqual(["dele", "fundo"]);
+  });
+});
+
+describe("a medição (25/12)", () => {
+  it("o toolcall não recebe conversa: vale o tempo da ferramenta", async () => {
+    chaves.groq = "";
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const so = "scaledown/toolcall:free";
+    const comTools: boolean[] = [];
+    vi.stubGlobal("fetch", async (u: string, i?: RequestInit) => {
+      if (String(u).endsWith("/models")) return new Response(JSON.stringify({ data: [{ id: so, supported_parameters: ["tools"] }] }));
+      comTools.push(!!JSON.parse(String(i!.body)).tools);
+      return new Response(JSON.stringify({ choices: [{ message: { content: "", tool_calls: [{ id: "1", function: { name: "hora_em", arguments: "{}" } }] } }] }));
+    });
+    expect(await medirProvedores({ comOpenRouter: true, soOpenRouter: true })).toEqual([{ elo: `openrouter/${so}`, ms: expect.any(Number), ferramentas: true }]);
+    expect(comTools).toEqual([true]);
   });
 });

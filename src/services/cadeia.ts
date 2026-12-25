@@ -195,7 +195,7 @@ export async function naCadeia<T>(tarefa: Tarefa, fn: (elo: Elo, corrida: Corrid
   if (tarefa === "fundo") {
     const t0 = Date.now();
     const r = await correr(tarefa, fila.slice(0, TENTATIVAS_DO_FUNDO), fn, op.largadaMs ?? 0);
-    // Só as falhas iam para o registro: não dava para saber quem acerta.
+    // Para o registro mostrar também quem acerta.
     console.log(`[cadeia] fundo: ${r.elo.provider}/${r.elo.model || "lite"} respondeu em ${Date.now() - t0} ms`);
     return r;
   }
