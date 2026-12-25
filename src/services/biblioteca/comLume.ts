@@ -55,5 +55,5 @@ export function jogarComLume(jogo: JogoDoLume, o: { ensinar?: boolean; facil?: b
     const novo = o.ensinar ? undefined : somarPartida(placaresDoLume()[jogo], jogo, fim, Date.now());
     if (novo) loja().set("placares", { ...placaresDoLume(), [jogo]: novo });
   }).catch((e) => console.error("[lume]", e));
-  return { pedido };
+  return { pedido: (l.estado() as { pedido?: string }).pedido || pedido };
 }

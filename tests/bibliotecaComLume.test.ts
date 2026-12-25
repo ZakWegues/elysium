@@ -47,8 +47,9 @@ describe("jogar com o Lume pela aba Jogos", () => {
     const { definirLume } = await import("../src/services/lume/ponte"), { jogarComLume, placaresDoLume } = await import("../src/services/biblioteca/comLume");
     let trabalhando = false;
     const usar = vi.fn(async () => ({ fim: "feito" as const, texto: "Ganhei em 9 lances." }));
-    definirLume({ usar, estado: () => ({ trabalhando }) } as never);
-    jogarComLume("damas", { facil: true });
+    definirLume({ usar, estado: () => ({ trabalhando, pedido: "do jeito dele" }) } as never);
+    // A aba reconhece a partida que pediu pelo texto que o Lume guardou, já enxuto.
+    expect(jogarComLume("damas", { facil: true })).toEqual({ pedido: "do jeito dele" });
     await vi.waitFor(() => expect(placaresDoLume().damas).toMatchObject({ partidas: 1, vitorias: 1 }));
     expect(usar).toHaveBeenCalledWith(pedidoParaOLume("damas", { facil: true }), true);
     jogarComLume("damas", { ensinar: true });

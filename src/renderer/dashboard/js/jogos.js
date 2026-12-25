@@ -6,9 +6,11 @@ const jg = {
   /** id → { mime, base64, cores } do PC; null = pedida e ainda não chegou. */
   capas: new Map(),
   ordem: localStorage.getItem("jogosOrdem") === "mais" ? "mais" : "ultimo", busca: "", todos: false, escondidos: false,
-  oferta: "", maisOfertas: false, buscandoOfertas: false, pintado: {}, lumeRelogio: 0,
+  oferta: "", maisOfertas: false, buscandoOfertas: false, pintado: {}, lumeRelogio: 0, lumeVez: 0,
+  /** O pedido feito por esta aba: só dele se mostra aqui o que não deu certo. */
+  meuPedido: "",
 };
-const JG_DE_UMA_VEZ = 12, JG_LOJA = { steam: "Steam", epic: "Epic Games", xbox: "Xbox", riot: "Riot", pasta: "Neste PC" };
+const JG_DE_UMA_VEZ = 12, JG_POUCOS = 3, JG_LOJA = { steam: "Steam", epic: "Epic Games", xbox: "Xbox", riot: "Riot", pasta: "Neste PC" };
 const jgEl = (id) => document.getElementById("jg-" + id);
 const jgCorpo = document.getElementById("jogos-corpo");
 
@@ -47,7 +49,11 @@ const jgEspaco = (b) => (b >= 1e9 ? `${(b / 2 ** 30).toFixed(b < 10e9 ? 1 : 0).r
 const jgReais = (v) => (v ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "De graça");
 const jgPlural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const jgMaiuscula = (t) => t.replace(/^./, (l) => l.toUpperCase());
-const jgSemAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** "50", "49,90", "1.000" ou "1.000,50"; vazio → null (qualquer desconto); o resto → NaN. */
+function jgAlvo(t) {
+  const v = t.replace(/r\$|\s/gi, "");
+  return !v ? null : !/^[\d.,]+$/.test(v) ? NaN : Number(v.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, "").replace(",", ".") : v) || NaN;
+}
 
 // ── cores da capa ──
 const jgRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -60,7 +66,7 @@ function jgTom(hex, tom) {
   return `rgb(${c.map(Math.round).join(" ")})`;
 }
 function jgCores(cores) {
-  const l = (cores ?? []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)), a = l[0] ?? "#C93B80", b = l[1] ?? a;
+  const l = (cores ?? []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)), a = l[0] ?? "#5D6A92", b = l[1] ?? a;
   return `--c1:${jgTom(a, "fundo")};--c2:${jgTom(b, "fundo")};--c3:${jgTom(l[2] ?? a, "escuro")};--luz:${jgTom(a, "luz")}`;
 }
 
@@ -95,7 +101,7 @@ const JG_DESENHOS = {
   minado: () => jgSvg({ bomba: ["#7d86a8", "#161a2b", 1], fogo: ["#fff2a8", "#ff8a1f", 1], pav: ["#e9d2a6", "#a37b3d"] }, `${jgChao(44, 88, 28)}<path d="M57 28c4-9 13-13 20-8" fill="none" stroke="url(#pav)" stroke-width="4.500" stroke-linecap="round"/><rect x="47" y="24" width="17" height="12" rx="3.500" fill="#3b415c" transform="rotate(32 55 30)"/><circle cx="43" cy="56" r="29" fill="url(#bomba)"/><ellipse cx="33" cy="43" rx="8.500" ry="5.500" fill="#fff" opacity=".6" transform="rotate(-38 33 43)"/><path d="M79 7l2.600 6.600 6.900-1.700-3.700 6 5.200 4.800-7 .8.600 7-5.600-4.300-5 5-.6-7-7-1.300 5.700-4.100-3-6.400 6.700 2.200z" fill="url(#fogo)"/>`),
   paciencia: () => jgSvg({ carta: ["#fff", "#e6e0ee"], verso: ["#ff93c4", "#c93b80"] }, `${jgChao()}${jgCarta(-22, `<rect x="-13" y="-21" width="26" height="41" rx="3" fill="url(#verso)"/><path d="M0-10l7 10-7 10-7-10z" fill="#fff" opacity=".55"/>`, 30, 48)}${jgCarta(-3, `<path d="${JG_ESPADAS}" fill="#23283d"/>`, 47, 45)}${jgCarta(16, `${jgLetra(-9.500, -11, "A", 13, "#dc3a34")}<path d="${JG_COPAS}" fill="#dc3a34" transform="translate(0 3)"/>`, 65, 49)}`),
 };
-const jgControle = (lado) => uImagem(jgSvg({ corpo: ["#ff9ccb", "#c93b80"], brilho: ["#ffd1e6", "#ff9ccb"], tecla: ["#5b2141", "#36102a"] }, `<ellipse cx="80" cy="136" rx="52" ry="7" opacity=".18"/><path d="M52 47h56c21 0 37 12 41 32l7 33c3 14-6 24-18 24-8 0-14-4-19-11l-10-14H51l-10 14c-5 7-11 11-19 11-12 0-21-10-18-24l7-33c4-20 20-32 41-32z" fill="#7e1f4e"/><path d="M52 40h56c21 0 37 12 41 32l7 33c3 14-6 24-18 24-8 0-14-4-19-11l-10-14H51l-10 14c-5 7-11 11-19 11-12 0-21-10-18-24l7-33c4-20 20-32 41-32z" fill="url(#corpo)"/><path d="M52 43h56c17 0 31 8 37 22-8-9-20-14-37-14H52c-17 0-29 5-37 14 6-14 20-22 37-22z" fill="url(#brilho)" opacity=".8"/><path d="M48 58h12v10h10v12H60v10H48V80H38V68h10z" fill="url(#tecla)" stroke="url(#tecla)" stroke-width="4" stroke-linejoin="round"/><circle cx="110" cy="62" r="7" fill="#ffd45e"/><circle cx="110" cy="88" r="7" fill="#7fe0ae"/><circle cx="97" cy="75" r="7" fill="#8fc4ff"/><circle cx="123" cy="75" r="7" fill="#fff"/>`, 160), lado);
+const jgControle = (lado) => `<span class="jg-controle">${uImagem(jgSvg({ corpo: ["#ff9ccb", "#c93b80"], brilho: ["#ffd1e6", "#ff9ccb"], tecla: ["#5b2141", "#36102a"] }, `<ellipse cx="80" cy="136" rx="52" ry="7" opacity=".18"/><path d="M52 47h56c21 0 37 12 41 32l7 33c3 14-6 24-18 24-8 0-14-4-19-11l-10-14H51l-10 14c-5 7-11 11-19 11-12 0-21-10-18-24l7-33c4-20 20-32 41-32z" fill="#7e1f4e"/><path d="M52 40h56c21 0 37 12 41 32l7 33c3 14-6 24-18 24-8 0-14-4-19-11l-10-14H51l-10 14c-5 7-11 11-19 11-12 0-21-10-18-24l7-33c4-20 20-32 41-32z" fill="url(#corpo)"/><path d="M52 43h56c17 0 31 8 37 22-8-9-20-14-37-14H52c-17 0-29 5-37 14 6-14 20-22 37-22z" fill="url(#brilho)" opacity=".8"/><path d="M48 58h12v10h10v12H60v10H48V80H38V68h10z" fill="url(#tecla)" stroke="url(#tecla)" stroke-width="4" stroke-linejoin="round"/><circle cx="110" cy="62" r="7" fill="#ffd45e"/><circle cx="110" cy="88" r="7" fill="#7fe0ae"/><circle cx="97" cy="75" r="7" fill="#8fc4ff"/><circle cx="123" cy="75" r="7" fill="#fff"/>`, 160), lado)}</span>`;
 
 /** Os nove do Lume: nome, cor cheia no Colorido, a linha de quem nunca jogou e o que o placar conta. */
 const JG_LUME = {
@@ -114,22 +120,30 @@ function jgPintar(id, html) {
   // A barra que acabou de deslizar já está certa: refazê-la cortaria o movimento no meio.
   if (el.dataset.fica) { delete el.dataset.fica; return; }
   const foco = el.contains(document.activeElement) ? document.activeElement : null;
-  const chave = foco?.dataset.jg ? `[data-jg="${foco.dataset.jg}"]${foco.dataset.id ? `[data-id="${CSS.escape(foco.dataset.id)}"]` : ""}` : "";
+  const chave = foco?.dataset.seg ? `[data-seg][data-v="${foco.dataset.v}"]` : foco?.dataset.jg ? `[data-jg="${foco.dataset.jg}"]${foco.dataset.id ? `[data-id="${CSS.escape(foco.dataset.id)}"]` : ""}` : "";
   el.innerHTML = html;
   if (chave) el.querySelector(chave)?.focus({ preventScroll: true });
   jgVestir(el);
 }
 const jgCapa = (j, cls = "") => `<span class="jg-capa ${cls}" data-capa="${escHtml(j.id)}" data-nome="${escHtml(j.nome)}"></span>`;
+/** Capa só é pedida quando está chegando perto da tela: quem tem centenas de jogos não espera por todas. */
+const jgPerto = new IntersectionObserver((l) => {
+  for (const { isIntersecting, target } of l) if (isIntersecting) {
+    jgPerto.unobserve(target);
+    const id = target.dataset.capa;
+    if (!jg.capas.has(id)) { jg.capas.set(id, null); jgFila.push(id); jgAndarFila(); }
+  }
+}, { rootMargin: "400px" });
 /** Põe a capa em cada lugar da tela; a que falta é pedida ao PC. */
 function jgVestir(raiz) {
   for (const el of raiz.querySelectorAll("[data-capa]")) {
     const id = el.dataset.capa, c = jg.capas.get(id);
-    if (!jg.capas.has(id)) { jg.capas.set(id, null); jgFila.push(id); jgAndarFila(); }
+    if (!jg.capas.has(id)) jgPerto.observe(el);
     if (!c) { el.classList.add("espera"); continue; }
     el.classList.remove("espera");
     if (el.dataset.cores !== undefined) el.style.cssText = jgCores(c.cores);
     if (el.classList.contains("jg-fundo")) continue;
-    el.innerHTML = c.base64 ? `<img src="data:${c.mime};base64,${c.base64}" alt="">` : `<span class="jg-sem" style="${jgCores(c.cores)}">${ico("gamepad")}<b>${escHtml(el.dataset.nome)}</b></span>`;
+    el.innerHTML = c.base64 ? `<img src="data:${c.mime};base64,${c.base64}" alt="">` : `<span class="jg-sem" style="${jgCores(c.cores)}">${jgControle(96)}<b>${escHtml(el.dataset.nome)}</b></span>`;
   }
 }
 const jgFila = []; let jgPedindo = 0;
@@ -143,43 +157,49 @@ function jgAndarFila() {
     });
   }
 }
-/** A escolha com a parte clara que desliza. */
-const jgSeg = (nome, opcoes, atual) => `<div class="jg-seg" role="group" aria-label="${escHtml(nome)}" style="--n:${opcoes.length};--i:${Math.max(0, opcoes.findIndex(([v]) => v === atual))}"><u></u>${opcoes.map(([v, r]) => `<button data-jg="seg" data-id="${escHtml(nome)}:${v}" data-v="${v}" aria-pressed="${v === atual}">${escHtml(r)}</button>`).join("")}</div>`;
 const jgVazio = (desenho, titulo, texto, botao = "") => `<div class="jg-vazio">${desenho}<b>${titulo}</b><p>${texto}</p>${botao}</div>`;
 
 // ── o destaque ──
+/** O jogo dele que está no topo; undefined quando quem está lá é o de graça. */
+const jgNoTopo = () => (jg.r.destaque?.tipo === "gratis" ? undefined : jg.r.jogos.find((j) => j.id === jg.r.destaque?.id) ?? jg.r.jogos.find((j) => !j.escondido));
 function jgDestaque() {
-  const r = jg.r, d = r.destaque, livre = r.jogos.find((j) => !j.escondido);
-  const g = d?.tipo === "gratis" ? d.jogo : null, j = g ? null : r.jogos.find((x) => x.id === d?.id) ?? livre;
-  if (g && !(livre && !d)) return `<div class="jg-heroi gratis" style="${jgCores(["#C93B80", "#6B43D8", "#2F6BDD"])}"><div class="jg-luz"></div><div class="jg-txt"><small>De graça até ${escHtml(jgAte(g.fim))}</small><h1>${escHtml(g.nome)}</h1><p>${g.de ? `Custa <b>${jgReais(g.de)}</b> nos outros dias` : "Fica seu para sempre"}</p><button class="u-btn acao jg-grande" data-jg="link" data-url="${escHtml(g.url)}">${ico("gift")}Pegar o jogo</button></div>${jgFoto(g.imagem, "jg-cartaz")}</div>`;
+  const r = jg.r, d = r.destaque, g = d?.tipo === "gratis" ? d.jogo : null, j = jgNoTopo();
+  if (g) return `<div class="jg-heroi gratis" style="${jgCores(["#C93B80", "#6B43D8", "#2F6BDD"])}"><div class="jg-luz"></div><div class="jg-txt"><small>De graça até ${escHtml(jgAte(g.fim))}</small><h1>${escHtml(g.nome)}</h1><p>${g.de ? `Custa <b>${jgReais(g.de)}</b> nos outros dias` : "Fica seu para sempre"}</p><button class="u-btn acao jg-grande" data-jg="link" data-url="${escHtml(g.url)}">${ico("gift")}Pegar o jogo</button></div>${jgFoto(g.imagem, "jg-cartaz")}</div>`;
   if (!j) return `<div class="jg-heroi nada">${jgVazio(jgControle(132), "Nenhum jogo por aqui ainda", "Instale um pela Steam, Epic, Xbox ou Riot e ele aparece sozinho.", `<button class="u-btn acao jg-grande" data-jg="denovo">${ico("refresh-cw")}Procurar de novo</button>`)}</div>`;
   const agora = d?.tipo === "jogando", ms = r.jogando?.ms ?? 0;
   const linha = agora ? `<b>${jgTempo(ms)}</b> nesta partida` : j.semana ? `<b>${jgTempo(j.semana)}</b> esta semana` : j.total ? `<b>${jgTempo(j.total)}</b> no total` : j.ultimaVez ? `Você jogou <b>${jgQuando(j.ultimaVez)}</b>` : "Ainda não jogado";
   const botao = agora || j.aberto ? `<button class="u-btn acao jg-grande" data-jg="ficha" data-id="${escHtml(j.id)}">${ico("clock")}Ver o tempo</button>` : `<button class="u-btn acao jg-grande" data-jg="jogar" data-id="${escHtml(j.id)}">${ico("play")}Jogar</button>`;
   return `<div class="jg-heroi jg-fundo" data-capa="${escHtml(j.id)}" data-cores><div class="jg-luz"></div><div class="jg-txt"><small>${agora ? `<i class="jg-vivo"></i>Jogando agora` : d ? "Último jogado" : "Pronto para jogar"}</small><h1>${escHtml(j.nome)}</h1><p>${linha}</p>${botao}</div><button class="jg-abre" data-jg="ficha" data-id="${escHtml(j.id)}" aria-label="Ficha de ${escHtml(j.nome)}">${jgCapa(j)}</button></div>`;
 }
-const jgFoto = (url, cls = "") => `<span class="jg-foto ${cls}">${ico("gamepad")}${url ? `<img src="${escHtml(url)}" alt="" loading="lazy">` : ""}</span>`;
+const jgFoto = (url, cls = "") => `<span class="jg-foto ${cls}">${jgControle(72)}${url ? `<img src="${escHtml(url)}" alt="" loading="lazy">` : ""}</span>`;
 
 // ── meus jogos ──
 function jgLista() {
-  const b = jgSemAcento(jg.busca.trim()), dado = (j) => (jg.ordem === "mais" ? j.total : j.ultimaVez) ?? 0;
-  return jg.r.jogos.filter((j) => (b ? jgSemAcento(j.nome).includes(b) : j.escondido === jg.escondidos))
+  const b = dobrar(jg.busca.trim()), dado = (j) => (jg.ordem === "mais" ? j.total : j.ultimaVez) ?? 0;
+  const l = jg.r.jogos.filter((j) => (b ? dobrar(j.nome).includes(b) : j.escondido === jg.escondidos)), topo = jgNoTopo();
+  // Poucos cabem de uma vez: o que já está no topo não se repete.
+  return (b || jg.escondidos || l.length > JG_POUCOS ? l : l.filter((j) => j !== topo))
     .sort((a, c) => Number(c.favorito) - Number(a.favorito) || dado(c) - dado(a) || a.nome.localeCompare(c.nome, "pt-BR"));
 }
 const jgDadoDoJogo = (j) => (j.aberto ? "Aberto agora" : jg.ordem === "mais" ? (j.total ? jgTempo(j.total) : "Sem tempo ainda") : j.ultimaVez ? jgMaiuscula(jgQuando(j.ultimaVez)) : "Ainda não jogado");
 function jgPintarMeus() {
   const visiveis = jg.r.jogos.filter((j) => !j.escondido), guardados = jg.r.jogos.length - visiveis.length;
   if (jg.escondidos && !guardados) jg.escondidos = false;
-  const n = jg.escondidos ? guardados : visiveis.length;
-  jgPintar("meus-topo", !jg.r.jogos.length ? "" : `<h2>${jg.escondidos ? "Fora da lista" : "Meus jogos"}<small>${n}</small></h2>${visiveis.length > 7 ? `<label class="jg-busca">${ico("search")}<input type="search" placeholder="Procurar" aria-label="Procurar nos meus jogos" data-jg="busca"></label>` : ""}${visiveis.length > 3 ? jgSeg("Ordem", [["ultimo", "Últimos"], ["mais", "Mais jogados"]], jg.ordem) : ""}`);
+  // A lista encolheu e o campo saiu: a busca sai junto, senão ficaria presa.
+  if (visiveis.length <= 7) jg.busca = "";
+  const n = jg.escondidos ? guardados : visiveis.length, lista = jgLista(), poucos = !jg.busca && lista.length > 0 && n <= JG_POUCOS;
+  const antigo = jgEl("meus-topo").querySelector("input"), cursor = antigo?.selectionStart;
+  jgPintar("meus-topo", !lista.length && visiveis.length && !jg.busca ? "" : !jg.r.jogos.length ? "" : `<h2>${jg.escondidos ? "Fora da lista" : poucos && lista.length < n ? "Os outros" : "Meus jogos"}${poucos ? "" : `<small>${n}</small>`}</h2>${visiveis.length > 7 ? `<label class="jg-busca">${ico("search")}<input type="search" placeholder="Procurar" aria-label="Procurar nos meus jogos" data-jg="busca"></label>` : ""}${visiveis.length > 3 ? uSeg("Ordem", [["ultimo", "Últimos"], ["mais", "Mais jogados"]], jg.ordem) : ""}`);
   const campo = jgEl("meus-topo").querySelector("input");
   if (campo && campo.value !== jg.busca) campo.value = jg.busca;
+  if (campo && campo !== antigo && campo === document.activeElement) campo.setSelectionRange(cursor, cursor);
   const a = jg.r.achados[0];
   jgPintar("achado", !a ? "" : `<div class="jg-cartao jg-achado">${uDesenho("pastas", 52)}<div class="u-cresce"><b>${escHtml(a.nome)} é um jogo?</b><small>${escHtml(a.pasta)}</small></div><button class="u-btn" data-jg="achado-nao" data-id="${escHtml(a.id)}">Não</button><button class="u-btn acao" data-jg="achado-sim" data-id="${escHtml(a.id)}">É um jogo</button></div>`);
-  const lista = jgLista(), poucos = !jg.busca && lista.length > 0 && lista.length < 4, mostra = jg.todos || jg.busca ? lista : lista.slice(0, JG_DE_UMA_VEZ);
-  const um = (j) => `<div class="jg-jogo"><button class="jg-abre" data-jg="ficha" data-id="${escHtml(j.id)}">${jgCapa(j)}<span><b>${escHtml(j.nome)}</b><small>${jgDadoDoJogo(j)}</small></span></button><button class="jg-coracao" data-jg="favorito" data-id="${escHtml(j.id)}" aria-pressed="${j.favorito}" aria-label="Favorito">${ico("star")}</button>${poucos ? `<button class="u-btn jg-tocar" data-jg="jogar" data-id="${escHtml(j.id)}"${j.aberto ? " disabled" : ""}>${ico("play")}Jogar</button>` : ""}</div>`;
+  const mostra = jg.todos || jg.busca ? lista : lista.slice(0, JG_DE_UMA_VEZ);
+  const um = (j) => `<div class="jg-jogo"><button class="jg-abre" data-jg="ficha" data-id="${escHtml(j.id)}">${jgCapa(j)}<span><b>${escHtml(j.nome)}</b><small>${jgDadoDoJogo(j)}</small></span></button><button class="jg-coracao" data-jg="favorito" data-id="${escHtml(j.id)}" aria-pressed="${j.favorito}" aria-label="Favoritar ${escHtml(j.nome)}">${ico("star")}</button>${poucos ? `<button class="u-btn jg-tocar" data-jg="jogar" data-id="${escHtml(j.id)}"${j.aberto ? " disabled" : ""}>${ico("play")}Jogar</button>` : ""}</div>`;
   const pe = [lista.length > mostra.length ? `<button class="u-btn" data-jg="todos">Ver todos os ${lista.length}</button>` : "", guardados && !jg.busca ? `<button class="u-btn fantasma" data-jg="escondidos">${jg.escondidos ? "Voltar aos meus jogos" : `Fora da lista: ${guardados}`}</button>` : ""].join("");
-  jgPintar("meus", !jg.r.jogos.length ? "" : `${lista.length ? `<div class="jg-grade${poucos ? " poucos" : ""}">${mostra.map(um).join("")}</div>` : jg.busca ? jgVazio(uDesenho("alvo", 76), "Nada com esse nome", "Tente só um pedaço do nome.") : jgVazio(jgControle(96), "Tudo fora da lista", "Os jogos que você tirou estão logo abaixo.")}${pe ? `<div class="jg-pe">${pe}</div>` : ""}`);
+  jgPintar("meus", !jg.r.jogos.length ? "" : `${lista.length ? `<div class="jg-grade${poucos ? " poucos" : ""}">${mostra.map(um).join("")}</div>` : visiveis.length && !jg.busca ? "" : jg.busca ? jgVazio(uDesenho("alvo", 76), "Nada com esse nome", "Tente só um pedaço do nome.") : jgVazio(jgControle(96), "Tudo fora da lista", "Os jogos que você tirou estão logo abaixo.")}${pe ? `<div class="jg-pe">${pe}</div>` : ""}`);
+  jgEl("meus").parentElement.hidden = !lista.length && !guardados && !a && !jg.busca;
 }
 
 function jgAbrirFicha(id) {
@@ -211,8 +231,10 @@ function jgPlacar(id) {
   return conta === "vence" ? `Ganhou ${p.vitorias} de ${p.partidas}` : jgPlural(p.partidas, "partida", "partidas");
 }
 function jgPintarLume() {
-  const l = jg.lume;
-  jgPintar("lume-agora", !l?.trabalhando ? "" : `<div class="jg-cartao jg-agora"><i class="jg-vivo"></i><div class="u-cresce"><b>${escHtml(l.pedido || "O Lume está jogando")}</b><small>${escHtml(l.agora || "Mexer no mouse faz ele parar.")}</small></div><button class="u-btn" data-jg="lume-ver">Ver</button><button class="u-btn perigo" data-jg="lume-parar">Parar</button></div>`);
+  const l = jg.lume, espera = l?.confirma || l?.pergunta, falhou = !l?.trabalhando && jg.meuPedido && l?.pedido === jg.meuPedido && l.fim && l.fim.fim !== "feito" ? l.fim.texto : "";
+  const cartao = (sinal, titulo, linha, botoes) => `<div class="jg-cartao jg-agora" role="status">${sinal}<div class="u-cresce"><b>${escHtml(titulo)}</b><small>${escHtml(linha)}</small></div>${botoes}</div>`;
+  jgPintar("lume-agora", falhou ? cartao("", "O Lume parou", falhou, `<button class="u-btn" data-jg="lume-ok">Fechar</button>`) : !l?.trabalhando ? ""
+    : cartao(`<i class="jg-vivo"></i>`, espera || l.pedido || "O Lume está jogando", espera ? "O Lume está esperando a sua resposta." : l.agora || "Mexer no mouse faz ele parar.", `<button class="u-btn${espera ? " acao" : ""}" data-jg="lume-ver">${espera ? "Responder" : "Ver"}</button><button class="u-btn perigo" data-jg="lume-parar">Parar</button>`));
   jgPintar("lume", JG_ORDEM_LUME.map((id) => `<button class="jg-lume" data-jg="lume" data-id="${id}" style="--cor:var(--cheia-${JG_LUME[id][1]})">${uImagem(JG_DESENHOS[id](), 76)}<span><b>${JG_LUME[id][0]}</b><small>${jgPlacar(id)}</small></span></button>`).join(""));
 }
 function jgAbrirLume(id) {
@@ -220,14 +242,14 @@ function jgAbrirLume(id) {
   uFolha({
     titulo: `${nome} com o Lume`,
     html: `<div class="jg-lume-ficha"><div class="jg-palco" style="--cor:var(--cheia-${cor})">${uImagem(JG_DESENHOS[id](), 128)}</div><div class="jg-numero"><b>${jgPlacar(id).replace("Ganhou", "O Lume ganhou")}</b><small>${p ? `${jgMaiuscula(jgQuando(p.ultima.em))}: ${escHtml(p.ultima.texto)}` : "Ele joga na tela, e você assiste."}</small></div>
-      ${temForca ? `<div class="jg-forca"><span>Adversário</span>${jgSeg("Força", [["facil", "Fácil"], ["normal", "Normal"]], forca)}</div>` : ""}
+      ${temForca ? `<div class="jg-forca"><span>Adversário</span>${uSeg("Força", [["facil", "Fácil"], ["normal", "Normal"]], forca)}</div>` : ""}
       <button class="u-btn acao jg-grande" data-f="jogar">${ico("play")}Ver o Lume jogar</button>${id === "paciencia" ? "" : `<button class="u-btn jg-grande" data-f="ensinar">${ico("book-open")}Me ensina</button>`}<small class="jg-nota">Ele usa o seu mouse. Mexa nele para parar.</small></div>`,
     aoAbrir(el, fechar) {
       el.addEventListener("click", (e) => {
-        const s = e.target.closest("[data-v]"); if (s) { forca = s.dataset.v; jgDeslizar(s); return; }
+        const s = e.target.closest("[data-v]"); if (s) { forca = s.dataset.v; uDeslizar(s); return; }
         const f = e.target.closest("[data-f]")?.dataset.f; if (!f) return;
         fechar();
-        void jgFazer(async () => { await jgRpc("jogos.jogarComLume", { jogo: id, ensinar: f === "ensinar", facil: temForca && forca === "facil" }); showToast("O Lume vai começar. Solte o mouse."); jgSeguirLume(); });
+        void jgFazer(async () => { const r = await jgRpc("jogos.jogarComLume", { jogo: id, ensinar: f === "ensinar", facil: temForca && forca === "facil" }); jg.meuPedido = r.pedido; showToast("O Lume vai começar. Solte o mouse."); jgSeguirLume(); });
       });
     },
   });
@@ -235,9 +257,10 @@ function jgAbrirLume(id) {
 /** Enquanto ele joga, o andamento de 2 em 2 segundos; no fim, o placar novo. */
 function jgSeguirLume() {
   clearTimeout(jg.lumeRelogio);
-  const olhar = async () => {
-    const antes = jg.lume?.trabalhando;
-    jg.lume = await jgRpc("lume.estado").catch(() => null);
+  const minha = ++jg.lumeVez, olhar = async () => {
+    const antes = jg.lume?.trabalhando, l = await jgRpc("lume.estado").catch(() => null);
+    if (minha !== jg.lumeVez) return; // outro clique já recomeçou a olhar
+    jg.lume = l;
     if (antes && !jg.lume?.trabalhando) jg.placares = (await jgRpc("jogos.placarDoLume").catch(() => null))?.placares ?? jg.placares;
     jgPintarLume();
     if (jg.lume?.trabalhando && layoutEl.dataset.view === "jogos") jg.lumeRelogio = setTimeout(olhar, 2000);
@@ -248,11 +271,11 @@ function jgSeguirLume() {
 // ── promoções e grátis ──
 const jgNaSteam = (x) => (x.appid ? `https://store.steampowered.com/app/${x.appid}/` : `https://store.steampowered.com/search/?term=${encodeURIComponent(x.nome)}`);
 const jgAmei = (appid) => !!appid && jg.r.desejos.some((d) => d.appid === appid);
-const jgCoracao = (x) => (x.appid ? `<button class="jg-coracao" data-jg="desejo" data-id="${x.appid}" aria-pressed="${jgAmei(x.appid)}" aria-label="${jgAmei(x.appid) ? "Tirar da minha lista" : "Pôr na minha lista"}">${ico("heart")}</button>` : "");
-const jgOferta = ({ url, imagem, nome, preco, de, selo, linha, coracao = "", pe = "" }) => `<div class="jg-cartao jg-oferta"><button class="jg-abre" data-jg="link" data-url="${escHtml(url)}">${jgFoto(imagem)}<span><b>${escHtml(nome)}</b><span class="jg-preco"><strong>${preco}</strong>${de ? `<s>${jgReais(de)}</s>` : ""}${selo ? `<em>${selo}</em>` : ""}</span>${linha ? `<small>${linha}</small>` : ""}</span></button>${coracao}${pe}</div>`;
+const jgCoracao = (x) => (x.appid ? `<button class="jg-coracao" data-jg="desejo" data-id="${x.appid}" aria-pressed="${jgAmei(x.appid)}" aria-label="${jgAmei(x.appid) ? `Tirar ${escHtml(x.nome)} da minha lista` : `Pôr ${escHtml(x.nome)} na minha lista`}">${ico("heart")}</button>` : "");
+const jgOferta = ({ url, imagem, nome, preco, de, selo, linha, coracao = "", pe = "" }) => `<div class="jg-cartao jg-oferta"><button class="jg-abre" data-jg="link" data-url="${escHtml(url)}">${jgFoto(imagem)}<span><b>${escHtml(nome)}</b>${preco ? `<span class="jg-preco"><strong>${preco}</strong>${de ? `<s>${jgReais(de)}</s>` : ""}${selo ? `<em>${selo}</em>` : ""}</span>` : ""}${linha ? `<small>${linha}</small>` : ""}</span></button>${coracao}${pe}</div>`;
 function jgPintarOfertas() {
-  const o = jg.r.ofertas, gratis = [...o.gratis, ...o.emBreve], qual = jg.oferta || (o.gratis.length || !o.promocoes.length ? "gratis" : "promo");
-  jgPintar("loja-topo", `<h2>Promoções e grátis</h2>${jgSeg("Ofertas", [["gratis", "De graça"], ["promo", "Promoções"], ["lista", "Minha lista"]], qual)}`);
+  const o = jg.r.ofertas, d = jg.r.destaque, noTopo = d?.tipo === "gratis" ? d.jogo.nome : null, gratis = [...o.gratis.filter((g) => g.nome !== noTopo), ...o.emBreve], qual = jg.oferta || (o.gratis.length || !o.promocoes.length ? "gratis" : "promo");
+  jgPintar("loja-topo", `<h2>Promoções e grátis</h2>${uSeg("Ofertas", [["gratis", "De graça"], ["promo", "Promoções"], ["lista", "Minha lista"]], qual)}`);
   const semRede = !jg.buscandoOfertas && o.velha, denovo = `<button class="u-btn" data-jg="ofertas">${ico("refresh-cw")}Tentar de novo</button>`;
   jgPintar("loja-aviso", semRede && o.em && qual !== "lista" ? `<div class="jg-cartao jg-aviso">${uDesenho("globo", 40)}<div class="u-cresce"><b>Sem falar com as lojas</b><small>Preços vistos ${jgQuando(o.em)}.</small></div>${denovo}</div>` : "");
   const fora = jgVazio(uDesenho("globo", 84), "Sem internet agora", "As ofertas voltam quando a conexão voltar.", denovo);
@@ -263,7 +286,7 @@ function jgPintarOfertas() {
       : jgVazio(uDesenho("coracao", 84), "Sua lista está vazia", "Toque no coração de um jogo e eu aviso quando ele baixar.", `<button class="u-btn acao" data-jg="procurar">${ico("search")}Procurar um jogo</button>`);
   } else if (o.em === null) html = semRede ? fora : `<div class="jg-ofertas">${`<div class="jg-cartao jg-oferta espera"><span class="jg-foto"></span><i></i><i></i></div>`.repeat(3)}</div>`;
   else if (qual === "gratis") {
-    html = gratis.length ? `<div class="jg-ofertas largas">${gratis.map((g) => { const ja = o.gratis.includes(g); return jgOferta({ url: g.url, imagem: g.imagem, nome: g.surpresa ? "Presente surpresa" : g.nome, preco: ja ? "De graça" : "Em breve", de: g.de, linha: ja ? `Até ${jgAte(g.fim)}` : `A partir de ${jgAte(g.inicio)}` }); }).join("")}</div>` : jgVazio(uDesenho("sacola", 84), "Nada de graça hoje", "A Epic troca o jogo da semana na quinta.");
+    html = gratis.length ? `<div class="jg-ofertas largas">${gratis.map((g) => { const ja = o.gratis.includes(g); return jgOferta({ url: g.url, imagem: g.imagem, nome: g.surpresa ? "Presente surpresa" : g.nome, preco: ja ? "De graça" : "", de: g.de, linha: ja ? `Até ${jgAte(g.fim)}` : `De graça a partir de ${jgAte(g.inicio)}` }); }).join("")}</div>` : jgVazio(uDesenho("sacola", 84), noTopo ? "Só o do topo por enquanto" : "Nada de graça hoje", "A Epic troca o jogo da semana na quinta.");
   } else {
     const l = o.promocoes, mostra = jg.maisOfertas ? l : l.slice(0, 9);
     html = l.length ? `<div class="jg-ofertas">${mostra.map((x) => jgOferta({ url: jgNaSteam(x), imagem: x.imagem, nome: x.nome, preco: jgReais(x.preco), de: x.de, selo: `-${x.desconto}%`, linha: x.ate ? `Até ${jgAte(x.ate)}` : "", coracao: jgCoracao(x) })).join("")}</div>${l.length > mostra.length ? `<div class="jg-pe"><button class="u-btn" data-jg="mais-ofertas">Ver todas as ${l.length}</button></div>` : ""}` : jgVazio(uDesenho("sacola", 84), "Nenhuma promoção boa agora", "Volte mais tarde.");
@@ -281,7 +304,7 @@ async function jgDesejar(appid, nome) {
 async function jgMudarAlvo(appid) {
   const d = jg.r.desejos.find((x) => x.appid === appid), t = await uPedir("Avisar quando custar até", { valor: d?.alvo ? String(d.alvo).replace(".", ",") : "", max: 8, vazioVale: true, ok: "Guardar" });
   if (t === null) return;
-  const alvo = t.trim() ? Number(t.replace(/[^\d,.]/g, "").replace(",", ".")) : null;
+  const alvo = jgAlvo(t);
   if (alvo !== null && !(alvo > 0)) { showToast("Escreva só o valor, como 50.", true); return; }
   await jgFazer(async () => { jg.r.desejos = (await jgRpc("jogos.desejar", { appid, alvo })).desejos; jgPintarOfertas(); });
 }
@@ -294,7 +317,7 @@ function jgProcurarNaLoja() {
       const diz = (t) => { saida.innerHTML = `<p class="jg-nota">${t}</p>`; };
       diz("O preço vem da Steam.");
       campo.addEventListener("input", () => {
-        const minha = ++vez, termo = campo.value.trim(); if (termo.length < 2) return;
+        const minha = ++vez, termo = campo.value.trim(); if (termo.length < 2) { achou = []; diz("O preço vem da Steam."); return; }
         setTimeout(async () => {
           if (minha !== vez) return;
           diz("Procurando…");
@@ -311,31 +334,28 @@ function jgProcurarNaLoja() {
 async function jgFazer(f) { try { return await f(); } catch (e) { showToast(e.message, true); return undefined; } }
 const jgJogar = (id) => jgFazer(async () => { const r = await jgRpc("jogos.abrir", { id }); showToast(`Abrindo ${r.nome}.`); setTimeout(jgAtualizar, 15_000); });
 const jgMarcar = (id, muda) => jgFazer(async () => { jg.r = await jgRpc("jogos.marcar", { id, ...muda }); jgPintarTudo(); });
-/** Leva a parte clara até o botão apertado, sem refazer a barra. */
-function jgDeslizar(b) {
-  const seg = b.parentElement, todos = [...seg.querySelectorAll("button")];
-  seg.style.setProperty("--i", todos.indexOf(b));
-  for (const x of todos) x.setAttribute("aria-pressed", String(x === b));
+/** "Ver todos" some ao ser apertado: o foco vai para o primeiro que apareceu. */
+const jgFocar = (id, n) => jgEl(id).querySelectorAll(".jg-abre")[n]?.focus();
+/** A barra de cima de uma parte: Ordem ou Ofertas. */
+function jgEscolher(b) {
+  uDeslizar(b);
+  if (b.dataset.seg === "Ordem") { jg.ordem = b.dataset.v; try { localStorage.setItem("jogosOrdem", jg.ordem); } catch { /* sem guardar */ } }
+  else { jg.oferta = b.dataset.v; jg.maisOfertas = false; }
+  const topo = b.closest(".jg-cabeca"); topo.dataset.fica = "1";
+  (topo.id === "jg-loja-topo" ? jgPintarOfertas : jgPintarMeus)();
+  delete topo.dataset.fica;
 }
 const JG_ACOES = {
   jogar: (b) => jgJogar(b.dataset.id), ficha: (b) => jgAbrirFicha(b.dataset.id), link: (b) => window.nx.abrirLink(b.dataset.url),
   favorito: (b) => jgMarcar(b.dataset.id, { favorito: b.getAttribute("aria-pressed") !== "true" }),
-  todos: () => { jg.todos = true; jgPintarMeus(); }, escondidos: () => { jg.escondidos = !jg.escondidos; jgPintarMeus(); },
-  denovo: () => carregarAbaJogos(), "mais-ofertas": () => { jg.maisOfertas = true; jgPintarOfertas(); },
+  todos: () => { jg.todos = true; jgPintarMeus(); jgFocar("meus", JG_DE_UMA_VEZ); }, escondidos: () => { jg.escondidos = !jg.escondidos; jgPintarMeus(); },
+  denovo: () => carregarAbaJogos(), "mais-ofertas": () => { jg.maisOfertas = true; jgPintarOfertas(); jgFocar("loja", 9); },
   "achado-sim": (b) => jgFazer(async () => { jg.r = await jgRpc("jogos.confirmarAchado", { id: b.dataset.id, sim: true }); jgPintarTudo(); }),
   "achado-nao": (b) => jgFazer(async () => { jg.r = await jgRpc("jogos.confirmarAchado", { id: b.dataset.id, sim: false }); jgPintarTudo(); }),
-  lume: (b) => jgAbrirLume(b.dataset.id), "lume-ver": () => window.nx.abrirLume(), "lume-parar": () => jgFazer(async () => { await jgRpc("lume.parar"); jgSeguirLume(); }),
+  lume: (b) => jgAbrirLume(b.dataset.id), "lume-ver": () => window.nx.abrirLume(), "lume-ok": () => { jg.meuPedido = ""; jgPintarLume(); }, "lume-parar": () => jgFazer(async () => { await jgRpc("lume.parar"); jgSeguirLume(); }),
   desejo: (b) => jgDesejar(Number(b.dataset.id), b.parentElement.querySelector("b")?.textContent), alvo: (b) => jgMudarAlvo(Number(b.dataset.id)), procurar: () => jgProcurarNaLoja(), ofertas: () => jgBuscarOfertas(true),
-  seg(b) {
-    jgDeslizar(b);
-    if (b.dataset.id.startsWith("Ordem")) { jg.ordem = b.dataset.v; try { localStorage.setItem("jogosOrdem", jg.ordem); } catch { /* sem guardar */ } }
-    else { jg.oferta = b.dataset.v; jg.maisOfertas = false; }
-    const topo = b.closest(".jg-cabeca"); topo.dataset.fica = "1";
-    (topo.id === "jg-loja-topo" ? jgPintarOfertas : jgPintarMeus)();
-    delete topo.dataset.fica;
-  },
 };
-jgCorpo.addEventListener("click", (e) => { const b = e.target.closest("[data-jg]"); if (b && jgCorpo.contains(b)) JG_ACOES[b.dataset.jg]?.(b); });
+jgCorpo.addEventListener("click", (e) => { const b = e.target.closest("[data-jg], [data-seg]"); if (b?.dataset.seg) jgEscolher(b); else if (b) JG_ACOES[b.dataset.jg]?.(b); });
 jgCorpo.addEventListener("input", (e) => { if (!e.target.closest("#jg-meus-topo")) return; jg.busca = e.target.value; jgPintarMeus(); });
 // Imagem de loja que não chega some e deixa o desenho do lugar.
 document.addEventListener("error", (e) => { if (e.target.closest?.(".jg-foto")) e.target.remove(); }, true);
