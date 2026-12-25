@@ -179,6 +179,17 @@ describe("VoiceStudio (item 1)", () => {
     expect(falhasDoStudio()).toBe(1);
   });
 
+  it("demorou e a conexão também não abriu: é uma queda só, 5 min de descanso", async () => {
+    Object.assign(porta, { aberta: true }); estudio.mudo = true;
+    const app = await abrirApp();
+    void app.synthesize("Primeira."); await passar(12_000);
+    expect(falhasDoStudio()).toBe(1);
+    estudio.mudo = false;
+    await passar(5.5 * 60_000);
+    void app.synthesize("Cinco minutos e meio depois."); await passar(8000);
+    expect(vozes().at(-1)).toBe("studio");
+  });
+
   it("terminou sem mandar som: a outra voz fala na hora, e ele não é punido", async () => {
     Object.assign(porta, { aberta: true }); estudio.semAudio = true;
     const app = await abrirApp();

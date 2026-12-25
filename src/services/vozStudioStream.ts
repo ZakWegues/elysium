@@ -143,9 +143,12 @@ function largarPedidos(): void {
 
 /** O estúdio caiu ou demorou: larga tudo e descansa. A conta zera numa frase gerada até o fim. */
 export function falharStudio(motivo: string): void {
-  ruimAte = Date.now() + pausaDoStudio(++falhas);
-  porta.em = 0;
-  console.warn(`[TTS] VoiceStudio: ${motivo}; a outra voz fala por ${Math.round((ruimAte - Date.now()) / 60_000)} min`);
+  // Já descansando: é a mesma queda (a fala desistiu, e depois a conexão também). Conta uma vez.
+  if (Date.now() >= ruimAte) {
+    ruimAte = Date.now() + pausaDoStudio(++falhas);
+    porta.em = 0;
+    console.warn(`[TTS] VoiceStudio: ${motivo}; a outra voz fala por ${Math.round((ruimAte - Date.now()) / 60_000)} min`);
+  }
   desligar();
   largarPedidos();
 }
