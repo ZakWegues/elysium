@@ -18,37 +18,37 @@ A Fuvest gosta de comparar a democracia antiga com a atual e de pedir o sentido 
 ? Em Atenas, no século V a.C., as decisões eram tomadas em assembleia por cidadãos que falavam e votavam pessoalmente. Comparada às democracias atuais, essa experiência se distingue por ser
 * direta, mas restrita a uma minoria dos habitantes.
 - representativa, com deputados eleitos por região.
-- universal, incluindo mulheres e estrangeiros residentes.
-- indireta, controlada por um conselho de sacerdotes.
+- universal, com voto de mulheres e estrangeiros residentes.
 - censitária, reservada aos donos de grandes terras.
+- indireta, controlada por um conselho de sacerdotes.
 > O cidadão participava sem intermediários, mas mulheres, metecos e escravizados estavam excluídos. A pegadinha é achar que "democracia" já significava voto para todos.
 ? A Lei das Doze Tábuas (século V a.C.) resultou da pressão da plebe romana. Sua importância política esteve em
-* tornar públicas e escritas normas antes interpretadas só pelos patrícios.
-- abolir a escravidão em todo o território romano.
-- distribuir terras conquistadas entre os camponeses pobres.
-- substituir o Senado por uma assembleia popular soberana.
-- impor o cristianismo como religião oficial.
-> Com a lei escrita, os magistrados patrícios perdiam o monopólio de dizer o direito. Ela não acabou com a desigualdade nem com a escravidão.
+* tornar públicas e escritas as normas que os patrícios interpretavam.
+- garantir à plebe o direito de eleger seus próprios tribunos.
+- substituir o Senado por uma assembleia popular com poder soberano.
+- distribuir terras conquistadas entre os camponeses mais pobres.
+- abolir a escravidão dos povos vencidos em todo o território romano.
+> Com a lei escrita, os magistrados patrícios perdiam o monopólio de dizer o direito. Ela não acabou com a desigualdade nem com a escravidão, e os tribunos da plebe já existiam antes dela.
 ? "Os que combatem e morrem pela Itália têm o ar e a luz, mas nada mais. Lutam para defender o luxo alheio." A fala atribuída a Tibério Graco critica
 * a concentração de terras que empobrecia os soldados camponeses.
-- a falta de treinamento das legiões nas fronteiras.
-- a corrupção dos governadores gregos nas províncias.
-- a recusa dos patrícios em aceitar o cristianismo.
-- a divisão do Império entre Oriente e Ocidente.
+- a corrupção dos governadores que administravam as províncias.
+- a falta de treinamento das legiões enviadas às fronteiras distantes.
+- a recusa do Senado em dar cidadania aos povos vizinhos de Roma.
+- o uso de escravizados no lugar de cidadãos dentro do exército.
 > Longe em campanha, o pequeno proprietário perdia a terra para os latifúndios movidos a escravizados. A reforma agrária dos Graco nasceu daí.
 ? Entre os fatores internos que enfraqueceram o Império Romano do Ocidente a partir do século III está
-* a diminuição da mão de obra escravizada com o fim das conquistas.
-- a industrialização acelerada das cidades.
-- a descoberta de novas rotas para as Índias.
-- a proibição do comércio pelo Senado republicano.
-- a unificação política das cidades gregas.
+* a queda no número de escravizados com o fim das conquistas.
+- a disputa entre patrícios e plebeus pela criação dos tribunos.
+- a derrota para Cartago na luta pelo controle do Mediterrâneo.
+- a reforma agrária que dividiu os latifúndios entre camponeses.
+- a proibição do comércio marítimo decretada pelo Senado.
 > Sem guerras de conquista, faltavam escravizados; a produção caiu, os impostos subiram e a população foi para o campo, na origem do colonato.
 ? Esparta e Atenas costumam ser apresentadas como opostos. Um elemento comum às duas sociedades era
 * o uso de trabalho compulsório de populações sem cidadania.
-- a participação política igual de homens e mulheres.
-- a economia baseada no comércio marítimo.
-- o governo exercido por um imperador divinizado.
-- a educação pública voltada à filosofia.
+- a educação pública voltada à filosofia e à oratória.
+- a participação política igual de homens e mulheres livres.
+- o governo de um rei único, visto como descendente dos deuses.
+- a economia baseada no comércio marítimo e na navegação.
 > Hilotas em Esparta e escravizados em Atenas sustentavam o tempo livre dos cidadãos. O comércio marítimo era marca só de Atenas.
 ? No início do século VI a.C., camponeses de Atenas que não pagavam suas dívidas podiam virar escravizados do credor. Sólon cancelou essas dívidas e proibiu que o corpo da pessoa servisse de garantia.
 
@@ -105,38 +105,38 @@ Textos de clérigos sobre as três ordens, a cidade como espaço de liberdade e 
 
 ? "A casa de Deus, que se crê una, está dividida em três: uns rezam, outros combatem, outros trabalham." O texto do bispo Adalberon, do século XI, servia para
 * apresentar a hierarquia social como natural e desejada por Deus.
-- defender a mobilidade entre os grupos da sociedade.
-- criticar os privilégios do clero e da nobreza.
-- propor a igualdade jurídica dos cristãos.
-- estimular a revolta dos camponeses contra os senhores.
+- defender que os três grupos tivessem os mesmos direitos na lei.
+- estimular a revolta dos camponeses contra os senhores de terra.
+- mostrar que o nascimento não impedia ninguém de mudar de grupo.
+- criticar os privilégios que o clero e a nobreza tinham acumulado.
 > Ao dizer que a ordem vem de Deus, o texto legitima a desigualdade e o trabalho servil.
 ? A relação entre suserano e vassalo diferia da relação entre senhor e servo porque a primeira
 * unia nobres por juramento de fidelidade e ajuda militar.
-- obrigava o vassalo a pagar corveia e talha.
-- era um contrato de trabalho assalariado.
-- envolvia a compra e a venda de pessoas.
-- dependia da autorização dos moradores da cidade.
+- era um contrato de trabalho pago em moeda e por tempo certo.
+- dependia da autorização dos moradores das cidades livres.
+- permitia ao suserano vender o vassalo como mercadoria.
+- obrigava o vassalo a pagar corveia e talha ao suserano.
 > Vassalagem é laço entre nobres, com concessão de um feudo. Corveia e talha eram obrigações do servo.
 ? "O ar da cidade liberta", dizia um provérbio alemão da Baixa Idade Média. Ele se refere
-* à possibilidade de o servo fugido ficar livre depois de um tempo na cidade.
-- à melhor qualidade do ar nas áreas urbanas.
-- ao fim da influência da Igreja nos centros urbanos.
-- à abolição da propriedade privada nas comunas.
-- à presença de tribunais controlados por camponeses.
+* à chance de o servo fugido ficar livre depois de um tempo na cidade.
+- ao poder que os camponeses tinham nos tribunais das cidades.
+- ao fim da influência da Igreja na vida dos centros urbanos.
+- à melhor condição de saúde de quem vivia nas áreas urbanas.
+- ao direito dos artesãos de trabalhar sem as regras das corporações.
 > Em muitas cidades, quem vivesse ali um ano e um dia deixava de ser servo. A cidade era um espaço fora do controle direto dos senhores.
 ? A Peste Negra (1347–1351) matou cerca de um terço dos europeus. Uma consequência social foi
-* a escassez de trabalhadores, que deu mais força às exigências camponesas.
-- o fortalecimento imediato do trabalho escravizado africano na Europa.
-- a expansão das áreas cultivadas pelos senhores.
-- o fim definitivo das revoltas no campo.
-- a transferência do papado para Constantinopla.
+* a escassez de trabalhadores, que fortaleceu as exigências camponesas.
+- a expansão das áreas cultivadas, que enriqueceu os senhores de terra.
+- a queda dos salários, causada pela sobra de gente nas cidades.
+- o fim das revoltas no campo, já que os servos temiam o contágio.
+- a volta dos camponeses às terras comuns, por decisão da Igreja.
 > Com menos braços, os sobreviventes pediam salário e menos obrigações; a reação dos senhores gerou revoltas como as jacqueries.
 ? A cultura islâmica medieval contribuiu para o conhecimento europeu sobretudo ao
 * traduzir, comentar e ampliar obras gregas e indianas.
-- proibir o estudo da filosofia de Aristóteles.
-- introduzir o latim como língua científica.
-- criar as primeiras indústrias têxteis a vapor.
-- difundir o sistema feudal na Península Ibérica.
+- introduzir o latim como língua comum dos estudiosos.
+- difundir o sistema feudal entre os reinos da Península Ibérica.
+- proibir a leitura de Aristóteles nas escolas de Córdoba.
+- rejeitar a matemática dos antigos e criar outra do zero.
 > Em Bagdá e Córdoba, sábios traduziram gregos e avançaram em álgebra e medicina; pela Península Ibérica isso chegou às universidades europeias.
 ? Num senhorio do século XII, os camponeses eram proibidos de moer o trigo em casa. Precisavam usar o moinho do senhor e deixar ali uma parte da farinha.
 
@@ -202,38 +202,38 @@ Análise de obras de arte, trechos de Lutero e a relação entre Reforma, impren
 
 ? No *Homem Vitruviano*, Leonardo da Vinci desenha o corpo humano dentro de um círculo e de um quadrado. A obra expressa o Renascimento por unir
 * estudo matemático, observação do corpo e valorização do ser humano.
-- rejeição da Antiguidade e defesa da arte abstrata.
-- submissão da ciência aos dogmas medievais.
-- crítica à burguesia e ao mecenato.
-- desprezo pela proporção e pela perspectiva.
+- rejeição da Antiguidade, gosto pelo exagero e culto à emoção.
+- submissão da ciência aos dogmas e desprezo pelo corpo humano.
+- fé no além, recusa da perspectiva e desinteresse pela anatomia.
+- crítica ao mecenato, defesa do povo e abandono da proporção.
 > A medida ideal vem do arquiteto romano Vitrúvio: Antiguidade, matemática e antropocentrismo numa imagem só.
 ? A imprensa de tipos móveis foi decisiva para a Reforma Protestante porque
-* permitiu espalhar depressa textos e Bíblias em línguas nacionais.
-- era controlada exclusivamente pelo papa.
-- impediu a circulação de textos católicos.
-- substituiu o alemão pelo latim nos cultos.
-- financiou a construção da Basílica de São Pedro.
+* fez circular depressa textos e Bíblias em línguas nacionais.
+- permitiu trocar o alemão pelo latim nos cultos e nas Bíblias.
+- impediu que os textos católicos continuassem a circular.
+- deu ao papa o controle do que se publicava na Alemanha.
+- financiou as viagens de Lutero pelos reinos da Europa.
 > Panfletos de Lutero e a Bíblia em alemão circularam em massa; a leitura direta do texto era central na sua proposta.
 ? A ruptura de Henrique VIII com Roma, em 1534, difere da reforma luterana por ter origem principalmente
 * em interesses políticos e dinásticos do rei.
-- numa revolta camponesa contra os senhores.
-- na defesa da predestinação absoluta.
-- na recusa do rei em aceitar a monarquia.
-- na influência da Companhia de Jesus.
+- numa revolta de camponeses contra os senhores.
+- na defesa da predestinação feita por Calvino.
+- na atuação da Companhia de Jesus na corte.
+- na venda de indulgências em terras inglesas.
 > O papa negou a anulação do casamento; o rei tornou-se chefe da Igreja inglesa e tomou suas terras. A doutrina mudou pouco no início.
 ? O mercantilismo, praticado pelos Estados absolutistas, tinha como característica
-* a intervenção do Estado para acumular metais e exportar mais do que importar.
-- a livre concorrência sem tarifas alfandegárias.
-- a abolição dos monopólios coloniais.
-- a defesa da terra como única fonte de riqueza.
-- a igualdade comercial entre metrópole e colônia.
+* a intervenção do Estado para garantir saldo comercial e metais.
+- a livre concorrência, sem tarifas entre os países da Europa.
+- a igualdade comercial entre as metrópoles e as suas colônias.
+- a liberdade das colônias para comerciar com qualquer país europeu.
+- a defesa da terra como a verdadeira fonte da riqueza.
 > Balança favorável, metalismo e monopólio colonial. Livre concorrência é liberalismo; terra como fonte de riqueza é fisiocracia.
 ? O Concílio de Trento (1545–1563), resposta católica à Reforma, decidiu
-* reafirmar os dogmas e disciplinar a formação do clero.
-- aceitar o casamento dos padres.
-- traduzir a missa para as línguas nacionais.
-- reconhecer a salvação apenas pela fé.
-- extinguir a Inquisição e o Índice.
+* reafirmar os dogmas e cuidar melhor da formação do clero.
+- reconhecer que a salvação vem pela fé, sem necessidade das obras.
+- traduzir a missa para as línguas nacionais da Europa.
+- aceitar o casamento dos padres e o fim dos mosteiros.
+- extinguir a Inquisição e o Índice de livros proibidos.
 > Trento manteve sacramentos, latim e celibato e criou seminários. Foi reforma da disciplina, não da doutrina.
 ? No século XV, um banqueiro de Florença paga a pintura de uma capela e pede ao artista que inclua o rosto de seus parentes entre os personagens da cena bíblica.
 
@@ -299,38 +299,38 @@ Contradição entre "direitos universais" e escravidão ou exclusão das mulhere
 
 ? Olympe de Gouges publicou em 1791 a *Declaração dos Direitos da Mulher e da Cidadã*, em resposta ao documento de 1789. O texto denunciava que
 * os direitos ditos universais excluíam metade da população.
-- a monarquia devia ser restaurada na França.
-- a revolução tinha dado poder demais às mulheres.
-- os direitos naturais eram uma invenção da Igreja.
-- a nobreza merecia manter seus privilégios.
-> Ela reescreve a declaração trocando "homem" por "mulher" e mostra o limite da universalidade. Foi guilhotinada em 1793.
+- os direitos naturais eram uma invenção da Igreja Católica.
+- a revolução tinha dado poder político demais às mulheres.
+- a monarquia absoluta devia ser restaurada na França.
+- a nobreza merecia recuperar os privilégios perdidos em 1789.
+> Ela reescreve a declaração de 1789 incluindo as mulheres e mostra o limite da universalidade. Foi guilhotinada em 1793, depois de atacar em cartazes o governo jacobino.
 ? A Revolução do Haiti alarmou elites escravistas de toda a América, inclusive do Brasil, porque
 * mostrou que escravizados podiam vencer e fundar um Estado.
-- provou a superioridade militar da Espanha.
-- restaurou o domínio francês sobre o açúcar.
-- foi conduzida por comerciantes brancos.
-- propôs a monarquia como regime ideal.
+- restaurou o domínio da França sobre o comércio de açúcar.
+- provou a superioridade militar da Espanha no Caribe.
+- foi conduzida por comerciantes brancos contrários à Coroa.
+- propôs que os reis europeus voltassem a governar a América.
 > O "haitianismo" virou o medo permanente das elites e justificou repressão em revoltas como a dos Malês (1835).
 ? Nas fábricas inglesas do século XVIII, relógios, multas por atraso e vigias eram comuns. Esses recursos indicam
-* a imposição de uma nova disciplina do tempo ao trabalhador.
-- a autonomia do operário sobre o ritmo da produção.
-- a continuidade do trabalho artesanal doméstico.
+* uma nova disciplina do tempo imposta ao trabalhador.
+- a participação dos operários nos lucros da empresa.
 - a redução da jornada por iniciativa dos patrões.
-- a participação dos operários nos lucros.
+- a autonomia do operário sobre o ritmo da produção.
+- a continuidade do ritmo de trabalho das oficinas artesanais.
 > O artesão decidia o próprio ritmo; a fábrica vende tempo medido e controlado.
 ? Montesquieu propõe que "o poder detenha o poder". A ideia aparece hoje
 * na separação entre Executivo, Legislativo e Judiciário.
-- na eleição direta para todos os cargos.
-- na concentração de decisões no presidente.
-- no direito divino dos governantes.
-- na propriedade coletiva dos meios de produção.
+- na eleição direta para todos os cargos públicos.
+- na reunião das decisões nas mãos do presidente.
+- na propriedade coletiva das fábricas e das terras.
+- na ideia de que a vontade da maioria não deve ter limites.
 > Dividir as funções evita o abuso. É a base dos freios e contrapesos das constituições modernas, inclusive a brasileira.
 ? Durante a Convenção jacobina (1793–1794), a Revolução Francesa adotou medidas como
 * o tabelamento de preços e a abolição da escravidão nas colônias.
-- o voto censitário e a volta do rei.
-- a coroação de Napoleão como imperador.
-- a devolução das terras ao clero.
-- o livre mercado sem intervenção do Estado.
+- o livre comércio de grãos e a devolução das terras à Igreja.
+- o voto censitário e a volta do rei com poderes limitados.
+- a coroação de Napoleão e a conquista dos países vizinhos.
+- a anistia aos nobres emigrados e o fim dos julgamentos políticos.
 > A Lei do Máximo tabelou os preços e a escravidão foi abolida em 1794 (Napoleão a restabeleceu em 1802). Foi a fase mais popular e também a do Terror.
 ? Em 1765, colonos da América do Norte aceitavam pagar os tributos votados por suas próprias assembleias, mas se recusaram a pagar os criados pelo Parlamento de Londres, para o qual não elegiam ninguém.
 
@@ -396,39 +396,39 @@ Trabalho escravizado como centro da economia, resistência negra e indígena, e 
 - A Inconfidência Mineira não tinha consenso sobre o fim da escravidão.
 
 ? A Conjuração Baiana (1798) se diferencia da Inconfidência Mineira (1789) por
-* ter participação de soldados, alfaiates e pessoas negras, com pauta contra a escravidão.
+* ter participação popular e negra, com pauta contra a escravidão.
 - ter sido liderada por grandes mineradores endividados.
-- defender a permanência do domínio português.
-- receber apoio militar direto da Inglaterra.
-- ter terminado sem nenhuma condenação.
-> Na Bahia o movimento foi popular e falava em igualdade racial. Os condenados à morte foram os pobres e negros, o que mostra o peso social da repressão.
+- ter recebido apoio militar direto da Marinha inglesa.
+- ter defendido a permanência do domínio de Portugal.
+- ter terminado com o perdão de todos os acusados de conspirar.
+> Na Bahia, soldados, alfaiates e pessoas negras falavam em igualdade racial. Os condenados à morte foram os pobres e negros, o que mostra o peso social da repressão.
 ? A substituição gradual do trabalho indígena pelo africano nas áreas açucareiras se explica principalmente
-* pelos lucros do tráfico atlântico para a metrópole e os traficantes.
-- pela incapacidade física dos indígenas para a lavoura.
-- pela proibição total da escravidão indígena em 1500.
-- pela vinda voluntária de trabalhadores africanos.
+* pelos lucros do tráfico atlântico para a Coroa e os traficantes.
 - pela falta de população indígena no litoral em 1530.
-> O tráfico era um grande negócio e financiava o sistema. A "inaptidão" indígena é um mito preconceituoso; mortes por doença, fugas e a pressão dos jesuítas também pesaram.
+- pela incapacidade física dos indígenas para a lavoura.
+- pela proibição da escravidão indígena logo em 1500.
+- pelo preço mais baixo do africano em relação ao indígena escravizado.
+> O tráfico era um grande negócio e financiava o sistema, embora o africano custasse mais caro. A "inaptidão" indígena é um mito; mortes por doença, fugas e a pressão dos jesuítas também pesaram.
 ? Palmares, na serra da Barriga, resistiu quase um século. Sobre os quilombos coloniais, é correto dizer que
 * mantinham plantações e trocas comerciais com a vizinhança.
-- viviam sem contato com a sociedade colonial.
-- eram organizados pelos jesuítas como missões.
-- foram reconhecidos pela Coroa desde o início.
-- existiam apenas nas regiões de mineração.
+- viviam isolados, sem contato com a sociedade colonial.
+- eram organizados pelos jesuítas como aldeias de missão.
+- tiveram suas terras reconhecidas pela Coroa desde o início.
+- existiam só nas regiões de mineração do interior.
 > Havia agricultura, comércio e alianças. Reconhecimento legal de terras quilombolas só veio com a Constituição de 1988.
 ? A mineração no século XVIII mudou a colônia ao
 * estimular a vida urbana e o mercado interno.
-- eliminar o trabalho escravizado.
-- reduzir a cobrança de impostos pela Coroa.
-- deslocar a capital para São Luís.
-- encerrar o comércio com outras capitanias.
+- substituir o trabalho escravizado pelo assalariado.
+- reduzir a cobrança de impostos feita pela Coroa.
+- levar a capital da colônia para São Luís.
+- encerrar o comércio entre as capitanias.
 > Minas comprava gado do Sul e alimentos de São Paulo; surgiram vilas, ofícios e irmandades. A escravidão continuou, e a cobrança só aumentou.
 ? A abertura dos portos às nações amigas, em 1808, significou na prática
 * o fim do monopólio comercial português sobre o Brasil.
-- a independência política imediata.
-- a proibição da entrada de produtos ingleses.
-- o começo da industrialização acelerada.
-- a abolição do tráfico de escravizados.
+- o fim imediato do tráfico de africanos escravizados.
+- a independência política do Brasil em relação a Portugal.
+- o começo de uma industrialização acelerada na colônia.
+- a proibição da entrada de produtos feitos na Inglaterra.
 > Acabou o pacto colonial, com grande vantagem para a Inglaterra, reforçada pelos tratados de 1810. A independência só viria em 1822.
 ? Nas primeiras décadas do século XVI, indígenas do litoral cortavam pau-brasil e o trocavam por ferramentas. Com os engenhos, a partir dos anos 1530, multiplicaram-se as guerras entre colonos e povos indígenas.
 
@@ -515,38 +515,38 @@ A Lei de Terras e a exclusão dos libertos e imigrantes; abolição sem indeniza
 
 ? A Lei de Terras de 1850, aprovada no mesmo ano do fim do tráfico atlântico, estabeleceu a compra como forma de acesso às terras devolutas. Um efeito foi
 * dificultar que libertos e imigrantes pobres virassem proprietários.
-- distribuir lotes gratuitos às famílias escravizadas.
-- extinguir os latifúndios cafeeiros.
-- reconhecer as terras dos quilombos.
-- proibir a entrada de imigrantes europeus.
+- proibir a entrada de imigrantes europeus nas fazendas de café.
+- dividir os latifúndios cafeeiros entre os antigos moradores.
+- reconhecer como propriedade as terras ocupadas por quilombos.
+- distribuir lotes gratuitos aos africanos libertados do tráfico.
 > Sem dinheiro para comprar, o trabalhador livre ficava disponível para as fazendas. A lei preparou a transição sem mexer na concentração da terra.
 ? O Poder Moderador, criado pela Constituição de 1824, permitia ao imperador
 * dissolver a Câmara e nomear ministros e senadores.
-- apenas representar o país no exterior.
+- representar o país no exterior, sem interferir no governo.
+- governar submetido às decisões tomadas pelo Parlamento.
 - ser eleito pelo voto direto a cada quatro anos.
-- governar submetido ao Parlamento.
-- abolir a escravidão sem consultar ninguém.
+- mudar a Constituição sem consultar a Assembleia.
 > Era a "chave" do sistema: o imperador ficava acima dos outros três poderes. Por isso o parlamentarismo brasileiro funcionava às avessas.
 ? A Revolta dos Malês (Salvador, 1835) teve como marca
-* a liderança de africanos muçulmanos, muitos alfabetizados em árabe.
-- o apoio dos grandes senhores de engenho.
-- a defesa da volta de D. Pedro I.
-- a participação exclusiva de soldados brancos.
-- a separação do Rio Grande do Sul.
+* a liderança de africanos muçulmanos, vários alfabetizados em árabe.
+- a defesa da volta de D. Pedro I ao trono do Brasil.
+- a proposta de separar o Rio Grande do Sul do Império.
+- o comando de soldados brancos contrários à Regência.
+- a aliança entre senhores de engenho e comerciantes portugueses.
 > Os malês planejaram a revolta com bilhetes em árabe. A repressão foi dura e aumentou o medo do "haitianismo".
 ? Luiz Gama, filho de mãe africana livre, foi vendido como escravizado pelo pai e, livre, atuou nos tribunais de São Paulo. Sua trajetória mostra que a abolição
 * também foi disputada na Justiça, com argumentos legais.
-- dependeu só da bondade da família imperial.
-- ocorreu sem participação de pessoas negras.
-- foi imposta pelos fazendeiros paulistas.
-- começou apenas depois da Lei Áurea.
+- dependeu da bondade da família imperial e da Igreja.
+- começou depois da assinatura da Lei Áurea, em 1888.
+- ocorreu sem a participação direta de pessoas negras.
+- foi imposta pelos fazendeiros paulistas aos do Nordeste.
 > Gama libertou centenas de pessoas usando, por exemplo, a lei de 1831, que declarava livres os africanos trazidos depois dela.
 ? O fim da monarquia, em 1889, está ligado
-* à perda do apoio de militares, da Igreja e de fazendeiros escravistas.
-- a uma ampla insurreição operária nas capitais.
-- à derrota brasileira na Guerra do Paraguai.
-- à invasão de tropas inglesas no Rio de Janeiro.
-- ao voto popular em um plebiscito.
+* à perda do apoio de militares, da Igreja e de fazendeiros.
+- à derrota do Exército brasileiro na Guerra do Paraguai.
+- à pressão de tropas inglesas no porto do Rio de Janeiro.
+- a uma ampla insurreição de operários nas grandes capitais.
+- à vitória dos republicanos em um plebiscito popular.
 > Questão Militar, Questão Religiosa e abolição sem indenização isolaram D. Pedro II. A República veio por golpe militar.
 ? Na Bahia, a independência só veio em 2 de julho de 1823, após mais de um ano de guerra contra tropas portuguesas. Lutaram sertanejos, negros, indígenas e também Maria Quitéria, vestida de homem.
 
@@ -632,40 +632,40 @@ Direitos trabalhistas como conquista e como controle; Canudos e a visão da impr
 - A CLT deixou de fora trabalhadores rurais e domésticas.
 
 ? Sobre a Consolidação das Leis do Trabalho (1943), é adequado afirmar que ela
-* reuniu direitos reivindicados havia décadas e, ao mesmo tempo, submeteu os sindicatos ao Estado.
-- surgiu sem relação com as lutas operárias anteriores.
-- garantiu os mesmos direitos a trabalhadores rurais e domésticos.
-- foi criada durante um regime democrático.
-- proibiu qualquer sindicato no país.
+* atendeu a pautas antigas e submeteu os sindicatos ao Estado.
+- surgiu sem relação com as greves e lutas operárias anteriores.
+- estendeu os mesmos direitos a trabalhadores rurais e domésticos.
+- foi votada por um Congresso eleito, em regime democrático.
+- proibiu os sindicatos e deixou os operários sem representação.
 > A propaganda do Estado Novo apresentou a lei como doação do "pai dos pobres". Ela atendia pautas antigas e controlava a organização operária; campo e trabalho doméstico ficaram fora.
 ? A Revolta da Vacina (Rio de Janeiro, 1904) teve entre suas causas
-* a vacinação forçada somada às demolições que expulsavam os pobres do centro.
-- a falta total de vacinas contra a varíola.
+* a vacinação forçada somada à expulsão dos pobres do centro.
+- a falta de doses da vacina contra a varíola nos bairros populares.
+- a recusa do governo em reformar e sanear a cidade.
 - a decisão de Oswaldo Cruz de cobrar pela vacina.
-- a recusa das elites em reformar a cidade.
-- o apoio popular às reformas de Pereira Passos.
+- o apoio dos moradores às demolições feitas pela prefeitura.
 > O "bota-abaixo" e a entrada à força nas casas acenderam a revolta. Reduzir o episódio à ignorância apaga o contexto.
 ? O coronelismo da República Velha funcionava porque
 * o voto era aberto e os coronéis trocavam favores por apoio político.
-- as mulheres formavam a maioria do eleitorado.
-- o governo federal nomeava os prefeitos por concurso.
-- a Justiça Eleitoral fiscalizava as urnas.
-- os trabalhadores rurais tinham terra própria.
+- o governo federal nomeava os prefeitos e afastava os chefes locais.
+- os trabalhadores rurais tinham terra própria para se sustentar.
+- a Justiça Eleitoral fiscalizava as urnas em cada município.
+- as mulheres formavam a maior parte do eleitorado do campo.
 > Sem voto secreto, dava para conferir em quem o eleitor votou. Voto secreto e Justiça Eleitoral são de 1932.
 ? O Departamento de Imprensa e Propaganda (DIP), do Estado Novo, atuava para
 * censurar os meios de comunicação e exaltar a figura de Vargas.
-- garantir a liberdade de crítica ao governo.
-- divulgar as ideias da oposição comunista.
-- organizar eleições livres para presidente.
-- financiar a imprensa estrangeira no Brasil.
-> O DIP controlava jornais, rádio, cinema e até letras de samba, e criou *A Hora do Brasil*.
+- garantir aos jornais a liberdade de criticar o governo.
+- divulgar as ideias da oposição comunista pelo rádio.
+- organizar eleições livres para a Presidência da República.
+- vender os jornais do governo a grupos de imprensa estrangeiros.
+> O DIP controlava jornais, rádio, cinema e até letras de samba, e cuidava do programa oficial *Hora do Brasil*, criado antes dele.
 ? A Revolta da Chibata (1910), liderada por João Cândido, revelava
-* a permanência de castigos ligados à escravidão numa Marinha de maioria negra.
-- o desejo dos oficiais de voltar à monarquia.
-- a reivindicação de terras para os marinheiros.
-- a recusa em combater na Primeira Guerra.
-- o apoio dos marinheiros ao coronelismo.
-> Vinte e dois anos depois da Lei Áurea, marinheiros ainda eram açoitados. A anistia prometida foi descumprida.
+* a permanência de castigos herdados da escravidão na Marinha.
+- a recusa dos marinheiros em combater na Primeira Guerra.
+- a reivindicação de terras para as famílias dos marinheiros.
+- o apoio da tripulação ao poder dos coronéis do interior.
+- o desejo dos oficiais de trazer de volta a monarquia.
+> Vinte e dois anos depois da Lei Áurea, marinheiros, na maioria negros, ainda eram açoitados. A anistia prometida foi descumprida.
 ? Em 1897, jornais do Rio de Janeiro diziam que Canudos, no sertão da Bahia, fazia parte de um plano para restaurar a monarquia. No arraial viviam sobretudo sertanejos pobres, reunidos em torno de Antônio Conselheiro.
 
 Essa versão da imprensa serviu para
@@ -749,40 +749,40 @@ Letras de música e charges censuradas, memória e Comissão da Verdade, avanço
 - O "milagre" cresceu o bolo, mas concentrou a renda.
 
 ? O Ato Institucional nº 5, de dezembro de 1968, é considerado o marco do endurecimento do regime porque
-* suspendeu o habeas corpus para crimes políticos e permitiu fechar o Congresso.
-- criou eleições diretas para governador.
-- concedeu anistia aos presos políticos.
-- extinguiu a censura à imprensa.
-- devolveu o poder aos civis.
-> Com o AI-5 a repressão ficou sem controle legal. Eleições diretas para governador voltaram em 1982, e a anistia é de 1979.
+* permitiu fechar o Congresso e limitou o habeas corpus.
+- criou eleições diretas para os governos dos estados.
+- concedeu anistia aos presos políticos e aos exilados.
+- extinguiu a censura prévia aos jornais e ao teatro.
+- devolveu a Presidência a um civil eleito pelo Congresso.
+> Sem habeas corpus para crimes políticos, a repressão ficou sem controle legal. Eleições diretas para governador voltaram em 1982, e a anistia é de 1979.
 ? O chamado "milagre econômico" (1969–1973) combinou
-* crescimento acelerado do PIB com concentração de renda e endividamento.
-- estagnação industrial com distribuição de renda.
+* PIB em forte alta com concentração de renda e dívida externa.
 - aumento real do salário mínimo com liberdade sindical.
-- abertura política com redução da dívida externa.
-- fim das obras públicas com reforma agrária.
+- corte de obras públicas com ampla reforma agrária no campo.
+- abertura política com redução da dívida com bancos estrangeiros.
+- estagnação da indústria com distribuição de renda.
 > O crescimento se apoiou em crédito externo e salários contidos. A conta veio com o choque do petróleo e a crise da dívida.
 ? A Lei da Anistia de 1979 é até hoje discutida porque
 * beneficiou também agentes do Estado envolvidos em tortura.
-- foi rejeitada pelo Congresso Nacional.
-- valeu apenas para militares punidos.
-- impediu o retorno dos exilados.
-- anulou todas as leis da ditadura.
+- impediu que os exilados políticos voltassem ao país.
+- anulou todas as leis criadas pelos governos militares.
+- valeu só para os militares punidos por apoiar Jango.
+- foi rejeitada pelo Congresso e imposta por decreto do presidente.
 > Os exilados voltaram, mas os "crimes conexos" abrigaram torturadores. Em 2010 o STF manteve essa interpretação; a Comissão da Verdade (2012–2014) recomendou responsabilizá-los.
 ? A campanha das Diretas Já (1984) terminou com
 * a rejeição da emenda e a eleição indireta de um civil em 1985.
-- a posse imediata de um presidente eleito pelo voto popular.
-- a renovação do mandato do general Figueiredo.
-- a promulgação da Constituição de 1967.
-- a dissolução dos partidos políticos.
+- a posse de um presidente eleito pelo voto popular em 1985.
+- a renovação do mandato do general Figueiredo por mais dois anos.
+- a aprovação da emenda e a eleição direta de Tancredo Neves.
+- a dissolução dos partidos e a volta do bipartidarismo.
 > A emenda Dante de Oliveira não alcançou os votos necessários. Tancredo venceu no Colégio Eleitoral, morreu, e Sarney assumiu.
 ? A Constituição de 1988 ampliou a cidadania ao
-* reconhecer direitos indígenas e o voto facultativo dos analfabetos.
-- restabelecer o voto censitário.
-- criar o Poder Moderador.
-- manter a censura prévia.
-- restringir a saúde pública a quem contribuía.
-> O SUS universal, o voto do analfabeto e as terras indígenas e quilombolas são marcas da Carta. Saúde só para contribuintes era o modelo anterior.
+* reconhecer direitos indígenas e garantir saúde pública a todos.
+- restringir a saúde pública a quem contribuía com a Previdência.
+- restabelecer o voto censitário, ligado à renda do eleitor.
+- manter a censura prévia a jornais, filmes e peças de teatro.
+- recriar o Poder Moderador, agora nas mãos do presidente.
+> O SUS universal e os direitos sobre terras indígenas e quilombolas são marcas da Carta, que manteve o voto do analfabeto, reconquistado em 1985. Saúde só para contribuintes era o modelo anterior.
 ? No governo Juscelino Kubitschek (1956–1961), montadoras estrangeiras se instalaram no ABC paulista, estradas foram abertas e Brasília foi construída.
 
 O modelo de desenvolvimento adotado pelo Plano de Metas se apoiou
@@ -855,39 +855,39 @@ Propaganda política, relação entre crise econômica e autoritarismo, banalida
 - Nazismo não era socialismo: perseguiu sindicatos, comunistas e social-democratas.
 
 ? A Conferência de Berlim (1884–1885) definiu regras para a ocupação da África. Uma consequência duradoura foi
-* a criação de fronteiras que ignoravam povos e territórios existentes.
-- a independência imediata dos reinos africanos.
-- o fim do interesse europeu por matérias-primas.
-- a participação de líderes africanos na divisão.
-- a união política do continente.
+* a criação de fronteiras que ignoravam os povos existentes.
+- a independência rápida dos reinos africanos mais ricos.
+- a união política do continente sob um só governo.
+- a participação de chefes africanos na divisão do território.
+- a queda do interesse europeu por matérias-primas.
 > Fronteiras traçadas na Europa separaram povos e juntaram rivais, o que alimentou conflitos depois das independências.
 ? O Tratado de Versalhes (1919) contribuiu para a ascensão do nazismo porque
-* impôs perdas e reparações exploradas como humilhação nacional.
-- entregou à Alemanha as colônias francesas.
-- financiou a reconstrução da indústria alemã.
-- proibiu a existência de partidos na Alemanha.
-- dividiu a Alemanha em quatro zonas de ocupação.
+* impôs perdas e reparações vividas como humilhação nacional.
+- financiou a reconstrução das fábricas de armas alemãs.
+- proibiu a existência de partidos políticos na Alemanha.
+- entregou à Alemanha o governo das colônias francesas.
+- dividiu a Alemanha em quatro zonas ocupadas pelos vencedores.
 > A cláusula de culpa, as reparações e a crise de 1929 deram material à propaganda nazista. A divisão em zonas é de 1945.
 ? "Paz, terra e pão" resumia o programa bolchevique em 1917. O lema respondia a
-* saída da guerra, reforma agrária e fim da fome.
-- expansão militar, latifúndio e exportação de trigo.
-- volta do czar, industrialização e comércio.
-- aliança com a Alemanha, colonização e escravidão.
-- livre mercado, propriedade privada e voto censitário.
+* desejos de sair da guerra, repartir a terra e acabar com a fome.
+- interesses de abrir o mercado, vender terras e limitar o voto.
+- planos de aliança com a Alemanha, colonização e trabalho forçado.
+- projetos de expansão militar, latifúndio e exportação de trigo.
+- pedidos de volta do czar, paz religiosa e ajuda aos nobres.
 > Cada palavra tocava numa urgência: soldados cansados, camponeses sem terra e cidades com fome.
 ? Entre as características comuns ao fascismo italiano e ao nazismo alemão está
 * o culto ao líder e a repressão a sindicatos e opositores.
-- a defesa do liberalismo político.
-- a internacionalização da luta operária.
-- a descentralização do poder.
-- a valorização da diversidade étnica.
+- a união dos operários de todos os países contra o capital.
+- a valorização da diversidade étnica dentro da nação.
+- a divisão do poder entre regiões e partidos rivais.
+- a defesa do livre mercado e dos direitos individuais.
 > Os dois eram antiliberais, anticomunistas e nacionalistas. O racismo biológico foi o eixo do nazismo desde o início.
 ? Ao acompanhar o julgamento de Eichmann, Hannah Arendt falou em "banalidade do mal". A expressão indica que
-* crimes enormes podem ser cometidos por gente comum que cumpre ordens sem pensar.
-- o mal é uma doença mental rara.
-- o Holocausto foi pouco importante.
-- só monstros participam de genocídios.
-- a obediência às leis impede qualquer crime.
+* gente comum, que obedece sem pensar, pode cometer crimes enormes.
+- os genocídios são obra de monstros, diferentes das outras pessoas.
+- o mal é uma doença mental que atinge poucos funcionários.
+- a obediência às leis do Estado protege contra qualquer crime.
+- o crime de Eichmann foi pequeno e não merecia julgamento.
 > Banal não é o crime, e sim a falta de reflexão do burocrata. A ideia serve para discutir responsabilidade individual.
 ? Entre 1914 e 1918, com milhões de homens no front, mulheres europeias passaram a fabricar munição, dirigir bondes e trabalhar em escritórios. Governos controlaram preços, alimentos e notícias.
 
@@ -945,39 +945,39 @@ Cartazes de propaganda, descolonização africana e a relação entre Guerra Fri
 - Não alinhados não significa neutros em tudo: denunciavam o colonialismo.
 
 ? A Guerra Fria recebeu esse nome porque
-* as duas potências se enfrentaram por outros meios, sem guerra direta entre si.
-- as batalhas ocorreram apenas em regiões geladas.
-- não houve nenhum conflito armado no período.
-- a disputa se limitou ao campo esportivo.
-- os países evitaram produzir armas nucleares.
+* as duas potências se enfrentaram sem guerra direta entre si.
+- os dois blocos cortaram todo contato diplomático e comercial.
+- o período passou sem nenhum conflito armado no mundo.
+- os países evitaram produzir e testar armas nucleares.
+- a disputa se limitou à propaganda, à ciência e ao esporte.
 > Houve guerras (Coreia, Vietnã), mas em territórios de terceiros. O equilíbrio nuclear tornava o choque direto um suicídio.
 ? A Conferência de Bandung (1955) reuniu países da Ásia e da África que defendiam
 * a autodeterminação e o não alinhamento aos dois blocos.
-- a adesão imediata à Otan.
-- a manutenção dos impérios coloniais.
-- a formação de um exército soviético comum.
-- o isolamento econômico da América Latina.
+- a manutenção dos impérios coloniais sob controle da ONU.
+- a formação de um exército comum sob comando soviético.
+- a entrada imediata na Otan para conter o avanço do comunismo.
+- o isolamento econômico em relação à América Latina.
 > Os recém-independentes recusavam escolher entre Washington e Moscou e condenavam colonialismo e racismo.
 ? O apartheid, na África do Sul, foi
 * um sistema legal de segregação racial mantido pelo Estado.
-- um acordo de integração entre negros e brancos.
-- uma prática informal sem base em leis.
-- um movimento de libertação liderado por Mandela.
-- uma política imposta pela ONU.
+- um costume informal de separação, sem apoio em leis.
+- uma política de tutela imposta ao país pela ONU.
+- um acordo de integração entre a minoria branca e a maioria negra.
+- um movimento de libertação liderado por Nelson Mandela.
 > Leis definiam onde morar, estudar e trabalhar conforme a raça. Pressão interna e sanções levaram às eleições de 1994.
 ? As reformas de Gorbachev, *glasnost* e *perestroika*, pretendiam
-* dar transparência política e reestruturar a economia soviética.
-- reforçar a censura e a coletivização.
-- invadir os países da Europa Ocidental.
-- restaurar a monarquia russa.
-- ampliar os gastos com a corrida armamentista.
+* abrir a vida política e reestruturar a economia soviética.
+- reforçar a censura e acelerar a coletivização das terras.
+- ampliar os gastos militares e retomar a corrida espacial.
+- restaurar a monarquia e devolver os bens da antiga nobreza.
+- aumentar o controle do partido e invadir a Europa Ocidental.
 > A intenção era salvar o socialismo, mas a abertura acelerou as crises nacionais e o fim da URSS.
 ? A Operação Condor, nos anos 1970, consistiu
 * na cooperação entre ditaduras do Cone Sul para perseguir opositores.
-- num programa de ajuda econômica à América Central.
-- na aliança dos países latinos contra os EUA.
-- num plano de preservação ambiental dos Andes.
-- na ação da ONU para restabelecer eleições.
+- na aliança dos países latino-americanos contra a influência dos EUA.
+- num programa de ajuda econômica aos países da América Central.
+- na ação da ONU para restabelecer eleições na América do Sul.
+- num plano dos países andinos para combater o tráfico de drogas.
 > Argentina, Chile, Uruguai, Paraguai, Bolívia e Brasil trocavam informações e prisioneiros, no contexto anticomunista da Guerra Fria.
 ? A partir de 1948, os Estados Unidos enviaram dinheiro, alimentos e máquinas para reconstruir países da Europa Ocidental arrasados pela guerra.
 
