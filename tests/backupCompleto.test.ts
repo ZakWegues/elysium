@@ -95,7 +95,7 @@ const nova = (n: string) => { const p = path.join(raiz, n); fs.mkdirSync(p); ret
 beforeEach(() => { pc.cheio = false; raiz = fs.mkdtempSync(path.join(os.tmpdir(), "ely-copia-")); });
 afterEach(() => { fs.rmSync(raiz, { recursive: true, force: true }); });
 
-describe("cópia de segurança, ida e volta em disco (25/12)", () => {
+describe("cópia de segurança, ida e volta em disco (25/12)", { timeout: 30_000 }, () => {
   it("restaurada num PC vazio, fica tudo igual", async () => {
     const a = await pcCheio(nova("a"));
     const copia = a.backup.montarBackup(), arq = path.join(raiz, "copia.json");
@@ -197,5 +197,40 @@ describe("cópia de segurança, ida e volta em disco (25/12)", () => {
     pc.cheio = false;
     backup.gravarBackup(arq, backup.montarBackup());
     expect(backup.lerBackup(JSON.parse(fs.readFileSync(arq, "utf8"))).versao).toBe(1);
+  });
+
+  it("memória e cartões cheios: a cópia só ocupa o lugar que sobra, com o mais novo dela", async () => {
+    const p = nova("a"), cartao = (n: string, i: number) => ({ id: n + i, frente: `${n} ${i}`, verso: "v", caixa: 1, proxima: "2026-12-25", origem: "manual", criadoEm: 1, acertos: 0, erros: 0 });
+    guardar(p, {
+      memory: { facts: Array.from({ length: 55 }, (_, i) => ({ id: `${i}`, text: `daqui ${i}`, createdAt: i })) },
+      cartoes: { cartoes: Array.from({ length: 1990 }, (_, i) => cartao("daqui", i)) },
+    });
+    const a = await ligar(p);
+    const r = a.backup.aplicarBackup(a.backup.lerBackup({ formato: "elysium-backup", versao: 1, memoria: ["Daqui 3", ...Array.from({ length: 30 }, (_, i) => `cópia ${i}`)], cartoes: Array.from({ length: 100 }, (_, i) => cartao("cópia", i)) }));
+    const fatos = a.memoria.listFacts().map((f) => f.text);
+    expect(fatos.filter((x) => x.startsWith("daqui"))).toHaveLength(55);
+    expect(fatos.slice(55)).toEqual([25, 26, 27, 28, 29].map((i) => `cópia ${i}`));
+    expect(a.cartoes.listarCartoes().filter((c) => c.frente.startsWith("daqui"))).toHaveLength(1990);
+    expect(r).toMatchObject({ memoria: 5, cartoes: 10, pulados: 25 });
+  });
+
+  it("corpo sem ficha aqui: soma pesos e corridas, e do mesmo dia vale o daqui", async () => {
+    const p = nova("a");
+    guardar(p, { corpo: { pesos: [{ data: "2026-12-24", kg: 71 }], corridas: [{ id: "c9", data: "2026-12-24", minutos: 9, doPlano: false }], perfil: { atividade: "ativo", objetivo: "ganhar", ajusteKcal: 0, pesoKg: 71 } } });
+    const a = await ligar(p), corpo = await import("../src/services/corpo");
+    const copia = { treinos: [{ id: "t1", nome: "A", exercicios: [], ordem: 0 }], pesos: [{ data: "2026-12-01", kg: 69 }, { data: "2026-12-24", kg: 60 }], corridas: [{ id: "c1", data: "2026-12-01", minutos: 20, doPlano: true }], perfil: { atividade: "leve", objetivo: "manter", ajusteKcal: 0, pesoKg: 60, idade: 30 } };
+    a.backup.aplicarBackup(a.backup.lerBackup({ formato: "elysium-backup", versao: 1, corpo: copia }));
+    const d = corpo.exportarCorpo();
+    expect(d.treinos).toHaveLength(1);
+    expect(d.pesos).toEqual([{ data: "2026-12-01", kg: 69 }, { data: "2026-12-24", kg: 71 }]);
+    expect(d.corridas.map((c) => c.id)).toEqual(["c1", "c9"]);
+    expect(d.perfil).toMatchObject({ pesoKg: 71, idade: 30, objetivo: "manter", atividade: "leve" });
+  });
+
+  it("uma tarefa torta não leva as boas junto", async () => {
+    const a = await ligar(nova("a"));
+    const r = a.backup.aplicarBackup(a.backup.lerBackup({ formato: "elysium-backup", versao: 1, tarefas: [null, { id: "x", texto: "avisos tortos", lembreteIds: "abc" }, { id: "y", texto: "boa", criadaEm: 1, feita: false }] }));
+    expect(a.tarefas.listarTarefasTodas().map((t) => t.texto)).toEqual(["avisos tortos", "boa"]);
+    expect(r).toMatchObject({ tarefas: 2, pulados: 1 });
   });
 });

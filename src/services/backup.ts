@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import { app } from "electron";
 import Store from "electron-store";
 import { AppConfig, getOverrides, patchDeConfigSeguro, setOverride } from "../main/config";
-import { addFact, listFacts } from "./memoryStore";
+import { addFact, listFacts, MEMORY_MAX_FACTS } from "./memoryStore";
 import { createReminder, listPending, Reminder } from "./scheduler";
 import { getAllPresets, PresetEntry, PresetsMap, savePreset } from "./presetsStore";
 import { listarRotinas, Rotina, salvarRotina } from "./rotinas";
@@ -223,7 +223,11 @@ export function aplicarBackup(b: Backup): ResumoImportacao {
   const mapaLembretes = new Map<string, string>();
   const pendentes = new Map(listPending().map(r => [`${r.text}|${r.dueAt}`, r.id] as const));
 
-  for (const texto of b.memoria) {
+  // Cheia, a memória apaga o fato mais velho a cada novo: a cópia só ocupa o lugar que sobra, com os últimos dela.
+  const fatos = new Set(listFacts().map(f => f.text.toLowerCase()));
+  const vindos = b.memoria.filter(t => !fatos.has(t.trim().toLowerCase())), semLugar = vindos.length - (MEMORY_MAX_FACTS - fatos.size);
+  for (const [i, texto] of vindos.entries()) {
+    if (i < semLugar) { pulou(); continue; }
     try { if (addFact(texto).created) resumo.memoria++; } catch { pulou(); }
   }
 
@@ -262,8 +266,8 @@ export function aplicarBackup(b: Backup): ResumoImportacao {
   try { resumo.habitos = importarHabitos(b.habitos ?? [], b.metas ?? []); } catch { pulou(); }
   try {
     // Avisos que não existem mais aqui saem da tarefa; os que vieram ganham o id novo.
-    const tarefas = (b.tarefas ?? []).map(t => {
-      const ids = (t.lembreteIds ?? []).map(id => mapaLembretes.get(id)).filter((x): x is string => !!x);
+    const tarefas = (b.tarefas ?? []).filter(t => ehObjeto(t) || pulou()).map(t => {
+      const ids = (Array.isArray(t.lembreteIds) ? t.lembreteIds : []).map(id => mapaLembretes.get(id)).filter((x): x is string => !!x);
       return { ...t, lembreteIds: ids.length ? ids : undefined };
     });
     resumo.tarefas = importarTarefas(tarefas);
@@ -275,7 +279,7 @@ export function aplicarBackup(b: Backup): ResumoImportacao {
     resumo.cartoes = importarCartoes(b.cartoes ?? []);
     resumo.pulados = (resumo.pulados ?? 0) + m.pulados;
   } catch { pulou(); }
-  // Corpo: só restaura se aqui ainda não há treino — não sobrescreve o que já está em uso.
+  // Corpo: só restaura se aqui ainda não há treino, e soma ao peso e às corridas que já houver.
   try { if (b.corpo && !listarTreinos().length) { importarCorpo(b.corpo); resumo.corpo = listarTreinos().length; } } catch { pulou(); }
 
   for (const [name, chaves] of Object.entries(INTEIROS)) {

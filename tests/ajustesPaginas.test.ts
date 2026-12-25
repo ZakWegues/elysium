@@ -72,7 +72,7 @@ describe("Ajustes em páginas", () => {
     const r = { memoria: 1, lembretes: 0, presets: 0, rotinas: 0, conversas: 0, ajustes: 0, planos: 3, estudo: 40 };
     expect(S.textoDaImportacao({ ...r, pulados: 0 })).toMatch(/\+3 planos.*\+40 registros de estudo/);
     expect(S.textoDaImportacao({ ...r, pulados: 0 })).not.toMatch(/não entr/);
-    expect(S.textoDaImportacao({ ...r, pulados: 2 })).toMatch(/^2 partes não entraram\. Importe de novo\./);
-    expect(S.textoDaImportacao({ ...r, pulados: 1 })).toMatch(/^1 parte não entrou\. Importe de novo\./);
+    expect(S.textoDaImportacao({ ...r, pulados: 2 })).toMatch(/^2 itens não entraram \(arquivo com defeito ou sem espaço aqui\)\./);
+    expect(S.textoDaImportacao({ ...r, pulados: 1 })).toMatch(/^1 item não entrou \(arquivo com defeito ou sem espaço aqui\)\./);
   });
 });

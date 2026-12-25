@@ -132,8 +132,10 @@ export function importarCartoes(lista: unknown): number {
       ...(Number(c.s) > 0 && Number(c.d) >= 1 && /^\d{4}-\d{2}-\d{2}$/.test(String(c.ultimo)) ? { s: Number(c.s), d: Math.min(10, Number(c.d)), ultimo: String(c.ultimo) } : {}),
     });
   }
-  store.set("cartoes", [...listarCartoes(), ...novos].slice(-MAX_CARTOES));
-  return novos.length;
+  // Sem lugar para todos, saem os da cópia, nunca os daqui.
+  const atuais = listarCartoes(), cabem = novos.slice(0, Math.max(0, MAX_CARTOES - atuais.length));
+  store.set("cartoes", [...atuais, ...cabem]);
+  return cabem.length;
 }
 
 // ── a marca do quiz ─────────────────────────────────────────────────────────────────
