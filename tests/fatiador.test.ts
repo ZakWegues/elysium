@@ -45,3 +45,13 @@ describe("fatiador de frases (bloco 189)", () => {
     expect(restoParaFalar("Só isso.", "Só isso.")).toBe("");
   });
 });
+
+describe("código no meio da resposta (25/12)", () => {
+  it("não corta dentro do bloco: metade dele ia para a voz e era lida", () => {
+    const f = criarFatiador();
+    const texto = "Olha como fica no seu projeto agora:\n```js\nescreve('Oi. Tudo bem?'); // Fim. Pronto.\n```\nAgora é só rodar de novo e me contar o que apareceu. ";
+    const frases = [...texto].flatMap((c) => f.push(c));
+    frases.push(f.fim());
+    expect(frases.filter(Boolean).every((x) => (x.match(/```/g) ?? []).length % 2 === 0)).toBe(true);
+  });
+});
