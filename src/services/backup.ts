@@ -1,6 +1,7 @@
 import { importarTarefas, listarTarefasTodas, Tarefa } from "./tarefas";
 import { exportarCorpo, importarCorpo, listarTreinos } from "./corpo";
 import { app } from "electron";
+import Store from "electron-store";
 import { AppConfig, getOverrides, patchDeConfigSeguro, setOverride } from "../main/config";
 import { addFact, listFacts } from "./memoryStore";
 import { createReminder, listPending, Reminder } from "./scheduler";
@@ -57,6 +58,8 @@ export interface Backup {
   modos?: Modo[];
   /** Fase 20: cartões de revisão, com a caixa e o dia de voltar. */
   cartoes?: Cartao[];
+  /** 25/12: guardados que vão como estão no disco (ver `INTEIROS`). */
+  inteiros?: Record<string, Record<string, unknown>>;
 }
 
 export interface ResumoImportacao {
@@ -84,6 +87,33 @@ export interface ResumoImportacao {
 /** Ajustes que não viajam: dependem desta máquina e quebrariam em outra. */
 const AJUSTES_LOCAIS = new Set<string>(["ollamaBaseUrl", "serverPort"]);
 
+/**
+ * 25/12: planos, estudo, gostos de música, telas salvas, comandos e vigias ficavam de fora, e quem
+ * formatasse o PC perdia tudo isso. Vão as chaves abaixo de cada guardado (o que se baixa de novo, como
+ * apostila e vídeo, não vai), e as listas só aceitam item com os campos ditos aqui.
+ */
+const INTEIROS: Record<string, Record<string, string[]>> = {
+  planos: { planos: ["id", "titulo", "itens"] },
+  estudo: { temas: [], erros: ["enunciado", "alternativas"], vistas: [], historico: ["tipo", "prova"], redacoes: ["prova", "max"], lidas: [], registradas: [] },
+  gostos: { gostos: [] },
+  "telas-salvas": { telas: ["id", "titulo", "programa"] },
+  "comandos-ia": { meus: ["id", "nome", "instrucao"] },
+  vigias: { vigias: ["id", "tipo", "alvo"] },
+};
+const ehObjeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+
+/** Soma o que veio ao que há aqui; o que está aqui ganha. Tipo trocado (arquivo estragado) não entra. Pura. */
+function juntar(aqui: unknown, veio: unknown, campos: string[]): unknown {
+  if (Array.isArray(aqui)) {
+    if (!Array.isArray(veio)) return aqui;
+    const chave = (x: unknown) => (ehObjeto(x) && typeof x.id === "string" ? x.id : JSON.stringify(x));
+    const tem = new Set(aqui.map(chave));
+    return [...veio.filter((x) => x !== null && campos.every((c) => ehObjeto(x) && x[c]) && !tem.has(chave(x))), ...aqui];
+  }
+  if (ehObjeto(aqui)) return ehObjeto(veio) ? { ...veio, ...Object.fromEntries(Object.entries(aqui).map(([k, v]) => [k, k in veio ? juntar(v, veio[k], []) : v])) } : aqui;
+  return aqui ?? veio;
+}
+
 export function montarBackup(): Backup {
   const ajustes = { ...getOverrides() } as Record<string, unknown>;
   for (const k of AJUSTES_LOCAIS) delete ajustes[k];
@@ -106,6 +136,10 @@ export function montarBackup(): Backup {
     episodios: listarEpisodios(),
     modos: modosParaBackup(),
     cartoes: listarCartoes(),
+    inteiros: Object.fromEntries(Object.entries(INTEIROS).map(([name, chaves]) => {
+      const s = new Store<Record<string, unknown>>({ name });
+      return [name, Object.fromEntries(Object.keys(chaves).map((k) => [k, s.get(k)]).filter(([, x]) => x !== undefined))];
+    })),
   };
 }
 
@@ -130,6 +164,7 @@ export function lerBackup(bruto: unknown): Backup {
     episodios: Array.isArray(b.episodios) ? b.episodios : [],
     modos: Array.isArray(b.modos) ? b.modos : [],
     cartoes: Array.isArray(b.cartoes) ? b.cartoes : [],
+    inteiros: ehObjeto(b.inteiros) ? b.inteiros : {},
   };
 }
 
@@ -198,6 +233,15 @@ export function aplicarBackup(b: Backup): ResumoImportacao {
   } catch { pulou(); }
   // Corpo: só restaura se aqui ainda não há treino — não sobrescreve o que já está em uso.
   try { if (b.corpo && !listarTreinos().length) { importarCorpo(b.corpo); resumo.corpo = listarTreinos().length; } } catch { pulou(); }
+
+  for (const [name, chaves] of Object.entries(INTEIROS)) {
+    try {
+      const veio = b.inteiros?.[name];
+      if (!ehObjeto(veio)) continue;
+      const s = new Store<Record<string, unknown>>({ name });
+      for (const [k, campos] of Object.entries(chaves)) if (k in veio) s.set(k, juntar(s.get(k), veio[k], campos));
+    } catch { pulou(); }
+  }
 
   const ajustes = { ...b.ajustes } as Record<string, unknown>;
   for (const k of AJUSTES_LOCAIS) delete ajustes[k];

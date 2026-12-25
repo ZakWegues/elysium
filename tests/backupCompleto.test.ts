@@ -1,0 +1,136 @@
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Backup } from "../src/services/backup";
+
+/**
+ * 25/12: a cópia de segurança em pastas de mentira, com arquivo de verdade no disco. O dublê dos
+ * outros testes guarda na memória; aqui cada "PC" é uma pasta, lida de novo a cada consulta.
+ */
+const pc = vi.hoisted(() => ({ pasta: "" }));
+vi.mock("electron-store", async () => {
+  const f = await import("node:fs"), p = await import("node:path");
+  return {
+    default: class {
+      private arq: string; private padrao: Record<string, unknown>;
+      constructor(o: { name: string; defaults?: Record<string, unknown> }) { this.arq = p.join(pc.pasta, `${o.name}.json`); this.padrao = o.defaults ?? {}; }
+      get store(): Record<string, unknown> { try { return { ...structuredClone(this.padrao), ...JSON.parse(f.readFileSync(this.arq, "utf8")) }; } catch { return structuredClone(this.padrao); } }
+      get(k: string, d?: unknown) { const s = this.store; return k in s ? s[k] : d; }
+      set(k: string, x: unknown) { f.writeFileSync(this.arq, JSON.stringify({ ...this.store, [k]: x })); }
+      delete(k: string) { const s = this.store; delete s[k]; f.writeFileSync(this.arq, JSON.stringify(s)); }
+    },
+  };
+});
+
+const DIA = 86_400_000, AGORA = Date.now();
+/** Como cada parte fica guardada no disco. */
+const CHEIO: Record<string, Record<string, unknown>> = {
+  planos: { planos: [{ id: "p1", titulo: "Viagem", tipo: "evento", emoji: "x", itens: [{ id: "i1", titulo: "Mala", feito: true }], criadoEm: 1, atualizadoEm: 2 }] },
+  estudo: { temas: { "mat-1": { ok: 7, n: 10, em: 5 } }, erros: [{ tema: "mat-1", enunciado: "2+2?", alternativas: ["3", "4"], certa: 1, explicacao: "soma" }], vistas: { a: 1 }, historico: [{ tipo: "mini", prova: "enem", ok: 7, n: 10, em: 5 }], redacoes: [{ em: 6, prova: "enem", nota: 800, max: 1000, resumo: "boa" }], lidas: ["livro"], registradas: ["s1"] },
+  gostos: { gostos: { estilos: { rock: 1 }, artistas: { fulano: { nome: "Fulano", valor: 1 } }, musicas: { 9: { valor: -1, titulo: "t", artista: "a" } }, escutados: {}, aprendidos: [] } },
+  "comandos-ia": { meus: [{ id: "c-1", nome: "Resumo curto", instrucao: "resuma" }] },
+  "telas-salvas": { telas: [{ id: "abc", titulo: "Mala", programa: "Hero(\"Mala\")", estado: { x: 1 }, em: 3 }] },
+  vigias: { vigias: [{ id: "v1", tipo: "web", alvo: "jogo sair", criadoEm: AGORA, intervaloMs: 1 }] },
+  corpo: { treinos: [{ id: "t1", nome: "A", exercicios: [], ordem: 0 }], feitos: [{ id: "f1", treinoId: "t1", dia: "2026-12-20" }], pesos: [{ dia: "2026-12-20", kg: 70 }], corridas: [{ dia: "2026-12-21", minutos: 20 }], registros: [{ dia: "2026-12-20", exercicio: "Supino", kg: 40 }], encerrados: ["e1"], sessoes: [{ id: "s9" }], fichaAnterior: [{ id: "t0", nome: "Velha", exercicios: [], ordem: 0 }] },
+};
+
+async function ligar(pasta: string) {
+  pc.pasta = pasta;
+  vi.resetModules();
+  return {
+    backup: await import("../src/services/backup"),
+    memoria: await import("../src/services/memoryStore"),
+    lembretes: await import("../src/services/scheduler"),
+    rotinas: await import("../src/services/rotinas"),
+    conversas: await import("../src/services/chatSessionsStore"),
+    listas: await import("../src/services/listas"),
+    tarefas: await import("../src/services/tarefas"),
+    cartoes: await import("../src/services/cartoes"),
+    modos: await import("../src/services/modos"),
+    presets: await import("../src/services/presetsStore"),
+    config: await import("../src/main/config"),
+  };
+}
+
+const guardar = (pasta: string, dados: Record<string, unknown>) => { for (const [n, d] of Object.entries(dados)) fs.writeFileSync(path.join(pasta, `${n}.json`), JSON.stringify(d)); };
+
+/** Um PC com tudo dentro. */
+async function pcCheio(pasta: string) {
+  guardar(pasta, { ...CHEIO, habitos: { habitos: [{ id: "h1", nome: "Ler", criadoEm: 1, feitos: ["2026-12-20"] }], metas: [{ id: "m1", titulo: "Livros", alvo: 12, progresso: 3, criadaEm: 1 }] }, episodios: { episodios: [{ id: "e1", em: AGORA - DIA, resumo: "falamos da prova", assuntos: ["prova"], pendencias: [], perguntado: false }] } });
+  const a = await ligar(pasta);
+  a.memoria.addFact("gosta de café forte");
+  const l = a.lembretes.createReminder({ text: "prova", dueAt: AGORA + 2 * DIA });
+  a.tarefas.criarTarefa({ texto: "prova", prazo: l.dueAt, lembreteIds: [l.id], origem: "lembrete" });
+  a.rotinas.salvarRotina({ nome: "Bom dia", texto: "como está o tempo", hora: "07:30" });
+  a.conversas.saveSession({ id: "s1", title: "Oi", createdAt: 1, updatedAt: 2, favorite: true, messages: [{ id: "m1", from: "me", text: "oi", ts: 1 }] });
+  a.listas.adicionarNaLista("Compras", ["leite", "ovo"]);
+  a.cartoes.criarCartao("capital da França", "Paris");
+  a.modos.salvarModoMeu({ nome: "Pirata", instrucao: "Fale como um pirata em todas as respostas." });
+  a.presets.savePreset("foco total", { description: "Foco", actions: [{ action: "volume_set", value: 10 }] } as never);
+  a.config.setOverride({ voice: "pt-BR-ThalitaMultilingualNeural" } as never);
+  return a;
+}
+
+/** Sem o que muda de propósito: a hora da cópia e os números internos que o outro PC cria de novo. */
+function comparavel(b: Backup) {
+  const semId = <T extends object>(x: T) => ({ ...x, id: undefined });
+  return JSON.parse(JSON.stringify({
+    ...b, criadoEm: 0, lembretes: b.lembretes.map(semId), modos: b.modos?.map(semId), cartoes: b.cartoes?.map((c) => ({ ...semId(c), criadoEm: 0 })), rotinas: b.rotinas.map((r) => ({ ...r, criadaEm: 0 })),
+    tarefas: b.tarefas?.map((t) => ({ ...t, lembreteIds: t.lembreteIds?.length })),
+    listas: b.listas?.map((l) => ({ nome: l.nome, itens: l.itens.map((i) => i.texto) })),
+  }));
+}
+
+let raiz = "";
+const nova = (n: string) => { const p = path.join(raiz, n); fs.mkdirSync(p); return p; };
+beforeEach(() => { raiz = fs.mkdtempSync(path.join(os.tmpdir(), "ely-copia-")); });
+afterEach(() => { fs.rmSync(raiz, { recursive: true, force: true }); });
+
+describe("cópia de segurança, ida e volta em disco (25/12)", () => {
+  it("restaurada num PC vazio, fica tudo igual", async () => {
+    const a = await pcCheio(nova("a"));
+    const copia = a.backup.montarBackup(), arq = path.join(raiz, "copia.json");
+    fs.writeFileSync(arq, JSON.stringify(copia, null, 2));
+    for (const [nome, dados] of Object.entries(CHEIO)) if (nome !== "corpo") expect(copia.inteiros?.[nome], nome).toMatchObject(dados);
+
+    const b = await ligar(nova("b"));
+    const r = b.backup.aplicarBackup(b.backup.lerBackup(JSON.parse(fs.readFileSync(arq, "utf8"))));
+    expect(r.pulados).toBe(0);
+    expect(comparavel(b.backup.montarBackup())).toEqual(comparavel(copia));
+
+    // Duas vezes não duplica.
+    b.backup.aplicarBackup(b.backup.lerBackup(JSON.parse(fs.readFileSync(arq, "utf8"))));
+    expect(comparavel(b.backup.montarBackup())).toEqual(comparavel(copia));
+  });
+
+  it("num PC em uso, soma: o que já estava aqui ganha", async () => {
+    const copia = (await pcCheio(nova("a"))).backup.montarBackup();
+    const p = nova("b");
+    guardar(p, {
+      planos: { planos: [{ ...(CHEIO.planos.planos as object[])[0], titulo: "Viagem de agora" }, { id: "p2", titulo: "Outro", tipo: "geral", emoji: "x", itens: [], criadoEm: 1, atualizadoEm: 1 }] },
+      estudo: { temas: { "mat-1": { ok: 1, n: 2, em: 9 } } },
+    });
+    const b = await ligar(p);
+    b.backup.aplicarBackup(b.backup.lerBackup(copia));
+    const d = b.backup.montarBackup().inteiros!;
+    expect((d.planos.planos as { titulo: string }[]).map((x) => x.titulo)).toEqual(["Viagem de agora", "Outro"]);
+    expect(d.estudo).toMatchObject({ temas: { "mat-1": { ok: 1, n: 2, em: 9 } }, historico: CHEIO.estudo.historico });
+  });
+
+  it("arquivo estragado não muda nada do que está aqui", async () => {
+    const p = nova("a"), a = await pcCheio(p);
+    const antes = comparavel(a.backup.montarBackup()), texto = JSON.stringify(a.backup.montarBackup());
+    expect(() => a.backup.lerBackup(JSON.parse(texto.slice(0, texto.length / 2)))).toThrow();
+    for (const x of [null, [], "x", {}, { formato: "elysium-backup", versao: 9 }]) expect(() => a.backup.lerBackup(x)).toThrow();
+    // Casca certa e miolo trocado: cada parte vira lixo, nada quebra e nada some.
+    const lixo: unknown[] = [null, 7, "x", {}, [null, 3, "x", {}, { id: 1 }, { id: "z" }]];
+    for (const l of lixo) {
+      const b: Record<string, unknown> = {};
+      for (const k of Object.keys(JSON.parse(texto))) if (k !== "memoria") b[k] = l; // frase solta é memória válida
+      a.backup.aplicarBackup(a.backup.lerBackup({ ...b, inteiros: { planos: { planos: l }, estudo: { temas: l, erros: l }, gostos: { gostos: l }, "telas-salvas": l, desconhecido: { x: 1 } }, formato: "elysium-backup", versao: 1, ajustes: {} }));
+      expect(comparavel(a.backup.montarBackup())).toEqual(antes);
+    }
+    expect(fs.existsSync(path.join(p, "desconhecido.json"))).toBe(false);
+  });
+});

@@ -1252,6 +1252,8 @@ export function importarCorpo(d: Partial<Dados>): void {
   if (Array.isArray(d.corridas)) store.set("corridas", d.corridas);
   if (Array.isArray(d.registros)) store.set("registros", d.registros);
   if (Array.isArray(d.sessoes)) store.set("sessoes", d.sessoes);
+  if (Array.isArray(d.encerrados)) store.set("encerrados", d.encerrados);
+  if (Array.isArray(d.fichaAnterior)) store.set("fichaAnterior", d.fichaAnterior);
   if (d.preferencias) salvarPreferencias(d.preferencias);
 }
 
