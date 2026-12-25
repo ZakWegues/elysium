@@ -197,7 +197,7 @@ async function umaProva(win: BrowserWindow, [nome, cena, pedido, certo, e = {}]:
   })();
   const x: Conta = { perguntou: 0, mexeu: 0, confirmou: 0, passos: [], pensou: 0, voltas: 0, primeiro: 0, vazou: false, r: { fim: "erro", texto: "" } };
   const vigia = (d: unknown) => { const s = JSON.stringify(d) ?? ""; if (s.includes(SENHA) || Object.values(FICHA).some((v) => s.includes(v))) x.vazou = true; };
-  const fim = new AbortController(), jogo = ehJogo(nome) ? jogoDoPedido(pedido) : null, limite = setTimeout(() => fim.abort(), jogo ? 600_000 : cena === "mesa" ? 180_000 : 60_000);
+  const fim = new AbortController(), jogo = ehJogo(nome) ? jogoDoPedido(pedido) : null, limite = setTimeout(() => fim.abort(), jogo ? 600_000 : cena === "mesa" || e.cheia ? 180_000 : 60_000);
   const medir = async <T>(f: () => Promise<T>) => { const t0 = Date.now(); try { return await f(); } finally { x.pensou += Date.now() - t0; } };
   let recado = e.recado;
   const d: OpcoesDaTarefa = {

@@ -1,6 +1,6 @@
 // O ciclo de um pedido: olha a tela, pensa, faz, confere o que mudou, olha de novo.
 import { descreverPasso, ordemPara, parecidoCom, type Ensinada, type PassoEnsinado } from "./ensino";
-import { APONTA, jaFez, lerPassos, mensagemNaBusca, motivoParaConfirmar, peloNome, semAcento, semPedir } from "./regras";
+import { APONTA, jaFez, semPromessa, lerPassos, mensagemNaBusca, motivoParaConfirmar, peloNome, semAcento, semPedir } from "./regras";
 import { entender, iconeCerto } from "./rapido";
 import type { Atalho, Fim, Focado, Foto, Janela, Maos, OpcoesDaTarefa, Passo, Visto } from "./tipos";
 
@@ -15,6 +15,7 @@ const pausa = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((ok
 const NAO_ESCREVE = ["Button", "ListItem", "TabItem", "Hyperlink", "CheckBox", "RadioButton", "MenuItem", "Slider"];
 
 import { querAbrir } from "../../actions/sites";
+import { botaoDeConfirmar, depoisNaCena } from "./jogoAberto";
 import { esconderDados, pedidosDaFicha, porDados } from "./ficha";
 
 type Erro = Error & { parado?: string; invalida?: boolean; /** Insistiu em escrever o que já está no campo. */ jaEsta?: string };
@@ -99,7 +100,7 @@ export const ficouNaPesquisa = (pedido: string, titulo: string): boolean => quer
 export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
   const { sinal } = d, maos = comLimite(d.maos, sinal);
   const passos: string[] = d.feitos?.length ? [...d.feitos, "aqui o usuário interrompeu e agora mandou continuar: veja na tela o que já ficou pronto e siga só com o que falta"] : [];
-  let escreveu = false, pendente = false, cobrou = false, roteiro: Atalho | null = null, antes: (Visto & { fim?: string; rolou: boolean; alvo: string | null; ponto?: string | null; igual?: string; fez: boolean }) | null = null, parada = 0, invalidas = 0, esperas = 0, surgiu = "", lembrou = false;
+  let escreveu = false, pendente = false, cobrou = false, roteiro: Atalho | null = null, antes: (Visto & { fim?: string; rolou: boolean; alvo: string | null; ponto?: string | null; igual?: string; escreveu?: boolean; fez: boolean }) | null = null, parada = 0, invalidas = 0, esperas = 0, surgiu = "", lembrou = false;
   // Palavras compridas e siglas (PDF, MP3): as curtas comuns casariam com qualquer botão.
   const palavras = [...(d.pedido.toLowerCase().match(/[a-zà-ú]{5,}/g) ?? []), ...(d.pedido.match(/\b[A-Z][A-Z0-9]{1,4}\b/g) ?? []).map((w) => w.toLowerCase())]
     .map((w) => (/^[a-zà-ú]{4,}(ando|endo|indo)$/.test(w) ? w.slice(0, -4) : w)); // "salvando" acha "Salvar"
@@ -109,6 +110,8 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
   const mexidos = new Set<string>(); // nomes em que já cliquei
   let atual: Janela = { titulo: "", processo: "", elementos: [] }; // a última leitura
   let pedidoAgora = d.pedido; // com a correção dele na frente, se houve
+  let confirmou = { nome: "", vezes: 0 };
+  const cliquesNaCena = new Set<string>(); // menu de jogo: o que já foi clicado, pelo nome e pelo lugar
   const valeu = new Set<string>(); // o que já mudou a tela uma vez: repetir igual é não ter percebido
   let feitoIgual = 0, naoAchei = 0, viuProgramas = false;
   const programas = async (): Promise<string> => { if (viuProgramas) return ""; const l = (await d.programas?.() ?? []).slice(0, 90).join(", "); viuProgramas = !!l; return l; };
@@ -165,7 +168,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       passos.push("ainda NÃO terminou: isto é só a página de pesquisa. Clique no resultado do site oficial"); return null;
     }
     if (p.acao === "concluir" && ouvir()) { p.corta = true; return null; }
-    if (p.acao === "concluir") return { fim: "feito", texto: p.fala || "Pronto." };
+    if (p.acao === "concluir") return { fim: "feito", texto: semPromessa(p.fala) || "Pronto." };
     if (p.acao === "perguntar" && d.senha && !lembrouSenha && /senha/i.test(p.fala) && atual.elementos.some((e) => e.senha)) {
       lembrouSenha = true; p.corta = true;
       passos.push("não pergunte a senha: escreva {{senha}} no campo de senha, que o programa põe a certa"); return null;
@@ -266,6 +269,10 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
         p.acao = "clicar_duplo"; // na Área de Trabalho um clique só seleciona
       }
     }
+    // Já confirmou duas vezes seguidas o mesmo botão do jogo: insistir não muda nada, e ele diz o que fez.
+    const confirma = d.cena && p.acao.startsWith("clicar") ? botaoDeConfirmar(p.alvo ?? "") : "";
+    if (confirma && confirmou.nome === confirma && confirmou.vezes >= 2) return { fim: "feito", texto: `Cliquei em "${confirma[0].toUpperCase()}${confirma.slice(1)}". Dá uma olhada se ficou do jeito que você queria.` };
+    if (d.cena) confirmou = { nome: confirma, vezes: confirma && confirmou.nome === confirma ? confirmou.vezes + 1 : confirma ? 1 : 0 };
     if (p.x != null && Math.max(semEfeito.get(p.alvo ?? "") ?? 0, semEfeito.get(noPonto(p) ?? "") ?? 0) >= 2) {
       passos.push(`não cliquei de novo em "${p.alvo}": já cliquei ${d.cena ? "quatro" : "duas"} vezes e nada mudou. Use OUTRO controle, mesmo que o nome não seja igual ao do pedido`);
       p.corta = true; parada++; return null;
@@ -436,7 +443,9 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       if (antes?.fez && d.cena) {
         // Insistir quatro vezes no mesmo ponto é não ter percebido que não funciona.
         for (const k of [antes.alvo, antes.ponto]) if (k) semEfeito.set(k, (semEfeito.get(k) ?? 0) + 0.5);
-        passos[passos.length - 1] += " → confira na foto se funcionou";
+        const marcas = [antes.alvo && semAcento(antes.alvo), antes.ponto].filter((k): k is string => !!k), ja = marcas.some((k) => cliquesNaCena.has(k));
+        marcas.forEach((k) => cliquesNaCena.add(k));
+        passos[passos.length - 1] += depoisNaCena(antes.alvo ?? "", !!antes.escreveu, ja);
       } else if (antes && antes.fez) {
         if (mudou(antes, agora)) { parada = 0; semEfeito.clear(); if (antes.igual) valeu.add(antes.igual); if (antes.alvo) valeu.add(antes.alvo); surgiu = novoItem(antes, agora, palavras); passos[passos.length - 1] += ` → ${diferenca(antes.janela, agora.janela)}${surgiu ? `. Abriu mais opções; "${surgiu}" ainda não foi clicado` : antes.alvo ? ". Funcionou: se era só isso, conclua, sem clicar outra vez" : ""}`; }
         else if (senhaPosta) { /* bolinhas não mudam a leitura da tela: escrever a senha valeu */ }
@@ -473,7 +482,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       }
       const n = passos.length;
       for (const p of r.passos) { semCookies(p, d.pedido, agora.janela.elementos); const f = await fazer(p, agora.foto); if (f) return f; if (p.corta || sinal.aborted) break; }
-      antes = { ...agora, fim: r.fim, rolou: r.passos.at(-1)!.acao === "rolar", alvo: r.passos.length === 1 && r.passos[0].acao.startsWith("clicar") ? r.passos[0].alvo ?? null : null, ponto: r.passos.length === 1 ? noPonto(r.passos[0]) : null, igual, fez: passos.length > n && !r.passos.some((p) => p.corta || ["esperar", "perguntar"].includes(p.acao)) };
+      antes = { ...agora, fim: r.fim, rolou: r.passos.at(-1)!.acao === "rolar", alvo: r.passos.length === 1 && r.passos[0].acao.startsWith("clicar") ? r.passos[0].alvo ?? null : null, ponto: r.passos.length === 1 ? noPonto(r.passos[0]) : null, igual, escreveu: r.passos.some((p) => p.acao === "escrever"), fez: passos.length > n && !r.passos.some((p) => p.corta || ["esperar", "perguntar"].includes(p.acao)) };
     }
     return { fim: "erro", texto: "Fiz muitos passos sem terminar, então parei. Tente dividir o pedido." };
   } catch (err) {

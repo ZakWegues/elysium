@@ -63,8 +63,20 @@ export function dicaNoJogo(j: JanelaCheia): string {
     "- Mande um passo por vez e olhe a foto nova. O cenário se mexe sozinho, então só a foto diz se funcionou.",
     "- O pedido é falado e pode vir com o nome meio errado (\"vestuário\" é Vestiário). Numa lista grande, use a busca ou o filtro do jogo e escreva só a palavra principal; sem busca, role com o cursor em cima da lista. \"esc\" volta um menu.",
     "- Não entre em partida, não compre e não gaste moeda do jogo se o pedido não disser isso. Se ele não tem o item, conclua e diga.",
-    ...(/fortnite/i.test(`${j.processo} ${j.titulo}`) ? ["- No Fortnite: Vestiário, no alto, mostra o que está equipado. Clique no quadro do que vai trocar (traje, mochila, picareta, planador, gesto), procure na lista (há uma lupa de busca), clique e confirme em Equipar ou Salvar, se aparecer. O modo de jogo (solo, duplas, zero construção) se escolhe em Jogar, no botão que troca o modo; trocar o modo não é entrar na partida. As configurações ficam no menu do canto, no alto."] : []),
+    ...(/fortnite/i.test(`${j.processo} ${j.titulo}`) ? ["- No Fortnite: Vestiário, no alto, mostra o que está equipado. Clique no quadro do que vai trocar (traje, mochila, picareta, planador, gesto), procure na lista (há uma lupa de busca), clique no item que apareceu e confirme em Equipar ou Salvar, se aparecer. Com a lista já aberta, não clique no quadro de novo. Só está equipado quando o quadro mostra o item novo. O modo de jogo (solo, duplas, zero construção) se escolhe em Jogar, no botão que troca o modo; trocar o modo não é entrar na partida. As configurações ficam no menu do canto, no alto."] : []),
   ].join("\n");
+}
+
+const CONFIRMA = /\b(equipar|salvar|confirmar|aplicar|equip|save|apply)\b/;
+/** "botão amarelo 'EQUIPAR' no canto" → "equipar"; "" se não é botão de confirmar. Pura. */
+export const botaoDeConfirmar = (alvo: string): string => CONFIRMA.exec(semAcento(alvo))?.[1] ?? "";
+/** A foto não vira lista de botões: o que o último passo quer dizer vai escrito, para ele não repetir o clique. Pura. */
+export function depoisNaCena(alvo: string, escreveu: boolean, ja: boolean): string {
+  const t = semAcento(alvo);
+  if (escreveu) return " → escrito. NÃO clique na busca nem no quadro de novo: clique no RESULTADO que apareceu na lista";
+  if (/\b(busc\w*|lupa|pesquis\w*|search|filtr\w*)\b/.test(t)) return " → a busca está pronta, mesmo sem a tela mudar. O próximo passo é a ação escrever, com a palavra principal";
+  if (botaoDeConfirmar(alvo)) return " → já confirmado: um clique basta, mesmo que o botão continue na tela. Se era o último item do pedido, conclua";
+  return ja ? ` → você JÁ tinha clicado em "${alvo}" antes, então isso já está aberto. O próximo passo é OUTRO: o item que o pedido quer, na lista, ou o botão de confirmar` : " → confira na foto se funcionou";
 }
 
 /** Gastar moeda do jogo sempre passa por ele. Pura. */

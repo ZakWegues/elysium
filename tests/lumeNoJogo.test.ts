@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { rodar } from "../src/services/lume/tarefa";
 import { ehDaEly, ehTarefaDoLume } from "../src/services/lume/ponte";
-import { dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, pedeOutraCoisa, type JanelaCheia } from "../src/services/lume/jogoAberto";
+import { semPromessa } from "../src/services/lume/regras";
+import { botaoDeConfirmar, depoisNaCena, dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, pedeOutraCoisa, type JanelaCheia } from "../src/services/lume/jogoAberto";
 
 const fort: JanelaCheia = { cobre: true, processo: "FortniteClient-Win64-Shipping", titulo: "Fortnite  ", preso: false };
 const nomes = ["Fortnite", "Spotify", "WhatsApp", "Calculadora", "Discord", "Google Chrome"];
@@ -60,5 +61,19 @@ describe("o ciclo dentro do jogo", () => {
   it("comprar com moeda do jogo só com o sim dele", async () => {
     const { pedidos, d } = cena([{ acao: "clicar", id: null, alvo: "botão Comprar 1.500 V-Bucks" }]); d.pedido = "compra a skin Galáxia";
     expect((await rodar(d)).fim).toBe("parado"); expect(pedidos).not.toContain("clicar");
+  });
+});
+
+describe("menu de jogo: não repetir o que já valeu", () => {
+  it("diz o próximo passo depois de cada clique", () => {
+    expect(depoisNaCena("botão de busca (lupa) no topo", false, true)).toMatch(/escrever/);
+    expect(depoisNaCena("", true, false)).toMatch(/RESULTADO/);
+    expect(depoisNaCena("botão amarelo 'EQUIPAR'", false, true)).toMatch(/um clique basta/);
+    expect(depoisNaCena("botão TRAJE", false, true)).toMatch(/JÁ tinha clicado/); expect(depoisNaCena("botão TRAJE", false, false)).toMatch(/confira na foto/);
+    expect(botaoDeConfirmar("botão amarelo 'EQUIPAR' no canto")).toBe("equipar"); expect(botaoDeConfirmar("quadro do Thor")).toBe("");
+  });
+  it("a conclusão não promete o que não vai fazer", () => {
+    expect(semPromessa("Foto antiga apagada. Vou apagar também o rascunho.")).toBe("Foto antiga apagada.");
+    expect(semPromessa("Pronto, o Thor está equipado.")).toBe("Pronto, o Thor está equipado."); expect(semPromessa("Vou parar aqui.")).toBe("Vou parar aqui."); expect(semPromessa(undefined)).toBe("");
   });
 });
