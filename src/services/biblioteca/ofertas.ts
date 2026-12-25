@@ -77,11 +77,12 @@ export interface Desejo {
 }
 const bom = (d: Desejo): boolean => d.preco !== null && (d.alvo !== null ? d.preco <= d.alvo : d.desconto > 0);
 
-/** Põe os preços novos e diz de quais avisar. Preço que não veio fica como estava. Pura. */
-export function precosNovos(l: Desejo[], precos: ReadonlyMap<number, Preco>, agora: number): { lista: Desejo[]; cairam: Desejo[] } {
+/** Põe os preços novos e diz de quais avisar. Sem resposta, fica como estava; null = a loja não vende agora. Pura. */
+export function precosNovos(l: Desejo[], precos: ReadonlyMap<number, Preco | null>, agora: number): { lista: Desejo[]; cairam: Desejo[] } {
   const nova = l.map((d) => {
     const p = precos.get(d.appid);
-    if (!p) return d;
+    if (p === undefined) return d;
+    if (!p) return { ...d, preco: null, de: null, desconto: 0, em: agora, sabe: null };
     const n = { ...d, ...p, em: agora };
     // A promoção acabou: a próxima, mesmo pelo mesmo preço, é novidade.
     return bom(n) ? n : { ...n, sabe: null };
@@ -143,11 +144,11 @@ export function tirarDesejo(appid: number): Desejo[] {
 
 /** Confere os preços da lista. Devolve o que avisar: no máximo um aviso por dia, com todos juntos. */
 export async function conferirDesejos(agora = new Date()): Promise<{ titulo: string; corpo: string } | null> {
-  const ids = desejos().map((d) => d.appid), precos = new Map<number, Preco>();
+  const ids = desejos().map((d) => d.appid), precos = new Map<number, Preco | null>();
   if (!ids.length) return null;
   // Vários de uma vez só valem com este filtro.
   const j = await pegar(`${STEAM}appdetails?appids=${ids.join(",")}&cc=br&l=brazilian&filters=price_overview`).catch(() => null);
-  for (const id of ids) { const p = lerPreco(j, id); if (p) precos.set(id, p); }
+  for (const id of ids) if (objeto(objeto(j)[String(id)]).success === true) precos.set(id, lerPreco(j, id));
   // A lista é lida de novo aqui: ele pode ter mexido nela enquanto a loja respondia.
   const r = precosNovos(desejos(), precos, agora.getTime()), hoje = diaLocal(agora), avisa = r.cairam.length > 0 && loja().get("ultimoAviso") !== hoje;
   const avisados = new Set(avisa ? r.cairam.map((d) => d.appid) : []);
@@ -163,24 +164,29 @@ export interface Ofertas {
   gratis: JogoGratis[]; emBreve: JogoGratis[]; promocoes: JogoDaLoja[];
   /** Hora da resposta mais velha das duas lojas; null = nunca chegou nada. */
   em: number | null;
-  /** Não deu para atualizar agora: é a última que chegou. */
+  /** A última tentativa não deu certo: é a última que chegou. */
   velha: boolean;
 }
 const VALE = 3 * 3_600_000;
 const vencida = (g: { em: number } | null, agora: number): boolean => !g || agora - g.em > VALE || agora < g.em;
 
+/** Quando a última tentativa falhou; null = deu certo ou ainda não houve. */
+let falhou: number | null = null;
+const ESPERA = 10 * 60_000;
+
 /** O que está guardado, já sem o que venceu. */
-export function ofertasGuardadas(agora = Date.now(), velha = false): Ofertas {
+export function ofertasGuardadas(agora = Date.now()): Ofertas {
   const g = loja().get("gratis"), p = loja().get("promocoes"), vivos = (g?.itens ?? []).filter((x) => x.fim > agora), horas = [g?.em, p?.em].filter((x): x is number => !!x);
-  return { gratis: vivos.filter((x) => x.inicio <= agora), emBreve: vivos.filter((x) => x.inicio > agora), promocoes: (p?.itens ?? []).filter((x) => !x.ate || x.ate > agora), em: horas.length ? Math.min(...horas) : null, velha };
+  return { gratis: vivos.filter((x) => x.inicio <= agora), emBreve: vivos.filter((x) => x.inicio > agora), promocoes: (p?.itens ?? []).filter((x) => !x.ate || x.ate > agora), em: horas.length ? Math.min(...horas) : null, velha: falhou !== null };
 }
 
-let buscando: Promise<boolean> | null = null;
+let buscando: Promise<void> | null = null;
 async function atualizar(agora: number, forcar: boolean): Promise<boolean> {
   const falta = (g: { em: number } | null): boolean => forcar || vencida(g, agora);
   const [g, p] = await Promise.all([
     falta(loja().get("gratis")) ? pegar(URL_GRATIS).then((j) => ({ itens: lerGratis(j), ok: Array.isArray(objeto(objeto(objeto(objeto(j).data).Catalog).searchStore).elements) }), () => ({ itens: [], ok: false })) : null,
-    falta(loja().get("promocoes")) ? lojaDaSteam() : undefined,
+    // Vitrine sem jogo nenhum é resposta ruim, não o fim das promoções: a de antes fica.
+    falta(loja().get("promocoes")) ? lojaDaSteam().then((l) => (l && l.promocoes.length + l.maisVendidos.length ? l : null)) : undefined,
   ]);
   if (g?.ok) loja().set("gratis", { em: agora, itens: g.itens });
   if (p) {
@@ -190,9 +196,9 @@ async function atualizar(agora: number, forcar: boolean): Promise<boolean> {
   }
   return g?.ok !== false && p !== null;
 }
-/** As ofertas, buscando de novo quando passam de 3 horas. Sem internet, as últimas. */
+/** As ofertas, buscando de novo quando passam de 3 horas. Sem internet, as últimas, e só tenta de novo em 10 minutos. */
 export async function ofertas(forcar = false, agora = Date.now()): Promise<Ofertas> {
-  if (!forcar && !vencida(loja().get("gratis"), agora) && !vencida(loja().get("promocoes"), agora)) return ofertasGuardadas(agora);
-  const ok = await (buscando ??= atualizar(agora, forcar).finally(() => { buscando = null; }));
-  return ofertasGuardadas(agora, !ok);
+  if (!forcar && ((!vencida(loja().get("gratis"), agora) && !vencida(loja().get("promocoes"), agora)) || (falhou !== null && agora >= falhou && agora - falhou < ESPERA))) return ofertasGuardadas(agora);
+  await (buscando ??= atualizar(agora, forcar).then((ok) => { falhou = ok ? null : agora; }).finally(() => { buscando = null; }));
+  return ofertasGuardadas(agora);
 }

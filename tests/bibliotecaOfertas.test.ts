@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { conferirDesejos, desejar, desejos, lerBusca, lerGratis, lerPreco, ofertas, precosNovos, textoDaQueda, tirarDesejo, type Desejo } from "../src/services/biblioteca/ofertas";
+import { lerBusca, lerGratis, lerPreco, precosNovos, textoDaQueda, type Desejo } from "../src/services/biblioteca/ofertas";
 import { lerLoja } from "../src/services/jogos";
 
 const T0 = Date.parse("2026-12-25T12:00:00Z"), H = 3_600_000;
@@ -21,6 +21,8 @@ function rede(r: Record<string, unknown> | null) {
   return f;
 }
 afterEach(() => vi.unstubAllGlobals());
+/** Um PC novo: nada guardado de outro teste. */
+const novo = async () => { vi.resetModules(); return import("../src/services/biblioteca/ofertas"); };
 
 describe("ofertas", () => {
   it("Epic: só o que é de graça mesmo, com preço, página e surpresa", () => {
@@ -35,6 +37,19 @@ describe("ofertas", () => {
     expect(l[0]).toEqual({ nome: "RDR", desconto: 75, preco: 74.97, appid: 7, de: 299.9, ate: T0 + H, imagem: "https://x/h.jpg" });
     expect(l[1].appid).toBeUndefined();
   });
+  it("Steam: preço em outra moeda não vira real", () => {
+    const i = { id: 7, type: 0, name: "RDR", discount_percent: 75, final_price: 7497 };
+    expect(lerLoja({ specials: { items: [{ ...i, currency: "USD" }, { ...i, name: "B", currency: "BRL" }] } }).promocoes.map((x) => x.nome)).toEqual(["B"]);
+  });
+  it("Steam respondeu vazio: as promoções de antes ficam", async () => {
+    const { ofertas } = await novo();
+    rede({ freeGamesPromotions: RESPOSTA, featuredcategories: STEAM });
+    await ofertas(false, T0);
+    rede({ freeGamesPromotions: RESPOSTA, featuredcategories: {} });
+    const o = await ofertas(true, T0 + 1);
+    expect(o.promocoes.map((x) => x.nome)).toContain("RDR");
+    expect(o.velha).toBe(true);
+  });
   it("preço e busca: sem preço é null, nunca zero", () => {
     expect(lerPreco({ "7": { success: true, data: { price_overview: { currency: "BRL", initial: 27450, final: 17842, discount_percent: 35 } } } }, 7)).toEqual({ preco: 178.42, de: 274.5, desconto: 35 });
     expect(lerPreco({ "7": { success: true, data: [] } }, 7)).toBe(null);
@@ -42,10 +57,15 @@ describe("ofertas", () => {
     expect(lerBusca({ items: [{ type: "app", id: 7, name: "A", tiny_image: "javascript:1" }, { type: "sub", id: 8, name: "B" }] })).toEqual([{ appid: 7, nome: "A", imagem: null, preco: null, de: null }]);
   });
   it("sem internet mostra o último, com a hora; o que venceu some", async () => {
-    rede(null);
+    const { ofertas, ofertasGuardadas } = await novo(), sem = rede(null);
     expect(await ofertas(false, T0)).toMatchObject({ gratis: [], promocoes: [], em: null, velha: true });
+    // Falhou: a tela sabe que é velha, e a próxima tentativa espera 10 minutos.
+    expect(ofertasGuardadas(T0).velha).toBe(true);
+    const antes = sem.mock.calls.length;
+    await ofertas(false, T0 + 60_000);
+    expect(sem).toHaveBeenCalledTimes(antes);
     const f = rede({ freeGamesPromotions: RESPOSTA, featuredcategories: STEAM });
-    const o = await ofertas(false, T0);
+    const o = await ofertas(true, T0);
     expect(o).toMatchObject({ em: T0, velha: false });
     expect(o.gratis.map((x) => x.nome)).toEqual(["Mar de Estrelas"]);
     expect(o.emBreve.map((x) => x.nome)).toEqual(["Mystery Game 10"]);
@@ -78,7 +98,21 @@ describe("lista de desejos", () => {
     expect(textoDaQueda([d({ preco: 74.97, desconto: 75 })])).toEqual({ titulo: "Baixou de preço", corpo: "A por R$ 74,97, 75% mais barato na Steam." });
     expect(textoDaQueda([1, 2, 3, 4].map((i) => d({ nome: `J${i}`, preco: i }))).corpo).toBe("J1 por R$ 1,00; J2 por R$ 2,00; J3 por R$ 3,00 e mais 1.");
   });
+  it("saiu de venda: some o preço velho, e a volta avisa de novo", async () => {
+    const { conferirDesejos, desejar, desejos } = await novo(), preco = { price_overview: { currency: "BRL", initial: 10000, final: 5000, discount_percent: 50 } };
+    rede({ appdetails: { "5": { success: true, data: { name: "Cinco", ...preco } } } });
+    await desejar(5, null);
+    rede({ appdetails: { "5": { success: false } } });
+    await conferirDesejos(new Date(2027, 1, 1));
+    expect(desejos()[0]).toMatchObject({ preco: 50, desconto: 50 });
+    rede({ appdetails: { "5": { success: true, data: [] } } });
+    expect(await conferirDesejos(new Date(2027, 1, 2))).toBe(null);
+    expect(desejos()[0]).toMatchObject({ preco: null, de: null, desconto: 0, sabe: null });
+    rede({ appdetails: { "5": { success: true, data: preco } } });
+    expect((await conferirDesejos(new Date(2027, 1, 3)))?.corpo).toContain("Cinco por R$ 50,00");
+  });
   it("de ponta a ponta: um aviso por dia, e o que sobrou fica para amanhã", async () => {
+    const { conferirDesejos, desejar, desejos, tirarDesejo } = await novo();
     const loja = (a: number, b: number) => ({ "1": { success: true, data: { name: "Um", price_overview: { currency: "BRL", initial: 10000, final: a, discount_percent: a < 10000 ? 50 : 0 } } }, "2": { success: true, data: { name: "Dois", price_overview: { currency: "BRL", initial: 10000, final: b, discount_percent: b < 10000 ? 50 : 0 } } } });
     rede({ appdetails: loja(10000, 10000) });
     await desejar(1, null); await desejar(2, 60);
@@ -98,6 +132,7 @@ describe("lista de desejos", () => {
     expect(tirarDesejo(1).map((x) => x.appid)).toEqual([2]);
   });
   it("quem já está em promoção ao entrar na lista não vira aviso", async () => {
+    const { conferirDesejos, desejar } = await novo();
     rede({ appdetails: { "5": { success: true, data: { name: "Cinco", price_overview: { currency: "BRL", initial: 10000, final: 5000, discount_percent: 50 } } } } });
     expect((await desejar(5, null))[0]).toMatchObject({ preco: 50, sabe: 50 });
     expect(await conferirDesejos(new Date(2027, 1, 1))).toBe(null);

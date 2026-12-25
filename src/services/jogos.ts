@@ -11,7 +11,8 @@ export function lerLoja(j: Cru): { promocoes: JogoDaLoja[]; maisVendidos: JogoDa
   const ler = (k: string): JogoDaLoja[] => {
     const itens = (j[k] as Cru | undefined)?.items;
     const vistos = new Set<string>();
-    return (Array.isArray(itens) ? itens as Cru[] : []).map((i) => ({ nome: String(i.name ?? "").trim().slice(0, 80), desconto: Number(i.discount_percent) || 0, preco: (Number(i.final_price) || 0) / 100,
+    // Preço em outra moeda viraria "R$" errado na tela.
+    return (Array.isArray(itens) ? itens as Cru[] : []).filter((i) => !i.currency || i.currency === "BRL").map((i) => ({ nome: String(i.name ?? "").trim().slice(0, 80), desconto: Number(i.discount_percent) || 0, preco: (Number(i.final_price) || 0) / 100,
       // `type` 0 é jogo; pacote tem outro endereço na loja e fica sem número.
       ...(i.type === 0 && Number(i.id) > 0 ? { appid: Number(i.id) } : {}), ...(Number(i.original_price) > 0 ? { de: Number(i.original_price) / 100 } : {}),
       ...(Number(i.discount_expiration) > 0 ? { ate: Number(i.discount_expiration) * 1000 } : {}), ...(/^https:\/\//.test(String(i.header_image)) ? { imagem: String(i.header_image) } : {}) }))
