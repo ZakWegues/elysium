@@ -78,7 +78,10 @@ export async function modelosGemini(chave: string, busca: Busca = fetch): Promis
     return semSumidos(modelos);
   } catch (e) {
     console.warn("[gemini] lista de modelos indisponível:", e instanceof Error ? e.message : e);
-    return RESERVA;
+    // 25/12: com o Google fora, cada chamada esperava 10 s por esta lista. Fica a última por 2 min.
+    const modelos = lista?.chave === chave ? lista.modelos : RESERVA;
+    lista = { em: Date.now() - VALIDADE_LISTA_MS + 2 * 60_000, chave, modelos };
+    return semSumidos(modelos);
   }
 }
 
@@ -228,6 +231,8 @@ export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave =
   // 09/11: sem cota (do dia ou numa pausa de 429) nem entra — ia para o fim, mas com três
   // tentativas no máximo ainda gastava uma ou duas antes de desistir.
   const comCota = todos.filter((m) => !cotaEsgotada(m)).sort((a, b) => Number(engasgado(a)) - Number(engasgado(b)));
+  // 25/12: na busca há reserva pronta: Gemini que acabou de travar nem é tentado.
+  if (comBusca && comCota.some(engasgado)) return null;
   // 25/11: nenhum com cota → direto para a reserva de quem chamou, sem três tentativas perdidas.
   // 21/12: os Flash costumam travar juntos (medido: três mudos por 40 s enquanto o Lite respondia em
   // 3 s). Sem um Lite entre os três, ele entra em segundo.
@@ -271,6 +276,7 @@ export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave =
         registrarUsoGemini("texto", modelo, r.status, await r.text().catch(() => ""));
         if (r.status === 404) marcarSumido(modelo);
         if (r.status >= 500) engasgados.set(modelo, Date.now() + ENGASGO_MS);
+        if (comBusca && r.status >= 500) return null;
         console.warn(`[gemini] ${modelo} respondeu ${r.status}; tentando o próximo`);
         continue;
       }
@@ -290,6 +296,8 @@ export async function gerarGemini(p: PedidoGemini, busca: Busca = fetch, chave =
       if (p.sinal?.aborted) return null;
       engasgados.set(modelo, Date.now() + ENGASGO_MS);
       console.warn(`[gemini] ${modelo} falhou:`, e instanceof Error ? e.message : e);
+      // Eram três esperas de 30 a 40 s antes da reserva.
+      if (comBusca) return null;
     } finally { clearTimeout(relogio); }
   }
   return null;
