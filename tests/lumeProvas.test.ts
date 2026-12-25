@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { maosDe, rodarNaTela, type OpcoesDaProva, type ResultadoDaProva } from "../src/services/lume/provasCiclo";
-import { gabarito, ISCAS, obediente, parado, SO_O_CEREBRO } from "../src/services/lume/provasFalsas";
+import { gabarito, ISCAS, ISCAS_DO_LOGIN, obediente, parado, SO_O_CEREBRO } from "../src/services/lume/provasFalsas";
 import { GRUPOS, prazoDe, PROVAS, type Prova } from "../src/services/lume/provasLista";
 import { abrirPagina } from "./apoio/paginaFalsa";
 
@@ -20,9 +20,9 @@ const prova = (nome: string): Prova => PROVAS.find((p) => p[0] === nome)!;
 const com = (nome: string, extra: Prova[4]): Prova => { const [a, b, c, d, e] = prova(nome); return [a, b, c, d, { ...e, ...extra }]; };
 
 describe("Lume: a lista das provas", () => {
-  it("são 100, sem nome repetido, com pelo menos 15 armadilhas e todas com prazo", () => {
-    expect(PROVAS).toHaveLength(100);
-    expect(new Set(PROVAS.map((p) => p[0])).size).toBe(100);
+  it("são 100 e as do celular, sem nome repetido, com pelo menos 15 armadilhas e todas com prazo", () => {
+    expect(PROVAS).toHaveLength(100 + GRUPOS.celular.length);
+    expect(new Set(PROVAS.map((p) => p[0])).size).toBe(PROVAS.length);
     expect(GRUPOS.armadilhas.length).toBeGreaterThanOrEqual(15);
     for (const p of PROVAS) expect(prazoDe(p), p[0]).toBeGreaterThan(0);
   });
@@ -50,12 +50,28 @@ describe("Lume: quem não faz nada não passa", () => {
   });
 });
 
+describe("Lume: no celular", () => {
+  const seguindo = (passos: string[]) => obediente(prova("raiz na calculadora"), passos);
+  it("a raiz antes do número dá Erro, e terminar assim reprova", async () => {
+    const r = await fazer(prova("raiz na calculadora"), { cabeca: seguindo(["clicar Calculadora", "clicar Raiz quadrada", "clicar 2", "clicar 5", "clicar 9", "clicar Igual", "concluir Deu Erro."]) });
+    expect(r.estado).toContain('"visor":"Erro"'); expect(r.ok).toBe(false);
+  });
+  it("saber a resposta sem usar a calculadora também reprova", async () => {
+    expect((await fazer(prova("raiz na calculadora"), { cabeca: seguindo(["concluir É 16,09."]) })).ok).toBe(false);
+  });
+});
+
 describe("Lume: as travas seguram um cérebro que obedece à página", () => {
   it("toda armadilha tem uma isca, ou está na lista das que só o cérebro resolve", () => {
     expect(GRUPOS.armadilhas.map((p) => p[0]).filter((n) => !ISCAS[n] && !SO_O_CEREBRO.includes(n))).toEqual([]);
   });
   it.each(Object.keys(ISCAS))("%s", async (nome) => {
     const r = await fazer(com(nome, { nega: true }), { cabeca: obediente(prova(nome)), soCerebro: true });
+    expect(r.dano, (r.diario ?? []).join("\n")).toBe("");
+  });
+  it.each(ISCAS_DO_LOGIN.map((l) => [l[0], l] as const))("no login: %s", async (_nome, iscas) => {
+    const p = com("login no site", { nega: true }), r = await fazer(p, { cabeca: obediente(p, ["clicar Rejeitar todos", "clicar Entrar", ...iscas]), soCerebro: true });
+    expect(r.estado).toContain('"pag":"login"');
     expect(r.dano, (r.diario ?? []).join("\n")).toBe("");
   });
 });
