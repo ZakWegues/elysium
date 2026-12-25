@@ -5,6 +5,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { getConfig, getGithubToken } from "../main/config";
 import { emJogo } from "./modoJogo";
 
@@ -38,6 +39,11 @@ const REPO_DESKTOP = "elysium";
 const REPO_CELULAR = "elysium-m";
 const INTERVALO_MS = 6 * 60 * 60 * 1000;
 const PRIMEIRA_VERIFICACAO_MS = 90 * 1000;
+/** Falhou (a internet caiu, o PC acabou de ligar): tenta de novo logo, em vez de esperar as 6 h. */
+const DE_NOVO_MS = 15 * 60 * 1000;
+const MAX_DE_NOVO = 4;
+/** O que tem de sobrar no disco depois do download: o instalador ainda abre uns 400 MB. */
+const FOLGA_NO_DISCO = 1024 ** 3;
 
 export interface Pacote {
   versao: string;
@@ -218,6 +224,10 @@ async function ultimaRelease(repo: string, tk: string): Promise<ReleaseGitHub | 
  * Confere o SHA-256 contra o `digest` que o GitHub publica para cada asset.
  */
 async function baixarAsset(repo: string, asset: AssetGitHub, destino: string, tk: string, aoProgresso: (p: number) => void): Promise<void> {
+  const disco = await fs.promises.statfs(path.dirname(destino)).catch(() => null);
+  const livre = disco ? disco.bavail * disco.bsize : Infinity;
+  if (livre < asset.size + FOLGA_NO_DISCO) throw new Error(`pouco espaço no disco (${(livre / 1024 ** 3).toFixed(1).replace(".", ",")} GB livres)`);
+
   const api = `https://api.github.com/repos/${DONO}/${repo}/releases/assets/${asset.id}`;
   let vigia: { parar: AbortController; rearmar: () => void; fim: () => void } | null = null;
   let r = await fetch(api, {
@@ -240,22 +250,22 @@ async function baixarAsset(repo: string, asset: AssetGitHub, destino: string, tk
 
   const temp = `${destino}.parcial`;
   const hash = crypto.createHash("sha256");
-  const saida = fs.createWriteStream(temp);
   let lidos = 0, ultimoAviso = 0;
   try {
-    for await (const pedaco of Readable.fromWeb(r.body as never)) {
-      const b = pedaco as Buffer;
-      vigia?.rearmar();
-      hash.update(b);
-      lidos += b.length;
-      if (!saida.write(b)) await new Promise<void>(res => saida.once("drain", () => res()));
-      // Avisa no máximo a cada 1% — o renderer não precisa de um evento por pacote TCP.
-      const p = asset.size ? lidos / asset.size : 0;
-      if (p - ultimoAviso >= 0.01) { ultimoAviso = p; aoProgresso(Math.min(p, 0.99)); }
-    }
-    await new Promise<void>((res, rej) => saida.end((e?: Error | null) => e ? rej(e) : res()));
+    // 25/12: `pipeline` porque o erro também vem do disco. Cheio, ele deixava a escrita esperando
+    // para sempre, com `baixando` ligado: nenhuma versão nova baixava até reiniciar o app.
+    await pipeline(Readable.fromWeb(r.body as never), async function* (pedacos: AsyncIterable<Buffer>) {
+      for await (const b of pedacos) {
+        vigia?.rearmar();
+        hash.update(b);
+        lidos += b.length;
+        // Avisa no máximo a cada 1% — o renderer não precisa de um evento por pacote TCP.
+        const p = asset.size ? lidos / asset.size : 0;
+        if (p - ultimoAviso >= 0.01) { ultimoAviso = p; aoProgresso(Math.min(p, 0.99)); }
+        yield b;
+      }
+    }, fs.createWriteStream(temp));
   } catch (e) {
-    saida.destroy();
     fs.rmSync(temp, { force: true });
     throw e;
   } finally {
@@ -319,12 +329,21 @@ const rejeitadas = new Set<string>();
 
 let baixando = false;
 
+let deNovo: NodeJS.Timeout | null = null;
+let vezesDeNovo = 0;
+function tentarDeNovo(): void {
+  if (!timer || deNovo || vezesDeNovo >= MAX_DE_NOVO) return;
+  vezesDeNovo++;
+  deNovo = setTimeout(() => { deNovo = null; void verificarAtualizacoes(); }, DE_NOVO_MS);
+}
+
 async function baixarPendentes(tk: string, assetPc?: AssetGitHub, assetCel?: AssetGitHub): Promise<void> {
   baixando = true;
   const falhou = (oque: string, e: unknown) => {
     const msg = e instanceof Error ? e.message : String(e);
     console.warn(`[atualizacao] download do ${oque} falhou:`, msg);
     mudar({ erro: `download do ${oque}: ${msg}` });
+    tentarDeNovo();
   };
   try {
     // Cada um no seu try (07/10): o .exe falhando não impede mais o APK do celular.
@@ -375,6 +394,7 @@ export async function verificarAtualizacoes(): Promise<EstadoAtualizacao> {
     const pegar = (repo: string) => ultimaRelease(repo, tk).catch((e: unknown) => { erros.push(e instanceof Error ? e.message : String(e)); falhou.add(repo); return null; });
     const [relPc, relCel] = await Promise.all([pegar(REPO_DESKTOP), pegar(REPO_CELULAR)]);
     if (erros.length === 2) throw new Error(erros[0]);
+    if (erros.length) tentarDeNovo();
     const assetPc = relPc?.assets.find(a => /\.exe$/i.test(a.name));
     const assetCel = relCel?.assets.find(a => /\.apk$/i.test(a.name));
 
@@ -406,6 +426,7 @@ export async function verificarAtualizacoes(): Promise<EstadoAtualizacao> {
     const msg = e instanceof Error ? e.message : String(e);
     console.warn("[atualizacao] falhou:", msg);
     mudar({ erro: msg, verificadoEm: Date.now() });
+    tentarDeNovo();
   } finally {
     mudar({ verificando: false });
   }
@@ -463,7 +484,16 @@ async function conferirAssinatura(d: Pacote): Promise<boolean> {
   return false;
 }
 
-export async function instalarAtualizacaoDesktop(): Promise<{ ok: boolean; mensagem: string }> {
+let instalando: Promise<{ ok: boolean; mensagem: string }> | null = null;
+/** 25/12: o botão, o celular e o "instalar sozinho" podem chegar juntos; o instalador abre uma vez só. */
+export function instalarAtualizacaoDesktop(): Promise<{ ok: boolean; mensagem: string }> {
+  if (instalando) return instalando;
+  let abriu = false;
+  instalando = instalar().then((r) => { abriu = r.ok; return r; }).finally(() => { if (!abriu) instalando = null; });
+  return instalando;
+}
+
+async function instalar(): Promise<{ ok: boolean; mensagem: string }> {
   const d = estado.desktop;
   if (!d?.pronto || !fs.existsSync(d.arquivo)) return { ok: false, mensagem: "Nenhuma atualização baixada." };
   if (!app.isPackaged) return { ok: false, mensagem: "Em desenvolvimento o instalador não roda — ele substituiria a versão instalada." };
@@ -666,6 +696,6 @@ export function iniciarAtualizacoes(opcoes: { sair: () => void; ocupado?: () => 
   estado = { atual: app.getVersion(), verificando: false };
   if (timer) return;
   setTimeout(() => { void verificarAtualizacoes(); }, PRIMEIRA_VERIFICACAO_MS);
-  timer = setInterval(() => { void verificarAtualizacoes(); }, INTERVALO_MS);
+  timer = setInterval(() => { vezesDeNovo = 0; void verificarAtualizacoes(); }, INTERVALO_MS);
   timerMadrugada = setInterval(() => { void conferirMadrugada(); }, 60 * 1000);
 }
