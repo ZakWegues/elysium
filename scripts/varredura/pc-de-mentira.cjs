@@ -118,10 +118,11 @@ async function semear() {
   dist("services/estudo")._zerarEstudo({ temas, erros, lidas: E.obras.slice(0, 2).map((o) => o.id), redacoes: [{ em: agora() - 6 * DIA, prova: "enem", nota: 720, max: 1000, resumo: "Boa tese. Falta detalhar a proposta." }], historico: Array.from({ length: 12 }, (_, i) => ({ tipo: i % 4 ? "tema" : "mini", prova: "enem", ok: 4 + (i % 5), n: 10, em: agora() - (12 - i) * DIA })) });
 }
 
+const esperando = [];
 /** A resposta de um método, no estado pedido: cheio, vazio, carregando ou erro. */
 async function responder(metodo, params, estado = "cheio", troca = {}) {
   if (metodo in troca) return troca[metodo];
-  if (estado === "carregando") return new Promise(() => {});
+  if (estado === "carregando") return new Promise((ok) => esperando.push(ok)); // guardada, senão o Electron acusa que ninguém respondeu
   if (estado === "erro") throw new Error("O PC não respondeu.");
   const f = FIXO[metodo], i = estado === "vazio" ? 1 : 0;
   if (f && f[i] !== null && f[0] !== null) return f[Math.min(i, f.length - 1)];

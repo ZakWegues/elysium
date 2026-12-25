@@ -191,5 +191,5 @@
   // Quanto ainda dá para rolar na tela da frente (o motor fotografa o resto).
   let maior = null; for (const e of [document.scrollingElement, ...tudo]) if (e && ve(e) && /auto|scroll/.test(css(e).overflowY) && e.scrollHeight > e.clientHeight + 40 && e.clientWidth > W * 0.4 && e.clientHeight > A * 0.35 && (!maior || e.clientHeight * e.clientWidth > maior.clientHeight * maior.clientWidth)) maior = e;
   window.__rola = maior;
-  return { achados, contraste, falta: maior ? Math.round(maior.scrollHeight - maior.clientHeight - maior.scrollTop) : 0, textos: textos.length, desenhos: raiz.querySelectorAll("svg,canvas,img").length };
+  return { achados, contraste, falta: maior ? Math.round(maior.scrollHeight - maior.clientHeight - maior.scrollTop) : 0, cheio: daTela || [...textos.map((x) => x.e), ...raiz.querySelectorAll("canvas,img,input,textarea")].some((e) => { const c = e.getBoundingClientRect(), y = (c.top + c.bottom) / 2 / innerHeight; return c.width && y > 0.17 && y < 0.9; }) };
 }

@@ -68,7 +68,7 @@ async function abrirJanela({ preload, relogio, largura = 1280, altura = 800 }) {
   async function tamanho(w, h) { j.setContentSize(w, h); for (let i = 0; i < 40 && !(await js(`innerWidth === ${w} && innerHeight === ${h}`)); i++) await pausa(25); }
   async function foto(arquivo) {
     // Sem redesenhar tudo, a foto às vezes traz pedaços da tela anterior.
-    j.webContents.invalidate(); await js("new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))");
+    await js("new Promise((ok) => { const r = document.body.style, quadro = (f) => requestAnimationFrame(() => requestAnimationFrame(f)); r.willChange = 'transform'; quadro(() => { r.willChange = ''; quadro(ok); }); })"); j.webContents.invalidate();
     const { data } = await cdp.sendCommand("Page.captureScreenshot", { format: "png" }), png = Buffer.from(data, "base64");
     if (arquivo) { fs.mkdirSync(path.dirname(arquivo), { recursive: true }); fs.writeFileSync(arquivo, png); }
     const img = nativeImage.createFromBuffer(png); return { w: img.getSize().width, bits: img.toBitmap() };
@@ -83,7 +83,7 @@ async function fotografar(jan, arquivo, alvoMinimo, raiz) {
     const r = contrasteNaFoto(c, foto), minimo = c.grande ? 3 : 4.5; if (!r || r.valor >= minimo - 0.05) continue;
     achados.push({ tipo: "contraste baixo", gravidade: r.valor < (c.grande ? 2 : 3) ? "grave" : r.valor < minimo - 0.6 ? "media" : "leve", seletor: c.seletor, componentes: c.componentes, texto: c.texto, detalhe: `${r.valor.toFixed(1)} para 1, o mínimo é ${minimo} (letra ${r.letra} em ${r.fundo})`, valor: r.valor, caixa: c.caixa.map(Math.round) });
   }
-  if (!m.textos && m.desenhos < 2) achados.push({ tipo: "tela em branco", gravidade: "grave", seletor: "(tela inteira)", componentes: [], texto: "", detalhe: "nenhum texto e nenhum desenho", caixa: [0, 0, 0, 0] });
+  if (!m.cheio) achados.push({ tipo: "tela em branco", gravidade: "grave", seletor: "(tela inteira)", componentes: [], texto: "", detalhe: "nenhum texto nem figura no meio da tela", caixa: [0, 0, 0, 0] });
   for (const e of jan.erros.splice(0)) achados.push({ tipo: "erro no console", gravidade: "grave", seletor: e.replace(/\d+/g, "0").slice(0, 120), componentes: [], texto: "", detalhe: e, caixa: [0, 0, 0, 0] });
   return { achados, falta: m.falta };
 }
@@ -94,12 +94,14 @@ async function fotografar(jan, arquivo, alvoMinimo, raiz) {
  */
 async function passada({ jan, pasta, combo, telas, tamanhos, alvoMinimo, irPara, paginasEm }) {
   const nome = [combo.pele, combo.modo, combo.estado, combo.parte].filter(Boolean).join("-"), t0 = performance.now(), defeitos = []; let fotos = 0;
+  // Sem dado não há plano nem treino para abrir.
+  if (combo.estado && combo.estado !== "cheio") telas = telas.filter((t) => !t.comDado);
   for (const tela of telas) for (const [i, tam] of tamanhos.entries()) {
     const id = tela.id + (combo.estado && combo.estado !== "cheio" ? "." + combo.estado : ""), marca = (n) => `${id}-${combo.pele}-${combo.modo}-${tam.id}${n ? `-p${n + 1}` : ""}`;
     const junta = (lista, foto) => defeitos.push(...lista.map((d) => ({ ...d, tela: id, pele: combo.pele, modo: combo.modo, tam: tam.id, foto })));
     try {
       if (tam.w) await jan.tamanho(tam.w, tam.h);
-      if (!i || tela.reabrir) { await irPara(tela); await jan.assentar(tela.espera); } else await jan.assentar(120);
+      if (!i) { await Promise.race([irPara(tela), pausa(combo.estado === "carregando" ? 1200 : 10000)]); await jan.assentar(tela.espera); } else await jan.assentar(120);
       for (let n = 0; n < (tam.id === paginasEm && combo.estado === "cheio" ? 5 : 1); n++) {
         const r = await fotografar(jan, path.join(pasta, marca(n) + ".png"), alvoMinimo, tela.raiz); fotos++; junta(r.achados, marca(n) + ".png");
         if (r.falta < 40) break;
