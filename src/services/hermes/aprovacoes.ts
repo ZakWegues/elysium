@@ -74,10 +74,41 @@ const SERIOS: RegExp[] = [
   /\.(?:post|put)\([\s\S]{0,400}?\b(?:files\s*=|data\s*=\s*open\()/i,
 ];
 
+/** Comandos de terminal que apagam, desinstalam, desligam ou matam processo. */
+const DESTROI = /\b(rm|rmdir|del|erase|rd|format|diskpart|shutdown|restart-computer|stop-computer|reg\s+delete|remove-item|remove-itemproperty|clear-content|clear-recyclebin|uninstall|winget\s+uninstall|stop-process|taskkill|kill|pkill|set-executionpolicy|bcdedit|cipher\s+\/w|vssadmin|net\s+user|git\s+(push\s+--force|reset\s+--hard|clean\s+-f)|drop\s+(table|database)|truncate|mkfs|dd\s+if=)\b/;
+
+/** "--format json", "Format-Table" e "npm run format" não formatam disco nenhum. */
+function semFormatarTexto(t: string): string {
+  return t.toLowerCase().replace(/(?:--?|[.?&]|run )format\b(?!\s+[a-z]:)|\bformat-(?:table|list|wide|custom|hex)\b/g, " ");
+}
+
+/** Textos entre aspas (com o prefixo: `f`, `r`, `b`) e comentários de um código Python. */
+const TEXTO_PYTHON = /#[^\n]*|([rbuf]*)("""|'''|"|')((?:\\[\s\S]|(?!\2|\\)[\s\S])*?)\2/gi;
+const APAGA_EM_PYTHON = /\bos\.(?:remove|unlink|kill)\b|\bfrom\s+os\s+import\b[^\n]*\b(?:remove|unlink)\b|\brmtree\b|\.unlink\b|(?<![.\w])(?:remove|unlink)\(|\bsend2trash\b|\bwinreg\.delete|\.kill\(\)/i;
+const CHAMA_O_TERMINAL = /\bsubprocess\b|\bpopen\b|\bos\.(?:system|exec|spawn)|(?<![.\w])terminal\(/i;
+
 /**
- * 14/11 (o dono: "só pede permissão quando a coisa é séria, tipo deletar"): o comando ou a ação
- * apaga, desinstala, formata, desliga, mexe no registro/sistema, mata processo, paga ou publica?
- * Só isso vira pergunta; o resto o Hermes roda direto (no jeito do Roamies: SAFE roda, ASK pergunta). Pura.
+ * 25/12: um código Python apaga alguma coisa? "Pagamento", "República" e "remove duplicados" são texto da
+ * planilha ou do documento: aqui só conta a chamada de verdade, ou o comando que o código manda ao terminal.
+ */
+function codigoApaga(codigo: string): boolean {
+  const textos: string[] = [];
+  const chamadas = codigo.replace(TEXTO_PYTHON, (_tudo, prefixo: string | undefined, _aspas, texto: string | undefined) => {
+    if (texto === undefined) return " ";
+    textos.push(texto);
+    // O que está entre chaves num texto `f` é código.
+    return /f/i.test(prefixo ?? "") ? ` ${(texto.match(/\{[^{}]*\}/g) ?? []).join(" ")} ` : ' "" ';
+  });
+  // `exec("…")` roda o que está no texto.
+  if (APAGA_EM_PYTHON.test(/(?<![.\w])(?:exec|eval)\(/.test(chamadas) ? codigo : chamadas)) return true;
+  return CHAMA_O_TERMINAL.test(chamadas) && DESTROI.test(semFormatarTexto(textos.join(" ")));
+}
+
+/**
+ * 14/11 (o dono: "só pede permissão quando a coisa é séria, tipo deletar"): vira pergunta o que está em
+ * `SERIOS` (baixar e executar, código embutido, se instalar no Windows, mandar arquivo para fora), o que
+ * apaga, desinstala, desliga, mata processo, paga ou publica, e o que o juiz do Hermes já negou. O resto
+ * roda direto. Só passa por aqui o que o próprio Hermes resolve perguntar. Pura.
  */
 export function aprovacaoPerigosa(params: Record<string, unknown>): boolean {
   // O juiz do Hermes já negou e está passando a decisão adiante: quem decide é o dono.
@@ -85,10 +116,12 @@ export function aprovacaoPerigosa(params: Record<string, unknown>): boolean {
   // `i`ex` e `p^owershell` são os mesmos comandos, com um caractere que o terminal ignora.
   const comando = typeof params.command === "string" ? params.command.replace(/(?<=\w)[`^](?=\w)/g, "") : "";
   if (SERIOS.some((r) => r.test(comando))) return true;
+  // A descrição do `execute_code` é sempre a mesma e fala em apagar: não diz nada deste código.
+  const codigo = /^\s*execute_code\b[^\n]*\n([\s\S]*)/.exec(comando)?.[1];
+  if (codigo !== undefined) return codigoApaga(codigo);
   const txt = [params.command, params.description, params.tool_name].filter((x) => typeof x === "string").join(" \n ");
-  // "--format json", "Format-Table" e "npm run format" não formatam disco nenhum.
-  const t = txt.toLowerCase().replace(/(?:--?|[.?&]|run )format\b(?!\s+[a-z]:)|\bformat-(?:table|list|wide|custom|hex)\b/g, " ");
-  return /\b(rm|rmdir|del|erase|rd|format|diskpart|shutdown|restart-computer|stop-computer|reg\s+delete|remove-item|remove-itemproperty|clear-content|clear-recyclebin|uninstall|winget\s+uninstall|stop-process|taskkill|kill|pkill|set-executionpolicy|bcdedit|cipher\s+\/w|vssadmin|net\s+user|git\s+(push\s+--force|reset\s+--hard|clean\s+-f)|drop\s+(table|database)|truncate|mkfs|dd\s+if=)\b/.test(t)
+  const t = semFormatarTexto(txt);
+  return DESTROI.test(t)
     || /\b(apag|exclu|delet|remov|desinstal|format|deslig|reinici|apaga|limpa(r)? (tudo|a lixeira|o disco)|esvazi|mata(r)? o processo|pag(ar|amento)|transfer|pix|public|revog)/.test(t)
     || /\s>\s*[a-z]:\|\s>\s*\/|>\s*\$null/.test(t) && /\b(windows|system32|program files)\b/.test(t);
 }
