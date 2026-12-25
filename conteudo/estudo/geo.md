@@ -689,11 +689,11 @@ Essa organização do trabalho tem como característica
 ? Num país, quase toda a eletricidade vem de rios, vento e sol. Mesmo assim, grande parte da energia que ele consome vem do petróleo.
 
 A explicação está no fato de que
-* caminhões e carros movidos a combustíveis fósseis pesam na matriz energética.
-- a matriz elétrica inclui o combustível usado nos meios de transporte.
-- as hidrelétricas usam derivados de petróleo para mover suas turbinas.
-- a energia solar e a eólica são classificadas como não renováveis.
-- a matriz energética conta apenas a energia usada para gerar eletricidade.
+* o transporte com gasolina e diesel pesa na matriz energética.
+- a matriz elétrica inclui a gasolina e o diesel dos carros.
+- as hidrelétricas usam petróleo para mover as suas turbinas.
+- a energia solar e a eólica são fontes não renováveis.
+- a matriz energética conta só a geração de eletricidade.
 > A matriz energética soma tudo o que o país usa: transporte, indústria, cozinha e eletricidade. A elétrica é só uma parte. Um país pode ter eletricidade limpa e transporte dependente de diesel.
 ? São José dos Campos reúne indústria aeroespacial, um instituto federal de engenharia e um centro nacional de pesquisas espaciais. Campinas tem empresas de tecnologia ao redor de uma grande universidade.
 
