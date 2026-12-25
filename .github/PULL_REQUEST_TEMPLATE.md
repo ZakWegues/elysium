@@ -8,7 +8,7 @@
 
 ## Validação
 
-- [ ] Rodei <code>npm run check</code>.
+- [ ] Rodei `npm run check`.
 - [ ] Rodei outras verificações relevantes (descreva abaixo).
 
 **Comandos e resultados:**

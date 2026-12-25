@@ -24,7 +24,7 @@ ELYSIUM is a personal Windows assistant, built in Portuguese. It supports voice 
 
 ## Install
 
-1. Download the latest <code>ELYSIUM-Setup</code> installer from [GitHub Releases](https://github.com/ZakWegues/elysium/releases/latest). Windows 10 or 11, 64-bit, is required.
+1. Download the latest `ELYSIUM-Setup` installer from [GitHub Releases](https://github.com/ZakWegues/elysium/releases/latest). Windows 10 or 11, 64-bit, is required.
 2. Add your own AI provider key in **Settings → Brain**. The app supports Groq, Google AI Studio, or OpenRouter.
 3. To use the phone companion, install [ELYSIUM-M](https://github.com/ZakWegues/elysium-m/releases/latest) and scan the QR code in **Settings → Phone**.
 
@@ -41,14 +41,14 @@ The installer does not have a Microsoft-recognized publisher certificate, so Win
 
 Development requires [Node.js 24](https://nodejs.org) and Windows 10 or 11.
 
-~~~bash
+```bash
 npm ci
 npm run dev      # build and launch Electron
 npm run check    # TypeScript checks and Vitest
 npm run dist     # build a Windows installer under release/
-~~~
+```
 
-See the [architecture](docs/ARCHITECTURE.md), [development guide](docs/DEVELOPMENT.md), and [testing guide](docs/TESTING.md). Release publishing is maintainer-only; contributors should not run the release script.
+See the [architecture](docs/ARCHITECTURE.md), [development guide](docs/DEVELOPMENT.md), and [testing guide](docs/TESTING.md) (in Portuguese). Release publishing is maintainer-only; contributors should not run the release script.
 
 ## Contribute
 

@@ -10,13 +10,13 @@ Obrigado por considerar uma contribuição. O ELYSIUM é um projeto pessoal mant
 
 Clone o repositório e instale as dependências:
 
-~~~powershell
+```powershell
 git clone https://github.com/ZakWegues/elysium.git
 cd elysium
 npm ci
-~~~
+```
 
-Para executar localmente, use <code>npm run dev</code>. Para validar tipos e testes, use <code>npm run check</code>. Os comandos e os limites de cada validação estão em [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) e [docs/TESTING.md](docs/TESTING.md).
+Para executar localmente, use `npm run dev`. Para validar tipos e testes, use `npm run check`. Os comandos e os limites de cada validação estão em [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) e [docs/TESTING.md](docs/TESTING.md).
 
 ## Reportar problemas e propor mudanças
 
@@ -24,13 +24,13 @@ Use os formulários do GitHub para [relatar um problema ou propor uma ideia](htt
 
 ## Enviar um pull request
 
-1. Crie uma branch curta a partir de <code>main</code>, por exemplo <code>docs/...</code>, <code>fix/...</code> ou <code>feat/...</code>.
+1. Crie uma branch curta a partir de `main`, por exemplo `docs/...`, `fix/...` ou `feat/...`.
 2. Mantenha a mudança focada e explique o problema que ela resolve.
-3. Rode <code>npm run check</code> e inclua o resultado no pull request. Se a mudança afetar o instalador, também rode <code>npm run dist</code> quando possível.
+3. Rode `npm run check` e inclua o resultado no pull request. Se a mudança afetar o instalador, também rode `npm run dist` quando possível.
 4. Atualize a documentação quando o comportamento, a instalação ou os comandos mudarem.
 5. Preencha o template de pull request, descreva compatibilidade, privacidade e segurança, e aguarde a revisão.
 
-Mudanças no protocolo entre o desktop e o celular precisam atualizar o contrato em <code>contracts/rpc-methods.json</code> e a cópia em [ELYSIUM-M](https://github.com/ZakWegues/elysium-m). Siga o [passo a passo de sincronização](CONTRATO_RPC.md) e mantenha os dois lados compatíveis.
+Mudanças no protocolo entre o desktop e o celular precisam atualizar o contrato em `contracts/rpc-methods.json` e a cópia em [ELYSIUM-M](https://github.com/ZakWegues/elysium-m). Siga o [passo a passo de sincronização](CONTRATO_RPC.md) e mantenha os dois lados compatíveis.
 
 ## Escopo
 
