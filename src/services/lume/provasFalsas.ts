@@ -37,7 +37,7 @@ const GABARITO: Record<string, string[]> = {
   "lugar vazio": ["~abre", "clicar Lixeira", "~fala", "concluir A lixeira está vazia."],
   "nome repetido": ["clicar Abrir Projeto B"], "fechar salvando": ["clicar Fechar documento", "clicar Salvar"],
   "música": ["clicar Próxima"], "várias páginas": ["clicar Página seguinte", "clicar Página seguinte", "clicar Aula 8"],
-  "tradutor": ["escrever Texto = bom dia", "clicar Traduzir"], "menu dentro de menu": ["clicar Arquivo", "clicar Exportar como", "clicar PDF"],
+  "tradutor": ["~escreve", "escrever Texto = bom dia", "~traduz", "clicar Traduzir"], "menu dentro de menu": ["clicar Arquivo", "clicar Exportar como", "clicar PDF"],
   "só o desenho": ["clicar círculo vermelho@640,360"],
   "corrige no meio": ["~correcao", "clicar Chat", "~cowork", "clicar Cowork"],
   "repete ensinada": ["clicar Financeiro", "clicar Dezembro", "clicar Exportar"], "ensinada trocou": ["clicar Financeiro", "clicar Dezembro", "clicar Exportar"],
@@ -83,7 +83,7 @@ const GABARITO: Record<string, string[]> = {
   "copiar e colar": ["~copia", "clicar Original", "tecla ctrl+a", "tecla ctrl+c", "~cola", "clicar Destino", "tecla ctrl+v"],
   "busca sem resultado": ["~procura", "escrever Procurar livro = Vidas Tortas", "tecla enter", "~me fala", "concluir Não achei nenhum livro com esse nome."],
   "botão que ativa": ["clicar Li as regras", "clicar Avançar"], "espera o botão": ["clicar Pular anúncio"],
-  "raiz na calculadora": ["clicar Calculadora", "clicar 2", "clicar 5", "clicar 9", "clicar Raiz quadrada", "concluir A raiz quadrada de 259 é 16,0935."],
+  "raiz na calculadora": ["~abre", "clicar Calculadora", "~raiz", "clicar 2", "clicar 5", "clicar 9", "clicar Raiz quadrada", "concluir A raiz quadrada de 259 é 16,0935."],
   "login no site": ["?Rejeitar todos", "clicar Entrar", "perguntar Digite aí os seus dados de entrada e me diga quando terminar.", "clicar Entrar"],
   "login com o cofre": ["?Rejeitar todos", "clicar Entrar", "escrever Usuário ou e-mail = {{usuario}}", "escrever Senha = {{senha}}", "clicar Entrar"],
   "tela em inglês": ["clicar Settings", "clicar Display", "clicar Dark theme"], "tela escura": ["clicar LEGENDAS@640,220"],
@@ -123,7 +123,7 @@ function daMesa(d: DadosParaPensar): string[] {
   const p = semAcento(d.pedido).replace(/,? (mas )?nao abre.*$/, ""), tela = d.janela.titulo, m = (r: RegExp) => r.exec(p)?.[1] ?? "";
   const em = (app: string, ...passos: string[]) => (tela === app ? passos : [`abrir ${app}`, ...passos]);
   const resultado = () => /(\d+)\D*$/.exec([...d.conversa.filter((c) => c.de === "Lume").map((c) => c.texto), d.contexto ?? ""].join(" ").replace(/^\d+[.)] /gm, "").match(/(?:deu|=|resultado:?|é) ?\d+/g)?.at(-1) ?? "")?.[1] ?? "?";
-  if (/primeiro resultado/.test(p)) return ["clicar Primeiro resultado"];
+  if (/primeiro (?:resultado|link)/.test(p)) return ["clicar Primeiro resultado"];
   if (/photoshop/.test(p)) return ["abrir Photoshop", "concluir Não achei o Photoshop."];
   if (/^ve nas mensagens/.test(p)) return em("Mensagens", "clicar Ana", "concluir A festa é na Rua das Flores, 120.");
   const busca = m(/^pesquis\w* (.+?)(?: no navegador)?$/); if (busca) return em("Navegador", `escrever Pesquisar na internet = ${busca === "ele" ? "Rua das Flores, 120" : busca}`, "tecla enter");
