@@ -62,6 +62,12 @@ describe("Ajustes em páginas", () => {
     expect(b.startsWith("O resto")).toBe(true);
   });
 
+  it("exportar: o texto diz tudo o que a cópia leva, e não promete 'tudo'", () => {
+    const html = readFileSync(path.join(__dirname, "../src/renderer/dashboard.html"), "utf8"), secao = html.slice(html.indexOf('id="sec-dados"'), html.indexOf('id="dados-diagnostico"'));
+    for (const p of ["planos", "estudo", "gostos", "telas salvas", "comandos", "vigias", "tarefas", "listas", "treinos"]) expect(secao).toContain(p);
+    expect(secao).not.toMatch(/exportar tudo/i);
+  });
+
   it("importar cópia: conta planos e estudo, e avisa quando algo ficou de fora", () => {
     const r = { memoria: 1, lembretes: 0, presets: 0, rotinas: 0, conversas: 0, ajustes: 0, planos: 3, estudo: 40 };
     expect(S.textoDaImportacao({ ...r, pulados: 0 })).toMatch(/\+3 planos.*\+40 registros de estudo/);
