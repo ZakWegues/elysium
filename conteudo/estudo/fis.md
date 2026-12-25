@@ -32,16 +32,16 @@ Distância de frenagem, leitura de gráficos, encontro de dois móveis.
 ? Se a velocidade inicial dobrar, com a mesma desaceleração, a distância de frenagem fica
 * quatro vezes maior.
 - duas vezes maior.
-- igual.
+- igual, sem mudança.
 - oito vezes maior.
-- metade.
+- reduzida à metade.
 > d = v²/(2a): a distância cresce com o quadrado da velocidade. Por isso o limite nas vias importa tanto.
 ? No vácuo, uma pena e um martelo são soltos da mesma altura. Eles chegam ao chão
 * juntos, porque a aceleração não depende da massa.
-- em tempos diferentes, com o martelo antes.
-- em tempos diferentes, com a pena antes.
-- juntos só se tiverem o mesmo volume.
-- somente o martelo cai.
+- em tempos diferentes: o martelo antes, por ser mais pesado.
+- em tempos diferentes: a pena antes, por ser mais leve.
+- juntos, porque no vácuo a gravidade deixa de agir.
+- juntos apenas se tiverem o mesmo volume e formato.
 > Sem ar, os dois têm aceleração g. O experimento foi feito na Lua, em 1971.
 ? Num gráfico de velocidade por tempo, um móvel vai de 0 a 20 m/s em 10 s, em linha reta. O deslocamento nesse intervalo é de
 * 100 m.
@@ -111,23 +111,23 @@ Cinto de segurança, elevador, caminhar (o atrito empurra para a frente), satél
 
 ? Num ônibus que freia de repente, os passageiros em pé são "jogados" para a frente. O fenômeno se explica
 * pela inércia: eles tendem a manter a velocidade que tinham.
-- por uma força do motor sobre os passageiros.
-- pela ação da gravidade.
-- pela terceira lei, que os empurra.
-- pelo aumento da massa deles.
+- pela força do motor, que os empurra para a frente.
+- pela reação do piso, que os lança para a frente na freada.
+- pela gravidade, que passa a puxá-los para a frente.
+- pelo aumento do peso deles durante a freada.
 > Nenhuma força os lança. O ônibus perde velocidade e o corpo continua, por isso o cinto é necessário.
 ? Um elevador sobe com velocidade constante. Uma pessoa de 60 kg está sobre uma balança (g = 10 m/s²). A força indicada é de
 * 600 N, igual ao peso.
 - mais de 600 N, porque ele sobe.
 - menos de 600 N, porque ele sobe.
-- zero.
-- 60 N.
+- zero, porque a resultante é nula.
+- 60 N, igual à massa.
 > Velocidade constante significa resultante nula, então a normal é igual ao peso. A leitura muda só quando há aceleração.
 ? O livro sobre a mesa recebe o peso e a normal. A reação ao peso do livro está aplicada
 * no centro da Terra.
-- na mesa.
-- no próprio livro.
-- no ar.
+- na superfície da mesa.
+- no próprio livro, para cima.
+- no ar em volta do livro.
 - no chão da sala.
 > O peso é a atração da Terra sobre o livro; o par é a atração do livro sobre a Terra. Normal e peso atuam no mesmo corpo.
 ? Uma força resultante de 30 N age sobre um bloco de 6 kg inicialmente em repouso. Após 4 s, a velocidade do bloco é de
@@ -136,13 +136,13 @@ Cinto de segurança, elevador, caminhar (o atrito empurra para a frente), satél
 - 120 m/s.
 - 7,5 m/s.
 - 45 m/s.
-> a = 30/6 = 5 m/s²; v = 5 × 4 = 20 m/s.
+> a = 30/6 = 5 m/s²; v = 5 × 4 = 20 m/s. Quem marca 5 m/s parou na aceleração, sem multiplicar pelo tempo.
 ? Ao caminhar, a pessoa é impulsionada para a frente
 * pelo atrito que o chão exerce sobre os pés.
-- pela força que os pés exercem no chão.
-- pela normal do chão.
-- pelo próprio peso.
-- pela resistência do ar.
+- pela força que os pés exercem sobre o chão.
+- pela força normal, perpendicular ao chão.
+- pelo próprio peso, inclinado para a frente.
+- pela resistência do ar, que a empurra.
 > O pé empurra o chão para trás, e o chão empurra o pé para a frente. No gelo, com pouco atrito, não se anda bem.
 ? Um equipamento de 30 kg é levado da Terra (g = 10 m/s²) para a Lua (g = 1,6 m/s²). Na Lua, a massa e o peso dele são, nessa ordem,
 * 30 kg e 48 N.
@@ -210,16 +210,16 @@ Hidrelétrica (potencial → cinética → elétrica), conta de luz, montanha-ru
 - 66 kWh.
 - 5,5 kWh.
 - 330 kWh.
-> 12 min = 0,2 h; 5,5 kW × 0,2 h × 30 = 33 kWh.
+> 12 min = 0,2 h; 5,5 kW × 0,2 h × 30 = 33 kWh. Usar 12 como se fossem horas leva a 1.980 kWh.
 ? O airbag reduz lesões numa colisão porque
 * aumenta o tempo de parada e, assim, diminui a força.
-- diminui a massa do passageiro.
-- anula a quantidade de movimento.
-- aumenta a energia cinética.
-- reduz a velocidade do carro antes da batida.
+- reduz a variação da quantidade de movimento do passageiro.
+- diminui a massa do passageiro durante a batida.
+- aumenta a energia cinética que o corpo absorve.
+- reduz a velocidade do carro antes do impacto.
 > A variação da quantidade de movimento é a mesma; como F · Δt é fixo, um tempo maior exige força menor.
 ? Numa hidrelétrica, a transformação de energia, em sequência, é
-* potencial gravitacional → cinética → elétrica.
+* potencial → cinética → elétrica.
 - térmica → cinética → elétrica.
 - elétrica → cinética → potencial.
 - química → térmica → elétrica.
@@ -227,10 +227,10 @@ Hidrelétrica (potencial → cinética → elétrica), conta de luz, montanha-ru
 > A água represada tem energia potencial, ganha velocidade na queda e gira a turbina ligada ao gerador.
 ? Uma pessoa segura uma mala pesada, parada, por 10 minutos. Do ponto de vista da Física, o trabalho da força que ela faz sobre a mala é
 * nulo, pois não há deslocamento.
-- máximo, pois ela se cansa.
+- máximo, pois o esforço é contínuo.
 - igual ao peso vezes o tempo.
 - negativo, pois a mala não sobe.
-- igual à energia cinética da mala.
+- positivo, pois a força é para cima.
 > τ = F · d, e d = 0. O cansaço vem do gasto de energia dentro dos músculos.
 ? Um guincho elétrico ergue uma carga de 240 kg a 10 m de altura em 20 s, com velocidade constante. O rendimento do motor é de 80% e g = 10 m/s². A potência que o motor consome da rede é de
 * 1.500 W.
@@ -295,17 +295,17 @@ Efeito estufa, garrafa térmica, brisa do mar, panela de pressão.
 
 ? Num quarto a 20 °C, o piso de cerâmica parece mais frio que o tapete porque
 * conduz calor do pé com mais rapidez.
-- está a uma temperatura menor.
-- produz frio.
-- tem mais calor guardado.
-- absorve a luz do ambiente.
+- está a uma temperatura menor que a do tapete.
+- transmite frio para o pé com mais rapidez.
+- guarda mais calor do que o tapete.
+- absorve menos luz do ambiente.
 > Os dois estão a 20 °C. A sensação depende da taxa com que o corpo perde calor.
 ? Durante o dia, no litoral, a brisa sopra do mar para a terra porque
 * a terra se aquece mais depressa, e o ar sobre ela sobe.
-- o mar se aquece mais depressa que a terra.
-- o ar quente desce sobre a terra.
-- a gravidade é menor no mar.
-- a pressão sobre a terra fica maior.
+- o mar se aquece mais depressa, e o ar sobre ele sobe.
+- o ar sobre a terra esfria, fica mais denso e desce.
+- a pressão do ar fica maior sobre a terra do que sobre o mar.
+- a água evapora e empurra o ar úmido em direção à terra.
 > A areia tem calor específico menor que a água. O ar quente sobe (convecção) e o ar do mar ocupa o lugar. À noite, inverte.
 ? Misturam-se 200 g de água a 80 °C com 300 g de água a 20 °C, sem perdas. A temperatura final é de
 * 44 °C.
@@ -316,10 +316,10 @@ Efeito estufa, garrafa térmica, brisa do mar, panela de pressão.
 > 200(80 − T) = 300(T − 20) → 16.000 + 6.000 = 500T → T = 44. A média simples só vale para massas iguais.
 ? Enquanto a água ferve ao nível do mar, com a panela destampada, a temperatura
 * permanece em 100 °C, porque o calor é usado na mudança de estado.
-- sobe sem parar, enquanto houver fogo.
-- cai, porque a água evapora.
-- sobe só se o fogo for alto.
-- chega a 120 °C.
+- sobe sem parar, porque o fogo continua fornecendo calor para a água.
+- cai aos poucos, porque a evaporação retira calor da água.
+- sobe só com o fogo alto, que deixa a água mais quente.
+- chega a 120 °C, porque o vapor aumenta a pressão na panela.
 > É o calor latente. Fogo alto apressa a evaporação, mas não cozinha mais rápido. A panela de pressão, sim, eleva a temperatura de ebulição.
 ? Uma máquina térmica opera entre 600 K e 300 K. Seu rendimento máximo possível é de
 * 50%.
@@ -401,10 +401,10 @@ Defeitos da visão, arco-íris, fibra óptica, eclipses.
 > A divergente abre os raios e leva a imagem até a retina. Na hipermetropia, usa-se a convergente.
 ? A colher parcialmente mergulhada num copo com água parece quebrada por causa da
 * refração da luz ao passar da água para o ar.
-- reflexão total no vidro.
-- absorção da luz pela água.
-- difração na borda do copo.
-- dilatação da colher.
+- reflexão total da luz no vidro do copo.
+- absorção de parte da luz pela água do copo.
+- difração da luz na borda do copo de vidro.
+- dispersão da luz branca ao entrar na água.
 > Ao mudar de meio, a luz muda de velocidade e de direção; o olho prolonga os raios em linha reta.
 ? As fibras ópticas transmitem dados com pequenas perdas porque a luz, no interior delas, sofre
 * reflexão total.
@@ -415,10 +415,10 @@ Defeitos da visão, arco-íris, fibra óptica, eclipses.
 > O núcleo tem índice de refração maior que o revestimento, e a luz incide acima do ângulo limite.
 ? O retrovisor direito de muitos carros é convexo. Esse espelho
 * amplia o campo de visão, mas mostra os objetos menores.
-- aumenta o tamanho dos objetos.
-- inverte a imagem de cabeça para baixo.
-- forma imagem real.
-- mostra o tamanho e a distância exatos.
+- aumenta os objetos, mas reduz o campo de visão.
+- inverte a imagem, que aparece de cabeça para baixo.
+- forma imagem real, projetada na frente do vidro.
+- mostra o tamanho e a distância exatos dos carros.
 > Como a imagem é menor, o carro de trás parece mais distante do que está. Daí o aviso gravado em alguns modelos.
 ? Uma pessoa de 1,70 m se aproxima de um espelho plano a 2 m/s. Em relação a ela, sua imagem se aproxima a
 * 4 m/s.
@@ -484,9 +484,9 @@ Sonar, ultrassom, celular, sirene, exposição ao ultravioleta.
 ? A sirene de uma ambulância parece mais aguda quando ela se aproxima e mais grave quando se afasta. Trata-se
 * do efeito Doppler.
 - da ressonância.
-- da polarização.
-- da difração.
-- do eco.
+- da interferência.
+- da difração do som.
+- do eco da sirene.
 > O movimento encurta as ondas na frente da fonte (frequência maior) e as alonga atrás.
 ? Uma emissora de rádio transmite em 100 MHz. Sendo a velocidade da luz 3 × 10⁸ m/s, o comprimento de onda é de
 * 3 m.
@@ -494,19 +494,19 @@ Sonar, ultrassom, celular, sirene, exposição ao ultravioleta.
 - 30 m.
 - 300 m.
 - 3 km.
-> λ = v/f = 3 × 10⁸ / 10⁸ = 3 m.
+> λ = v/f. Como 100 MHz são 10⁸ Hz, λ = 3 × 10⁸ / 10⁸ = 3 m. Mega vale 1 milhão.
 ? Consegue-se ouvir alguém atrás de um muro, mas não vê-lo. Isso ocorre porque o som
-* sofre difração mais acentuada, por ter comprimento de onda maior.
-- atravessa o muro na velocidade da luz.
-- não é uma onda.
-- se propaga no vácuo.
-- tem frequência maior que a da luz.
+* sofre mais difração, por ter comprimento de onda maior.
+- sofre mais refração, por ter velocidade menor que a da luz.
+- atravessa o muro com a mesma velocidade da luz.
+- é uma onda transversal, ao contrário da luz.
+- tem frequência maior que a da luz e contorna melhor o muro.
 > A difração é notável quando o obstáculo tem tamanho próximo ao comprimento de onda: metros para o som, milionésimos de metro para a luz.
 ? No espaço, astronautas fora da nave não ouvem uma explosão próxima porque o som
 * é onda mecânica e precisa de um meio material.
-- é onda eletromagnética.
-- tem frequência muito alta no espaço.
-- é absorvido pela luz do Sol.
+- é onda eletromagnética e se perde no vácuo.
+- tem frequência alta demais para o ouvido.
+- é refletido pelo capacete dos astronautas.
 - se propaga devagar demais no vácuo.
 > No vácuo não há partículas para vibrar. A luz da explosão, por ser eletromagnética, seria vista.
 ? O sonar de um barco envia um pulso de ultrassom em direção ao fundo do mar. O eco volta 0,4 s depois. Se o som se propaga na água a 1.500 m/s, a profundidade no local é de
@@ -565,10 +565,10 @@ Conta de luz, trocar 127 V por 220 V, choque, tomada sobrecarregada.
 
 ? No inverno, o chuveiro é passado para a posição de maior aquecimento. Com a mesma tensão, a resistência elétrica usada
 * diminui, aumentando a corrente e a potência.
-- aumenta, diminuindo a corrente.
-- aumenta, junto com a potência.
-- não se altera.
-- passa a ser zero.
+- aumenta, diminuindo a corrente e a potência.
+- aumenta, junto com a corrente e a potência.
+- diminui, reduzindo a corrente e o consumo.
+- não se altera: só a vazão da água muda.
 > P = U²/R: com U fixa, menor R dá maior potência. Isso é obtido encurtando o trecho do resistor percorrido.
 ? Um aparelho de 1.100 W ligado em 110 V é percorrido por uma corrente de
 * 10 A.
@@ -576,27 +576,27 @@ Conta de luz, trocar 127 V por 220 V, choque, tomada sobrecarregada.
 - 100 A.
 - 121 A.
 - 11 A.
-> i = P/U = 1.100/110 = 10 A.
+> i = P/U = 1.100/110 = 10 A. A potência é o produto da tensão pela corrente. Inverter a divisão dá 0,1 A.
 ? Três lâmpadas iguais estão ligadas em paralelo numa residência. Se uma queimar, as outras
 * continuam acesas, com o mesmo brilho.
-- se apagam.
-- brilham mais.
-- brilham menos.
-- queimam em seguida.
+- se apagam, pois o circuito fica aberto.
+- brilham mais, pois recebem a corrente dela.
+- brilham menos, pois a tensão diminui.
+- queimam em seguida, pelo excesso de tensão.
 > Em paralelo, cada lâmpada tem a tensão da rede e o próprio caminho. Em série, uma queimada apagaria todas.
 ? Ligar vários aparelhos potentes num mesmo benjamim é perigoso porque
 * a corrente total aumenta e pode superaquecer os fios.
-- a tensão da rede sobe.
-- a resistência total aumenta.
-- os aparelhos ficam em série.
-- a energia deixa de ser consumida.
+- a tensão da rede sobe e pode queimar os aparelhos.
+- a resistência total aumenta e superaquece os fios.
+- os aparelhos ficam em série e a corrente diminui.
+- a corrente se divide e falta energia para todos.
 > Em paralelo, as correntes se somam no fio comum. O aquecimento cresce com o quadrado da corrente (efeito Joule).
 ? O funcionamento de um gerador de usina se baseia
-* na indução eletromagnética: movimento entre ímã e bobina gera corrente.
-- na eletrização por atrito.
-- na lei de Coulomb entre cargas paradas.
-- no efeito fotoelétrico.
-- na dilatação dos fios.
+* na indução eletromagnética, pelo movimento entre ímã e bobina.
+- na eletrização por atrito, pelo contato entre as bobinas.
+- na força de Coulomb, pela atração entre cargas paradas.
+- no efeito fotoelétrico, pela luz que arranca elétrons.
+- no efeito Joule, pelo aquecimento dos fios da bobina.
 > A lei de Faraday: um fluxo magnético que varia na bobina induz tensão. Vale para hidrelétrica, eólica e termelétrica.
 ? Uma casa troca 10 lâmpadas de 60 W por 10 de LED, de 10 W cada, que iluminam o mesmo. Todas ficam acesas 5 horas por dia, durante 30 dias. Com o kWh a R$ 0,80, a economia no mês é de
 * R$ 60,00.
