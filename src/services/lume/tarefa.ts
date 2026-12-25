@@ -5,6 +5,7 @@ import { entender, iconeCerto } from "./rapido";
 import type { Atalho, Fim, Focado, Foto, Janela, Maos, OpcoesDaTarefa, Passo, Visto } from "./tipos";
 
 const MAX_VOLTAS = 30;
+const SEM_FOTO: Foto = { jpg: "", w: 1, h: 1 };
 const parecidos = (a: string, b: string): boolean => {
   const [x, y] = [a, b].map((t) => semAcento(t).replace(/[^\p{L}\p{N}]/gu, ""));
   return !x || !y || x.includes(y) || y.includes(x);
@@ -84,10 +85,13 @@ function diferenca(a: Janela, b: Janela): string {
   if (lidos.length) sai.push(`texto novo na tela: ${lidos.map((t) => `"${t}"`).join(", ")}`);
   return sai.slice(0, 5).join("; ") || "a tela mudou";
 }
-function mudou(a: Visto & { alvo?: string | null }, b: Visto): boolean {
+function listaMudou(a: Visto & { alvo?: string | null }, b: Janela): boolean {
   // Num botão, ganhar o foco não conta: só mostra que foi clicado, não que funcionou.
   const campo = !a.alvo || a.janela.elementos.some((e) => e.nome === a.alvo && !NAO_ESCREVE.includes(e.tipo));
-  if (retrato(a.janela, campo) !== retrato(b.janela, campo)) return true;
+  return retrato(a.janela, campo) !== retrato(b, campo);
+}
+function mudou(a: Visto & { alvo?: string | null }, b: Visto): boolean {
+  if (listaMudou(a, b.janela)) return true;
   const x = Buffer.from(a.foto.mini ?? "", "base64"), y = Buffer.from(b.foto.mini ?? "", "base64");
   let n = 0; for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - y[i]) > 12) n++;
   return n > 2;
@@ -145,19 +149,27 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
   if (d.mostrar) pedidoAgora += " (quem mexe é ele: mande as ações na ordem, uma por vez; o programa mostra cada uma na tela e espera ele fazer)";
   const vestir = () => maos.pedir("comecar", { cor: d.cor, bloqueados: d.bloqueados ?? [], quieto: d.mostrar ? 1 : 0 });
   const voltar = async () => { await maos.pedir("ativar", { ignorar: d.pid }); await vestir(); };
-  const olhar = async (): Promise<Visto> => {
+  let cobrir: number[][] = [];
+  const lerJanela = async (): Promise<Janela> => {
     d.avisar("estado", "Olhando a tela");
-    const [janela, primeira] = await Promise.all([maos.pedir<Janela>("janela", { ignorar: d.pid }), maos.pedir<Foto>("foto")]);
-    let foto = primeira;
+    const janela = await maos.pedir<Janela>("janela", { ignorar: d.pid });
     // Dado da ficha à vista num campo: vira apelido na lista e fica coberto na foto que sai do PC.
-    const cobrir = [...esconderDados(janela.elementos, d.ficha ?? {}), ...(digitou && (d.login || janela.elementos.some((e) => e.senha)) ? esconderDigitado(janela.elementos) : [])];
-    if (cobrir.length) foto = await maos.pedir<Foto>("foto", { cobrir });
+    cobrir = [...esconderDados(janela.elementos, d.ficha ?? {}), ...(digitou && (d.login || janela.elementos.some((e) => e.senha)) ? esconderDigitado(janela.elementos) : [])];
     // Textos soltos vão à parte: servem para ler a tela, não para clicar. O que já é nome de um controle não repete.
     Object.assign(janela, lidos(janela));
     d.avisar("visto", { titulo: janela.titulo, processo: janela.processo });
-    atual = janela;
-    return { janela, foto };
+    return (atual = janela);
   };
+  const fotografar = () => maos.pedir<Foto>("foto", cobrir.length ? { cobrir } : {});
+  const olhar = async (): Promise<Visto> => {
+    // No celular cada ida e volta custa caro: pede as duas juntas.
+    if (!d.celular) { const janela = await lerJanela(); return { janela, foto: await fotografar() }; }
+    const [janela, foto] = await Promise.all([lerJanela(), maos.pedir<Foto>("foto")]);
+    return { janela, foto: cobrir.length ? await fotografar() : foto };
+  };
+  let icones: string[] | null = null;
+  // Só mudam com a Área de Trabalho à vista.
+  const lerIcones = async (): Promise<string[]> => (icones && !atual.area ? icones : (icones = await d.icones()));
 
   /** Pede o ok para algo que só ele pode fazer na tela; o cursor é dele enquanto isso. */
   async function comEle(motivo: string, seNao: string): Promise<Fim | null> {
@@ -404,7 +416,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
         feito = `arrastei "${p.alvo}" até "${p.para}"`;
       } else if (p.acao === "escrever") { if (focado?.senha) await maos.pedir("tecla", { combo: "ctrl+a" }); await maos.pedir("escrever", { texto: escrito, ritmo }); escreveu = pendente = true; if (focado?.senha) senhaPosta = tentouEntrar = true; feito = focado?.senha ? "escrevi a senha: o campo já está preenchido, falta só entrar" : `escrevi "${p.texto!.slice(0, 80)}"`; }
       else if (p.acao === "tecla") {
-        await pausa(250, sinal);
+        await pausa(150, sinal);
         await d.semEsc(p.tecla!, () => maos.pedir("tecla", { combo: p.tecla }));
         if (p.tecla!.includes("enter")) escreveu = false;
         feito = `apertei ${p.tecla}`;
@@ -442,7 +454,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     d.avisar("alvo", null);
     // Espera a tela assentar em vez de um tempo fixo.
     if (p.acao !== "escrever" && p.acao !== "esperar") await maos.pedir("assentar", { max: p.acao === "rolar" ? 700 : 1500 });
-    if (p.acao === "escrever") await pausa(500, sinal); // o texto completo fica um instante na tela
+    if (p.acao === "escrever") await pausa(250, sinal); // o texto completo fica um instante na tela
     d.desenhar(null);
     return null;
   }
@@ -525,17 +537,20 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     for (let volta = 0; volta < MAX_VOLTAS; volta++) {
       if (sinal.aborted) return { fim: "parado", texto: "Parei." };
       ouvir();
-      const agora: Visto = await olhar();
+      // A foto é o que mais demora: só sai se a lista de controles não bastar.
+      const agora: Visto = d.celular || d.cena ? await olhar() : { janela: await lerJanela(), foto: SEM_FOTO };
+      const comFoto = async (): Promise<Visto> => { if (agora.foto === SEM_FOTO) agora.foto = await fotografar(); return agora; };
       if (agora.janela.bloqueada) return { fim: "parado", texto: "Esse programa está na sua lista de bloqueados, então não olhei nem mexi." };
       if (d.login) { const f = await cuidarDoLogin(agora); if (f === "olhar") { if (chamadas + verificou < 6) volta = Math.min(volta, MAX_VOLTAS - 6); continue; } if (f) return f; }
       else if (volta === 0 && !d.ensinada) roteiro = await d.atalho(agora.janela, d.pedido);
       if (roteiro) {
         if (roteiro.feito) { d.avisar("passo", { texto: roteiro.feito, alvo: null }); passos.push(roteiro.feito); }
+        if (roteiro.passos.some((p) => p.x != null || p.procurar || p.acao === "abrir")) await comFoto();
         for (const p of roteiro.passos) { const f = await fazer(p, agora.foto); if (f) return f; if (p.corta || sinal.aborted) break; }
         if (sinal.aborted) return { fim: "parado", texto: "Parei." };
         let certo = !roteiro.passos.some((p) => p.corta);
         // Clique por nome dentro da janela: confere se algo aconteceu (pode haver um aviso na frente).
-        if (certo && roteiro.passos.length === 1 && roteiro.passos[0].acao === "clicar" && !mudou(agora, await olhar())) {
+        if (certo && roteiro.passos.length === 1 && roteiro.passos[0].acao === "clicar" && !listaMudou(agora, await lerJanela()) && !mudou(agora, { janela: atual, foto: await fotografar() })) {
           certo = false; passos[passos.length - 1] += " → a tela não mudou";
         }
         if (certo && !ouvir()) return { fim: "feito", texto: roteiro.fim };
@@ -548,7 +563,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
         marcas.forEach((k) => cliquesNaCena.add(k));
         passos[passos.length - 1] += depoisNaCena(antes.alvo ?? "", !!antes.escreveu, ja);
       } else if (antes && antes.fez) {
-        if (mudou(antes, agora)) { parada = 0; semEfeito.clear(); if (antes.igual) valeu.add(antes.igual); if (antes.alvo) valeu.add(antes.alvo); surgiu = novoItem(antes, agora, palavras); passos[passos.length - 1] += ` → ${diferenca(antes.janela, agora.janela)}${surgiu ? `. Abriu mais opções; "${surgiu}" ainda não foi clicado` : antes.alvo ? ". Funcionou: se era só isso, conclua, sem clicar outra vez" : ""}`; }
+        if (listaMudou(antes, agora.janela) || mudou(antes, await comFoto())) { parada = 0; semEfeito.clear(); if (antes.igual) valeu.add(antes.igual); if (antes.alvo) valeu.add(antes.alvo); surgiu = novoItem(antes, agora, palavras); passos[passos.length - 1] += ` → ${diferenca(antes.janela, agora.janela)}${surgiu ? `. Abriu mais opções; "${surgiu}" ainda não foi clicado` : antes.alvo ? ". Funcionou: se era só isso, conclua, sem clicar outra vez" : ""}`; }
         else if (senhaPosta) { /* bolinhas não mudam a leitura da tela: escrever a senha valeu */ }
         else { passos[passos.length - 1] += antes.rolou ? " → já está no fim, não há mais nada para rolar" : antes.alvo && valeu.has(antes.alvo) ? ` → a tela não mudou, porque "${antes.alvo}" já tinha funcionado antes: já está aberto. Se o pedido era isso, conclua` : " → a tela não mudou"; parada++; for (const k of [antes.alvo, antes.ponto]) if (k) semEfeito.set(k, (semEfeito.get(k) ?? 0) + 1); }
         const pronto = parada === 0 && !antes.fim ? jaFez(d.pedido, passos) : "";
@@ -556,12 +571,13 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
         if (parada === 0 && antes.fim && !surgiu && !semResultado(d.pedido, antes.fim) && !(pendente && PRECISA_ENTER.test(d.pedido) && !NAO_ENVIA.test(d.pedido)) && !ouvir()) return { fim: "feito", texto: antes.fim };
       }
       if (parada >= 4) return { fim: "erro", texto: "Tentei de alguns jeitos e a tela não mudou, então parei." };
+      await comFoto();
       const inicio = Date.now();
       d.avisar("estado", "Pensando");
       const relogio = setInterval(async () => d.avisar("estado", `Pensando há ${Math.round((Date.now() - inicio) / 1000)} s. ${await d.ocupado()}`.trim()), 4000);
       let r;
       try {
-        const dados = { celular: d.celular, contexto: d.contexto, pedido: pedidoAgora, conversa: d.conversa, passos, noFim: / já está no fim/.test(passos.at(-1) ?? ""), janela: { ...agora.janela, elementos: agora.janela.elementos.filter((e) => !((semEfeito.get(e.nome) ?? 0) >= 2)) }, jpg: agora.foto.jpg, icones: await d.icones(), apelidos: [...(agora.janela.elementos.some((e) => ["Edit", "ComboBox", "Document"].includes(e.tipo)) ? Object.keys(d.ficha ?? {}) : []), ...(d.senha && agora.janela.elementos.some((e) => e.senha) ? ["usuario", "senha"] : [])] };
+        const dados = { celular: d.celular, contexto: d.contexto, pedido: pedidoAgora, conversa: d.conversa, passos, noFim: / já está no fim/.test(passos.at(-1) ?? ""), janela: { ...agora.janela, elementos: agora.janela.elementos.filter((e) => !((semEfeito.get(e.nome) ?? 0) >= 2)) }, jpg: agora.foto.jpg, icones: await lerIcones(), apelidos: [...(agora.janela.elementos.some((e) => ["Edit", "ComboBox", "Document"].includes(e.tipo)) ? Object.keys(d.ficha ?? {}) : []), ...(d.senha && agora.janela.elementos.some((e) => e.senha) ? ["usuario", "senha"] : [])] };
         r = await d.pensar(dados, sinal, (t) => lerPassos(t, agora.janela.elementos));
         invalidas = 0;
       } catch (err) {
