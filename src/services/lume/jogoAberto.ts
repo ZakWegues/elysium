@@ -40,6 +40,14 @@ export function pedeOutraCoisa(pedido: string, j: JanelaCheia, nomes: readonly s
   return !!alvo && !meu(alvo) && (!!siteConhecido(alvo) || !!acharNome(alvo, outros) || !!paginaDeAjustes(alvo) || !!pastaComum(alvo));
 }
 
+/** "Equipa a skin do Thor e depois abre o Discord": o que é do menu vai junto, o resto fica separado. Pura. */
+export function partesNoJogo(pedido: string, partes: readonly string[], fora: (parte: string) => boolean): string[] {
+  if (!partes.some(fora)) return [pedido];
+  const l: { t: string; fora: boolean }[] = [];
+  for (const t of partes) { const f = fora(t), a = l.at(-1); if (a && !f && !a.fora) a.t += ` e ${t}`; else l.push({ t, fora: f }); }
+  return l.map((x) => x.t);
+}
+
 /** Ele mandou minimizar ou fechar o próprio jogo: já é a resposta, não precisa perguntar de novo. Pura. */
 export function mandouTirar(pedido: string, j: JanelaCheia): boolean {
   const g = gestoDeJanela(pedido);

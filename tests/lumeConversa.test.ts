@@ -68,6 +68,14 @@ it("jogo em tela cheia: o pedido vai inteiro para o menu dele, sem abrir program
   v.jogo = { cobre: true, processo: "FortniteClient-Win64-Shipping", titulo: "Fortnite", preso: false };
   await pedirAoLume("Entra no vestuário e equipa a skin do Thor."); expect(v.rodou.map((x) => x.pedido)).toEqual(["Entra no vestuário e equipa a skin do Thor."]); expect(v.aberto).toEqual([]);
 });
+it("jogo aberto e pedido misturado: o menu primeiro, o outro programa só com o ok", async () => {
+  v.jogo = { cobre: true, processo: "FortniteClient-Win64-Shipping", titulo: "Fortnite", preso: false };
+  const motivos: string[] = [], com = (sim: boolean) => ({ aoPerguntar: (m: string) => { motivos.push(m); setTimeout(() => responderAoLume(sim), 5); } }) as never;
+  const r = await pedirAoLume("entra no vestiário, equipa a skin do Thor e depois abre o youtube", com(true));
+  expect(v.rodou.map((x) => x.pedido)[0]).toBe("entra no vestiário, equipa a skin do Thor"); expect(motivos).toHaveLength(1); expect(motivos[0]).toContain("youtube"); expect(r.fim).toBe("feito"); expect(v.rodou.length > 1 || v.aberto.length > 0).toBe(true);
+  v.rodou = []; v.aberto = []; const n = await pedirAoLume("equipa a skin do Thor e depois abre o youtube", com(false));
+  expect(v.rodou.map((x) => x.pedido)).toEqual(["equipa a skin do Thor"]); expect(v.aberto).toEqual([]); expect(n.texto).toContain("youtube");
+});
 it("jogo em tela cheia e pedido de outra coisa: pergunta antes, e o não vale", async () => {
   v.jogo = { cobre: true, processo: "FortniteClient-Win64-Shipping", titulo: "Fortnite", preso: false };
   let motivo = ""; const r = await pedirAoLume("abre a calculadora", { aoPerguntar: (m: string) => { motivo = m; setTimeout(() => responderAoLume(false), 5); } } as never);
@@ -78,4 +86,16 @@ it("sabe da janela da frente ao entender, avisa que é jogo, e música não espe
   v.jogo = { cobre: false, processo: "notepad", titulo: "Lista - Bloco", preso: false }; await atenderNoLume("isso aqui ta certo"); expect(v.janelas).toEqual(["Lista - Bloco"]);
   v.jogo = { cobre: true, processo: "FortniteClient-Win64-Shipping", titulo: "Fortnite", preso: false }; await atenderNoLume("isso aqui ta certo"); expect(v.janelas[1]).toContain("Fortnite (jogo em tela cheia");
   const antes = v.ligou; await atenderNoLume("coloca uma música", { ely: async () => "Tocando." }); expect(v.ligou).toBe(antes);
+});
+it("no jogo: recusou sair, e \"continua\" pergunta só pelo que faltou", async () => {
+  v.jogo = { cobre: true, processo: "FortniteClient-Win64-Shipping", titulo: "Fortnite", preso: false };
+  const motivos: string[] = [], com = (sim: boolean) => ({ aoPerguntar: (m: string) => { motivos.push(m); setTimeout(() => responderAoLume(sim), 5); } }) as never;
+  await pedirAoLume("equipa a skin do Thor e depois abre o youtube", com(false)); v.rodou = [];
+  await pedirAoLume("continua", com(true));
+  expect(v.rodou.map((x) => x.pedido)).not.toContain("equipa a skin do Thor"); expect(motivos).toHaveLength(2); expect(v.rodou.length + v.aberto.length).toBeGreaterThan(0);
+});
+it("no jogo: música no meio do pedido vai para a Ely", async () => {
+  v.jogo = { cobre: true, processo: "FortniteClient-Win64-Shipping", titulo: "Fortnite", preso: false };
+  const ely = vi.fn(async () => "Tocando Numb."); await pedirAoLume("equipa a skin do Thor e toca uma música", { ely });
+  expect(v.rodou.map((x) => x.pedido)).toEqual(["equipa a skin do Thor"]); expect(ely).toHaveBeenCalledWith("toca uma música");
 });

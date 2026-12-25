@@ -3,7 +3,7 @@ import { getConfig, gravarCofre, lerCofre } from "./config";
 import { estaFalando, falar, interromperTudo } from "./fala";
 import { fichaParaUsar, limparFicha, limparSenhas, senhaPara } from "../services/lume/cofre";
 import { quemOcupaGpu } from "../services/gpuGuard";
-import { dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, pedeOutraCoisa, type JanelaCheia } from "../services/lume/jogoAberto";
+import { dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, partesNoJogo, pedeOutraCoisa, type JanelaCheia } from "../services/lume/jogoAberto";
 import { acharValor, localizar, pensar, triar, ver } from "../services/lume/cerebro";
 import { jogar, type OpcoesDoJogo } from "../services/lume/jogos/jogar";
 import { abrirFoto, folha, motor, pedaco } from "../services/lume/jogos/olhos";
@@ -295,8 +295,8 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   const minhaFila = fila = "fila" in div ? div.fila : [...div.partes], feitas: Feita[] = [...(retomada?.partes?.feitas ?? [])], jaFeitas = feitas.length, quantas = minhaFila.length;
   // Jogo em tela cheia na frente: o pedido sobre ele é feito nos menus; o resto só com o ok dele.
   const cheia = cel || ensinada ? null : await m.pedir<JanelaCheia>("jogo", { ignorar: process.pid }).catch(() => null), jogoAberto = ehJogoAberto(cheia) ? cheia : null;
-  const sairDoJogo = !!jogoAberto && !jogoDoPedido(pedido) && pedeOutraCoisa(pedido, jogoAberto, nomesLidos), noJogo = jogoAberto && !sairDoJogo && !jogoDoPedido(pedido) ? jogoAberto : null;
-  if (noJogo && !retomada?.partes) { minhaFila.splice(0, quantas, pedido); div.restricao = ""; } // inteiro; o que ele emendou nesse meio-tempo fica
+  const sairDoJogo = !!jogoAberto && !jogoDoPedido(pedido) && pedeOutraCoisa(pedido, jogoAberto, nomesLidos); let noJogo = jogoAberto && !sairDoJogo && !jogoDoPedido(pedido) ? jogoAberto : null;
+  if (noJogo && !retomada?.partes) { const suas = minhaFila.splice(0, quantas), l = partesNoJogo(pedido, suas, (x) => pedeOutraCoisa(x, jogoAberto!, nomesLidos) || ehDaEly(x)); if (l.length < 2) div.restricao = ""; minhaFila.unshift(...l); } // junto; o que ele emendou nesse meio-tempo fica
   const varias = minhaFila.length > 1; let desde = 0;
   const lerArea = async (alvo: string, unico: (els: Elemento[], alvo: string) => Elemento | null) => {
     const { elementos } = await m.pedir<{ elementos: Elemento[] }>("area");
@@ -392,6 +392,10 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
         d.avisar("passo", { texto: parte });
         return o.ely(parte).then((texto): Fim => ({ fim: "feito", texto }), (e: Error): Fim => ({ fim: "erro", texto: e.message }));
       }
+      if (noJogo && varias && pedeOutraCoisa(parte, noJogo, nomesLidos)) {
+        if (!mandouTirar(parte, noJogo) && !(await d.confirmar(`Tirar ${noJogo.titulo.trim() || "o jogo"} da frente para: ${parte}`))) return { fim: "parado", texto: "Certo, deixei o jogo na frente." };
+        noJogo = null; // daqui em diante é fora dele
+      }
       const aprendida = ensinada ?? (varias && !cel ? acharEnsinada(parte, ensinadas()) : null), partida = jogo ?? (varias && !aprendida ? jogoDoPedido(parte) : null);
       // Num pedido de várias coisas, "abre X" não precisa nem olhar a tela: é o programa X.
       const q = varias && !cel && !noJogo && !partida && !aprendida && !(i && NOME_COMUM.test(semAcento(parte))) ? entender(parte) : null, anterior = i ? minhaFila[i - 1] : "", b = varias && !cel && !noJogo && !partida && !aprendida && !acharNome(entender(anterior)?.alvo ?? "", nomesLidos.filter((n) => !NAVEGADOR.test(n))) ? pesquisaDireta(parte, anterior) : null;
@@ -402,7 +406,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       const citado = cel || noJogo || partida || aprendida || mostrar || pesquisaDireta(parte)?.disse ? null : programaCitado(parte, nomesLidos);
       if (citado) await programa(citado);
       const dica = noJogo || partida || aprendida || mostrar || gestoDeJanela(parte) ? "" : dicaDeJogo(parte);
-      const p = { ...d, contexto: contexto || d.contexto, ensinada: aprendida, feitos: i === jaFeitas ? feitos : undefined, pedido: comRestricao(parte, div.restricao) + dica + (apontou && !i ? `. (${apontou})` : "") };
+      const p = { ...d, ...(jogoAberto && !noJogo ? { cena: false, perigo: undefined } : {}), contexto: noJogo ? [dicaNoJogo(noJogo), contexto].filter(Boolean).join("\n") : contexto || undefined, ensinada: aprendida, feitos: i === jaFeitas ? feitos : undefined, pedido: comRestricao(parte, div.restricao) + dica + (apontou && !i ? `. (${apontou})` : "") };
       const r = partida ? await jogarNaTela(partida, p, narrar) : await rodar(p);
       return dica && r.fim !== "parado" ? { ...r, texto: `${r.texto} Esse jogo eu não treinei: foi uma tentativa.` } : r;
     };
