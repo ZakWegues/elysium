@@ -497,10 +497,12 @@ window.nx.onAbrirTelaCheia?.((x) => {
 
 // ── geração vinda do main (oferta aceita, "priorizar", pedido explícito) ────────────────
 const telasGerando = new Map();
-window.nx.onChatTela?.((x) => {
+window.nx.onChatTela?.(aoChegarTela);
+/** `msg` (25/12): a tela já vinha sendo montada quando o painel abriu; entra embaixo dessa mensagem. */
+function aoChegarTela(x) {
   if (!x || typeof x.id !== "string") return;
   if (x.estado === "gerando") {
-    const bolhas = timeline.querySelectorAll(".bubble.assistant");
+    const bolhas = timeline.querySelectorAll(x.msg ? `.bubble.assistant[data-msg="${CSS.escape(x.msg)}"]` : ".bubble.assistant");
     const bolha = bolhas[bolhas.length - 1];
     if (!bolha) return;
     const ctrl = montarTela(bolha);
@@ -525,7 +527,7 @@ window.nx.onChatTela?.((x) => {
     if (!x.cancelada && typeof x.pergunta === "string") ctrl.aoTentarDeNovo = () => gerarAqui(ctrl, x.pergunta, x.resposta ?? "");
     ctrl.falhar();
   }
-});
+}
 
 // ── "Ver como tela" no rodapé da resposta ───────────────────────────────────────────────
 async function oferecerVerComoTela(bolha) {
