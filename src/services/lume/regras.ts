@@ -25,6 +25,14 @@ const MENU_INICIAR = /^(SearchHost|SearchApp|StartMenuExperienceHost)$/i;
 const ARQUIVOS = /^explorer$/i;
 /** Cartão e código de segurança: como a senha, só ele digita. */
 export const campoDeCartao = (nome: string): boolean => /\b(?:numero|n[o.]*|validade|vencimento|codigo(?: de seguranca)?) d[oe] cartao|cartao de (?:credito|debito)|\bcodigo de seguranca\b|\bcv[vc]\b|card number|security code/.test(semAcento(nome));
+/** Criar uma conta, ou entrar com a de outro serviço, sem ele ter falado disso: precisa do ok. Pura. */
+export function contaSemPedir(nomes: (string | undefined)[], pedido: string): string {
+  const p = semAcento(pedido), n = nomes.find((x) => {
+    const t = semAcento(x).trim(), outro = /^(?:entrar|continuar|login|sign in|log in|continue|acessar) (?:com|with) (?:o |a )?(google|apple|facebook|microsoft)\b/.exec(t)?.[1];
+    return outro ? !p.includes(outro) : /^(?:criar (?:uma |minha )?conta|cadastr(?:e-se|ar)|inscreva-se|registr(?:e-se|ar)|sign up|create (?:an )?account)\b/.test(t) && !/\b(?:cri|cadastr|inscrev|registr)/.test(p);
+  });
+  return n ? `Clicar em "${n.slice(0, 80)}"` : "";
+}
 /** O pedido é sobre preencher ou usar os dados dele? Fora disso, escrever um dado da ficha numa página precisa do ok. Pura. */
 export const usaDados = (pedido: string): boolean => /\b(me[ua]s?|minhas?|preench\w*|complet\w*|ficha|formulario|cadastr\w*|inscri\w*|inscrev\w*|dados|matricul\w*|cri\w* (?:uma |a )?conta|nome|escola|enderec\w*|telefone|celular|e-?mail|cpf|rg|nasc\w*|aniversario)\b/.test(semAcento(pedido));
 const TERMINAL = /^(WindowsTerminal|cmd|powershell|pwsh|conhost|OpenConsole|mintty|wsl)$/i;

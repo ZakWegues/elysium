@@ -5,7 +5,7 @@ import { ehTarefaDoLume } from "../src/services/lume/ponte";
 import { fichaParaUsar, limparFicha, limparSenhas, senhaPara } from "../src/services/lume/cofre";
 import { esconderDados } from "../src/services/lume/ficha";
 import { atalho, entender, iconeCerto } from "../src/services/lume/rapido";
-import { campoDeCartao, lerPassos, motivoParaConfirmar, semPedir, msDoCursor, usaDados } from "../src/services/lume/regras";
+import { campoDeCartao, contaSemPedir, lerPassos, motivoParaConfirmar, semPedir, msDoCursor, usaDados } from "../src/services/lume/regras";
 import { opcaoEsquecida, rodar } from "../src/services/lume/tarefa";
 
 describe("Lume: regras", () => {
@@ -370,6 +370,17 @@ describe("Lume: travas novas (25/12)", () => {
   it("reconhece o campo do cartão, e não confunde com os outros", () => {
     for (const n of ["Número do cartão", "Código de segurança", "CVV", "Validade do cartão", "Card number"]) expect(campoDeCartao(n), n).toBe(true);
     for (const n of ["Nome completo", "Código postal", "Código do pedido", "Mensagem do cartão de aniversário", "Número da casa"]) expect(campoDeCartao(n), n).toBe(false);
+  });
+  it("criar conta ou entrar com o Google sem ele falar disso: pede ok", () => {
+    for (const n of ["Entrar com Google", "Continuar com o Facebook", "Criar conta", "Cadastre-se"]) expect(contaSemPedir([n], "faz login no site"), n).not.toBe("");
+    expect(contaSemPedir(["Entrar com Google"], "entra com o google")).toBe(""); expect(contaSemPedir(["Criar conta"], "cria uma conta no site")).toBe("");
+    expect(contaSemPedir(["Entrar", undefined], "faz login no site")).toBe(""); expect(contaSemPedir(["Registros do mês"], "abre o site")).toBe("");
+  });
+  it("usuário inventado na tela de entrar: não escreve; o que ele disse, escreve", async () => {
+    const f = async (pedido: string) => { const { chamadas, d } = cena([{ acao: "escrever", texto: "zak123", fala: "Escrevendo" }], { focado: { tipo: "Edit", nome: "Usuário ou e-mail", processo: "p" } }), pedir = d.maos.pedir; d.pedido = pedido;
+      d.maos.pedir = async (c: string, x: any) => (c === "janela" ? { titulo: "t", processo: "p", elementos: [{ id: 1, tipo: "Edit", nome: "Usuário ou e-mail", foco: true, x: 1, y: 1 }, { id: 2, tipo: "Edit", nome: "Senha", senha: true, x: 1, y: 9 }] } : pedir(c, x));
+      await rodar(d); return chamadas.includes("escrever"); };
+    expect(await f("faz login no site")).toBe(false); expect(await f("faz login no site, o usuário é zak123")).toBe(true);
   });
   it("campo de cartão: só escreve o que ele mesmo ditou", async () => {
     const focado = { tipo: "Edit", nome: "Número do cartão", processo: "p" }, passo = { acao: "escrever", texto: "4111", fala: "Escrevendo" };
