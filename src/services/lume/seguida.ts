@@ -1,4 +1,5 @@
 import { semAcento } from "../texto";
+import { pedidoDeArquivo } from "./arquivos";
 import { contaDe } from "./conta";
 import { nomeConhecido } from "./partes";
 import { pesquisaDireta } from "./rapido";
@@ -34,7 +35,7 @@ function janelaDa(parte: string): { verbo: string; nome: string } | null {
 }
 function assuntoDa(parte: string, antes: string, programas: readonly string[]): string {
   const j = janelaDa(parte); if (j) return j.nome;
-  const novo = /^(?:cri|faz)\S* (?:uma? )?(?:nov[oa] )?(pasta|arquivo)(?: nov[oa])? (?:chamad[oa] |com o nome (?:de )?)?(.+?)(?: (?:n[oa]s?|dentro d[aoe]) (?:pasta |minha |meus )*[^ ]+(?: [^ ]+){0,2})?$/i.exec(parte); if (novo) return `${novo[1].toLowerCase()} ${novo[2]}`;
+  const arq = pedidoDeArquivo(parte); if (arq) return arq.op === "extrair" ? `pasta ${arq.de.replace(/\.zip$/i, "")}` : `${arq.tipo} ${arq.op === "criar" ? arq.nome : arq.op === "renomear" ? arq.para : arq.de}`;
   const busca = pesquisaDireta(parte, antes); if (busca) { const casa = new URL(busca.url).hostname.replace(/^(?:www|br|pt|lista|store)\./, "").split(".")[0]; return casa; }
   const ido = /^(?:entr|vai|volt|troc|bot|coloc|deix|poe|traz)\S* (?:(?:n|pr|para )?[oa] )?(.+?)(?: (?:n[oa]|pr[oa]) (?:lado )?(?:esquerd|direit)[oa]| pra frente)?$/i.exec(parte);
   return ido && nomeConhecido(semAcento(ido[1]), programas) ? ido[1] : "";

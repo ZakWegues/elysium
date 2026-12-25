@@ -10,14 +10,17 @@ import { abrirFoto, folha, motor, pedaco } from "../services/lume/jogos/olhos";
 import { COMO_SOLO, dicaDeJogo, falaDeJogo, jogoDaConversa, jogoDaTela, jogoDoPedido, NOME_DO_JOGO, querSolo, VALE_PONTOS } from "../services/lume/jogos/pedido";
 import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
-import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, perigoNoCelular, pesquisarNoCelular, semDizerCelular, soAbrir, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
+import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, pedeNoPc, perigoNoCelular, pesquisarNoCelular, semDizerCelular, siteNoPedido, soAbrir, tarefaDoCelular, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
 import { ehDaEly, ehTarefaDoLume, parteDaEly } from "../services/lume/ponte";
 import { acrescimo, comRestricao, dividir, emPartes, type Feita } from "../services/lume/partes";
-import { fazerGesto, gestoDeJanela, paginaDeAjustes, pastaComum } from "../services/lume/janelas";
+import { pedidoDeArquivo } from "../services/lume/arquivos";
+import { enxugar } from "../services/lume/fala";
+import { acharPasta, fazerArquivo } from "../services/lume/fazerArquivo";
+import { fazerGesto, gestoDeJanela, paginaDeAjustes, pastaComum, telaDoAjuste } from "../services/lume/janelas";
 import { abrirPrograma, acharPrograma, ehNavegador, NAVEGADORES, programaCitado, type JanelaAberta } from "../services/lume/programas";
 import { appsInstalados, abrirInstalado } from "../actions/appsInstalados";
 import { acharNome } from "../services/acharApp";
-import { acharSite } from "../actions/sites";
+import { acharSite, siteConhecido } from "../actions/sites";
 import { semAcento } from "../services/texto";
 import { guardar, seguir, SEM_MEMORIA, type Memoria, type Seguida } from "../services/lume/seguida";
 import { contaDe, contaNaCalculadora } from "../services/lume/conta";
@@ -65,8 +68,8 @@ let recados: string[] = [];
 const conversa: { de: string; texto: string }[] = [];
 /** O último pedido na tela, para "continua" e "tenta de novo"; `passos`, só quando ele não terminou. */
 let ultimo: { em: number; cel: boolean; pedido: string; passos: string[] | null; memoria: Memoria; partes?: { fila: string[]; restricao: string; feitas: Feita[] } } | null = null;
-/** "Agora fecha ele", "e o Spotify também": o pedido inteiro, enquanto o anterior ainda está fresco. */
-const completo = (pedido: string, cel: boolean): Seguida => (tarefa || dizContinua(pedido) ? null : seguir(pedido, ultimo && ultimo.cel === cel && Date.now() - ultimo.em < 300_000 ? ultimo.memoria : SEM_MEMORIA, nomesLidos)) ?? { pedido };
+/** "Agora fecha ele", "e o Spotify também": o pedido inteiro, enquanto o anterior ainda está fresco, e sem o "ô mano, tem como". */
+const completo = (cru: string, cel: boolean): Seguida => { if (tarefa || dizContinua(cru)) return { pedido: cru }; const pedido = enxugar(cru, nomesLidos); return seguir(pedido, ultimo && ultimo.cel === cel && Date.now() - ultimo.em < 300_000 ? ultimo.memoria : SEM_MEMORIA, nomesLidos) ?? { pedido }; };
 /** As partes do pedido de agora; "e depois abre o YouTube" entra no fim. */
 let fila: string[] | null = null;
 const CONTINUA = /^(?:(?:lume|agora|ta|ok|pode|vai|isso|mano|entao),? )*(?:continu[ae]r?|segue|retoma|termina|(?:(?:tenta|faz|vai) )?(de novo|outra vez))(?: (?:ai|agora|isso|por favor|de onde parou))?[.!]*$/;
@@ -358,22 +361,29 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   const dormir = (ms: number) => new Promise<void>((ok) => { const t = setTimeout(ok, ms); meu.signal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
   /** Fechar, minimizar, lado a lado, aba nova, uma página de Configurações, uma pasta: na hora, sem olhar a tela. */
   const direto = async (parte: string): Promise<Atalho | null> => {
+    const arquivo = pedidoDeArquivo(parte); if (arquivo) return fazerArquivo(arquivo, (chave) => app.getPath(chave as "downloads"));
     const g = gestoDeJanela(parte);
     if (g) {
       const apps = await appsInstalados().catch(() => []);
       return fazerGesto(g, { telas: screen.getAllDisplays().length, maos: m, pid: process.pid, abrir: programa, nome: (x) => acharPrograma(x, apps), esperar: dormir, confirmar: async (motivo) => { mudar({ confirma: motivo }); o.aoPerguntar?.(motivo); return (await esperar<boolean>()) === true; } });
     }
     const q = entender(parte), alvo = q?.abrir && !q.area ? q.alvo : "", ajuste = paginaDeAjustes(alvo), pasta = pastaComum(/\bpasta\b/i.test(parte) ? `pasta ${alvo}` : alvo);
-    if (!ajuste && !pasta) return null;
-    if (ajuste) await shell.openExternal(ajuste.uri); else if (await shell.openPath(app.getPath(pasta!.chave as "downloads"))) return null;
+    const dele = !ajuste && !pasta && q?.abrir && /\bpasta\b/i.test(parte) ? acharPasta(alvo, (chave) => app.getPath(chave as "downloads")) : null;
+    if (!ajuste && !pasta && !dele) return null;
+    if (ajuste) await shell.openExternal(ajuste.uri); else if (await shell.openPath(dele ?? app.getPath(pasta!.chave as "downloads"))) return null;
     await dormir(700); await m.pedir("assentar", { max: 1500 });
-    const fim = ajuste ? `Abri as configurações de ${ajuste.nome}.` : `Abri a pasta ${pasta!.nome}.`;
+    const fim = ajuste ? `Abri as configurações de ${ajuste.nome}.` : `Abri a pasta ${pasta?.nome ?? alvo}.`;
     return { passos: [], fim, feito: fim.toLowerCase() };
   };
   /** "Quanto é 15% de 240", sem falar na Calculadora: responde, sem abrir nada. */
   const respostaDaConta = (parte: string): Atalho | null => {
-    const c = /calculadora/i.test(minhaFila.join(" ")) ? null : contaDe(parte);
+    const c = !cel && /calculadora/i.test(minhaFila.join(" ")) ? null : contaDe(parte);
     return c && { passos: [], fim: `${c.mostra} = ${c.valor}.`, feito: `${c.mostra} = ${c.valor}` };
+  };
+  const siteNoCelular = async (parte: string): Promise<Atalho | null> => {
+    const url = siteNoPedido(parte); if (!url || !(await m.pedir<{ aberto?: string }>("abrir", { url })).aberto) return null;
+    await m.pedir("assentar", { max: 2500 });
+    const nome = url.replace(/^https:\/\//, ""); return { passos: [], fim: `Abri o site ${nome}.`, feito: `abri o site ${nome}` };
   };
   let noAparelho: string[] = []; // os apps do celular, quando ele não achou o que foi dito
   let recusou = false, primeiro = 0, r: Fim, narrou = false, livreEm = 0;
@@ -393,7 +403,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       bloqueados: [...SEMPRE_BLOQUEADOS, ...cfg.lumeBloqueados], ficha: fichaParaUsar(limparFicha(lerCofre("meusDados"))), senha: (onde) => senhaPara(limparSenhas(lerCofre("lumeSenhas")), onde),
       celular: !!cel, perigo: cel ? perigoNoCelular : noJogo ? (p, nome) => (p.acao.startsWith("clicar") ? gastaNoJogo([p.alvo, nome].filter(Boolean).join(" | ")) : "") : undefined,
       cena: !!noJogo, contexto: noJogo ? dicaNoJogo(noJogo) : undefined,
-      atalho: async (janela, pedido) => { if (noJogo) return null; if (cel) { const s = gestoNoCelular(pedido), feito = s && await fazerNoCelular(cel, s, dormir); if (feito) return feito; const antes = minhaFila[feitas.length - 1] ?? "", q = soAbrir(pedido), b = pesquisaDireta(pedido, antes); return q ? abrirNoCelular(cel, q) : respostaDaConta(pedido) ?? (b && (antes || b.disse || !temBusca(janela)) ? pesquisarNoCelular(cel, b) : null); } const g = await direto(pedido); if (g) return g; const c = contaNaCalculadora(pedido, janela) ?? respostaDaConta(pedido); if (c) return c; if (feitas.length && NOME_COMUM.test(semAcento(pedido))) return null; const b = pesquisaDireta(pedido); if (b && (b.disse || !temBusca(janela))) return irPara(m, b.url, `Pesquisei "${b.busca}".`); const q = entender(pedido); if (q?.ir) return /^entr/.test(semAcento(pedido)) ? await atalho(pedido, janela, lerArea, []) ?? programa(q.alvo) : await programa(q.alvo) ?? atalho(pedido, janela, lerArea, []); return await atalho(pedido, janela, lerArea, []) ?? (q?.abrir && !q.area ? await programa(q.alvo) ?? (NAO_E_SITE.test(semAcento(pedido)) ? null : abrirSite(m, q.alvo)) : null); },
+      atalho: async (janela, inteiro) => { if (noJogo) return null; const pedido = inteiro.replace(/, mas (?:n[aã]o|sem) .*$/i, ""); if (cel) { const s = gestoNoCelular(pedido), feito = s && await fazerNoCelular(cel, s, dormir); if (feito) return feito; const antes = minhaFila[feitas.length - 1] ?? "", q = soAbrir(pedido), b = pesquisaDireta(pedido, antes); return q ? abrirNoCelular(cel, q) : respostaDaConta(pedido) ?? (b && (antes || b.disse || !temBusca(janela)) ? pesquisarNoCelular(cel, b) : null); } const g = await direto(pedido); if (g) return g; const c = contaNaCalculadora(pedido, janela) ?? respostaDaConta(pedido); if (c) return c; if (feitas.length && NOME_COMUM.test(semAcento(pedido))) return null; const b = pesquisaDireta(pedido); if (b && (b.disse || !temBusca(janela))) return irPara(m, b.url, `Pesquisei "${b.busca}".`); const q = entender(pedido); if (q?.ir) return (/^entr/.test(semAcento(pedido)) ? await atalho(pedido, janela, lerArea, []) ?? await programa(q.alvo) : await programa(q.alvo) ?? await atalho(pedido, janela, lerArea, [])) ?? (ehSite(pedido, q.alvo) ? abrirSite(m, q.alvo) : null); return await atalho(pedido, janela, lerArea, []) ?? (q?.abrir && !q.area ? await programa(q.alvo) ?? (NAO_E_SITE.test(semAcento(pedido)) ? null : abrirSite(m, q.alvo)) : null); },
       abrir: async (nome) => (noJogo ? null : cel ? abrirNoCelular(cel, nome, (l) => { noAparelho = l; }) : await abrir(nome, lerArea, []) ?? await programa(nome) ?? abrirSite(m, nome)),
       programas: noJogo ? async () => [] : cel ? async () => noAparelho : async () => (await programasDoIniciar()).filter((n) => n.length < 30),
       icones: async () => cel || noJogo ? [] : (await m.pedir<{ elementos: Elemento[] }>("area")).elementos.map((e) => e.nome),
@@ -428,7 +438,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
     if (mostrado && !cel) apontou = await lugarMostrado(m);
     const fazer = async (parte: string, contexto: string, i: number): Promise<Fim> => {
       desde = estado.passos.length;
-      if (varias && o.ely && parteDaEly(parte, minhaFila[i - 1], !!cel) && !(cel && /\b(toca|musica|spotify|playlist|volume)\b/.test(semAcento(parte)))) {
+      if (varias && o.ely && parteDaEly(parte, minhaFila[i - 1], !!cel) && !(cel && (/\b(toca|musica|spotify|playlist|volume)\b/.test(semAcento(parte)) || /relogio/.test(semAcento(minhaFila[i - 1] ?? ""))) && !pedeNoPc(parte))) {
         d.avisar("passo", { texto: parte });
         return o.ely(parte).then((texto): Fim => ({ fim: "feito", texto }), (e: Error): Fim => ({ fim: "erro", texto: e.message }));
       }
@@ -439,15 +449,17 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       const aprendida = ensinada ?? (varias && !cel ? acharEnsinada(parte, ensinadas()) : null), partida = jogo ?? (varias && !aprendida ? jogoDoPedido(parte) : null);
       // Num pedido de várias coisas, "abre X" não precisa nem olhar a tela: é o programa X.
       const q = varias && !cel && !noJogo && !partida && !aprendida && !(i && NOME_COMUM.test(semAcento(parte))) ? entender(parte) : null, anterior = i ? minhaFila[i - 1] : "", b = varias && !cel && !noJogo && !partida && !aprendida && !acharNome(entender(anterior)?.alvo ?? "", nomesLidos.filter((n) => !NAVEGADOR.test(n))) ? pesquisaDireta(parte, anterior) : null;
-      const gesto = varias && !cel && !noJogo && !partida && !aprendida ? await direto(parte) : null;
-      const pronto = gesto ?? (b ? await irPara(m, b.url, `Pesquisei "${b.busca}".`) : (q?.abrir || q?.ir) && !q.area ? await programa(q.alvo, !!entender(minhaFila[i + 1] ?? "")?.abrir) : null);
+      // No celular a conta e o site também saem na hora, sem depender de achar os botões na tela.
+      const gesto = noJogo || partida || aprendida ? null : cel ? respostaDaConta(parte) ?? await siteNoCelular(parte) : varias ? await direto(parte) : null;
+      const pronto = gesto ?? (b ? await irPara(m, b.url, `Pesquisei "${b.busca}".`) : (q?.abrir || q?.ir) && !q.area ? await programa(q.alvo, !!entender(minhaFila[i + 1] ?? "")?.abrir) ?? (q.ir && ehSite(parte, q.alvo) ? await abrirSite(m, q.alvo) : null) : null);
       if (pronto) { d.avisar("passo", { texto: pronto.fim }); return { fim: "feito", texto: pronto.fim }; }
       // "Escreve o resultado nas notas": primeiro o programa citado, para não escrever no que estava na frente.
-      const citado = cel || noJogo || partida || aprendida || mostrar || pesquisaDireta(parte)?.disse ? null : programaCitado(parte, nomesLidos);
+      const citado = cel || noJogo || partida || aprendida || mostrar || pesquisaDireta(parte)?.disse || telaDoAjuste(parte) ? null : programaCitado(parte, nomesLidos);
       if (citado) await programa(citado);
-      const chave = cel ? telaDaChave(parte) : null;
+      const chave = cel ? telaDaChave(parte) : null, troca = cel || noJogo || partida || aprendida || mostrar ? null : telaDoAjuste(parte);
       if (cel && chave) await fazerNoCelular(cel, { acao: chave, fala: "" }, dormir);
-      const dica = noJogo || partida || aprendida || mostrar || gestoDeJanela(parte) ? "" : dicaDeJogo(parte);
+      if (troca) { await shell.openExternal(troca); await dormir(900); await m.pedir("assentar", { max: 1500 }); }
+      const dica = noJogo || partida || aprendida || mostrar || gestoDeJanela(parte) || /^(?:me )?(?:escrev|digit|anot|mand|respond|envi|pesquis|procur|busc)/.test(semAcento(parte)) ? "" : dicaDeJogo(parte);
       const so = noJogo || cel ? null : gestoDeJanela(parte), trava = so && "alvo" in so && so.alvo ? so.alvo : "";
       if (trava) contexto = [contexto, `Mexa SÓ em "${trava}". Não feche, não minimize e não clique em nenhuma outra janela. Se não achar, conclua dizendo que não achou.`].filter(Boolean).join("\n");
       const p = { ...d, ...(trava ? { perigo: (x: Passo) => (x.acao === "tecla" && /^(?:win\+(?:d|m|home)|alt\+f4)$/.test(x.tecla ?? "") ? `Apertar ${x.tecla}, que mexe em outras janelas` : "") } : {}), ...(jogoAberto && !noJogo ? { cena: false, perigo: undefined } : {}), contexto: noJogo ? [dicaNoJogo(noJogo), contexto].filter(Boolean).join("\n") : contexto || undefined, ensinada: aprendida, feitos: i === jaFeitas ? feitos : undefined, pedido: comRestricao(parte, div.restricao) + dica + (apontou && !i ? `. (${apontou})` : "") };
@@ -475,17 +487,18 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   return r;
 }
 
-const mesmoPedido = (s: Seguida, pedido: string): boolean => "pedido" in s && s.pedido === pedido;
+/** "Entra no Gmail". "Vai pra aba do YouTube" é a que já está aberta, e não outra. */
+const ehSite = (pedido: string, alvo: string): boolean => !/\b(?:aba|guia)\b/.test(semAcento(pedido)) && !!siteConhecido(alvo);
 /** "Volta pro Paint", "quanto é 12 vezes 8 na calculadora": não há o que entender, é só fazer. */
 function ehObvio(pedido: string): boolean {
   const q = entender(pedido);
-  return !!((q?.abrir || q?.ir) && !q.area && acharNome(q.alvo, nomesLidos)) || !!contaDe(pedido) || !!pesquisaDireta(pedido)?.disse || !!gestoDeJanela(pedido);
+  return !!((q?.abrir || q?.ir) && !q.area && acharNome(q.alvo, nomesLidos)) || !!contaDe(pedido) || !!pesquisaDireta(pedido)?.disse || !!gestoDeJanela(pedido) || !!q?.ir && ehSite(pedido, q.alvo);
 }
 
 /** Um pedido de várias coisas em que pelo menos uma é na tela. */
-function temParteDaTela(pedido: string): boolean {
+function temParteDaTela(pedido: string, cel = false): boolean {
   const { partes } = dividir(pedido, nomesLidos);
-  return partes.length > 1 && partes.some((p, i) => ehTarefaDoLume(p) && !parteDaEly(p, partes[i - 1]));
+  return partes.length > 1 && partes.some((p, i) => (cel ? tarefaDoCelular(p) : ehObvio(p)) || ehTarefaDoLume(p) && !parteDaEly(p, partes[i - 1]));
 }
 
 /**
@@ -535,7 +548,12 @@ export async function visitaDoCelular(p: Record<string, unknown>, ely?: OpcoesDo
   const pedido = typeof p.comecar === "string" ? semDizerCelular(p.comecar).slice(0, 2000) : "";
   if (pedido) {
     if (tarefa || gravador) return { erro: "Estou no meio de outra tarefa. Pare aquela ou espere terminar." };
-    if (p.decidir === true && mesmoPedido(completo(pedido, true), pedido) && !ehTarefaDoLume(pedido) && !gestoNoCelular(pedido) && !temParteDaTela(pedido)) return { lume: false };
+    const s = completo(pedido, true), claro = "pedido" in s ? s.pedido : "", limpo = enxugar(pedido, nomesLidos);
+    if (p.decidir === true && claro === limpo) {
+      // "Abre a calculadora no PC": quem cuida do outro aparelho é a Ely.
+      const partes = dividir(limpo, nomesLidos).partes; if (partes.length === 1 && pedeNoPc(limpo)) return { lume: false };
+      if (!ehTarefaDoLume(limpo) && !tarefaDoCelular(limpo) && !contaDe(limpo) && !temParteDaTela(limpo, true)) return { lume: false };
+    }
     const cel = noCelular = new MaosDoCelular();
     void pedirAoLume(pedido, { celular: cel, ely }).then((fim) => { if (estado.fim !== fim) mudar({ trabalhando: false, celular: true, fim }); });
     return { id: cel.id };

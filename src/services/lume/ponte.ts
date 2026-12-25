@@ -1,4 +1,6 @@
 import { jogoDoPedido } from "./jogos/pedido";
+import { pedidoDeArquivo } from "./arquivos";
+import { gestoDeJanela, telaDoAjuste } from "./janelas";
 import { pediuParaEnsinar, pediuSoMostrar } from "./ensino";
 import type { Fim } from "./tipos";
 
@@ -37,19 +39,21 @@ export async function usarOLume(pedido: string): Promise<Fim> {
 
 const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 const VERBO = /^(?:(?:ei|oi|lume|ely|mano|cara|por favor|pode|consegue|quero que voce|voce|agora|entao|tambem),? )*(abr[ea]|abrir|entr[ae]|entrar|imprim[ae]|esvazi[ae]|desenh[ae]|acess[ae]|vai (?:em|na|no|ate|pra|para)|cria|crie|mov[ea]|arrast[ae]|renomei[ae]|organiz[ae]|preench[ea]|clic[ae]|clique|apert[ae]|selecion[ae]|escolh[ea]|marca a|desmarc[ae]|desliz[ae]|rol[ae]|sob[ea]|desc[ea]|fech[ae]|maximiz[ae]|minimiz[ae]|escrev[ea]|digit[ae]|copi[ae]|col[ae]|apag[ae]|exclui|baix[ae]|envi[ae]|mand[ae]|respond[ea]|lig[ae]|deslig[ae]|ativ[ae]|desativ[ae]|exporta|salva|troc[ae]|mud[ae]|jog[ae]|procur[ae]|pesquis[ae]|coloc[ae]|bot[ae]|poe|faz(?:er)? login|loga)r?\b/;
+/** Só faz sentido olhando a tela: "resume essa página", "pausa o vídeo", "aumenta o zoom". */
+const DO_QUE_SE_VE = /^(?:me )?(?:(?:resum|traduz|corrig|explic|le\b|leia|revis|melhor)\w* (?:para mim |pra mim )?(?:ess[ea]|est[ea]|[oa]) (?:pagina|texto|conversa|mensagem|tela|artigo|e-?mail|site|print|imagem|documento|frase)\b|(?:paus|continu|acelera|adiant|volt)\w* (?:o|esse|este) (?:video|filme|episodio)\b|(?:aument|diminu|tir|abaix)\w* o zoom\b|anot\w* .*\bn[oa]s? (?:bloco|notas|word|excel|notepad)\b|clic\w* )/;
 /** O que não é da tela: a Ely já faz na hora ou é conversa. */
 const DA_ELY = /\b(lembrete|lembra|alarme|timer|cronometro|musica|playlist|spotify|toca\b|volume|treino|serie|plano|tarefa|rotina|celular|pro meu telefone|luz(?:es)? do quarto|deslig\w* o (?:pc|computador)|reinici)\b/;
 /** O som de dentro do jogo se muda no menu dele, não no volume do PC. */
 const SOM_DO_JOGO = /^(?:aument|diminu|abaix|baix|tir|deslig|lig|mut)\w* .*\b(?:musica|som|efeitos|vozes|legendas?) d(?:o|esse|este) jogo$/;
 const NA_TELA = /\b(?:na|nessa|nesta|da|dessa) (?:minha )?(?:tela|janela|pagina|aba)\b/;
 /** Música, lembrete, volume…: a Ely resolve, sem precisar pensar nem mexer na tela. Pura. */
-export const ehDaEly = (texto: string): boolean => DA_ELY.test(norm(texto)) && !SOM_DO_JOGO.test(norm(texto));
+export const ehDaEly = (texto: string): boolean => DA_ELY.test(norm(texto)) && !SOM_DO_JOGO.test(norm(texto)) && !telaDoAjuste(texto);
 /** Num pedido de várias coisas, esta parte é da Ely? "Abre o Spotify" é da tela; "coloca Linkin Park", logo depois, não. Pura. */
 export function parteDaEly(parte: string, anterior = "", noCelular = false): boolean {
   const t = norm(parte);
   // A parte é no outro aparelho: "abre a calculadora e o WhatsApp no celular".
   if (noCelular ? /\b(?:no|do|pelo) (?:meu )?(?:pc|computador|notebook)\b/.test(t) : /\b(?:no|pelo) (?:meu )?(?:celular|telefone)\b/.test(t)) return true;
-  if (/^(?:me )?(abr|escrev|digit|anot|clic|entr|acess|pesquis|procur|cri[ae]|fech|marc)/.test(t)) return false;
+  if (/^(?:me )?(abr|escrev|digit|anot|clic|entr|acess|pesquis|procur|cri[ae]|fech|marc)/.test(t) || telaDoAjuste(parte) || gestoDeJanela(parte)) return false;
   return DA_ELY.test(t) || (/^(?:toca|coloc|bot|poe)/.test(t) && !/\b(na|no|nas|nos|em) /.test(t) && /\b(spotify|musica|som)\b/.test(norm(anterior)));
 }
 /**
@@ -59,7 +63,7 @@ export function parteDaEly(parte: string, anterior = "", noCelular = false): boo
 export function ehTarefaDoLume(texto: string): boolean {
   const t = norm(texto).replace(/[!?.]+$/, "");
   if (jogoDoPedido(texto) || pediuParaEnsinar(texto) || pediuSoMostrar(texto) || ponte?.ensinada(texto) || ponte?.retoma(texto)) return true;
-  if (SOM_DO_JOGO.test(t)) return true;
+  if (SOM_DO_JOGO.test(t) || telaDoAjuste(texto) || pedidoDeArquivo(texto)) return true;
   if (!t || DA_ELY.test(t)) return false;
-  return VERBO.test(t) || (NA_TELA.test(t) && /^(o que|qual|quais|quant|tem|le|leia|resume)\b/.test(t));
+  return VERBO.test(t) || DO_QUE_SE_VE.test(t) || (NA_TELA.test(t) && /^(o que|qual|quais|quant|tem|le|leia|resume)\b/.test(t));
 }
