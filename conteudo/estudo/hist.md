@@ -449,7 +449,7 @@ No trecho, a presença portuguesa na nova terra é justificada
 - pela necessidade de defender a terra dos franceses.
 - pelo respeito às crenças dos povos encontrados.
 > "Salvar" tem sentido religioso: levar a fé cristã. "Fruto" e "semente" são metáforas, não agricultura. A frase supõe que a fé dos indígenas não tinha valor.
-? Por volta de 1789, escravizados de um engenho de Ilhéus mataram o feitor e fugiram para a mata. Depois propuseram, por escrito, voltar se tivessem dois dias livres por semana e pudessem aprovar os feitores.
+? Por volta de 1789, escravizados de um engenho de Ilhéus mataram o mestre de açúcar e fugiram para a mata. Depois propuseram, por escrito, voltar se tivessem dois dias livres por semana e pudessem aprovar os feitores.
 
 O documento mostra que a resistência à escravidão
 * incluía também a negociação das condições de trabalho.
