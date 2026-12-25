@@ -27,7 +27,7 @@ const RECADO = new RegExp(`^(?:ah?,? )?(?:e|aproveita(?: e)?|agora|ai|dai|depois
 const ENCHE = new RegExp(`^(?:(?:mano|cara|ei|o|lume|por favor|pfv|primeiro|primeiramente|antes de tudo|agora|entao|bom|voce|vc|pode|poderia|consegue|da pra|(?:eu )?(?:quero|queria|preciso|gostaria)(?: que)?(?: voce| vc)?),? )+(?=${VERBO.source.slice(1)})`);
 const SOBRA = /(?:,? (?:pra mim|para mim|por favor|pfv|tudo junto|todos juntos|ao mesmo tempo|de uma vez|rapidinho|tambem))+[?!.]*$/;
 /** Nomes que todo mundo usa, mesmo fora da lista de programas (no celular ela chega depois). */
-const COMUM = /^(?:(?:google )?chrome|navegador|discord|telegram|word|excel|power ?point|calculadora|camera|galeria|configuracoes|ajustes|waze|play store|steam|paint|notas|bloco de notas|explorador|g1|twitter|calendario|relogio|gravador)$/;
+const COMUM = /^(?:(?:google )?chrome|(?:microsoft )?edge|firefox|brave|opera(?: gx)?|vlc|obs|fortnite|roblox|minecraft|valorant|epic(?: games)?|vs ?code|gerenciador de tarefas|navegador|discord|telegram|word|excel|power ?point|calculadora|camera|galeria|configuracoes|ajustes|waze|play store|steam|paint|notas|bloco de notas|explorador|g1|twitter|calendario|relogio|gravador)$/;
 /**
  * Falado, o pedido vem sem vírgula: "abre o chrome entra no gmail", "manda oi pro João não envia". Põe a
  * vírgula onde uma ordem acaba e a outra começa. Só depois de um nome que ele conhece. Pura.
@@ -52,6 +52,11 @@ function corrigirFala(p: string): string {
   const m = /,? (?:nao,? )?(?:quer dizer|ou melhor|digo|alias|pera(?:i)?|opa),? (?=\S)|, nao,? (?=\S)/.exec(n); if (!m) return p;
   const antes = n.slice(0, m.index), resto = p.slice(m.index + m[0].length).replace(/^n[aã]o,? /i, ""), r = semAcento(resto);
   const de = Math.max(0, ...[...antes.matchAll(/(?:, (?:e |depois )?| e (?:depois )?| depois )(?=\S)/g)].map((x) => x.index + x[0].length)), ordem = antes.slice(de);
+  // "Abre a calculadora e o bloco de notas, quer dizer, o Paint": numa lista, troca só o último.
+  if (!VERBO.test(`${ordem} `) && !antes.split(/, | e | depois /).some((x) => ESCREVER.test(x)) && !VERBO.test(r) && r.split(" ").length <= 12 && ordem.split(" ").length <= 5) {
+    const lista = antes.slice(0, de).split(/, (?:e |depois )?| e (?:depois )?| depois /).filter((x) => x.trim()).reverse().find((x) => VERBO.test(x));
+    if (lista && /^(?:(?:mano|cara|ei|lume|por favor|pode|agora),? )*(?:abr|fech|minimiz|maximiz)/.test(lista)) return p.slice(0, de) + resto;
+  }
   if (ESCREVER.test(ordem.replace(ENCHE, "")) || !VERBO.test(ordem)) return p;
   if (VERBO.test(r)) return p.slice(0, de) + resto;
   const verbo = /^(?:(?:mano|cara|ei|lume|por favor|pode|agora),? )*(?:abr|fech|minimiz|maximiz|entr|acess|toc|pesquis|procur)\S*(?: n[oa](?= ))?/.exec(ordem);
@@ -194,8 +199,7 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
     } else if (verbo && !nega && !/ (?:menos|exceto|tirando) /.test(atual)) {
       // "abre X, Y e Z": o próximo pedaço é outro nome.
       const prox = resto.slice(0, (cortes[i + 1]?.index ?? n.length) - depois).trim(), nome = prox.replace(/^(?:o|a|os|as|meu|minha) /, "").replace(/ (?:na|no lado|pra|a) (?:esquerd[ao]|direit[ao])$/, "");
-      const conhece = !!siteConhecido(nome) || !!acharNome(nome, programas);
-      corta = nomeCurto(nome) && (verbo !== "abre" ? conhece : /^(?:o|a|os|as|meu|minha) /.test(prox) || conhece || (cortes.length > 1 && m[0].includes(",")));
+      corta = nomeCurto(nome) && (verbo !== "abre" ? conhece(nome) : /^(?:o|a|os|as|meu|minha) /.test(prox) || conhece(nome) || (cortes.length > 1 && m[0].includes(",")));
       if (corta) lista = verbo;
     }
     if (!corta) continue;
