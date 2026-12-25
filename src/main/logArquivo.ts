@@ -72,10 +72,38 @@ function descarregar(): void {
   fs.appendFile(hoje, bloco, () => { /* disco cheio ou sem permissão: o app segue */ });
 }
 
+/**
+ * 25/12: em 7 dias, um terço dos avisos era o mesmo aviso outra vez (a ponte sem internet, a voz sem
+ * cota). O primeiro sai na hora, como sempre; os iguais dos 10 min seguintes viram UMA linha, com
+ * quantos foram e a hora do último. Só avisos e erros: a ordem dos INFO conta a história.
+ */
+const JUNTAR_MS = 10 * 60_000;
+const repetidos = new Map<string, { vezes: number; ultima: string; timer: NodeJS.Timeout }>();
+const horaDe = (d = new Date()) => d.toTimeString().slice(0, 8);
+const contagem = (linha: string, r: { vezes: number; ultima: string }) => `${horaDe()} ${linha.split("\n")[0]} (mais ${r.vezes} ${r.vezes > 1 ? "vezes" : "vez"}, a última às ${r.ultima})\n`;
+
+function fecharRepetido(linha: string): void {
+  const r = repetidos.get(linha);
+  if (!r) return;
+  clearTimeout(r.timer);
+  repetidos.delete(linha);
+  if (r.vezes) enfileirar(contagem(linha, r));
+}
+
 function registrar(nivel: string, args: unknown[]): void {
-  const agora = new Date();
-  const hora = agora.toTimeString().slice(0, 8);
-  fila.push(`${hora} ${nivel} ${mascarar(formatar(args))}\n`);
+  const linha = `${nivel} ${mascarar(formatar(args))}`;
+  const r = repetidos.get(linha);
+  if (r) { r.vezes++; r.ultima = horaDe(); return; }
+  if (nivel !== "INFO" && repetidos.size < 300) {
+    const timer = setTimeout(() => fecharRepetido(linha), JUNTAR_MS);
+    timer.unref();
+    repetidos.set(linha, { vezes: 0, ultima: "", timer });
+  }
+  enfileirar(`${horaDe()} ${linha}\n`);
+}
+
+function enfileirar(texto: string): void {
+  fila.push(texto);
   if (fila.length > 500) fila.splice(0, fila.length - 500);
   if (!agendado) { agendado = true; setTimeout(descarregar, 250); }
 }
@@ -103,6 +131,7 @@ export function iniciarLogEmArquivo(): void {
 
 /** Escreve já o que está na fila (o `app.exit` não espera o lote de 250 ms). */
 export function gravarLogAgora(): void {
+  for (const linha of [...repetidos.keys()]) fecharRepetido(linha);
   if (!fila.length || !pasta) return;
   const bloco = fila.join("");
   fila = [];
@@ -155,5 +184,6 @@ export function ultimasLinhas(n = 60): string[] {
   for (const a of arquivos) {
     try { linhas.push(...fs.readFileSync(a, "utf8").split(/\r?\n/).filter(Boolean)); } catch { /* não existe */ }
   }
-  return [...linhas, ...fila.join("").split("\n").filter(Boolean)].slice(-n);
+  const contando = [...repetidos].filter(([, r]) => r.vezes).map(([linha, r]) => contagem(linha, r));
+  return [...linhas, ...[...fila, ...contando].join("").split("\n").filter(Boolean)].slice(-n);
 }
