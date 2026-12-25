@@ -31,6 +31,12 @@ const OUTRAS_CHAVES: [RegExp, string][] = [
   [/AIza[0-9A-Za-z_-]{30,}/g, "AIza***"],
   [/ya29\.[0-9A-Za-z._-]{20,}/g, "ya29.***"],
   [/\b1\/\/[0-9A-Za-z_-]{20,}/g, "1//***"],
+  [/\bsk-[A-Za-z0-9_-]{20,}/g, "sk-[oculto]"],
+  [/\btvly-[A-Za-z0-9_-]{16,}/g, "tvly-[oculto]"],
+  [/\bfc-[a-f0-9]{24,}/g, "fc-[oculto]"],
+  // O registro é feito para ser colado numa conversa ou issue: sem e-mail nem o nome da conta do Windows.
+  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g, "[e-mail]"],
+  [/([A-Za-z]:[\\/]+Users[\\/]+)[^\\/\r\n":*?<>|]+/gi, "$1[você]"],
   [/v1:\d{9,11}:[A-Za-z0-9_-]{8,64}:[0-9a-f]{64}/g, "v1:***"],
 ];
 

@@ -2060,7 +2060,7 @@ app.on("ready", async () => {
 
   recorderWin = createRecorderWindow();
   // 13/11: o modelo da transcrição local (Parakeet, ~490 MB) baixa sozinho uma vez, sem pressa.
-  setTimeout(() => { void garantirModelo(); }, 60_000);
+  if (app.isPackaged) setTimeout(() => { void garantirModelo(); }, 60_000);
   // 12/11: os "beats" do VoiceStudio (frases curtas já gravadas) — também esquenta o motor na GPU.
   setTimeout(() => { void prepararBeats(path.join(app.getPath("userData"), "beats")).catch(() => {}); }, 8000);
 

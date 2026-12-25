@@ -1185,7 +1185,7 @@ function handleUpgrade(
           });
       }
     } catch (e) {
-      console.error("[WS] frame de texto não é JSON válido:", e, "raw:", text.slice(0, 200));
+      console.error(`[WS] não consegui ler uma mensagem de texto (${text.length} letras, ${e instanceof Error ? e.name : "erro"})`);
     }
   }
 
