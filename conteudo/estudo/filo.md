@@ -36,18 +36,18 @@ Trechos curtos para reconhecer o autor pela ideia. A caverna aparece associada a
 - contrato social.
 > A virtude é um hábito que encontra o meio-termo entre a falta e o excesso, conforme a situação.
 ? "Das coisas existentes, algumas dependem de nós, outras não." A frase de Epicteto resume a atitude estoica de
-* buscar serenidade cuidando apenas do que está ao nosso alcance.
-- entregar-se a todos os prazeres possíveis.
-- duvidar da existência do mundo exterior.
-- obedecer cegamente aos governantes.
-- negar qualquer valor à razão.
+* buscar serenidade cuidando do que está ao nosso alcance.
+- obedecer aos governantes, que conhecem o destino.
+- duvidar da existência de tudo o que vem de fora de nós.
+- aproveitar os prazeres do corpo antes que a vida acabe.
+- negar o valor da razão e seguir as emoções do momento.
 > Nossos juízos dependem de nós; doença, fama e morte, não. A tranquilidade vem dessa distinção.
 ? Ao afirmar que "o homem é a medida de todas as coisas", Protágoras defende uma posição
 * relativista, pois a verdade depende de quem julga.
-- dogmática, pois a verdade é única e eterna.
+- platônica, pois as Ideias são perfeitas e imutáveis.
+- materialista, pois tudo nasce de um elemento natural.
 - religiosa, pois os deuses fixam a verdade.
-- materialista, pois só a água é real.
-- platônica, pois as Ideias são perfeitas.
+- dogmática, pois a verdade é única e eterna.
 > É a tese sofista contra a qual Sócrates e Platão argumentam: se cada um é a medida, não há verdade universal.
 ? Uma mulher volta ao bairro da infância. O rio tem outras águas, as casas são outras e ela mesma já não pensa como antes. Conclui que nada permanece igual e que a própria realidade é um fluir contínuo.
 
@@ -112,11 +112,11 @@ Comparar racionalismo e empirismo; Kant e a autonomia; Foucault em textos sobre 
 - Em Kant, o conhecimento começa **com** a experiência, mas não vem todo **dela**.
 
 ? Descartes decide tratar como falso tudo aquilo de que pudesse duvidar. O objetivo dessa atitude era
-* encontrar uma certeza segura para fundar o conhecimento.
-- provar que nada pode ser conhecido.
-- demonstrar que os sentidos nunca erram.
-- defender a autoridade da tradição.
-- substituir a matemática pela fé.
+* achar uma certeza firme para fundar o conhecimento.
+- provar que o ser humano não pode conhecer nada.
+- trocar a matemática pela fé como guia da razão.
+- defender a autoridade dos filósofos da tradição.
+- mostrar que os sentidos são a fonte mais segura do saber.
 > A dúvida é ferramenta. Ela para no *cogito*: mesmo duvidando, eu penso, logo existo.
 ? "Nada está no intelecto que antes não tenha passado pelos sentidos." O princípio expressa
 * o empirismo.
@@ -128,23 +128,23 @@ Comparar racionalismo e empirismo; Kant e a autonomia; Foucault em textos sobre 
 ? Kant chama de *menoridade* a incapacidade de usar o próprio entendimento sem a direção de outro. Sair dela exige
 * coragem para pensar por conta própria.
 - obediência às autoridades religiosas.
-- abandono da razão em favor da emoção.
+- abandono da razão em favor dos sentimentos.
 - acúmulo de riquezas materiais.
 - retorno ao estado de natureza.
 > É o lema do Esclarecimento: *sapere aude*, "ousa saber". A menoridade é culpa do próprio indivíduo quando falta coragem, não inteligência.
 ? Foucault analisa o panóptico, prisão em que o preso nunca sabe se está sendo observado. O efeito desse modelo é
 * fazer com que o próprio indivíduo se vigie e se discipline.
-- eliminar qualquer relação de poder.
-- garantir a liberdade dos detentos.
-- tornar a punição física mais frequente.
-- impedir o controle em escolas e fábricas.
+- garantir ao preso mais liberdade do que ele tinha antes.
+- tornar a punição física mais frequente e mais visível.
+- acabar com as relações de poder entre guardas e presos.
+- exigir um número maior de guardas para cada detento.
 > O poder moderno age pela vigilância internalizada. O mesmo desenho aparece em escolas, quartéis, hospitais e, hoje, nas câmeras e nos dados.
 ? Para Adorno e Horkheimer, a indústria cultural transforma a arte em mercadoria e tende a
 * padronizar gostos e estimular o conformismo.
 - ampliar o pensamento crítico das massas.
-- valorizar obras únicas e difíceis.
-- separar cultura e lucro.
-- impedir o entretenimento.
+- separar a produção cultural do interesse pelo lucro.
+- valorizar obras únicas, difíceis e experimentais.
+- afastar o público popular das formas de diversão.
 > Produtos feitos em série, com fórmulas repetidas, vendem diversão e adaptam as pessoas à ordem existente.
 ? Vemos uma bola de bilhar bater em outra e a segunda se mover. Para David Hume, o que os sentidos mostram é um movimento seguido de outro. A ligação necessária entre eles nunca é percebida.
 
@@ -211,10 +211,10 @@ Dilemas (mentir para salvar alguém) para comparar Kant e utilitaristas; trechos
 
 ? Um comerciante é honesto só para não perder clientes. Para Kant, essa ação
 * está conforme o dever, mas não tem valor moral próprio.
-- é a mais elevada expressão da moralidade.
-- é imoral porque prejudica os clientes.
-- cumpre o imperativo categórico plenamente.
-- seria correta apenas se desse lucro.
+- é a mais alta expressão da moralidade, por ser honesta.
+- cumpre plenamente o imperativo categórico, pois faz o bem.
+- é imoral, porque o comerciante engana os seus clientes.
+- só seria correta se desse lucro a ele e aos clientes.
 > O motivo é o interesse. Valor moral, para Kant, só na ação feita por respeito ao dever.
 ? Um governo distribui uma vacina escassa de modo a salvar o maior número possível de vidas. O critério se aproxima
 * do utilitarismo.
@@ -225,24 +225,24 @@ Dilemas (mentir para salvar alguém) para comparar Kant e utilitaristas; trechos
 > Decidir pelas consequências e pelo bem-estar do maior número é a marca de Bentham e Mill.
 ? Em *O Príncipe*, Maquiavel aconselha o governante a "aprender a não ser bom" quando necessário. Ele defende que
 * a política tem lógica própria, distinta da moral privada.
-- todo governante deve ser cruel com o povo.
-- a Igreja deve governar o Estado.
-- a sorte decide sozinha o destino dos governos.
-- o poder se mantém apenas pela bondade.
+- a sorte decide sozinha o destino de quem governa.
+- o poder se mantém pela bondade e pelo perdão aos inimigos.
+- o bom governante é cruel com o povo o tempo todo.
+- a Igreja deve orientar as decisões do príncipe.
 > Ele descreve a política como ela é. Crueldade sem necessidade é erro político, porque gera ódio.
 ? Rawls propõe imaginar pessoas que escolhem as regras da sociedade sem saber que lugar ocuparão nela. O "véu da ignorância" serve para
-* garantir regras imparciais, aceitáveis para qualquer posição social.
-- manter o povo desinformado.
-- favorecer quem já tem mais recursos.
-- mostrar que a justiça é impossível.
-- defender a volta ao estado de natureza.
+* garantir regras imparciais, boas para qualquer posição social.
+- mostrar que uma sociedade justa é impossível de imaginar.
+- defender a volta à vida simples do estado de natureza.
+- favorecer as pessoas mais talentosas e produtivas do grupo.
+- manter o povo sem informação sobre os atos do governo.
 > Sem saber se será rico ou pobre, cada um escolhe regras que protejam os menos favorecidos.
 ? "Age apenas segundo uma máxima tal que possas querer que ela se torne lei universal." Aplicado à mentira, o princípio leva a concluir que ela
-* é errada, porque uma lei universal de mentir destruiria a própria confiança.
-- é certa sempre que trouxer felicidade.
-- é indiferente do ponto de vista moral.
-- depende dos costumes de cada época.
-- é certa se ninguém descobrir.
+* é errada, pois se todos mentissem ninguém confiaria em ninguém.
+- é certa quando traz mais felicidade do que a verdade traria.
+- depende dos costumes e das leis de cada época e lugar.
+- é indiferente, já que a moral trata de ações e não de palavras.
+- é aceitável quando protege alguém de um sofrimento maior.
 > Se todos mentissem, ninguém acreditaria em promessas: a máxima se anula ao ser universalizada.
 ? Numa aldeia, todos aprendem que filho não contesta o pai. Um grupo de jovens começa a perguntar: por que essa regra existe? Ela é justa? Vale em qualquer situação?
 
@@ -313,10 +313,10 @@ A resposta do morador é uma crítica ao princípio
 
 ? "Durante o tempo em que os homens vivem sem um poder comum capaz de os manter a todos em respeito, eles se encontram naquela condição a que se chama guerra." O trecho sustenta a necessidade de
 * um soberano forte que garanta a segurança.
-- uma democracia direta sem governo.
-- um retorno à vida natural.
-- um rei escolhido por Deus.
-- uma economia sem propriedade.
+- um retorno à vida simples da natureza.
+- um rei escolhido diretamente por Deus.
+- uma assembleia popular sem governantes.
+- uma economia sem propriedade privada e sem comércio.
 > É Hobbes. Sem o Leviatã, a vida é "solitária, pobre, sórdida, embrutecida e curta". O fundamento é o contrato, não Deus.
 ? Para Locke, se o governo viola os direitos naturais que deveria proteger, os cidadãos
 * têm o direito de resistir e substituí-lo.
@@ -327,24 +327,24 @@ A resposta do morador é uma crítica ao princípio
 > O contrato é condicional: o governo existe para garantir vida, liberdade e bens. Quebrada a confiança, cabe a resistência.
 ? "O primeiro que, tendo cercado um terreno, se lembrou de dizer: *isto é meu*, e encontrou pessoas simples o bastante para acreditar, foi o verdadeiro fundador da sociedade civil." Rousseau liga a propriedade privada
 * à origem da desigualdade entre os homens.
-- à garantia da paz perpétua.
-- ao mérito dos mais trabalhadores.
-- à vontade de Deus.
-- ao fim do estado de guerra.
+- ao mérito de quem trabalha mais que os outros.
+- à vontade de Deus, que repartiu a terra.
+- à garantia da paz entre os povos.
+- ao fim do estado de guerra de todos contra todos.
 > Para ele, a propriedade corrompe a igualdade original. Locke pensaria o contrário: ela é fruto do trabalho e direito natural.
 ? A noção de *vontade geral*, em Rousseau, corresponde
-* ao interesse comum, que não é a simples soma dos interesses particulares.
-- à vontade do monarca absoluto.
-- à opinião da maioria em qualquer pesquisa.
-- ao desejo dos mais ricos.
-- à decisão dos juízes.
+* ao bem comum, que vai além da soma dos interesses privados.
+- à soma dos interesses privados, contados cidadão por cidadão.
+- à vontade do monarca, que fala em nome de todo o povo.
+- ao desejo dos mais ricos, que sustentam o Estado.
+- à decisão dos juízes, que interpretam as leis do país.
 > A vontade geral mira o bem comum; a "vontade de todos" é só a soma de vontades privadas. Obedecer à lei que se fez é liberdade.
 ? Hobbes, Locke e Rousseau discordam em muitos pontos, mas concordam que
 * o Estado é uma criação humana, nascida de um acordo.
-- o ser humano é mau por natureza.
-- a monarquia absoluta é o melhor regime.
-- a propriedade é um direito natural.
-- o poder político vem diretamente de Deus.
+- a propriedade é um direito natural anterior ao governo.
+- o ser humano é mau por natureza e precisa ser contido.
+- o poder político vem de Deus e passa de pai para filho.
+- a monarquia absoluta é o melhor dos regimes.
 > O Estado é artificial. Essa ideia rompe com o direito divino e com a visão aristotélica da política como algo natural.
 ? Bossuet e Hobbes defenderam, no século XVII, reis com poder absoluto. Para Bossuet, o rei governa porque Deus o escolheu.
 
@@ -407,18 +407,18 @@ Dar uma situação cotidiana e pedir o conceito. Tipos de dominação de Weber s
 - Weber não diz que o protestantismo **causou** sozinho o capitalismo: fala em afinidade.
 
 ? Uma pessoa recém-chegada a um país cumprimenta os outros do modo local para não ser malvista. Durkheim chamaria essa regra de
-* fato social, por ser exterior e exercer pressão sobre o indivíduo.
-- ação afetiva, por nascer da emoção.
-- mais-valia, por gerar valor.
-- alienação, por negar a natureza humana.
-- carisma, por seduzir as pessoas.
+* fato social, por ser exterior e pressionar o indivíduo.
+- alienação, por afastar a pessoa do que ela produz.
+- mais-valia, por gerar valor para o grupo que a recebe.
+- ação afetiva, por nascer da emoção de quem cumprimenta.
+- carisma, por atrair a simpatia e a confiança dos outros.
 > A regra existe antes dela, vale para o grupo e pune (com o estranhamento) quem não segue: exterioridade, generalidade e coerção.
 ? Um operário recebe por dia o equivalente a quatro horas da riqueza que produz, mas trabalha oito. Para Marx, o valor das outras quatro horas é
-* a mais-valia, apropriada pelo dono dos meios de produção.
-- o salário justo pelo risco do empresário.
-- a solidariedade orgânica entre as classes.
-- a anomia do mercado.
-- o imposto devido ao Estado.
+* a mais-valia, que fica com o dono dos meios de produção.
+- o salário justo, pago pelo risco que o empresário corre.
+- o imposto devido ao Estado, que protege as fábricas.
+- a anomia, causada pela falta de regras no mercado.
+- a solidariedade orgânica, que une patrões e empregados.
 > O trabalho excedente não pago é a fonte do lucro. Aumentar a jornada é mais-valia absoluta; aumentar a produtividade, relativa.
 ? Seguidores obedecem a um líder por acreditarem em suas qualidades extraordinárias. Na tipologia de Weber, trata-se de dominação
 * carismática.
@@ -435,11 +435,11 @@ Dar uma situação cotidiana e pedir o conceito. Tipos de dominação de Weber s
 - consciência de classe.
 > Como os órgãos de um corpo, cada função é necessária. Na mecânica, a coesão vem da semelhança e da consciência coletiva forte.
 ? Para Marx, a ideologia dominante de uma época costuma
-* apresentar como naturais e gerais os interesses da classe dominante.
-- revelar com clareza a exploração do trabalho.
-- nascer da vontade divina.
-- ser produzida em igualdade por todas as classes.
-- impedir a acumulação de capital.
+* fazer o interesse da classe dominante parecer o de todos.
+- revelar com clareza a exploração que existe no trabalho.
+- ser produzida em igualdade por todas as classes sociais.
+- frear a acumulação de capital e dividir melhor a riqueza.
+- nascer da religião, sem ligação com a vida econômica.
 > Ao parecer "o jeito como as coisas são", ela esconde relações de poder. Quem controla a produção material tende a controlar a das ideias.
 ? Uma cidade pequena recebe uma grande obra e dobra de tamanho em dois anos. As antigas regras de convivência perdem força, as novas ainda não se firmaram e muita gente se sente sem rumo.
 
@@ -505,38 +505,38 @@ Muito forte para quem quer Direito: textos legais lidos com a pergunta "quem fic
 
 ? A reserva de vagas para estudantes de escola pública em universidades federais, prevista em lei desde 2012, busca
 * promover igualdade material diante de desigualdades históricas.
-- eliminar a igualdade perante a lei.
-- criar privilégios sem justificativa social.
-- substituir o ensino médio.
-- restringir o acesso à universidade.
+- aumentar o total de vagas nas universidades federais.
+- eliminar o princípio da igualdade de todos perante a lei.
+- restringir o acesso dos mais pobres à universidade pública.
+- premiar os alunos que tiveram as melhores notas na escola.
 > Tratar igualmente os desiguais mantém a desigualdade. Ações afirmativas atuam sobre as condições reais de partida.
 ? José Murilo de Carvalho observa que, no Brasil, os direitos sociais avançaram durante o governo Vargas, quando os direitos políticos estavam reduzidos. O autor quer destacar que
-* a cidadania aqui não seguiu a sequência do modelo inglês descrito por Marshall.
-- os direitos sociais só existem em democracias.
-- os brasileiros nunca tiveram direitos sociais.
-- os direitos civis vieram antes de todos os outros.
-- a ordem dos direitos é igual em todos os países.
-> Direitos concedidos pelo Estado, sem participação, tendem a ser vistos como favor: a "estadania".
+* a cidadania aqui não seguiu a sequência descrita por Marshall.
+- os direitos civis vieram antes de todos os outros no Brasil.
+- os brasileiros ficaram sem direitos sociais até o ano de 1988.
+- os direitos sociais só avançam em regimes democráticos.
+- a ordem dos direitos é a mesma em todos os países modernos.
+> Marshall descreveu, na Inglaterra, direitos civis, depois políticos, depois sociais. Aqui, os sociais vieram do Estado, sem participação, e tendem a ser vistos como favor: a "estadania".
 ? A Lei Maria da Penha (2006) inovou ao
-* criar medidas protetivas e tratar a violência doméstica como violação de direitos humanos.
-- limitar a proteção às mulheres casadas.
-- transformar a agressão em assunto privado da família.
-- punir apenas a violência física.
-- proibir o divórcio.
-> A lei reconhece violência física, psicológica, sexual, patrimonial e moral, e tira o tema do campo privado. Nasceu de uma condenação internacional do Brasil.
+* criar medidas protetivas para a mulher em situação de violência.
+- tratar a agressão como assunto privado entre marido e mulher.
+- trocar a punição do agressor pelo pagamento de cestas básicas.
+- deixar de fora a violência psicológica e a patrimonial.
+- proteger só as mulheres casadas, sem incluir namoradas e ex-companheiras.
+> A lei abrange violência física, psicológica, sexual, patrimonial e moral, como violação dos direitos humanos, e proíbe a pena de cesta básica. Em 2001, a Comissão Interamericana havia responsabilizado o Brasil.
 ? "Todos os seres humanos nascem livres e iguais em dignidade e direitos" (DUDH, 1948). Aprovada depois da Segunda Guerra, a Declaração teve como contexto
 * a reação às atrocidades do nazismo.
+- a assinatura do Tratado de Versalhes.
+- a crise econômica iniciada em 1929.
+- o fim da Guerra Fria entre EUA e URSS.
 - a defesa do imperialismo europeu.
-- o começo da Revolução Industrial.
-- a queda do Muro de Berlim.
-- a criação do Mercosul.
 > O Holocausto mostrou que a lei de um Estado podia legalizar o crime. Daí a busca de direitos que valham acima dos governos.
 ? Cláusulas pétreas da Constituição de 1988 são
 * normas que nem uma emenda constitucional pode abolir.
-- leis que perdem a validade em dez anos.
-- regras criadas pelo presidente por decreto.
-- artigos válidos só em tempo de guerra.
-- princípios sem força jurídica.
+- leis que perdem a validade depois de dez anos.
+- regras criadas por decreto do presidente da República.
+- princípios sem força jurídica, de valor simbólico.
+- artigos que valem só em tempo de guerra externa.
 > Forma federativa, voto direto, secreto, universal e periódico, separação dos poderes e direitos individuais estão protegidos (art. 60, § 4º).
 ? T. H. Marshall dividiu a cidadania em direitos civis, políticos e sociais. Imagine três situações no Brasil: uma idosa é atendida no SUS, uma jornalista publica uma crítica sem ser censurada e um jovem de 16 anos vota.
 
@@ -619,10 +619,10 @@ Racismo estrutural, trabalho por aplicativo, juventude e consumo, povos indígen
 > Ele usa a própria cultura como medida das outras. O relativismo perguntaria o sentido daquele costume para quem o pratica.
 ? Para Sérgio Buarque de Holanda, o "homem cordial" ajuda a explicar, na política brasileira,
 * a confusão entre interesses públicos e relações pessoais.
-- a gentileza natural de todo brasileiro.
-- a obediência rígida às leis.
-- a ausência de conflitos sociais.
-- o respeito à impessoalidade no Estado.
+- o respeito à impessoalidade nas decisões do Estado.
+- a gentileza natural e desinteressada do povo brasileiro.
+- a obediência rígida às leis e aos regulamentos.
+- a ausência de conflitos entre as classes sociais.
 > *Cordial* vem de *cor, cordis*, coração. Agir pelo afeto leva ao favor, ao patrimonialismo e ao "jeitinho".
 ? Dois estudantes têm a mesma nota de corte para alcançar, mas um cresceu entre livros, viagens e museus. Bourdieu diria que ele tem mais
 * capital cultural.
@@ -632,11 +632,11 @@ Racismo estrutural, trabalho por aplicativo, juventude e consumo, povos indígen
 - anomia.
 > A escola tende a tratar como talento o que é herança familiar; assim, transforma desigualdade social em mérito escolar.
 ? Motoristas e entregadores de aplicativo arcam com carro, combustível e riscos, sem vínculo formal. O fenômeno é interpretado por sociólogos do trabalho como
-* precarização apresentada com o discurso do empreendedorismo.
+* precarização apresentada como empreendedorismo.
+- fortalecimento dos direitos garantidos pela CLT.
 - ampliação da estabilidade no emprego.
-- volta das corporações de ofício.
-- fim da subordinação ao algoritmo.
-- fortalecimento dos direitos da CLT.
+- volta das antigas corporações de ofício.
+- fim da subordinação, já que não há chefe nem controle.
 > O custo e o risco passam para o trabalhador, enquanto a plataforma define preços e punições pelo algoritmo.
 ? A crítica ao mito da democracia racial, feita por autores como Florestan Fernandes, afirma que ele
 * esconde o racismo e dificulta enfrentá-lo.
