@@ -1313,7 +1313,13 @@ export function startServer(
     });
     // Handshake malfeito (scanner, cliente antigo falando http na porta TLS): só fecha.
     seguro.on("tlsClientError", (_e, sock) => sock.destroy());
-    seguro.on("error", (e: NodeJS.ErrnoException) => console.warn(`[ELYSIUM server] TLS na porta ${port + 1} não subiu: ${e.message}`));
+    let avisouTls = false;
+    seguro.on("error", (e: NodeJS.ErrnoException) => {
+      if (!avisouTls) console.warn(`[ELYSIUM server] TLS na porta ${port + 1} não subiu: ${e.message}`);
+      avisouTls = true;
+      // Ocupada: tenta de novo a cada 30 s, como a 4200.
+      if (e.code === "EADDRINUSE") setTimeout(() => seguro.listen(port + 1, "0.0.0.0"), 30_000).unref();
+    });
     seguro.on("listening", () => { tls = { porta: port + 1, sha256: c.sha256 }; console.log(`[ELYSIUM server] TLS em 0.0.0.0:${port + 1}`); });
     seguro.listen(port + 1, "0.0.0.0");
   }).catch((e) => console.warn("[ELYSIUM server] sem certificado, sem TLS:", e instanceof Error ? e.message : e));
