@@ -19,6 +19,7 @@ import { appsInstalados, abrirInstalado } from "../actions/appsInstalados";
 import { acharNome } from "../services/acharApp";
 import { acharSite } from "../actions/sites";
 import { semAcento } from "../services/texto";
+import { seguirDoAnterior } from "../services/lume/seguida";
 import { contaDe, contaNaCalculadora } from "../services/lume/conta";
 import { abrir, atalho, entender, pesquisaDireta, temBusca } from "../services/lume/rapido";
 import { msDoCursor } from "../services/lume/regras";
@@ -63,7 +64,9 @@ let mostrado: { x: number; y: number; em: number } | null = null;
 let recados: string[] = [];
 const conversa: { de: string; texto: string }[] = [];
 /** O último pedido na tela, para "continua" e "tenta de novo"; `passos`, só quando ele não terminou. */
-let ultimo: { pedido: string; passos: string[] | null; partes?: { fila: string[]; restricao: string; feitas: Feita[] } } | null = null;
+let ultimo: { em: number; cel: boolean; pedido: string; passos: string[] | null; partes?: { fila: string[]; restricao: string; feitas: Feita[] } } | null = null;
+/** "Agora fecha ele", "e o Spotify também": o pedido inteiro, enquanto o anterior ainda está fresco. */
+const completo = (pedido: string, cel: boolean): string => (ultimo && ultimo.cel === cel && !tarefa && Date.now() - ultimo.em < 300_000 ? seguirDoAnterior(pedido, ultimo.pedido, nomesLidos) : null) ?? pedido;
 /** As partes do pedido de agora; "e depois abre o YouTube" entra no fim. */
 let fila: string[] | null = null;
 const CONTINUA = /^(?:(?:lume|agora|ta|ok|pode|vai|isso|mano|entao),? )*(?:continu[ae]r?|segue|retoma|termina|(?:(?:tenta|faz|vai) )?(de novo|outra vez))(?: (?:ai|agora|isso|por favor|de onde parou))?[.!]*$/;
@@ -278,7 +281,7 @@ async function jogarNaTela(q: NonNullable<ReturnType<typeof jogoDoPedido>>, d: O
 export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> {
   if (recadoAoLume(pedido)) return { fim: "feito", texto: "Certo, anotei e continuo." };
   const volta = dizContinua(pedido), retomada = volta && !volta[1] ? ultimo! : null, feitos = retomada?.passos ?? undefined;
-  if (volta) pedido = ultimo!.pedido;
+  pedido = volta ? ultimo!.pedido : completo(pedido, !!o.celular);
   if (process.platform !== "win32") return { fim: "erro", texto: "O Lume só funciona no Windows." };
   if (gravador) return { fim: "erro", texto: "Estou vendo você me ensinar. Aperte Parar para guardar e me peça de novo." };
   const cel = o.celular ?? null, aula = pediuParaEnsinar(pedido), ensinada = aula || cel ? null : acharEnsinada(pedido, ensinadas()), mostrar = !ensinada && pediuSoMostrar(pedido);
@@ -437,7 +440,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   // Quem pediu por voz já ouve o resultado de quem chamou.
   else if (narrou && !o.aoPerguntar) void falar(r.texto).catch(() => {});
   lembrar(pedido, r.texto);
-  ultimo = { pedido, passos: r.fim === "feito" ? null : [...(feitos ?? []), ...estado.passos.slice(desde).map((p) => p.texto)].slice(-14), ...(minhaFila.length > 1 ? { partes: { fila: minhaFila, restricao: div.restricao, feitas } } : {}) };
+  ultimo = { em: Date.now(), cel: !!cel, pedido, passos: r.fim === "feito" ? null : [...(feitos ?? []), ...estado.passos.slice(desde).map((p) => p.texto)].slice(-14), ...(minhaFila.length > 1 ? { partes: { fila: minhaFila, restricao: div.restricao, feitas } } : {}) };
   mudar({ trabalhando: false, agora: "", fim: r });
   console.log(`[lume] ${r.fim} em ${Date.now() - t0} ms, ${estado.passos.length} passo(s), primeiro em ${primeiro} ms${r.fim === "feito" ? "" : `: ${r.texto.slice(0, 80)}`}`);
   return r;
@@ -460,6 +463,7 @@ function temParteDaTela(pedido: string): boolean {
  * resto o Lume entende primeiro: conversa ele responde, música e lembrete a Ely faz por trás.
  */
 export async function atenderNoLume(pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> {
+  pedido = completo(pedido, false);
   if (tarefa || gravador || estado.mostrou || ehTarefaDoLume(pedido) || ehObvio(pedido)) return pedirAoLume(pedido, o);
   // "Abre o GitHub e coloca uma música": cada parte vai para quem sabe.
   if (temParteDaTela(pedido)) return pedirAoLume(pedido, o);
@@ -499,7 +503,7 @@ export async function visitaDoCelular(p: Record<string, unknown>, ely?: OpcoesDo
   const pedido = typeof p.comecar === "string" ? semDizerCelular(p.comecar).slice(0, 2000) : "";
   if (pedido) {
     if (tarefa || gravador) return { erro: "Estou no meio de outra tarefa. Pare aquela ou espere terminar." };
-    if (p.decidir === true && !ehTarefaDoLume(pedido) && !gestoNoCelular(pedido) && !temParteDaTela(pedido)) return { lume: false };
+    if (p.decidir === true && completo(pedido, true) === pedido && !ehTarefaDoLume(pedido) && !gestoNoCelular(pedido) && !temParteDaTela(pedido)) return { lume: false };
     const cel = noCelular = new MaosDoCelular();
     void pedirAoLume(pedido, { celular: cel, ely }).then((fim) => { if (estado.fim !== fim) mudar({ trabalhando: false, celular: true, fim }); });
     return { id: cel.id };

@@ -192,9 +192,12 @@ function fecharOQue(parte: string, i: number, l: string[]): string {
   return abriu ? `fecha ${abriu.replace(/^.*?\babr\S*\s+(?:a[ií] )?/i, "")}` : parte;
 }
 
+/** É o nome de um programa ou site que ele conhece. `nome` sem acento. Pura. */
+export const nomeConhecido = (nome: string, programas: readonly string[] = []): boolean => COMUM.test(nome) || !!siteConhecido(nome) || !!acharNome(nome, programas);
+
 /** As partes do pedido, na ordem. Uma parte só: ele inteiro. `programas`: para reconhecer "Bloco de notas e Paint". Pura. */
 export function dividir(pedido: string, programas: readonly string[] = []): Divisao {
-  const conhece = (nome: string) => COMUM.test(nome) || !!siteConhecido(nome) || !!acharNome(nome, programas);
+  const conhece = (nome: string) => nomeConhecido(nome, programas);
   // "No YouTube pesquisa lofi", "no Paint, desenha uma casa": primeiro abre o lugar.
   const la = traduzir(corrigirFala(arrumar(pedido.normalize("NFC").trim()))), k = [1, 2, 3].map((q) => new RegExp(`^n([oa]) ((?:[^\\s,]+ ){${q - 1}}[^\\s,]+)(?:, ?| )(?=\\S)`, "i").exec(la)).find((m) => m && conhece(semAcento(m[2])) && VERBO.test(semAcento(la.slice(m[0].length))));
   const p = pontuar(k ? `abre ${k[1]} ${k[2]}, ${la.slice(k[0].length)}` : la, conhece), n = semAcento(p), so: Divisao = { partes: [p], restricao: "" };

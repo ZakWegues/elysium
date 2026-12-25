@@ -108,3 +108,8 @@ it("conta sem falar na Calculadora: responde na hora, sem abrir nada nem pensar"
   v.jogo = null as never; const r = await pedirAoLume("quanto é 15% de 240 e multiplica por 3");
   expect(r.fim).toBe("feito"); expect(r.texto).toContain("108"); expect(v.aberto).toEqual([]);
 });
+it("tarefas seguidas: \"e o YouTube também\" vale o pedido de antes, sem pensar", async () => {
+  v.jogo = null as never; await atenderNoLume("abre o github"); v.aberto = [];
+  const r = await atenderNoLume("e o youtube também");
+  expect(r.fim).toBe("feito"); expect(v.aberto.concat(v.rodou.map((x) => x.pedido)).join(" ")).toMatch(/youtube/i);
+});
