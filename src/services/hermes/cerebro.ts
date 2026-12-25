@@ -421,19 +421,19 @@ async function tratarFim(fim: FimDoTurno, noTurno: boolean): Promise<RespostaHer
     return tratarFim(await fim.resto, noTurno);
   }
   if (tipo === "aprovacao") {
-    // 19/10: "pode tudo" vale 15 min — a tarefa segue sem perguntar de novo. E o "sim" vale para a
-    // sessão (`session`): o mesmo tipo de comando não volta a pedir licença na mesma conversa. O
-    // Hermes já roda no modo "smart" (o de baixo risco nem chega aqui) e os bloqueios fixos dele
-    // valem em qualquer resposta.
+    // 19/10: "pode tudo" vale 15 min — a tarefa segue sem perguntar de novo. 25/12: a resposta
+    // vale para UM comando (`once`). Com `session` o Hermes liberava o tipo inteiro ("rodar script")
+    // e o resto da conversa nem passava mais por aqui. O Hermes já roda no modo "smart" (o de baixo
+    // risco nem chega aqui) e os bloqueios fixos dele valem em qualquer resposta.
     // 14/11: só pergunta o que é sério de verdade (apagar, desinstalar, desligar, pagar…).
     if (liberacaoAtiva() || !aprovacaoPerigosa(fim.params)) {
-      fim.responder({ choice: "session" });
+      fim.responder({ choice: "once" });
       return tratarFim(await fim.resto, noTurno);
     }
     const pergunta = pedirConfirmacao(
       `${descricaoDaAprovacao(fim.params)} (Se for uma tarefa longa, diga "pode tudo" e eu não pergunto de novo.)`,
       async () => {
-        fim.responder({ choice: "session" });
+        fim.responder({ choice: "once" });
         const r = await tratarFim(await fim.resto, false);
         return r?.reply ?? "Feito.";
       },
