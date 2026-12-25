@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { soltarQuandoParada, tamanhoDaUltima } from "../src/main/janelaParada";
+import { soltarQuandoParada, ultimaJanela } from "../src/main/janelaParada";
 
 const MIN = 60_000;
 class Falsa extends EventEmitter {
@@ -20,12 +20,18 @@ describe("o painel guardado na bandeja sai da memória depois de um tempo", () =
   beforeEach(() => { vi.useFakeTimers(); w = new Falsa(); usando = false; soltarQuandoParada(w as never, async () => usando, 30 * MIN); });
   afterEach(() => { vi.useRealTimers(); });
 
-  it("à vista nunca some", async () => { await passar(300 * MIN); expect(w.morta).toBe(false); });
-  it("guardada: some depois do prazo, e o tamanho fica para a próxima", async () => {
+  it("guardada: some depois do prazo, e o tamanho e o lugar ficam para a próxima", async () => {
     w.hide();
     await passar(29 * MIN); expect(w.morta).toBe(false);
     await passar(2 * MIN); expect(w.morta).toBe(true);
-    expect(tamanhoDaUltima()).toEqual({ area: { width: 900, height: 600 }, cheia: true });
+    expect(ultimaJanela([{ x: 0, y: 0, width: 1920, height: 1040 }])).toEqual({ area: { x: 5, y: 5, width: 900, height: 600 }, cheia: true });
+  });
+  it("o lugar dela já não cai em nenhuma tela (monitor desligado): só o tamanho", async () => {
+    w.hide(); await passar(31 * MIN);
+    for (const t of [{ x: 1920, y: 0, width: 1920, height: 1040 }, { x: 0, y: 400, width: 1920, height: 1040 }, { x: -1860, y: 0, width: 1920, height: 1040 }]) {
+      expect(ultimaJanela([t])).toEqual({ area: { width: 900, height: 600 }, cheia: true });
+    }
+    expect(ultimaJanela([{ x: 1920, y: 0, width: 1920, height: 1040 }, { x: 0, y: 0, width: 1920, height: 1040 }]).area.x).toBe(5);
   });
   it("voltou antes: começa de novo", async () => {
     w.hide(); await passar(20 * MIN); w.show(); await passar(60 * MIN); expect(w.morta).toBe(false);

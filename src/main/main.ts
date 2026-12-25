@@ -61,7 +61,8 @@ import {
 import { state } from "./state";
 import { aCada, esperarOcioso, pararIntervalos } from "./proativo";
 import { notify } from "./notify";
-import { soltarQuandoParada, tamanhoDaUltima } from "./janelaParada";
+import { soltarQuandoParada, ultimaJanela } from "./janelaParada";
+import { conversaAberta, guardarSemPainel, painelPronto, painelSumiu } from "./conversaSemPainel";
 import { createTray, refreshTray, updateLastCommand, buildIcon as iconePadrao, aoInterromperFala, marcarFalaNaBandeja } from "./tray";
 import { registrarDecodificador, transcribe } from "../services/stt";
 import { conversaRecente, clearHistory, desfazerTurno, desfazerUltimoTurno, registrarEstadoDaTela, registrarFalaDaEly, ultimaConversaEm, registrarTelaMostrada, telaMostrada } from "../services/brain";
@@ -87,7 +88,7 @@ import { garantirDespertador } from "../services/despertadorApp";
 import { definirNossaCamada, emJogo } from "../services/modoJogo";
 import { problemasParaAvisar, textoDoAviso, verificarSaude } from "../services/saude";
 import { verificarConexoes } from "../services/conexoes";
-import { ligarSegundoPlano } from "../services/segundoPlano";
+import { ligarSegundoPlano, tarefasDesde } from "../services/segundoPlano";
 import { quemOcupaGpu } from "../services/gpuGuard";
 import { registrarAtividade } from "../services/atividade";
 import { ElysiumError } from "../services/errors";
@@ -194,11 +195,16 @@ const DOS_DOIS = new Set(["voice:state", "voice:audio-level", "tts:falando"]);
 let turnoDoLume = -1;
 const ehDoLume = (): boolean => turnoDoLume === turnoAtual();
 
+/** A última conversa mandada à página, e quando o painel foi guardado pela última vez. */
+let conversaMandadaEm = 0, painelGuardadoEm = Date.now();
+
 function enviarAoDash(canal: string, ...args: unknown[]): void {
   if (DOS_DOIS.has(canal)) enviarAoLume(canal, ...args);
   else if (ESPELHO_DO_LUME.has(canal) && ehDoLume()) { enviarAoLume(canal, ...args); return; }
+  if (guardarSemPainel(canal, args[0])) return;
   const w = dashWin;
   if (!w || w.isDestroyed()) return;
+  if (ESPELHO_DO_LUME.has(canal)) conversaMandadaEm = Date.now();
   try { w.webContents.send(canal, ...args); } catch { /* fechando */ }
 }
 
@@ -250,10 +256,11 @@ function openDashboard(): void {
     if (dashWin.isMinimized()) dashWin.restore();
     dashWin.show(); dashWin.focus(); return;
   }
+  const antes = ultimaJanela(screen.getAllDisplays().map((d) => d.workArea));
   dashWin = new BrowserWindow({
     width:     1024,
     height:    720,
-    ...tamanhoDaUltima().area,
+    ...antes.area,
     // 640 (08/10): com 800 as regras de layout estreito do CSS (760, 720, 620 px) nunca valiam.
     minWidth:  640,
     minHeight: 560,
@@ -274,10 +281,12 @@ function openDashboard(): void {
   dashWin.setMenu(null);
   // Mostrar só quando houver o que mostrar. Sem isto, a janela aparece branca por um
   // instante antes do primeiro quadro — é o detalhe que separa "app nativo" de "página".
-  dashWin.once("ready-to-show", () => { if (tamanhoDaUltima().cheia) dashWin?.maximize(); dashWin?.show(); });
+  dashWin.once("ready-to-show", () => { if (antes.cheia) dashWin?.maximize(); dashWin?.show(); });
   const wc = dashWin.webContents;
-  soltarQuandoParada(dashWin, async () => !state.is("idle") || liveLigado || wc.isCurrentlyAudible()
-    || await wc.executeJavaScript("!!aoVivo.ligado || !!document.getElementById('cmd-input').value.trim()"));
+  // A página responde primeiro; o resto se olha depois, porque muda enquanto ela responde. Conversa
+  // mandada agora há pouco pode ainda não estar gravada.
+  soltarQuandoParada(dashWin, async () => await wc.executeJavaScript("painelEmUso()") !== false
+    || !state.is("idle") || liveLigado || wc.isCurrentlyAudible() || telasEmCurso.size > 0 || Date.now() - conversaMandadaEm < 5000);
   dashWin.loadFile(path.join(__dirname, "../renderer/dashboard.html"));
 
   // Push telemetry immediately when renderer finishes loading (no 3 s wait)
@@ -293,7 +302,8 @@ function openDashboard(): void {
   dashWin.on("close", (e) => {
     if (!appQuitting) { e.preventDefault(); dashWin?.hide(); }
   });
-  dashWin.on("closed", () => { dashWin = null; janelaMudou(); });
+  dashWin.on("hide", () => { painelGuardadoEm = Date.now(); });
+  dashWin.on("closed", () => { dashWin = null; painelSumiu(); janelaMudou(); });
   // O celular mostra se o ELYSIUM está na tela, minimizado ou só na bandeja (08/10).
   for (const ev of ["show", "hide", "minimize", "restore", "focus", "blur"] as const) {
     dashWin.on(ev as "show", () => { janelaMudou(); enviarAoDash("dash:foco", !!dashWin && !dashWin.isDestroyed() && dashWin.isFocused()); });
@@ -1688,8 +1698,13 @@ ipcMain.handle("spotify:command", async (_e, op: string, value?: number | boolea
 // ── Conversas salvas ──────────────────────────────────────────────────────────
 ipcMain.handle("chat-sessions:list",     () => listChatSessions());
 ipcMain.handle("chat-sessions:get",      (_e, id: string) => getChatSession(id));
-ipcMain.handle("chat-sessions:save",     (_e, sessionId: string | null, messages: StoredMessage[]) =>
-  upsertChatMessages(sessionId, messages));
+ipcMain.handle("chat-sessions:save",     (_e, sessionId: string | null, messages: StoredMessage[]) => {
+  const salva = upsertChatMessages(sessionId, messages);
+  if (salva) conversaAberta(salva.id);
+  return salva;
+});
+ipcMain.on("chat-sessions:aberta",       (_e, id: unknown) => conversaAberta(typeof id === "string" ? id : null));
+ipcMain.on("painel:pronto",              (e) => { e.returnValue = { ...painelPronto(), trabalhos: tarefasDesde(painelGuardadoEm) }; });
 ipcMain.handle("chat-sessions:favorite", (_e, id: string) => toggleChatFavorite(id));
 // Renomear existe nos dois lados do switch: o lado da Caixa já tinha, o da IA não.
 ipcMain.handle("chat-sessions:rename",   (_e, id: string, title: string) => renameChatSession(id, title));
