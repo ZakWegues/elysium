@@ -18,18 +18,22 @@
  *  - a cota grátis do OpenRouter é da conta, não do modelo: um 429 dela tira todos;
  *  - duas demoras seguidas (tempo esgotado) tiram o modelo por 10 min; 23/12: os grátis do OpenRouter,
  *    até o dia virar, e a demora entra na velocidade dele (72 esperas à toa em 4 dias, dos mesmos dois);
+ *    25/12: cada falha seguida do próprio modelo aumenta o descanso, e a conta fica em disco;
  *  - tudo fica em disco: reiniciar o app não esquece quem está sem cota (`ligarCotasNoDisco`).
  */
 import * as fs from "node:fs";
 
-export type Falha = { status?: number; corpo?: string; rede?: boolean; /** passou do prazo */ tempo?: boolean; /** o provedor disse quando voltar */ esperaMs?: number };
+export type Falha = { status?: number; corpo?: string; rede?: boolean; /** passou do prazo */ tempo?: boolean; /** respondeu sem texto nenhum */ vazio?: boolean; /** o JSON veio torto duas vezes */ torto?: boolean; /** não prestou, mas (ainda) não é culpa dele: só conta o uso */ perdoada?: boolean; /** o provedor disse quando voltar */ esperaMs?: number };
 /** O que a Groq informou na última resposta de um modelo. */
 export type Limites = { pedidos?: number; pedidosDe?: number; pedidosVolta?: number; tokens?: number; tokensDe?: number; tokensVolta?: number };
 
-const bloqueios = new Map<string, { ate: number; motivo: string }>();
+/** `castigo`: fora por demora, vazio, queda ou rede. Não é cota: tentar antes da hora pode dar certo. */
+type Bloqueio = { ate: number; motivo: string; castigo?: boolean };
+const bloqueios = new Map<string, Bloqueio>();
 const usos = new Map<string, { ok: number; falhas: number; dia: string }>();
 const limites = new Map<string, Limites>();
-const demoras = new Map<string, number>();
+/** Falhas seguidas que são do modelo (25/12): cada uma aumenta o descanso; um acerto, ou um dia sem tropeço (`ate`), zera. */
+const tropecos = new Map<string, { n: number; ate: number }>();
 const latencias = new Map<string, number>();
 let ultimo: { modelo: string; em: number } | null = null;
 const CONTA = "*";
@@ -40,6 +44,8 @@ const hoje = (agora: number) => new Date(agora).toISOString().slice(0, 10);
 /** Por quanto tempo tirar um modelo da fila depois desta falha (ms), e por quê. Pura. */
 export function pausaPorFalha(f: Falha, agora = Date.now()): { ms: number; motivo: string } {
   const corpo = (f.corpo ?? "").toLowerCase();
+  if (f.perdoada) return { ms: 0, motivo: "sem resposta útil" };
+  if (f.torto) return { ms: 0, motivo: "JSON inválido" };
   if (f.status === 429 && f.esperaMs) {
     const ms = Math.min(24 * 60 * 60_000, Math.max(2_000, f.esperaMs + 500));
     return { ms, motivo: ms > 10 * 60_000 ? "cota do dia" : "limite por minuto" };
@@ -58,6 +64,7 @@ export function pausaPorFalha(f: Falha, agora = Date.now()): { ms: number; motiv
   if (f.status === 402) return { ms: 6 * 60 * 60_000, motivo: "sem crédito" };
   if (f.status === 400) return { ms: 0, motivo: "pedido recusado" };
   if (f.tempo) return { ms: 30_000, motivo: "demorou demais" };
+  if (f.vazio) return { ms: 0, motivo: "respondeu vazio" };
   return { ms: 30_000, motivo: f.rede ? "sem conexão" : `falhou${f.status ? ` (${f.status})` : ""}` };
 }
 
@@ -76,6 +83,13 @@ export function usosDoDia(provedor: string, agora = Date.now()): number {
 export function modeloBloqueado(provedor: string, modelo: string, agora = Date.now()): boolean {
   const fora = (k: string) => (bloqueios.get(k)?.ate ?? 0) > agora;
   return fora(chave(provedor, modelo)) || fora(chave(provedor, CONTA));
+}
+
+/** 25/12: quem está fora só de castigo (não por cota), do que volta primeiro ao último. */
+export function deCastigo(agora = Date.now()): { provedor: string; modelo: string }[] {
+  return [...bloqueios].filter(([k, b]) => b.castigo && b.ate > agora && (bloqueios.get(chave(k.split("/")[0], CONTA))?.ate ?? 0) <= agora)
+    .sort((a, b) => a[1].ate - b[1].ate)
+    .map(([k]) => ({ provedor: k.split("/")[0], modelo: k.slice(k.indexOf("/") + 1) }));
 }
 
 /** "2m59.56s", "7.66s", "120ms", "1h2m" (o formato dos cabeçalhos da Groq) → ms. Pura. */
@@ -107,18 +121,29 @@ export function anotarLimites(provedor: string, modelo: string, h: { get(nome: s
   if (l.pedidos === 0 && l.pedidosVolta) { bloqueios.set(chave(provedor, modelo), { ate: l.pedidosVolta, motivo: "cota do dia" }); gravar(); }
 }
 
+/** Quanto há agora num balde que enche aos poucos e fica cheio em `voltaEm`. Pura. */
+function noBalde(resta: number, de: number, voltaEm: number | undefined, janelaMs: number, agora: number): number {
+  if (!voltaEm || voltaEm <= agora) return de;
+  // O que já voltou desde a última resposta conta.
+  return Math.min(de, Math.max(resta, de - Math.min(de - resta, (voltaEm - agora) * (de / janelaMs))));
+}
+
+/**
+ * 25/12: sobra pedido do dia para o fundo? A Groq grátis dá 100 por modelo (visto nos cabeçalhos dela);
+ * os últimos 40% ficam para a conversa. Sem informação, sobra.
+ */
+export function sobraParaOFundo(provedor: string, modelo: string, agora = Date.now()): boolean {
+  const l = limites.get(chave(provedor, modelo));
+  if (!l?.pedidosDe || l.pedidos === undefined) return true;
+  return noBalde(l.pedidos, l.pedidosDe, l.pedidosVolta, 24 * 60 * 60_000, agora) >= l.pedidosDe * 0.4;
+}
+
 /** Cabe um pedido de `tokens` agora? `undefined` = o provedor ainda não disse. */
 export function cabeAgora(provedor: string, modelo: string, tokens: number, agora = Date.now()): boolean | undefined {
   const l = limites.get(chave(provedor, modelo));
   if (!l?.tokensDe) return undefined;
   if (tokens >= l.tokensDe * 0.95) return false;
-  if (l.tokens !== undefined && l.tokensVolta && l.tokensVolta > agora) {
-    // O balde enche aos poucos: o que já voltou desde a última resposta conta.
-    const cheioEm = l.tokensVolta - agora, faltam = l.tokensDe - l.tokens;
-    const porMs = l.tokensDe / 60_000;
-    return tokens < Math.min(l.tokensDe, Math.max(l.tokens, l.tokensDe - Math.min(faltam, cheioEm * porMs)));
-  }
-  return true;
+  return l.tokens === undefined || tokens < noBalde(l.tokens, l.tokensDe, l.tokensVolta, 60_000, agora);
 }
 
 /** 21/12: a velocidade vem dos pedidos de verdade (média que puxa para os últimos), sem gastar cota medindo. */
@@ -147,9 +172,10 @@ function contar(provedor: string, ok: boolean, agora: number): void {
 
 export function registrarSucesso(provedor: string, modelo: string, agora = Date.now()): void {
   const k = chave(provedor, modelo);
-  if (bloqueios.delete(k)) gravar();
-  demoras.delete(k);
-  if (provedor !== "busca") ultimo = { modelo: k, em: agora };
+  const tropecou = tropecos.delete(k);
+  if (bloqueios.delete(k) || tropecou) gravar();
+  // "Último" é quem respondeu a ele, não quem buscou ou transcreveu.
+  if (provedor !== "busca" && !/whisper/.test(modelo)) ultimo = { modelo: k, em: agora };
   contar(provedor, true, agora);
   if (agora - gravadoEm > 60_000) gravar();
 }
@@ -161,16 +187,35 @@ function ateMeiaNoite(agora: number): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - agora;
 }
 
+/** A falha é do modelo (demorou, veio vazio ou torto, caiu), e não da internet, da cota ou do nosso pedido? Pura. */
+function culpaDoModelo(provedor: string, f: Falha): boolean {
+  if (f.tempo || f.vazio || f.torto || (f.status ?? 0) >= 500) return true;
+  // No OpenRouter é o modelo grátis sem vaga ou recusando; vem com 400, 404 ou 429.
+  return provedor === "openrouter" && /provider returned error/i.test(f.corpo ?? "");
+}
+
+const DIA_MS = 24 * 60 * 60_000;
+/** O descanso da 2ª falha seguida em diante. Pura. */
+function descanso(provedor: string, f: Falha, seguidas: number, agora: number): number {
+  // O grátis que demora fica fora por dias; os da conversa voltam logo.
+  if (f.tempo) return provedor === "openrouter" ? Math.min(7 * DIA_MS, ateMeiaNoite(agora) + (2 ** (seguidas - 2) - 1) * DIA_MS) : 10 * 60_000;
+  return Math.min((provedor === "openrouter" ? 120 : 30) * 60_000, ((f.status ?? 0) >= 500 ? 2 : 10) * 60_000 * 3 ** (seguidas - 2));
+}
+
 /** Anota a falha e devolve quanto tempo o modelo fica fora (0 = não sai da fila). */
 export function registrarFalha(provedor: string, modelo: string, f: Falha, agora = Date.now()): number {
   let { ms, motivo } = pausaPorFalha(f, agora);
   contar(provedor, false, agora);
   let alvo = chave(provedor, modelo);
-  if (f.tempo) {
-    const n = (demoras.get(alvo) ?? 0) + 1;
-    demoras.set(alvo, n);
-    aprenderLatencia(provedor, modelo, DEMORA_MS);
-    if (n >= 2) ms = provedor === "openrouter" ? ateMeiaNoite(agora) : 10 * 60_000;
+  const culpa = culpaDoModelo(provedor, f);
+  if (f.tempo) aprenderLatencia(provedor, modelo, DEMORA_MS);
+  // Quem já está fora não tropeça de novo: são pedidos que tinham largado juntos.
+  if (culpa && !modeloBloqueado(provedor, modelo, agora)) {
+    const t = tropecos.get(alvo), n = (t && t.ate > agora ? t.n : 0) + 1;
+    if (n >= 2) ms = Math.max(ms, descanso(provedor, f, n, agora));
+    // De castigo não há como tropeçar: o dia conta de quando ele volta.
+    tropecos.set(alvo, { n, ate: agora + ms + DIA_MS });
+    if (!ms) gravar();
   }
   // A cota grátis do OpenRouter é da conta: trocar de modelo lá dentro não adianta.
   if (provedor === "openrouter" && f.status === 429 && /free-models-per-(day|min)/i.test(f.corpo ?? "")) {
@@ -178,7 +223,7 @@ export function registrarFalha(provedor: string, modelo: string, f: Falha, agora
     if (/per-min/i.test(f.corpo ?? "")) ms = 60_000;
   }
   if (ms > 0) {
-    bloqueios.set(alvo, { ate: agora + ms, motivo });
+    if ((bloqueios.get(alvo)?.ate ?? 0) < agora + ms) bloqueios.set(alvo, { ate: agora + ms, motivo, ...(culpa || f.rede ? { castigo: true } : {}) });
     gravar();
     console.warn(`[cadeia] ${alvo} fora por ${Math.round(ms / 1000)} s (${motivo})`);
   }
@@ -203,18 +248,19 @@ let gravadoEm = 0;
 export function ligarCotasNoDisco(caminho: string, agora = Date.now()): void {
   arquivo = caminho;
   try {
-    const j = JSON.parse(fs.readFileSync(caminho, "utf8")) as { bloqueios?: [string, { ate: number; motivo: string }][]; usos?: [string, { ok: number; falhas: number; dia: string }][]; limites?: [string, Limites][]; latencias?: [string, number][] };
-    for (const [k, b] of j.bloqueios ?? []) if (b.ate > agora) bloqueios.set(k, b);
+    const j = JSON.parse(fs.readFileSync(caminho, "utf8")) as { bloqueios?: [string, Bloqueio][]; usos?: [string, { ok: number; falhas: number; dia: string }][]; limites?: [string, Limites][]; latencias?: [string, number][]; tropecos?: [string, { n: number; ate: number } | null][] };
+    for (const [k, b] of j.bloqueios ?? []) if (b.ate > agora) bloqueios.set(k, { ...b, ate: Math.min(b.ate, agora + 7 * DIA_MS) });
     for (const [k, u] of j.usos ?? []) if (u.dia === hoje(agora)) usos.set(k, u);
     for (const [k, l] of j.limites ?? []) limites.set(k, l);
     for (const [k, l] of j.latencias ?? []) latencias.set(k, l);
+    for (const [k, t] of j.tropecos ?? []) if (t && t.ate > agora) tropecos.set(k, t);
   } catch { /* primeira vez */ }
 }
 
 function gravar(): void {
   if (!arquivo) return;
   gravadoEm = Date.now();
-  try { fs.writeFileSync(arquivo, JSON.stringify({ bloqueios: [...bloqueios], usos: [...usos], limites: [...limites], latencias: [...latencias] })); } catch { /* sem disco: fica na memória */ }
+  try { fs.writeFileSync(arquivo, JSON.stringify({ bloqueios: [...bloqueios], usos: [...usos], limites: [...limites], latencias: [...latencias], tropecos: [...tropecos] })); } catch { /* sem disco: fica na memória */ }
 }
 
 /** Só para os testes. */
@@ -222,7 +268,7 @@ export function zerarCotas(): void {
   bloqueios.clear();
   usos.clear();
   limites.clear();
-  demoras.clear();
+  tropecos.clear();
   latencias.clear();
   ultimo = null;
   arquivo = "";

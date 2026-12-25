@@ -1,6 +1,6 @@
 import { callChat, callChatComFerramentas, chaveDoProvedor, Provider } from "./llm";
 import { anotarSaldoDoOpenRouter } from "./cotaProvedores";
-import { atualizarLivresDoOpenRouter, cadeiaDe, Elo, gravarRanking, OPENROUTER_PREFERIDOS, rankingAtual } from "./cadeia";
+import { atualizarLivresDoOpenRouter, cadeiaDe, Elo, gravarRanking, OPENROUTER_PREFERIDOS, rankingAtual, SO_COM_FERRAMENTAS } from "./cadeia";
 import { emJogo } from "./modoJogo";
 
 /**
@@ -31,16 +31,19 @@ export const nomeDoElo = (e: Elo) => `${e.provider}/${e.model}`;
 async function medirUm(e: Elo): Promise<Medida> {
   const t0 = Date.now();
   let primeira = 0;
-  try {
+  // 25/12: estes recusam conversa (400 na medição); vale o tempo da ferramenta.
+  const soFerramentas = SO_COM_FERRAMENTAS.test(e.model);
+  if (!soFerramentas) try {
     await callChat({
-      provider: e.provider, model: e.model, temperature: 0, maxTokens: 20, timeoutMs: 20_000,
+      // O gpt-oss pensa dentro do teto: com 20 a palavra nem saía.
+      provider: e.provider, model: e.model, temperature: 0, maxTokens: 200, timeoutMs: 20_000, esforco: "low",
       messages: [{ role: "user", content: "Responda só com a palavra: pronto" }],
       onToken: () => { if (!primeira) primeira = Date.now(); },
     });
   } catch (err) {
     return { elo: nomeDoElo(e), ms: null, ferramentas: false, erro: err instanceof Error ? err.message.slice(0, 120) : String(err) };
   }
-  const ms = (primeira || Date.now()) - t0;
+  let ms = (primeira || Date.now()) - t0;
   let ferramentas = false;
   try {
     const r = await callChatComFerramentas({
@@ -48,7 +51,10 @@ async function medirUm(e: Elo): Promise<Medida> {
       messages: [{ role: "system", content: "Use as ferramentas quando precisar." }, { role: "user", content: "Que horas são em Tóquio?" }],
     });
     ferramentas = r.toolCalls.some((c) => c.name === "hora_em");
-  } catch { /* fica sem ferramentas */ }
+    if (soFerramentas) ms = Date.now() - t0;
+  } catch (err) {
+    if (soFerramentas) return { elo: nomeDoElo(e), ms: null, ferramentas: false, erro: err instanceof Error ? err.message.slice(0, 120) : String(err) };
+  }
   return { elo: nomeDoElo(e), ms, ferramentas };
 }
 
