@@ -37,18 +37,22 @@ let cache: { em: number; dado: Clima | null } | null = null;
 /** 22/12: a última leitura boa. A consulta falhou? Ela vale por até 3 horas, em vez de sumir com o clima. */
 let ultimoBom: Clima | null = null;
 const HORAS_DO_ULTIMO_BOM = 3;
+/** Passou disto, quem mostra diz a hora em que foi lido. */
+const LEITURA_VELHA_MS = 30 * 60 * 1000;
+const esperar = (ms: number) => new Promise<void>((ok) => { setTimeout(ok, ms); });
 
 /**
  * A previsão, com prazo só dela (o texto da resposta entra na conta) e uma segunda chance. Antes o
  * prazo corria junto com o das estações: estação lenta cortava a previsão que já tinha chegado.
+ * 25/12: a segunda espera um pouco (a rede que caiu agora ainda não voltou) e tem prazo maior.
  */
 async function buscarPrevisao(url: string): Promise<RespostaTempo> {
-  const pedir = async () => {
-    const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
+  const pedir = async (prazoMs: number) => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(prazoMs) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return await r.json() as RespostaTempo;
   };
-  return pedir().catch(pedir);
+  return pedir(6000).catch(async () => { await esperar(1500); return pedir(10_000); });
 }
 
 /**
@@ -63,7 +67,8 @@ export async function climaFalado(): Promise<string> {
       ? "Ainda não sei a sua cidade — defina em Ajustes, Clima."
       : "Não consegui consultar o tempo agora; parece que estou sem internet.";
   }
-  const partes = [`Em ${c.cidade}, ${Math.round(c.temperatura)} graus e ${c.descricao}`];
+  const lido = c.em && Date.now() - c.em > LEITURA_VELHA_MS ? `Pela leitura das ${new Date(c.em).toTimeString().slice(0, 5)}, em` : "Em";
+  const partes = [`${lido} ${c.cidade}, ${Math.round(c.temperatura)} graus e ${c.descricao}`];
   if (typeof c.sensacao === "number" && Math.abs(c.sensacao - c.temperatura) >= 2) partes[0] += `, sensação de ${Math.round(c.sensacao)}`;
   partes.push(`Máxima de ${Math.round(c.max)}, mínima de ${Math.round(c.min)}`);
   const chuvaEmBreve = (c.horas ?? []).find(h => h.chuva);
@@ -97,10 +102,21 @@ let ultimaFalha: string | null = null;
 
 export function motivoDaFalha(): string | null { return ultimaFalha; }
 
+/** 25/12: a Início, o Hoje e os avisos perguntam juntos; vai uma consulta só. */
+let consulta: Promise<Clima | null> | null = null;
+
 export async function climaAgora(): Promise<Clima | null> {
   const validade = cache?.dado ? VALIDADE_MS : VALIDADE_FALHA_MS;
   if (cache && Date.now() - cache.em < validade) return cache.dado;
+  if (!consulta) {
+    const nova = consulta = consultar().finally(() => { if (consulta === nova) consulta = null; });
+  }
+  // Rede lenta não segura a tela: em 3 s vale a última leitura boa, e a nova entra quando chegar.
+  const guardado = climaGuardado(ultimoBom, new Date(), HORAS_DO_ULTIMO_BOM);
+  return guardado ? Promise.race([consulta, esperar(3000).then(() => guardado)]) : consulta;
+}
 
+async function consultar(): Promise<Clima | null> {
   const cfg = getConfig();
   const { climaLat: lat, climaLon: lon, climaCidade: cidade } = cfg;
   if (typeof lat !== "number" || typeof lon !== "number" || !cidade) {
@@ -112,7 +128,7 @@ export async function climaAgora(): Promise<Clima | null> {
   try {
     const [j, estacoes] = await Promise.all([buscarPrevisao(urlDaPrevisao(lat, lon)), buscarEstacoes(lat, lon)]);
     // Trocou de lugar enquanto a consulta viajava: esta resposta é do lugar antigo.
-    if (getConfig().climaLat !== lat || getConfig().climaLon !== lon) return climaAgora();
+    if (getConfig().climaLat !== lat || getConfig().climaLon !== lon) return consultar();
     const agora = new Date();
     // A posição da cidade vai junto: com ela o celular consulta sozinho quando o PC está fechado.
     const dado: Clima = { ...lerPrevisao(j, cidade, agora), lat, lon };
@@ -176,6 +192,7 @@ function aplicarMedido(
  */
 export function limparCacheClima(): void {
   cache = null;
+  consulta = null;
   ultimoBom = null;
   ultimaFalha = null;
 }
