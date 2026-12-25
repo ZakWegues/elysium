@@ -19,7 +19,7 @@ import { appsInstalados, abrirInstalado } from "../actions/appsInstalados";
 import { acharNome } from "../services/acharApp";
 import { acharSite } from "../actions/sites";
 import { semAcento } from "../services/texto";
-import { seguirDoAnterior } from "../services/lume/seguida";
+import { guardar, seguir, SEM_MEMORIA, type Memoria, type Seguida } from "../services/lume/seguida";
 import { contaDe, contaNaCalculadora } from "../services/lume/conta";
 import { abrir, atalho, entender, pesquisaDireta, temBusca } from "../services/lume/rapido";
 import { msDoCursor } from "../services/lume/regras";
@@ -46,7 +46,7 @@ export const SEMPRE_BLOQUEADOS = [
 
 /** `voz`: é para falar no celular, que foi quem pediu. */
 export interface PassoVisto { texto: string; em: number; voz?: true }
-export interface EstadoDoLume { trabalhando: boolean; pedido: string; agora: string; passos: PassoVisto[]; pergunta: string; confirma: string; fim: Fim | null; gravando?: boolean; /** Espera ele clicar no lugar que o Lume não achou. */ apontar?: boolean; /** Tocou num lugar da prévia, para o próximo pedido. */ mostrou?: boolean; /** A tarefa é nos apps do celular. */ celular?: boolean; /** Num pedido de várias coisas, em qual está. */ parte?: { de: number; total: number; texto: string } }
+export interface EstadoDoLume { trabalhando: boolean; pedido: string; agora: string; passos: PassoVisto[]; pergunta: string; /** As respostas possíveis, quando dá para listar. */ opcoes?: string[]; confirma: string; fim: Fim | null; gravando?: boolean; /** Espera ele clicar no lugar que o Lume não achou. */ apontar?: boolean; /** Tocou num lugar da prévia, para o próximo pedido. */ mostrou?: boolean; /** A tarefa é nos apps do celular. */ celular?: boolean; /** Num pedido de várias coisas, em qual está. */ parte?: { de: number; total: number; texto: string } }
 let estado: EstadoDoLume = { trabalhando: false, pedido: "", agora: "", passos: [], pergunta: "", confirma: "", fim: null };
 const ouvintes = new Set<(e: EstadoDoLume) => void>();
 export const estadoDoLume = (): EstadoDoLume => estado;
@@ -64,9 +64,9 @@ let mostrado: { x: number; y: number; em: number } | null = null;
 let recados: string[] = [];
 const conversa: { de: string; texto: string }[] = [];
 /** O último pedido na tela, para "continua" e "tenta de novo"; `passos`, só quando ele não terminou. */
-let ultimo: { em: number; cel: boolean; pedido: string; passos: string[] | null; partes?: { fila: string[]; restricao: string; feitas: Feita[] } } | null = null;
+let ultimo: { em: number; cel: boolean; pedido: string; passos: string[] | null; memoria: Memoria; partes?: { fila: string[]; restricao: string; feitas: Feita[] } } | null = null;
 /** "Agora fecha ele", "e o Spotify também": o pedido inteiro, enquanto o anterior ainda está fresco. */
-const completo = (pedido: string, cel: boolean): string => (ultimo && ultimo.cel === cel && !tarefa && Date.now() - ultimo.em < 300_000 ? seguirDoAnterior(pedido, ultimo.pedido, nomesLidos) : null) ?? pedido;
+const completo = (pedido: string, cel: boolean): Seguida => (tarefa || dizContinua(pedido) ? null : seguir(pedido, ultimo && ultimo.cel === cel && Date.now() - ultimo.em < 300_000 ? ultimo.memoria : SEM_MEMORIA, nomesLidos)) ?? { pedido };
 /** As partes do pedido de agora; "e depois abre o YouTube" entra no fim. */
 let fila: string[] | null = null;
 const CONTINUA = /^(?:(?:lume|agora|ta|ok|pode|vai|isso|mano|entao),? )*(?:continu[ae]r?|segue|retoma|termina|(?:(?:tenta|faz|vai) )?(de novo|outra vez))(?: (?:ai|agora|isso|por favor|de onde parou))?[.!]*$/;
@@ -111,7 +111,7 @@ export function responderAoLume(sim: boolean): boolean {
   resposta(sim);
   return true;
 }
-const esperar = <T extends string | boolean | Mostrado>(): Promise<T | null> => new Promise((r) => { resposta = (v) => { resposta = null; mudar({ pergunta: "", confirma: "", apontar: false }); r(v as T | null); }; });
+const esperar = <T extends string | boolean | Mostrado>(): Promise<T | null> => new Promise((r) => { resposta = (v) => { resposta = null; mudar({ pergunta: "", opcoes: undefined, confirma: "", apontar: false }); r(v as T | null); }; });
 
 /** Um toque na prévia, de 0 a 1 da tela principal: responde "onde fica?" ou vale para o próximo pedido. */
 export function apontarNoLume(x: number, y: number): void {
@@ -277,13 +277,39 @@ async function jogarNaTela(q: NonNullable<ReturnType<typeof jogoDoPedido>>, d: O
   return { fim: "erro", texto: q.jogo === "geoguessr" ? "Não achei a foto da rua na tela. Comece a partida, deixe a rua aparecendo e peça de novo." : `Não achei o ${nome} na tela. Deixe o jogo aberto na frente, com ele inteiro aparecendo, e peça de novo.` };
 }
 
+/** "Fecha ele", sem saber quem é: pergunta, com os nomes. Nunca vai para o cérebro, que mexeria na janela errada. */
+async function perguntarQual(pedido: string, s: Exclude<Seguida, { pedido: string }>, o: OpcoesDoPedido): Promise<Fim> {
+  const acabar = (r: Fim): Fim => { mudar({ trabalhando: false, pedido, agora: "", passos: [], pergunta: "", confirma: "", fim: r, celular: !!o.celular, parte: undefined }); return r; };
+  if ("falta" in s) return acabar({ fim: "erro", texto: s.falta });
+  const meu = tarefa = new AbortController(), vigia = setInterval(() => { if ((o.vale && !o.vale()) || o.celular?.sumiu) pararLume(); }, 120);
+  recados = [];
+  mudar({ trabalhando: true, pedido, agora: "", passos: [], pergunta: "", confirma: "", fim: null, celular: !!o.celular, mostrou: false, apontar: false, parte: undefined });
+  let dito: string | null = null;
+  try {
+    const opcoes = s.opcoes.length || o.celular ? s.opcoes : await janelasAbertas();
+    if (meu.signal.aborted) return acabar({ fim: "parado", texto: "Parei." });
+    if (!opcoes.length) return acabar({ fim: "erro", texto: `Não sei de qual você está falando. Diga o nome, por exemplo "${s.verbo} o YouTube".` });
+    mudar({ pergunta: s.duvida, opcoes }); o.aoPerguntar?.(`${s.duvida} ${opcoes.join(", ")}?`);
+    dito = await esperar<string>();
+  } finally { clearInterval(vigia); if (tarefa === meu) tarefa = null; }
+  const nome = (dito ?? "").trim().replace(/[.!?]+$/, "").replace(/^(?:o|a|os|as) /i, "");
+  return !nome || meu.signal.aborted || mandouParar(nome) ? acabar({ fim: "parado", texto: "Certo, não mexi em nada." }) : pedirAoLume(`${s.verbo} o ${nome}`, o);
+}
+/** Os programas que ele tem abertos, do mais recente ao mais antigo. */
+async function janelasAbertas(): Promise<string[]> {
+  const m = new MaosDoWindows(); m.ligar();
+  try { return [...new Set((await m.pedir<{ janelas: JanelaAberta[] }>("janelas", { ignorar: process.pid })).janelas.filter((j) => !j.bloqueada).map((j) => (j.titulo.split(/\s[-–—|]\s/).pop() ?? "").trim()).filter(Boolean))].slice(0, 5); } catch { return []; } finally { m.fechar(); }
+}
+
 /** Faz o pedido na tela. Se já há uma tarefa, o texto vira um recado para ela. */
 export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> {
   if (recadoAoLume(pedido)) return { fim: "feito", texto: "Certo, anotei e continuo." };
   const volta = dizContinua(pedido), retomada = volta && !volta[1] ? ultimo! : null, feitos = retomada?.passos ?? undefined;
-  pedido = volta ? ultimo!.pedido : completo(pedido, !!o.celular);
   if (process.platform !== "win32") return { fim: "erro", texto: "O Lume só funciona no Windows." };
   if (gravador) return { fim: "erro", texto: "Estou vendo você me ensinar. Aperte Parar para guardar e me peça de novo." };
+  const inteiro = volta ? { pedido: ultimo!.pedido } : completo(pedido, !!o.celular);
+  if (!("pedido" in inteiro)) return perguntarQual(pedido, inteiro, o);
+  pedido = inteiro.pedido;
   const cel = o.celular ?? null, aula = pediuParaEnsinar(pedido), ensinada = aula || cel ? null : acharEnsinada(pedido, ensinadas()), mostrar = !ensinada && pediuSoMostrar(pedido);
   let apontou = "";
   if (cel && (aula || mostrar)) return { fim: "erro", texto: "Ensinar e só mostrar funcionam na tela do PC por enquanto. No celular eu faço o pedido direto." };
@@ -422,7 +448,9 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       const chave = cel ? telaDaChave(parte) : null;
       if (cel && chave) await fazerNoCelular(cel, { acao: chave, fala: "" }, dormir);
       const dica = noJogo || partida || aprendida || mostrar || gestoDeJanela(parte) ? "" : dicaDeJogo(parte);
-      const p = { ...d, ...(jogoAberto && !noJogo ? { cena: false, perigo: undefined } : {}), contexto: noJogo ? [dicaNoJogo(noJogo), contexto].filter(Boolean).join("\n") : contexto || undefined, ensinada: aprendida, feitos: i === jaFeitas ? feitos : undefined, pedido: comRestricao(parte, div.restricao) + dica + (apontou && !i ? `. (${apontou})` : "") };
+      const so = noJogo || cel ? null : gestoDeJanela(parte), trava = so && "alvo" in so && so.alvo ? so.alvo : "";
+      if (trava) contexto = [contexto, `Mexa SÓ em "${trava}". Não feche, não minimize e não clique em nenhuma outra janela. Se não achar, conclua dizendo que não achou.`].filter(Boolean).join("\n");
+      const p = { ...d, ...(trava ? { perigo: (x: Passo) => (x.acao === "tecla" && /^(?:win\+(?:d|m|home)|alt\+f4)$/.test(x.tecla ?? "") ? `Apertar ${x.tecla}, que mexe em outras janelas` : "") } : {}), ...(jogoAberto && !noJogo ? { cena: false, perigo: undefined } : {}), contexto: noJogo ? [dicaNoJogo(noJogo), contexto].filter(Boolean).join("\n") : contexto || undefined, ensinada: aprendida, feitos: i === jaFeitas ? feitos : undefined, pedido: comRestricao(parte, div.restricao) + dica + (apontou && !i ? `. (${apontou})` : "") };
       const r = partida ? await jogarNaTela(partida, p, narrar) : await rodar(p);
       return dica && r.fim !== "parado" ? { ...r, texto: `${r.texto} Esse jogo eu não treinei: foi uma tentativa.` } : r;
     };
@@ -440,12 +468,14 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
   // Quem pediu por voz já ouve o resultado de quem chamou.
   else if (narrou && !o.aoPerguntar) void falar(r.texto).catch(() => {});
   lembrar(pedido, r.texto);
-  ultimo = { em: Date.now(), cel: !!cel, pedido, passos: r.fim === "feito" ? null : [...(feitos ?? []), ...estado.passos.slice(desde).map((p) => p.texto)].slice(-14), ...(minhaFila.length > 1 ? { partes: { fila: minhaFila, restricao: div.restricao, feitas } } : {}) };
+  const velha = ultimo?.cel === !!cel ? ultimo.memoria : SEM_MEMORIA;
+  ultimo = { em: Date.now(), cel: !!cel, pedido, memoria: guardar(velha, minhaFila, Date.now(), nomesLidos), passos: r.fim === "feito" ? null : [...(feitos ?? []), ...estado.passos.slice(desde).map((p) => p.texto)].slice(-14), ...(minhaFila.length > 1 ? { partes: { fila: minhaFila, restricao: div.restricao, feitas } } : {}) };
   mudar({ trabalhando: false, agora: "", fim: r });
   console.log(`[lume] ${r.fim} em ${Date.now() - t0} ms, ${estado.passos.length} passo(s), primeiro em ${primeiro} ms${r.fim === "feito" ? "" : `: ${r.texto.slice(0, 80)}`}`);
   return r;
 }
 
+const mesmoPedido = (s: Seguida, pedido: string): boolean => "pedido" in s && s.pedido === pedido;
 /** "Volta pro Paint", "quanto é 12 vezes 8 na calculadora": não há o que entender, é só fazer. */
 function ehObvio(pedido: string): boolean {
   const q = entender(pedido);
@@ -463,7 +493,9 @@ function temParteDaTela(pedido: string): boolean {
  * resto o Lume entende primeiro: conversa ele responde, música e lembrete a Ely faz por trás.
  */
 export async function atenderNoLume(pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> {
-  pedido = completo(pedido, false);
+  const inteiro = completo(pedido, false);
+  if (!("pedido" in inteiro)) return pedirAoLume(pedido, o);
+  pedido = inteiro.pedido;
   if (tarefa || gravador || estado.mostrou || ehTarefaDoLume(pedido) || ehObvio(pedido)) return pedirAoLume(pedido, o);
   // "Abre o GitHub e coloca uma música": cada parte vai para quem sabe.
   if (temParteDaTela(pedido)) return pedirAoLume(pedido, o);
@@ -503,7 +535,7 @@ export async function visitaDoCelular(p: Record<string, unknown>, ely?: OpcoesDo
   const pedido = typeof p.comecar === "string" ? semDizerCelular(p.comecar).slice(0, 2000) : "";
   if (pedido) {
     if (tarefa || gravador) return { erro: "Estou no meio de outra tarefa. Pare aquela ou espere terminar." };
-    if (p.decidir === true && completo(pedido, true) === pedido && !ehTarefaDoLume(pedido) && !gestoNoCelular(pedido) && !temParteDaTela(pedido)) return { lume: false };
+    if (p.decidir === true && mesmoPedido(completo(pedido, true), pedido) && !ehTarefaDoLume(pedido) && !gestoNoCelular(pedido) && !temParteDaTela(pedido)) return { lume: false };
     const cel = noCelular = new MaosDoCelular();
     void pedirAoLume(pedido, { celular: cel, ely }).then((fim) => { if (estado.fim !== fim) mudar({ trabalhando: false, celular: true, fim }); });
     return { id: cel.id };

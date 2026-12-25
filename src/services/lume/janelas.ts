@@ -1,4 +1,5 @@
 import { semAcento } from "../texto";
+import { siteConhecido } from "../../actions/sites";
 import { grade, lugarUnico, type Area, type ModoOrganizar } from "../layoutJanelas";
 import type { Atalho, Maos, Passo } from "./tipos";
 import { ehDoPrograma, ehNavegador, type JanelaAberta } from "./programas";
@@ -27,6 +28,7 @@ const TECLAS: [RegExp, string, string, boolean][] = [
   [/^volt\w* (?:uma |a |pra |para )?(?:a )?pagina(?: anterior| de antes)?$/, "alt+esquerda", "Voltei uma página", true],
   [/^(?:avanc\w*|vai pra frente) (?:uma |a )?pagina$/, "alt+direita", "Avancei uma página", true],
   [/^(?:tir\w*|faz|bat\w*) (?:um |uma )?(?:print|captura)(?: d[aoe] (?:tela|pc))?$/, "win+printscreen", "Tirei o print (fica em Imagens, Capturas de Tela)", false],
+  [/^desfa(?:z|ca)(?: isso)?$/, "ctrl+z", "Desfiz", false],
   [/^selecion\w* tudo$/, "ctrl+a", "Selecionei tudo", false],
   [/^copi[ae]r?(?: (?:iss[oa]|a selecao|o (?:texto )?selecionado))?$/, "ctrl+c", "Copiei", false],
   [/^(?:desc|rol)\w*(?: a| mais| um pouco| pra baixo| para baixo)*(?: pagina| tela)?(?: mais| um pouco| pra baixo| para baixo)*$/, "pagedown", "Desci a página", false],
@@ -75,6 +77,21 @@ const NAVEGA = /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/i;
 const lista = (l: string[]): string => (l.length > 1 ? `${l.slice(0, -1).join(", ")} e ${l.at(-1)}` : l[0] ?? "");
 const curto = (j: JanelaAberta): string => (NAVEGA.test(j.processo) ? "o navegador" : (j.titulo.split(/\s[-–—|]\s/).pop() ?? j.titulo).slice(0, 40));
 
+/** "Fecha a loja" pode ser a de dentro do site ou do jogo. */
+const COMUM_NAS_PAGINAS = /^(?:loja|fotos|ajustes|configuracoes|notas|camera|relogio|calendario|mensagens|terminal|ajuda|email|menu)$/;
+const CASA = (t: string): string => semAcento(t).replace(/[^a-z0-9]/g, "");
+/** O Explorador mostra o nome da pasta aberta, às vezes com " e mais 2 guias". Pura. */
+export function ehDaPasta(pasta: string, j: JanelaAberta): boolean {
+  if (!/^explorer$/i.test(j.processo)) return false;
+  const c = pastaComum(`pasta ${pasta}`), t = CASA(j.titulo.split(/\s[-–—]\s/)[0].replace(/ (?:e mais|and) \d+ .*$/i, ""));
+  return [pasta, c?.nome, c?.chave].some((x) => !!x && CASA(x) === t);
+}
+/** A aba que está à vista é deste site? O fim do título é o nome do navegador. Pura. */
+export function ehDoSite(site: string, j: JanelaAberta): boolean {
+  const t = CASA(j.titulo.split(/\s[-–—]\s/).slice(0, -1).join(" ")), marca = new URL(siteConhecido(site) ?? "https://x").hostname.replace(/^www\./, "").split(".")[0];
+  return NAVEGA.test(j.processo) && [CASA(site), marca].some((x) => x.length > 2 && t.includes(x));
+}
+
 /** Faz o gesto. `null`: não há essa janela, e o cérebro tenta do jeito dele. */
 export async function fazerGesto(g: Gesto, o: {
   maos: Maos; pid: number; confirmar(motivo: string): Promise<boolean>; abrir(nome: string): Promise<Atalho | null>;
@@ -87,8 +104,11 @@ export async function fazerGesto(g: Gesto, o: {
   const daqui = (alvo: string): JanelaAberta[] => {
     if (!alvo) { const f = todas.find((j) => j.frente) ?? todas[0]; return f && !f.bloqueada ? [f] : []; }
     if (ehNavegador(alvo)) return livres.filter((j) => NAVEGA.test(j.processo));
-    const p = o.nome(alvo); return p ? livres.filter((j) => ehDoPrograma(p, j)) : [];
+    const pasta = /^pasta (?:d[eoa]s? )?(.+)$/.exec(alvo)?.[1]; if (pasta) return livres.filter((j) => ehDaPasta(pasta, j));
+    const p = o.nome(alvo) ?? (paginaDeAjustes(alvo) ? o.nome("configurações") : null), l = p ? livres.filter((j) => ehDoPrograma(p, j)) : [];
+    return l.length || !siteConhecido(alvo) ? l : livres.filter((j) => ehDoSite(alvo, j));
   };
+  const chamar = (alvo: string): string => { const pasta = /^pasta (?:d[eoa]s? )?(.+)$/.exec(alvo)?.[1]; return !alvo ? "a janela" : pasta ? `a pasta ${pastaComum(alvo)?.nome ?? pasta}` : o.nome(alvo)?.nome ?? "o navegador"; };
   const agir = (j: JanelaAberta, acao: string) => o.maos.pedir("gesto", { h: j.h, acao });
   if ("menos" in g && g.menos) {
     const ficam = g.menos.map(daqui);
@@ -146,8 +166,14 @@ export async function fazerGesto(g: Gesto, o: {
       return pronto(`Coloquei na ${g.modo}.`);
     }
     default: {
-      const js = daqui(g.alvo); if (!js.length) return null;
-      const nome = g.alvo ? (o.nome(g.alvo)?.nome ?? "o navegador") : "a janela";
+      const js = daqui(g.alvo), nome = chamar(g.alvo);
+      // O programa existe, mas não está aberto: o cérebro procuraria à toa, e podia mexer em outra janela.
+      if (!js.length) return /^pasta /.test(g.alvo) || o.nome(g.alvo) && !COMUM_NAS_PAGINAS.test(g.alvo) ? pronto(`Não achei ${nome} entre as janelas abertas.`) : null;
+      // Um site é uma aba: fechar o navegador inteiro levaria as outras.
+      if (g.op === "fechar" && g.alvo && NAVEGA.test(js[0].processo) && !ehNavegador(g.alvo) && !o.nome(g.alvo)) {
+        await o.maos.pedir("trazer", { h: js[0].h }); await o.maos.pedir("tecla", { combo: "ctrl+w" });
+        return pronto(`Fechei a aba do ${siteConhecido(g.alvo)!.replace(/^https:\/\//, "")}.`);
+      }
       // Várias janelas do mesmo programa: fechar todas só com o ok dele.
       if (g.op === "fechar" && js.length > 1 && !(await o.confirmar(`Fechar as ${js.length} janelas de ${nome}`))) return pronto("Certo, não fechei nada.");
       for (const j of g.op === "fechar" ? js : js.slice(0, 1)) await agir(j, g.op);

@@ -193,7 +193,7 @@ function fecharOQue(parte: string, i: number, l: string[]): string {
 }
 
 /** É o nome de um programa ou site que ele conhece. `nome` sem acento. Pura. */
-export const nomeConhecido = (nome: string, programas: readonly string[] = []): boolean => COMUM.test(nome) || !!siteConhecido(nome) || !!acharNome(nome, programas);
+export const nomeConhecido = (nome: string, programas: readonly string[] = []): boolean => COMUM.test(nome) || /^pasta \S/.test(nome) || !!siteConhecido(nome) || !!acharNome(nome, programas);
 
 /** As partes do pedido, na ordem. Uma parte só: ele inteiro. `programas`: para reconhecer "Bloco de notas e Paint". Pura. */
 export function dividir(pedido: string, programas: readonly string[] = []): Divisao {
@@ -267,13 +267,27 @@ const PERGUNTA = /\?|^(?:o que|qual|quais|quant|quem|onde|quando|me (?:fala|diz|
 const lista = (l: string[]): string => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`);
 const semPonto = (t: string) => t.trim().replace(/[.\s]+$/, "");
 
+const NO_PASSADO: Record<string, string> = { fazendo: "fiz", vendo: "vi", lendo: "li", dizendo: "disse", trazendo: "trouxe", pondo: "pus", indo: "fui", tendo: "tive", podendo: "pude", dando: "dei" };
+/** "Minimizando a pasta X." conta o que já acabou: "Minimizei a pasta X." Pura. */
+export const noPassado = (t: string): string => t.replace(/(^|[.!] )(?:(?:estou|to|tô) )?([A-Za-zÀ-ÿ]+?)([aei])ndo(?= )/gi, (tudo, antes: string, raiz: string, v: string) => {
+  const certo = NO_PASSADO[semAcento(`${raiz}${v}ndo`)] ?? (v !== "a" ? `${raiz}i` : `${/c$/i.test(raiz) ? `${raiz.slice(0, -1)}qu` : /g$/i.test(raiz) ? `${raiz}u` : raiz.replace(/ç$/, "c")}ei`);
+  return /^(?:qu|segu|toc|rod|continu|esper|aguard|us)$/i.test(raiz) ? tudo : `${antes}${certo[0].toUpperCase()}${certo.slice(1)}`;
+});
+/** "Minimizei A. Minimizei B." vira uma frase só. */
+function juntarIguais(l: string[]): string[] {
+  const sai: { verbo: string; nomes: string[] }[] = [];
+  for (const x of l) { const m = /^(Fechei|Minimizei|Maximizei|Restaurei|Abri) ([^.]+)\.$/.exec(x), fim = sai.at(-1); if (m && fim?.verbo === m[1]) fim.nomes.push(m[2]); else sai.push(m ? { verbo: m[1], nomes: [m[2]] } : { verbo: "", nomes: [x] }); }
+  return sai.map((s) => (!s.verbo ? s.nomes[0] : `${s.verbo} ${s.nomes.length > 1 && s.nomes.every((n) => n.startsWith("a pasta ")) ? `as pastas ${lista(s.nomes.map((n) => n.slice(8)))}` : lista(s.nomes)}.`));
+}
+
 /** O que aconteceu, sem repetir tudo: o que deu, as respostas e o que ficou faltando. Pura. */
 export function resumir(feitas: Feita[], faltam: string[] = []): string {
   const boas = feitas.filter((f) => !falhou(f)), ruins = feitas.filter(falhou), sai: string[] = [];
   const abertos = boas.map((f) => ABRIR.exec(`${semAcento(f.parte)} `) && f.parte.replace(/^.*?\babr\S*\s+(?:a[ií] )?/i, ""));
   if (boas.length && abertos.every(Boolean)) sai.push(`Abri ${lista(abertos as string[])}.`);
+  else if (juntarIguais(boas.map((f) => f.r.texto)).length === 1) sai.push(...juntarIguais(boas.map((f) => f.r.texto)));
   else if (boas.length > 3) { sai.push(`Pronto, fiz ${ruins.length || faltam.length ? `${boas.length} de ${feitas.length + faltam.length}` : `as ${boas.length} coisas`}.`); for (const f of boas) if (PERGUNTA.test(semAcento(f.parte))) sai.push(`${semPonto(f.r.texto)}.`); }
-  else for (const f of boas) sai.push(`${semPonto(f.r.texto)}.`);
+  else sai.push(...juntarIguais(boas.map((f) => `${semPonto(f.r.texto)}.`)));
   for (const f of ruins) sai.push(`Não deu: ${semPonto(f.parte)} (${semPonto(f.r.texto)}).`);
   if (faltam.length) sai.push(`Faltou: ${lista(faltam)}.`);
   return [...new Set(sai)].join(" ").slice(0, 700);
@@ -322,7 +336,8 @@ export async function emPartes(o: {
     if (antes && falhou(antes) && DEPENDE.test(semAcento(parte))) { feitas.push({ parte, r: { fim: "erro", texto: "dependia da anterior" } }); continue; }
     parte = await trocarPronome(parte, feitas, o.achar);
     o.andou?.(i, total, parte);
-    const r = await o.fazer(parte, total > 1 ? contexto(feitas, i, total, o.restricao) : "", i);
+    let r = await o.fazer(parte, total > 1 ? contexto(feitas, i, total, o.restricao) : "", i);
+    if (r.fim === "feito") r = { ...r, texto: noPassado(r.texto) };
     if (r.fim === "parado") return { feitas, fim: total > 1 && feitas.length ? { fim: "parado", texto: `${semPonto(r.texto)}. ${resumir(feitas, o.fila.slice(i))}` } : r };
     feitas.push({ parte, r });
   }
