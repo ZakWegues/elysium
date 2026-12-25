@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** 27/11: "gera uma playlist e coloca no Spotify do celular" — monta, toca no aparelho certo, e acorda o app fechado. */
 const abertos: string[] = [];
-vi.mock("electron", () => ({ shell: { openExternal: async (u: string) => { abertos.push(u); } } }));
+let semSpotify = false;
+vi.mock("electron", () => ({ shell: { openExternal: async (u: string) => { if (semSpotify) throw new Error("sem programa"); abertos.push(u); } } }));
 vi.mock("../src/actions/playMusic", () => ({ playMusic: async () => "PC" }));
 
 let aparelhoLigado = true;
@@ -67,6 +68,12 @@ describe("playlist nova (27/11)", () => {
       await vi.advanceTimersByTimeAsync(6000);
       expect(tocadas).toEqual([{ aparelho: "pc", uri: { contexto: "spotify:playlist:NOVA" } }]);
     } finally { vi.useRealTimers(); }
+  });
+
+  it("sem o Spotify no PC: não diz que abriu", async () => {
+    aparelhoLigado = false; semSpotify = true;
+    try { expect(await gerarPlaylist("foco", "Foco", "pc")).toBe("Montei a playlist Foco, com 3 músicas. Não consegui abrir o Spotify do PC."); }
+    finally { semSpotify = false; }
   });
 
   it("um pedido novo cancela a espera do anterior", async () => {
