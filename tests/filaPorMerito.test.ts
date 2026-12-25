@@ -13,6 +13,7 @@ vi.mock("../src/main/config", () => ({
 const { callChat, erroDoJson } = await import("../src/services/llm");
 const { elosLivres, GROQ_FERRAMENTAS, montarCadeia, naCadeia } = await import("../src/services/cadeia");
 const { transcribe } = await import("../src/services/stt");
+const { consultaDaConversa } = await import("../src/services/pesquisa");
 const cotas = await import("../src/services/cotaProvedores");
 const { modeloBloqueado, registrarFalha, registrarSucesso, latenciasAprendidas, zerarCotas } = cotas;
 import * as fs from "node:fs";
@@ -21,7 +22,7 @@ import * as path from "node:path";
 
 type Corpo = { model: string; messages: { role: string; content: string }[]; max_tokens: number; reasoning_effort?: string };
 const pedidos: Corpo[] = [];
-const texto = (content: string | null) => new Response(JSON.stringify({ choices: [{ message: { content } }] }));
+const texto = (content: string | null, finish_reason = "stop", headers?: Headers) => new Response(JSON.stringify({ choices: [{ message: { content }, finish_reason }] }), { headers });
 /** Responde pelo modelo; o que não estiver na lista fica com "ok". */
 function rede(porModelo: (c: Corpo, sinal: AbortSignal) => Response | undefined): void {
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
@@ -117,6 +118,22 @@ describe("quem falha descansa cada vez mais (25/12)", () => {
     expect(await transcribe(new Uint8Array(5000), [])).toBe("abre o bloco de notas");
     expect(cotas.resumoDosProvedores().ultimo?.modelo).toBe("groq/da-conversa");
     expect(registrarFalha("groq", "whisper-large-v3-turbo", { tempo: true })).toBe(30_000);
+  });
+
+  it("vazio porque o teto acabou não é culpa do modelo; vazio à toa é", async () => {
+    rede(() => texto("", "length"));
+    for (let i = 0; i < 3; i++) await callChat({ ...direto, provider: "groq", model: "openai/gpt-oss-20b" });
+    expect(modeloBloqueado("groq", "openai/gpt-oss-20b")).toBe(false);
+    rede(() => texto(""));
+    for (let i = 0; i < 2; i++) await callChat({ ...direto, provider: "groq", model: "openai/gpt-oss-20b" });
+    expect(modeloBloqueado("groq", "openai/gpt-oss-20b")).toBe(true);
+  });
+
+  it("a consulta da pesquisa tem espaço para o modelo pensar", async () => {
+    rede(() => texto("preço do console novo"));
+    expect(await consultaDaConversa("quanto custa isso", "o console novo saiu")).toBe("preço do console novo");
+    expect(pedidos[0].model).toBe("openai/gpt-oss-20b");
+    expect(pedidos[0].max_tokens).toBeGreaterThanOrEqual(1000);
   });
 });
 

@@ -241,8 +241,7 @@ const RACIOCINIO_CURTO = { reasoning: { effort: "low", exclude: true } };
  * O raciocínio do gpt-oss e dos grátis do OpenRouter conta no `max_tokens`: pedidos curtos (200 a 300)
  * acabavam antes do texto. 25/12: vinham vazios, cortados ou como "Failed to validate JSON" (400).
  */
-const FOLGA_PARA_PENSAR = 700;
-const pensaNoTeto = (prov: Nuvem, modelo: string) => prov === "openrouter" || (prov === "groq" && /gpt-oss/i.test(modelo));
+export const folgaParaPensar = (prov: Provider, modelo: string) => (prov === "openrouter" || (prov === "groq" && /gpt-oss/i.test(modelo)) ? 700 : 0);
 
 /** No fundo, quanto se espera um grátis do OpenRouter antes de passar ao próximo. */
 const PRAZO_DO_GRATIS_MS = 15_000;
@@ -297,9 +296,10 @@ async function lerCorpo<T>(res: Response, prov: Nuvem, modelo: string, sinal?: A
   if (erro) throw falhaNoMeio(prov, modelo, erro);
   return j;
 }
-/** Só conta como acerto quem respondeu alguma coisa. */
-function anotarResposta(prov: Nuvem, modelo: string, texto: string): void {
-  if (texto.trim()) registrarSucesso(prov, modelo); else registrarFalha(prov, modelo, { vazio: true });
+/** Só conta como acerto quem respondeu alguma coisa. Vazio porque o nosso teto acabou não é culpa do modelo. */
+function anotarResposta(prov: Nuvem, modelo: string, texto: string, fim?: string | null): void {
+  if (texto.trim()) registrarSucesso(prov, modelo);
+  else registrarFalha(prov, modelo, fim === "length" ? { perdoada: true } : { vazio: true });
 }
 function falhaNoMeio(prov: Nuvem, modelo: string, erro: { code?: unknown }): ProviderError {
   const corpo = JSON.stringify(erro).slice(0, 2000), status = Number(erro.code) || 502;
@@ -331,7 +331,7 @@ async function pedirNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
         model: modeloUsado,
         messages: p.messages,
         temperature: p.temperature,
-        max_tokens: p.maxTokens + ((p.json || p.fundo) && pensaNoTeto(prov, modeloUsado) ? FOLGA_PARA_PENSAR : 0),
+        max_tokens: p.maxTokens + (p.json || p.fundo ? folgaParaPensar(prov, modeloUsado) : 0),
         ...(p.json ? { response_format: { type: "json_object" } } : {}),
         ...(p.onToken ? { stream: true } : {}),
         ...raciocinio(prov, modeloUsado, p.esforco),
@@ -363,29 +363,30 @@ async function pedirNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
   if (gemini) registrarUsoGemini("texto", modeloUsado, res.status);
 
   if (p.onToken) {
-    let primeira = 0, erro: { code?: unknown } | undefined;
+    let primeira = 0, erro: { code?: unknown } | undefined, fim: string | null | undefined;
     // SSE: linhas "data: {...}" separadas por linha em branco, terminando em "data: [DONE]".
     const texto = await lerLinhas(res, p.timeoutMs ?? 30_000, (linha) => {
       if (!linha.startsWith("data:")) return null;
       const bruto = linha.slice(5).trim();
       if (!bruto || bruto === "[DONE]") return null;
       try {
-        const j = JSON.parse(bruto) as { error?: { code?: unknown }; choices?: { delta?: { content?: string } }[] };
+        const j = JSON.parse(bruto) as { error?: { code?: unknown }; choices?: { delta?: { content?: string }; finish_reason?: string | null }[] };
         erro ??= j.error;
+        fim = j.choices?.[0]?.finish_reason ?? fim;
         return j.choices?.[0]?.delta?.content ?? null;
       } catch { return null; }
     }, (t) => { if (!primeira) { primeira = Date.now(); aprenderLatencia(prov, p.model, primeira - t0); } p.onToken!(t); });
     // Quem perdeu a largada dupla não assina a resposta.
     if (p.sinal?.aborted) return texto;
     if (erro && !texto) throw falhaNoMeio(prov, modeloUsado, erro);
-    anotarResposta(prov, modeloUsado, texto);
+    anotarResposta(prov, modeloUsado, texto, fim);
     registrarModelo(`${prov}/${modeloUsado}`);
     return texto;
   }
 
-  const dados = await lerCorpo<{ choices?: { message?: { content?: string | null } }[] }>(res, prov, modeloUsado, p.sinal);
+  const dados = await lerCorpo<{ choices?: { message?: { content?: string | null }; finish_reason?: string }[] }>(res, prov, modeloUsado, p.sinal);
   const texto = dados.choices?.[0]?.message?.content ?? "";
-  anotarResposta(prov, modeloUsado, texto);
+  anotarResposta(prov, modeloUsado, texto, dados.choices?.[0]?.finish_reason);
   // Os grátis do OpenRouter variam muito: a velocidade que vale é a dos pedidos de verdade.
   if (prov === "openrouter" && texto) aprenderLatencia(prov, p.model, Date.now() - t0);
   if (!p.sinal?.aborted) registrarModelo(`${prov}/${modeloUsado}`);
@@ -516,14 +517,14 @@ export async function callChat(p: ChatPedido): Promise<string> {
     const { cabeNoLimite, cadeiaDe, estimarTokens, naCadeia } = await import("./cadeia");
     // 25/12: todas as reservas fora agora = o fundo desiste. Antes caía no modelo principal da conversa.
     if (cadeiaDe("fundo").length) {
-      const tam = estimarTokens(p.messages) + p.maxTokens + FOLGA_PARA_PENSAR, prazo = p.timeoutMs ?? 30_000;
+      const tam = estimarTokens(p.messages) + p.maxTokens, prazo = p.timeoutMs ?? 30_000;
       const r = await naCadeia("fundo", async (elo, corrida) => {
         const q: ChatPedido = { ...p, provider: elo.provider, model: elo.model, sinal: corrida.sinal, esforco: p.esforco ?? "low" };
         const texto = elo.provider === "ollama" ? await chamarOllama(q)
           : await chamarNuvem({ ...q, timeoutMs: elo.provider === "openrouter" ? Math.min(prazo, PRAZO_DO_GRATIS_MS) : prazo }, elo.provider);
         if (!texto.trim()) throw new Error("resposta vazia");
         return texto;
-      }, { pular: (elo) => !cabeNoLimite(elo, tam) });
+      }, { pular: (elo) => !cabeNoLimite(elo, tam + folgaParaPensar(elo.provider, elo.model)) });
       return r.valor;
     }
   }

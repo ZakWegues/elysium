@@ -23,7 +23,7 @@
  */
 import * as fs from "node:fs";
 
-export type Falha = { status?: number; corpo?: string; rede?: boolean; /** passou do prazo */ tempo?: boolean; /** respondeu sem texto nenhum */ vazio?: boolean; /** o provedor disse quando voltar */ esperaMs?: number };
+export type Falha = { status?: number; corpo?: string; rede?: boolean; /** passou do prazo */ tempo?: boolean; /** respondeu sem texto nenhum */ vazio?: boolean; /** não prestou, mas (ainda) não é culpa dele: só conta o uso */ perdoada?: boolean; /** o provedor disse quando voltar */ esperaMs?: number };
 /** O que a Groq informou na última resposta de um modelo. */
 export type Limites = { pedidos?: number; pedidosDe?: number; pedidosVolta?: number; tokens?: number; tokensDe?: number; tokensVolta?: number };
 
@@ -44,6 +44,7 @@ const hoje = (agora: number) => new Date(agora).toISOString().slice(0, 10);
 /** Por quanto tempo tirar um modelo da fila depois desta falha (ms), e por quê. Pura. */
 export function pausaPorFalha(f: Falha, agora = Date.now()): { ms: number; motivo: string } {
   const corpo = (f.corpo ?? "").toLowerCase();
+  if (f.perdoada) return { ms: 0, motivo: "sem resposta útil" };
   if (f.status === 429 && f.esperaMs) {
     const ms = Math.min(24 * 60 * 60_000, Math.max(2_000, f.esperaMs + 500));
     return { ms, motivo: ms > 10 * 60_000 ? "cota do dia" : "limite por minuto" };

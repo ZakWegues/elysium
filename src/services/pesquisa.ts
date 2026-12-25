@@ -54,15 +54,15 @@ export function lerConsulta(bruto: string): string | null {
  * comprida ia inteira. Um modelo leve escreve a busca olhando a conversa (~0,4 s). `null` = vai a fala.
  */
 export async function consultaDaConversa(fala: string, conversa: string): Promise<string | null> {
-  const { callChat } = await import("./llm");
+  const { callChat, folgaParaPensar } = await import("./llm");
   const { cabeNoLimite, correr, elosLivres } = await import("./cadeia");
   // O modelo leve da Groq primeiro: não gasta a cota por minuto do que vai escrever a resposta.
-  const nuvem = elosLivres("conversa").filter((e) => cabeNoLimite(e, 1200)).filter((e) => (e.provider === "groq" && !/120b/.test(e.model)) || e.provider === "gemini");
+  const nuvem = elosLivres("conversa").filter((e) => cabeNoLimite(e, 1200 + folgaParaPensar(e.provider, e.model))).filter((e) => (e.provider === "groq" && !/120b/.test(e.model)) || e.provider === "gemini");
   const fila = [...nuvem.filter((e) => e.provider === "groq"), ...nuvem.filter((e) => e.provider !== "groq")].slice(0, 3);
   if (!fila.length) return null;
   try {
     const r = await correr("consulta", fila, async (elo, corrida) => callChat({
-      sinal: corrida.sinal, provider: elo.provider, model: elo.model, temperature: 0, maxTokens: 300, timeoutMs: 4_000, esforco: "low",
+      sinal: corrida.sinal, provider: elo.provider, model: elo.model, temperature: 0, maxTokens: 300 + folgaParaPensar(elo.provider, elo.model), timeoutMs: 4_000, esforco: "low",
       messages: [
         { role: "system", content: `Escreva UMA busca de internet, em português, com 3 a 10 palavras, que ache o que a última fala quer saber. Use a conversa para trocar "esse", "isso" e "ele" pelo nome certo. Dúvida de regra, idade ou documento: busque a regra oficial ("idade mínima para abrir conta em banco"). Sem nome nem dado pessoal de quem fala. Hoje é ${new Date().toLocaleDateString("pt-BR")}. Responda só a busca.` },
         { role: "user", content: `CONVERSA\n${conversa.slice(-2400)}\n\nÚLTIMA FALA: ${fala.slice(0, 600)}` },
