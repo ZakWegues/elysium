@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { EXE } from "./lume/maos";
 
 /**
  * O modo jogo (08/12). O dono jogando Fortnite: qualquer coisa do ELYSIUM que aparecesse na tela
@@ -30,6 +31,10 @@ export function desdeQuando(jogo: boolean, processo: string, inicio: number): nu
   return jogo && inicio > 0 && !DE_VIDEO.test(processo.trim()) ? inicio : null;
 }
 
+/**
+ * O caminho de reserva. 25/12: quem responde é o `maos.exe --jogo`, que lê e sai; este abria um
+ * PowerShell e o compilador do C# a cada leitura (0,95 s de processador, com a partida aberta).
+ */
 const SCRIPT = [
   "Add-Type -TypeDefinition @'",
   "using System; using System.Runtime.InteropServices;",
@@ -66,17 +71,22 @@ let lendo: Promise<boolean> | null = null;
 let desde: number | null = null;
 let ultimoLog: boolean | null = null;
 
-function ler(): Promise<boolean> {
-  const camada = nossaCamada();
+/** Roda e devolve a linha "estado, cobre, programa, desde"; `null` se falhou ou veio outra coisa. */
+function perguntar(programa: string, args: string[], prazoMs: number): Promise<string | null> {
   return new Promise((resolve) => {
-    execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT], { windowsHide: true, timeout: 8000 }, (erro, saida) => {
-      if (erro) { resolve(false); return; }
-      const [s, cobre, nome, ini] = String(saida).trim().split("\t");
-      const jogo = jogoNaFrente(Number(s) || 0, /true/i.test(cobre ?? ""), nome ?? "", camada || nossaCamada());
-      desde = desdeQuando(jogo, nome ?? "", Number(ini) || 0);
-      resolve(jogo);
-    });
+    execFile(programa, args, { windowsHide: true, timeout: prazoMs }, (erro, saida) => resolve(!erro && /^\d+\t(true|false)\t/i.test(String(saida)) ? String(saida) : null));
   });
+}
+
+async function ler(): Promise<boolean> {
+  const camada = nossaCamada();
+  const linha = await perguntar(EXE, ["--jogo"], 4000)
+    ?? await perguntar("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT], 8000);
+  if (!linha) return false;
+  const [s, cobre, nome, ini] = linha.trimEnd().split("\t");
+  const jogo = jogoNaFrente(Number(s) || 0, /true/i.test(cobre), nome ?? "", camada || nossaCamada());
+  desde = desdeQuando(jogo, nome ?? "", Number(ini) || 0);
+  return jogo;
 }
 
 /** Tem jogo/tela cheia na frente agora? Fora do Windows, nunca. */
