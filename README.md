@@ -1,5 +1,7 @@
 # ELYSIUM
 
+[English version](README.en.md)
+
 Assistente pessoal para Windows, em português. A Ely conversa por voz e texto, organiza o dia, ajuda no estudo e no treino, e mexe no computador quando você pede. Funciona junto com o [ELYSIUM-M](https://github.com/ZakWegues/elysium-m), o app para Android.
 
 ![Início do ELYSIUM no tema escuro, com um treino em andamento](docs/inicio-escuro.png)
@@ -49,9 +51,9 @@ npm run dist     # instalador em release/ELYSIUM-Setup-<versão>.exe
 npm run release -- --notas-arquivo notas.md   # publica no GitHub (notas com "## Novidades" e "## Para testar")
 ```
 
-O `release` só publica com o CI verde no commit atual. O contrato RPC com o celular sai de
-`ATUALIZAR_CONTRATO=1 npx vitest run tests/contrato.test.ts` e é copiado para
-`elysium-m/contracts/rpc-methods.json`.
+O `release` só publica com o CI verde no commit atual. O passo a passo para gerar e sincronizar o contrato RPC com o celular está em [CONTRATO_RPC.md](CONTRATO_RPC.md).
+
+Mais detalhes: [arquitetura](docs/ARCHITECTURE.md), [desenvolvimento](docs/DEVELOPMENT.md) e [testes](docs/TESTING.md).
 
 ## Atalhos
 
@@ -85,6 +87,7 @@ Os atalhos mudam em Ajustes → Atalho e conta.
 
 ## Contribuir e relatar problemas
 
+- Leia o [guia de contribuição](CONTRIBUTING.md) antes de enviar um pull request.
 - Problema ou ideia: abra uma [issue](https://github.com/ZakWegues/elysium/issues/new/choose).
 - Falha de segurança: siga o [SECURITY.md](SECURITY.md), sem abrir issue pública.
 

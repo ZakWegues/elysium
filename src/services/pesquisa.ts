@@ -1,6 +1,7 @@
 import { getTavilyKey } from "../main/config";
 import { registrarFalha, registrarSucesso, modeloBloqueado } from "./cotaProvedores";
 import { lerLink } from "./leitorDeLink";
+import { noPrazo } from "./noPrazo";
 import type { Fonte } from "./contextoComando";
 
 /**
@@ -54,15 +55,15 @@ export function lerConsulta(bruto: string): string | null {
  * comprida ia inteira. Um modelo leve escreve a busca olhando a conversa (~0,4 s). `null` = vai a fala.
  */
 export async function consultaDaConversa(fala: string, conversa: string): Promise<string | null> {
-  const { callChat } = await import("./llm");
-  const { correr, elosLivres } = await import("./cadeia");
+  const { callChat, folgaParaPensar } = await import("./llm");
+  const { cabeNoLimite, correr, elosLivres } = await import("./cadeia");
   // O modelo leve da Groq primeiro: não gasta a cota por minuto do que vai escrever a resposta.
-  const nuvem = elosLivres("conversa").filter((e) => (e.provider === "groq" && !/120b/.test(e.model)) || e.provider === "gemini");
+  const nuvem = elosLivres("conversa").filter((e) => cabeNoLimite(e, 1200 + folgaParaPensar(e.provider, e.model))).filter((e) => (e.provider === "groq" && !/120b/.test(e.model)) || e.provider === "gemini");
   const fila = [...nuvem.filter((e) => e.provider === "groq"), ...nuvem.filter((e) => e.provider !== "groq")].slice(0, 3);
   if (!fila.length) return null;
   try {
     const r = await correr("consulta", fila, async (elo, corrida) => callChat({
-      sinal: corrida.sinal, provider: elo.provider, model: elo.model, temperature: 0, maxTokens: 300, timeoutMs: 4_000, esforco: "low",
+      sinal: corrida.sinal, provider: elo.provider, model: elo.model, temperature: 0, maxTokens: 300 + folgaParaPensar(elo.provider, elo.model), timeoutMs: 4_000, esforco: "low",
       messages: [
         { role: "system", content: `Escreva UMA busca de internet, em português, com 3 a 10 palavras, que ache o que a última fala quer saber. Use a conversa para trocar "esse", "isso" e "ele" pelo nome certo. Dúvida de regra, idade ou documento: busque a regra oficial ("idade mínima para abrir conta em banco"). Sem nome nem dado pessoal de quem fala. Hoje é ${new Date().toLocaleDateString("pt-BR")}. Responda só a busca.` },
         { role: "user", content: `CONVERSA\n${conversa.slice(-2400)}\n\nÚLTIMA FALA: ${fala.slice(0, 600)}` },
@@ -220,8 +221,6 @@ export async function acharNoticias(consulta: string, quantas = 4): Promise<Acha
   } catch { return []; }
 }
 
-const noPrazo = <T>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
-
 /**
  * O material de uma pesquisa: o que cada página diz, numerado, para o modelo escrever a resposta.
  * `null` = nenhum buscador trouxe nada. `soTrechos` não abre as páginas (preços, listas).
@@ -238,7 +237,7 @@ export async function juntarMaterial(pergunta: string, op: { recente?: boolean; 
   if (!achados.length) return null;
   const abrir = op.soTrechos ? 0 : op.paginas ?? 4;
   const porPagina = Math.floor(9000 / Math.max(1, Math.min(abrir || achados.length, achados.length)));
-  const lidas = await Promise.all(achados.map((a, i) => (i < abrir ? noPrazo(lerLink(a.url), op.prazoPaginaMs ?? 4000) : null)));
+  const lidas = await Promise.all(achados.map((a, i) => (i < abrir ? noPrazo(lerLink(a.url), op.prazoPaginaMs ?? 4000, null) : null)));
   const blocos = achados.map((a, i) => {
     const texto = lidas[i]?.texto ?? "";
     const lida = falaDoAssunto(texto, consultas.join(" ")) ? trechosRelevantes(texto, pergunta, Math.min(2600, porPagina)) : "";
@@ -286,7 +285,8 @@ export async function pesquisarEResponder(o: {
   const maxTokens = o.maxTokens ?? 900;
   const tam = estimarTokens(messages) + maxTokens;
   const r = await naCadeia(o.fundo ? "fundo" : "conversa", async (elo, corrida) => {
-    const t = (await callChat({ sinal: corrida.sinal, provider: elo.provider, model: elo.model, soLocal: elo.provider === "ollama", messages, temperature: 0.2, maxTokens, timeoutMs: o.fundo ? 40_000 : 15_000, esforco: "low" })).trim();
+    // No fundo, um grátis do OpenRouter que não veio em 15 s não vem (25/12).
+    const t = (await callChat({ sinal: corrida.sinal, provider: elo.provider, model: elo.model, soLocal: elo.provider === "ollama", messages, temperature: 0.2, maxTokens, timeoutMs: o.fundo && elo.provider !== "openrouter" ? 40_000 : 15_000, esforco: "low" })).trim();
     if (!t) throw new Error("resposta vazia");
     return t;
   }, { pular: (elo) => !cabeNoLimite(elo, tam), largadaMs: o.fundo ? 0 : 3500 }).catch((e) => { console.warn("[pesquisa] nenhum modelo escreveu a resposta:", e instanceof Error ? e.message.slice(0, 120) : e); return null; });

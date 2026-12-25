@@ -1,7 +1,8 @@
 import Store from "electron-store";
 import { getConfig } from "../main/config";
 import { chaveDoProvedor, Provider } from "./llm";
-import { cabeAgora, latenciasAprendidas, modeloBloqueado, usosDoDia } from "./cotaProvedores";
+import { cotaEsgotada } from "./cotaGemini";
+import { cabeAgora, deCastigo, latenciasAprendidas, modeloBloqueado, sobraParaOFundo, usosDoDia } from "./cotaProvedores";
 
 /**
  * A cadeia de provedores (10/12). O dono: "a cota estoura" e "priorizo muito a velocidade".
@@ -12,9 +13,11 @@ import { cabeAgora, latenciasAprendidas, modeloBloqueado, usosDoDia } from "./co
  *  - conversa e ferramentas: os mais rápidos primeiro (Groq gpt-oss, Gemini Flash-Lite), depois os
  *    grátis do OpenRouter na ordem da medição (`medirProvedores.ts`) e, por último, o
  *    modelo local (só com a reserva do Ollama ligada);
- *  - fundo (ideias do dia, aprendizado, resumo do histórico…): começa pelos que NÃO são os da
- *    conversa — o OpenRouter —, para o fundo não gastar a cota que o dono usa falando
- *    (medido 10/12: o resumo de fundo e o agente brigavam pelos 8 mil tokens/min do gpt-oss-120b).
+ *  - fundo (ideias do dia, aprendizado, resumo do histórico…): nunca o modelo principal da conversa
+ *    (medido 10/12: o resumo de fundo e o agente brigavam pelos 8 mil tokens/min do gpt-oss-120b), e
+ *    só começa quando não há pedido dele em andamento. 25/12: o leve da Groq primeiro, enquanto sobrar
+ *    pedido do dia para a conversa, e um só grátis do OpenRouter por vez (em 6 dias de registro eles
+ *    estouraram o prazo 79 vezes no fundo, até três seguidos no mesmo pedido).
  *
  * Provedor sem chave não entra. Puro o que dá (`montarCadeia`); o resto lê config e a rede.
  */
@@ -53,6 +56,9 @@ const guardado = new Store<{ ranking: Record<string, { ms: number; quando: numbe
   defaults: { ranking: {}, openrouterLivres: { ids: [], quando: 0 } },
 });
 
+/** Recusam (400) todo pedido sem ferramenta: não servem para conversa nem para o fundo. */
+export const SO_COM_FERRAMENTAS = /\/toolcall/;
+
 /** Acima disso o modelo é lento de verdade: vale mais tentar um que ainda não foi medido. */
 const LENTO_MS = 8000;
 
@@ -83,12 +89,11 @@ export function montarCadeia(
   const rankOr: Record<string, { ms: number; ferramentas?: boolean }> = {};
   for (const [k, v] of Object.entries(d.ranking)) if (k.startsWith("openrouter/")) rankOr[k.slice("openrouter/".length)] = v;
   const livres = d.openrouterLivres.length ? d.openrouterLivres : OPENROUTER_PREFERIDOS;
-  const base = [...OPENROUTER_PREFERIDOS.filter((m) => livres.includes(m)), ...livres.filter((m) => !OPENROUTER_PREFERIDOS.includes(m))];
+  const base = [...OPENROUTER_PREFERIDOS.filter((m) => livres.includes(m)), ...livres.filter((m) => !OPENROUTER_PREFERIDOS.includes(m))].filter((m) => tarefa === "ferramentas" || !SO_COM_FERRAMENTAS.test(m));
   const openrouter: Elo[] = d.openrouter ? ordenarPelaMedicao(base, rankOr, tarefa === "ferramentas").slice(0, 5).map((model) => ({ provider: "openrouter", model })) : [];
   const ollama: Elo[] = d.ollama ? [{ provider: "ollama", model: d.ollamaModelo }] : [];
-  // Fundo: os que a conversa menos usa primeiro. Nunca o modelo que o agente usa primeiro (medido
-  // 10/12: o resumo de fundo gastava os ~7 mil tokens/min do qwen3.8 e o agente caía no Gemini).
-  if (tarefa === "fundo") return [...openrouter, ...groq.slice(-1), ...lite, ...ollama];
+  // Fundo: nunca o modelo que o agente usa primeiro.
+  if (tarefa === "fundo") return [...groq.slice(-1), ...openrouter.slice(0, 1), ...lite, ...openrouter.slice(1), ...ollama];
   // Conversa e ferramentas: o gpt-oss-120b (o melhor rápido) → Gemini → o 20b (mesma Groq, cota
   // própria). O Gemini só passa à frente se a medição o achar MUITO mais rápido (50 ms não troca o
   // modelo bom pelo fraco).
@@ -127,13 +132,20 @@ export function cadeiaDe(tarefa: Tarefa): Elo[] {
   });
 }
 
-/** Os elos livres agora (sem os que estão fora por cota ou erro). */
-export function elosLivres(tarefa: Tarefa, agora = Date.now()): Elo[] {
+/**
+ * Os elos livres agora (sem os que estão fora por cota ou erro). 25/12: com todos de castigo por demora
+ * ou queda, a conversa ficava sem ninguém por até meia hora; agora tenta os que voltam primeiro. O fundo espera.
+ */
+export function elosLivres(tarefa: Tarefa, agora = Date.now(), pular?: (elo: Elo) => boolean): Elo[] {
   // 15/12: o fundo (frase do Hoje, resumos, sugestões) gastava os 50 pedidos grátis do dia do
   // OpenRouter antes das 10 h, e o pedido de verdade ficava sem ele. Fundo usa no máximo 15.
   const orFundoEsgotado = tarefa === "fundo" && usosDoDia("openrouter", agora) >= OPENROUTER_FUNDO_POR_DIA;
+  const daVez = cadeiaDe(tarefa).filter((e) => !pular?.(e) && !(orFundoEsgotado && e.provider === "openrouter") && !(tarefa === "fundo" && !sobraParaOFundo(e.provider, e.model, agora)));
   // O Gemini troca de modelo sozinho (o Flash-Lite com cota da vez, `cotaGemini`): não se bloqueia aqui.
-  return cadeiaDe(tarefa).filter((e) => (e.provider === "gemini" || !modeloBloqueado(e.provider, e.model, agora)) && !(orFundoEsgotado && e.provider === "openrouter"));
+  const livres = daVez.filter((e) => e.provider === "gemini" || !modeloBloqueado(e.provider, e.model, agora));
+  if (tarefa === "fundo" || livres.some((e) => e.provider !== "gemini")) return livres;
+  const castigo = deCastigo(agora).filter((d) => daVez.some((e) => e.provider === d.provedor && (e.provider === "gemini" ? /flash/.test(d.modelo) && !cotaEsgotada(d.modelo) : e.model === d.modelo)));
+  return [...livres, ...castigo.slice(0, 3).map((d) => ({ provider: d.provedor as Provider, model: d.modelo }))];
 }
 const OPENROUTER_FUNDO_POR_DIA = 15;
 
@@ -162,6 +174,14 @@ export interface Corrida { sinal: AbortSignal; /** `false` = outro modelo já re
 /** O fundo não insiste: três modelos no máximo, para não queimar a cota do que o dono pede. */
 const TENTATIVAS_DO_FUNDO = 3;
 
+/** 25/12: chamadas dele (conversa e ferramentas) correndo agora. O fundo espera a vez, no máximo isto. */
+let correndoAgora = 0;
+const ESPERA_DO_FUNDO_MS = 20_000;
+async function vezDoFundo(): Promise<void> {
+  const ate = Date.now() + ESPERA_DO_FUNDO_MS;
+  while (correndoAgora > 0 && Date.now() < ate) await new Promise((r) => setTimeout(r, 200));
+}
+
 /**
  * Roda `fn` no primeiro elo livre; se ele falhar, no próximo. Devolve o valor e o elo que deu certo.
  *
@@ -169,10 +189,19 @@ const TENTATIVAS_DO_FUNDO = 3;
  * nesse prazo, o próximo larga junto. Vale o primeiro que responder e o outro é cancelado. No
  * máximo dois ao mesmo tempo, e o modelo local só entra quando não sobrou nuvem (ele acorda a GPU).
  */
-export function naCadeia<T>(tarefa: Tarefa, fn: (elo: Elo, corrida: Corrida) => Promise<T>, op: { pular?: (elo: Elo) => boolean; largadaMs?: number } = {}): Promise<{ valor: T; elo: Elo }> {
-  let fila = elosLivres(tarefa).filter((e) => !op.pular?.(e));
-  if (tarefa === "fundo") fila = fila.slice(0, TENTATIVAS_DO_FUNDO);
-  return correr(tarefa, fila, fn, op.largadaMs ?? 0);
+export async function naCadeia<T>(tarefa: Tarefa, fn: (elo: Elo, corrida: Corrida) => Promise<T>, op: { pular?: (elo: Elo) => boolean; largadaMs?: number } = {}): Promise<{ valor: T; elo: Elo }> {
+  if (tarefa === "fundo") await vezDoFundo();
+  const fila = elosLivres(tarefa, Date.now(), op.pular);
+  if (tarefa === "fundo") {
+    const t0 = Date.now();
+    const r = await correr(tarefa, fila.slice(0, TENTATIVAS_DO_FUNDO), fn, op.largadaMs ?? 0);
+    // Para o registro mostrar também quem acerta.
+    console.log(`[cadeia] fundo: ${r.elo.provider}/${r.elo.model || "lite"} respondeu em ${Date.now() - t0} ms`);
+    return r;
+  }
+  correndoAgora++;
+  try { return await correr(tarefa, fila, fn, op.largadaMs ?? 0); }
+  finally { correndoAgora--; }
 }
 
 /** A corrida em si, com a fila dada (os testes montam à mão). */

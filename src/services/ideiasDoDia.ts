@@ -3,6 +3,7 @@ import { getApiKey, getConfig } from "../main/config";
 import { callChat } from "./llm";
 import { DICAS_RESERVA, momentoDoDia, montarPainelCorpo } from "./corpo";
 import { diaDe } from "./habitos";
+import { noPrazo } from "./noPrazo";
 
 /**
  * O que a Ely sugere sozinha no Hoje (fase 18, 08/10): a DICA de treino/nutrição, que se
@@ -84,15 +85,31 @@ const IDEIAS_RESERVA = [
 ];
 
 let ideia: { dia: string; texto: string } | null = null;
+let ideiaEmCurso: { dia: string; promessa: Promise<string> } | null = null;
 
-/** "Algo legal para fazer hoje" — uma por dia; `nova` sorteia outra. */
-export async function ideiaDoDia(fatos: string[], nova = false, agora = new Date()): Promise<string> {
+/**
+ * "Algo legal para fazer hoje" — uma por dia; `nova` sorteia outra. 25/12: a primeira do dia segurava a
+ * abertura do Hoje (20 s medidos). Passou de `esperaMs`, vai a fixa e a do modelo fica para a próxima vez.
+ */
+export async function ideiaDoDia(fatos: string[], nova = false, agora = new Date(), esperaMs = 5_000): Promise<string> {
   const dia = diaDe(agora);
-  if (!nova && ideia?.dia === dia) return ideia.texto;
+  if (nova) return gerarIdeia(fatos, true, agora);
+  if (ideia?.dia === dia) return ideia.texto;
+  if (ideiaEmCurso?.dia !== dia) {
+    const promessa = gerarIdeia(fatos, false, agora).finally(() => { if (ideiaEmCurso?.promessa === promessa) ideiaEmCurso = null; });
+    ideiaEmCurso = { dia, promessa };
+  }
+  return noPrazo(ideiaEmCurso!.promessa, esperaMs, IDEIAS_RESERVA[agora.getDate() % IDEIAS_RESERVA.length]);
+}
+
+async function gerarIdeia(fatos: string[], nova: boolean, agora: Date): Promise<string> {
+  const dia = diaDe(agora);
   const texto = await perguntar(
     "Você é a Ely, assistente pessoal com jeito de FRIDAY (Tony Stark). Sugira UMA coisa legal, concreta e possível de fazer HOJE — lazer, aprender algo, cuidar de si, um projeto pessoal, algo com amigos — levando em conta os fatos (clima, dia da semana, compromissos). Uma ou duas frases curtas (até 200 caracteres), português do Brasil, tom leve. Não repita o que já está nos compromissos. Sem emoji, sem aspas, sem saudação.",
     `Agora: ${agora.toLocaleString("pt-BR", { weekday: "long", hour: "2-digit", minute: "2-digit" })}.\nFatos:\n${fatos.length ? fatos.map(f => `- ${f}`).join("\n") : "- dia livre"}${nova && ideia ? `\nNão repita esta ideia: ${ideia.texto}` : ""}`,
   );
+  // Ele pediu outra enquanto esta vinha: vale a dele.
+  if (!nova && ideia?.dia === dia) return ideia.texto;
   ideia = { dia, texto: texto ?? daReserva(IDEIAS_RESERVA, nova ? Math.floor(Math.random() * 100) : agora.getDate(), ideia?.texto) };
   return ideia.texto;
 }

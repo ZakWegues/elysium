@@ -71,7 +71,7 @@ import { desligarPalavraDeAtivacao, escutarDuranteFala, ligarPalavraDeAtivacao, 
 iniciarLogEmArquivo();
 import { getTopHistory } from "../services/history";
 import { registrarPergunta, bolhasDoChat } from "../services/perguntas";
-import { aoTocarAudio, ehNoite } from "../services/tts";
+import { aoFicarSemVoz, aoTocarAudio, ehNoite } from "../services/tts";
 import { ligarAvisoDeCota, resumoDaCota } from "../services/cotaGemini";
 import { aoTerminarInstalacao } from "../actions/instalarApp";
 import { ehAlucinacaoDoWhisper, ehEntradaDoLive, ehSaidaDoLive, JANELA_RESPOSTA_MS, pedeResposta, SILENCIO_LIVE_MS } from "../services/live";
@@ -353,6 +353,8 @@ aoMudarFala((f) => {
   // 19/10: o reconhecedor offline escuta enquanto ela fala, para dar para cortar pela voz.
   escutarDuranteFala(f && getConfig().interromperFalando !== false, acordarPorVoz);
 });
+// 25/12: nenhuma voz respondeu: um aviso pequeno, uma vez, e a resposta fica no texto.
+aoFicarSemVoz(() => enviarAoDash("tts:sem-voz"));
 // Fase 21: o áudio começou de verdade — a esfera do chat pulsa palavra por palavra.
 aoTocarAudio((a) => enviarAoDash("ely:fala", { envelope: envelopeDasPalavras(a.palavras, a.durMs, 33), passoMs: 33 }));
 

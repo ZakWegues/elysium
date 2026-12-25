@@ -968,7 +968,7 @@ function ligarArrasto() {
 async function salvarCards() {
   // O objeto inteiro, porque `setOverride` faz merge raso: gravar só `ordem` apagaria
   // `ocultos` e `fixos`.
-  try { await window.nx.setConfig({ homeCards: estadoCards }); } catch { /* segue com o que está na tela */ }
+  await window.nx.setConfig({ homeCards: estadoCards }).catch(() => showToast("Não consegui salvar.", true));
 }
 
 // ─────────────────────────────────────────────────

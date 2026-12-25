@@ -95,6 +95,30 @@ describe("Gemini (24/10)", () => {
     expect(fontesDoGrounding(undefined)).toEqual([]);
   });
 
+  it("25/12: Gemini mudo na busca → uma tentativa só; a próxima vai em outro, e com todos travados nem tenta", async () => {
+    zerarListaGemini();
+    let gerou = 0;
+    const busca = async (url: string) => {
+      if (url.includes("?pageSize")) return new Response(JSON.stringify({ models: ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"].map((n) => ({ name: `models/${n}`, supportedGenerationMethods: ["generateContent"] })) }));
+      gerou++;
+      throw new DOMException("sem resposta", "TimeoutError");
+    };
+    const p = { mensagens: [{ papel: "user" as const, texto: "x" }], buscar: true };
+    for (const total of [1, 2, 3, 3, 3]) {
+      expect(await gerarGemini(p, busca as never, "k")).toBeNull();
+      expect(gerou).toBe(total);
+    }
+  });
+
+  it("25/12: a lista de modelos fora do ar não é pedida de novo a cada chamada", async () => {
+    zerarListaGemini();
+    let pediu = 0;
+    const busca = async () => { pediu++; throw new Error("fora"); };
+    await modelosGemini("k", busca as never);
+    await modelosGemini("k", busca as never);
+    expect(pediu).toBe(1);
+  });
+
   it("velocidade: o Flash que respondeu mais rápido vai na frente; quem falhou vai para o fim", async () => {
     expect(ordenarPorVelocidade(["a", "b", "c"], new Map([["a", null], ["b", 900], ["c", 300]]))).toEqual(["c", "b", "a"]);
     expect(ordenarPorVelocidade(["a", "b"], undefined)).toEqual(["a", "b"]);

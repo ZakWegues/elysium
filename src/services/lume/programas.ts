@@ -10,6 +10,7 @@ export interface Programa { nome: string; appId: string; exe?: string }
 const APELIDOS: Record<string, string> = {
   notepad: "Bloco de notas", notas: "Bloco de notas", blocodenota: "Bloco de notas", calculator: "Calculadora", calc: "Calculadora",
   explorer: "Explorador de Arquivos", arquivos: "Explorador de Arquivos", meusarquivos: "Explorador de Arquivos", pastas: "Explorador de Arquivos", gerenciadordearquivos: "Explorador de Arquivos",
+  mine: "Minecraft Launcher", vscode: "Visual Studio Code", code: "Visual Studio Code", obs: "OBS Studio", epic: "Epic Games Launcher", configuracoesdopc: "Configurações", configuracoesdocomputador: "Configurações",
   whats: "WhatsApp", zap: "WhatsApp", zapzap: "WhatsApp", wpp: "WhatsApp", insta: "Instagram", face: "Facebook",
   ajustes: "Configurações", settings: "Configurações", configuracaodopc: "Configurações", configuracoesdowindows: "Configurações", loja: "Microsoft Store", lojadowindows: "Microsoft Store",
   taskmanager: "Gerenciador de Tarefas", cmd: "Prompt de Comando", capturadetela: "Ferramenta de Captura", printdatela: "Ferramenta de Captura", gravadordevoz: "Gravador de Som",
@@ -42,6 +43,7 @@ export function ehDoPrograma(p: Programa, j: JanelaAberta): boolean {
 
 /** O programa instalado que ele disse, com apelido e erro de digitação. Pura. */
 export function acharPrograma(dito: string, programas: readonly Programa[]): Programa | null {
+  if (junto(dito) === "google") return null; // é o site; o navegador ele chama de Chrome
   const nomes = programas.map((p) => p.nome), achado = acharNome(dito, nomes) ?? acharNome(APELIDOS[junto(dito.replace(/^(?:o|a|os|as|meus?|minhas?) /i, ""))] ?? "", nomes);
   return programas.find((x) => x.nome === achado) ?? null;
 }

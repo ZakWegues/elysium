@@ -31,6 +31,8 @@ jobs:
             comando: npx vitest run --exclude tests/lumeTemas.test.ts
           - parte: temas
             comando: npx vitest run tests/lumeTemas.test.ts
+          - parte: ui-render
+            comando: cd ui-render && npm ci && npm run typecheck && npm test && npm run build
     env:
       # O teste não abre janela: baixar os ~100 MB do Electron seria só tempo perdido.
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
@@ -42,6 +44,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: ${{ matrix.comando }}
+        shell: bash
 
   # O resultado único: verde só com todas as partes verdes.
   check:
