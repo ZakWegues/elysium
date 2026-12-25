@@ -46,8 +46,11 @@ export const ALTO_IMPACTO = new Set([
   "tarefa_no_hermes",
 ]);
 
-/** Ferramentas que fazem o PC acessar um endereço — o jeito clássico de vazar dado numa URL. */
-export const SAEM_PARA_URL = new Set(["resumir_link", "ler_site", "abrir_site", "abrir_programa"]);
+/**
+ * Ferramentas que fazem o PC acessar um endereço — o jeito clássico de vazar dado numa URL. A pesquisa
+ * também: com "entra lá no site", o texto da busca vai direto para o leitor de páginas.
+ */
+export const SAEM_PARA_URL = new Set(["resumir_link", "ler_site", "abrir_site", "abrir_programa", "buscar_na_web"]);
 
 /**
  * Ações sensíveis e, para cada uma, as palavras do PEDIDO que mostram que ele quis aquilo.
@@ -86,7 +89,7 @@ export const INTENCAO: Record<string, RegExp> = {
   marcar_habito: /\b(marc|fiz|feito|conclu)/,
   avancar_meta: /\b(meta|soma|avanc|adicion|mais)/,
   modo_foco: /\b(foco|concentr)/,
-  janela: /\b(janela|minimiz|maximiz|foc|fech|traz|tras|mostra)/,
+  janela: /\b(janela|minimiz|maximiz|foc|fech|traz|tras|mostra|lado|direit|esquerd|tela cheia)/,
   // Fase 20 (revisão): o que a Ely leu não guarda cartão nem liga pomodoro/plano sozinho.
   guardar_cartao: /\b(cart|revis|guard|lembr)/,
   pomodoro: /\b(pomodoro|foc|concentr|estud)/,
@@ -95,9 +98,18 @@ export const INTENCAO: Record<string, RegExp> = {
   // não instala nada (e mesmo pedido, instalar ainda passa pelo "Confirma? Diga sim.").
   instalar_app: /\b(instal|baix)/,
   atualizar_apps: /\b(atualiz|upgrade)/,
-  tarefa_no_hermes: /\b(cri[ae]|mont|ger[ae]|prepar|organiz|preench|documento|planilha|apresentac|slide|script|projeto|relatorio|curriculo|hermes)/,
+  tarefa_no_hermes: /\b(cri[ae]|mont|ger[ae]|prepar|organiz|preench|documento|planilha|apresentac|slide|script|projeto|relatorio|curriculo|hermes|word|docx|pdf|excel|site|a fundo|trabalho)/,
   organizar_janelas: /\b(janela|organiz|layout|lado a lado|monitor|esquerd|direit|quadrant|cascata)/,
 };
+
+/**
+ * 25/12: pedido do dia a dia, dito de mil jeitos ("me acorda às sete", "compra leite também") e fácil de
+ * desfazer. Nunca barra: com o texto na fala dele vai direto; texto que só está no que foi lido, pergunta.
+ */
+const SO_PERGUNTA: Record<string, string> = { criar_lembrete: "texto", adicionar_na_lista: "itens", concluir_tarefa: "tarefa" };
+
+/** O nome que ele diz e o endereço não têm uma letra em comum. */
+const OUTRO_NOME: Record<string, string> = { gmail: "mail.google.com", twitter: "x.com" };
 
 /**
  * Para onde cada pedaço de texto aponta: o host ("evil.com"), ou o endereço inteiro quando não
@@ -129,11 +141,7 @@ function enderecosDoTexto(texto: string): URL[] {
   return enderecos;
 }
 
-/** Os destinos de todos os argumentos de texto (e listas de texto) de uma chamada. Pura. */
-export function destinosDosArgs(args: Record<string, unknown> | undefined): string[] {
-  return enderecosDosArgs(args).map(destinoDe);
-}
-
+/** Os endereços de todos os argumentos de texto (e listas de texto) de uma chamada. Pura. */
 function enderecosDosArgs(args: Record<string, unknown> | undefined): URL[] {
   const textos: string[] = [];
   for (const v of Object.values(args ?? {})) {
@@ -143,10 +151,12 @@ function enderecosDosArgs(args: Record<string, unknown> | undefined): URL[] {
   return textos.flatMap(enderecosDoTexto);
 }
 
-/** Os endereços que a chamada abriria. Na pergunta do `ler_site`, só conta endereço completo ("Node.js" é texto). */
+/** Os endereços que a chamada abriria. No meio de uma pergunta ou busca, só conta endereço completo ("Node.js" é texto). */
 function enderecosQueAbre(nome: string, args: Record<string, unknown> | undefined): URL[] {
-  if (nome !== "ler_site") return enderecosDosArgs(args);
-  return enderecosDosArgs({ site: args?.site, pergunta: String(args?.pergunta ?? "").match(/https?:\S+/gi) ?? [] });
+  const completos = (v: unknown) => String(v ?? "").match(/https?:\S+/gi) ?? [];
+  if (nome === "ler_site") return enderecosDosArgs({ site: args?.site, pergunta: completos(args?.pergunta) });
+  if (nome === "buscar_na_web") return enderecosDosArgs({ busca: /\s/.test(String(args?.busca ?? "").trim()) ? completos(args?.busca) : args?.busca });
+  return enderecosDosArgs(args);
 }
 
 /** O endereço é um dos que a pesquisa deste pedido trouxe, letra por letra? Pura. */
@@ -164,6 +174,7 @@ function ehOSiteQueEleDisse(u: URL, pedido: string): boolean {
   if (!/^https?:$/.test(u.protocol) || u.search || u.hash || u.username) return false;
   const host = destinoDe(u);
   if (/(?:^|\.)gov\.br$/.test(host) && !/(?:^|\.)[a-z]{2}\.gov\.br$/.test(host) && siteDoPedido(pedido)) return true;
+  if (sem(pedido).toLowerCase().split(/[^a-z]+/).some((w) => OUTRO_NOME[w] === host)) return true;
   const partes = host.split(".");
   partes.pop();
   if (partes.length > 1 && /^(com|net|org|gov|edu|co)$/.test(partes[partes.length - 1])) partes.pop();
@@ -202,7 +213,7 @@ export function pedidoParaPolitica(pedido: string, anterior: string | undefined)
 function alvoNoPedido(alvo: string, pedidoSemAcento: string): boolean {
   const a = sem(alvo).toLowerCase().trim();
   if (pedidoSemAcento.includes(a)) return true;
-  return pedidoSemAcento.split(/[^a-z0-9]+/).some((w) => w.length >= 5 && a.includes(w));
+  return pedidoSemAcento.split(/[^a-z0-9]+/).some((w) => w.length >= 5 && w !== "sobre" && a.includes(w));
 }
 
 /** 29/11: depois do "sim" dele a um plano, abrir e fechar programa rodam direto (escolha do dono). */
@@ -238,6 +249,11 @@ export function decidirChamada(nome: string, contaminado: boolean, pedido: strin
     if (alvos.length && alvos.every(v => alvoNoPedido(v, p))) return { tipo: "executar" };
     if (confirmou && DIRETO_DEPOIS_DO_SIM.has(nome)) return { tipo: "executar" };
     return { tipo: "confirmar" };
+  }
+  if (SO_PERGUNTA[nome]) {
+    const p = sem(pedido).toLowerCase();
+    const textos = [args?.[SO_PERGUNTA[nome]] ?? []].flat().map(String);
+    return { tipo: textos.length && textos.every((t) => t.trim() && alvoNoPedido(t, p)) ? "executar" : "confirmar" };
   }
   return {
     tipo: "bloquear",

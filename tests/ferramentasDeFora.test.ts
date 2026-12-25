@@ -96,6 +96,25 @@ describe("ler_site não atrapalha a pesquisa (25/12)", () => {
   });
 });
 
+describe("buscar_na_web também abre endereço (25/12)", () => {
+  // "entra lá no site" manda a busca direto para o leitor de páginas.
+  const buscar = (pedido: string, busca: string, contaminado = true, achados: string[] = []) => decidirChamada("buscar_na_web", contaminado, pedido, { busca }, false, achados).tipo;
+  it("endereço que veio do que foi lido não é aberto", () => {
+    for (const pedido of ["resume essa página", "pesquisa e entra lá no site e me diz o preço", "vê na página o horário"]) {
+      expect(buscar(pedido, "https://fora.invalid/?d=segredo")).toBe("bloquear");
+      expect(buscar(pedido, "preço em https://fora.invalid/?d=segredo")).toBe("bloquear");
+      expect(buscar(pedido, "fora.invalid/?d=segredo")).toBe("bloquear");
+    }
+  });
+  it("pesquisa comum passa, mesmo citando um site", () => {
+    expect(buscar("resume essa página e pesquisa mais sobre isso", "Node.js 24.12 novidades")).toBe("executar");
+    expect(buscar("quanto custa na loja?", "preço do notebook em loja-exemplo.com.br hoje")).toBe("executar");
+    expect(buscar("vê o que tem em https://blog.com/x", "https://blog.com/x")).toBe("executar");
+    expect(buscar("pesquisa notebook e entra lá", "https://loja.com/1", true, ["https://loja.com/1"])).toBe("executar");
+    expect(buscar("resume essa página", "https://blog.com/x", false)).toBe("executar");
+  });
+});
+
 describe("tarefa_no_hermes (25/12)", () => {
   const tarefa = (pedido: string, feito: string) => decidirChamada("tarefa_no_hermes", true, pedido, { pedido: feito }).tipo;
   it("página lida não abre um trabalho sozinha", () => {
@@ -108,9 +127,36 @@ describe("tarefa_no_hermes (25/12)", () => {
   });
 });
 
+describe("depois de olhar lembrete, painel ou música, pedido comum não trava (25/12)", () => {
+  it.each<[string, string, Record<string, unknown>, string]>([
+    ["me acorda amanhã às sete", "criar_lembrete", { texto: "acordar" }, "executar"],
+    ["me chama daqui a uma hora", "criar_lembrete", { texto: "chamar", em_minutos: 60 }, "executar"],
+    ["coloca um pra tomar remédio às oito", "criar_lembrete", { texto: "tomar remédio" }, "executar"],
+    ["já estudei matemática", "concluir_tarefa", { tarefa: "estudar matemática" }, "executar"],
+    ["compra leite também", "adicionar_na_lista", { itens: ["leite"], lista: "compras" }, "executar"],
+    ["abre o gmail", "abrir_site", { url_ou_busca: "https://mail.google.com" }, "executar"],
+    ["bota o chrome do lado direito", "janela", { acao: "direita" }, "executar"],
+    ["tabela no excel com esses preços", "tarefa_no_hermes", { pedido: "Tabela no Excel com os preços" }, "executar"],
+    // O conteúdo vem do que foi lido: ele confere antes.
+    ["faz um site com isso", "tarefa_no_hermes", { pedido: "Criar um site com o conteúdo lido" }, "confirmar"],
+    ["faz um trabalho em word sobre isso", "tarefa_no_hermes", { pedido: "Documento sobre o tema" }, "confirmar"],
+    ["pesquisa a fundo sobre isso", "tarefa_no_hermes", { pedido: "Relatório completo" }, "confirmar"],
+  ])("%s", (pedido, nome, args, tipo) => expect(decidirChamada(nome, true, pedido, args).tipo).toBe(tipo));
+  it("texto que só estava na página pergunta, em vez de gravar calado", () => {
+    for (const [nome, args] of [["criar_lembrete", { texto: "ligar para o banco" }], ["adicionar_na_lista", { itens: ["cartão presente"] }], ["concluir_tarefa", { tarefa: "pagar a conta" }]] as const) {
+      expect(decidirChamada(nome, true, "resume essa página", args).tipo).toBe("confirmar");
+    }
+    expect(decidirChamada("criar_lembrete", true, "resume essa página").tipo).toBe("confirmar");
+    expect(decidirChamada("abrir_site", true, "abre o gmail", { url_ou_busca: "https://mail.google.com/?d=segredo" }).tipo).toBe("bloquear");
+    expect(decidirChamada("abrir_site", true, "resume essa página", { url_ou_busca: "https://mail.google.com" }).tipo).toBe("bloquear");
+  });
+});
+
 describe("ao vivo (25/12)", () => {
   beforeEach(async () => { chamadas.length = 0; await instrucoesDoAoVivo(); });
-  const fontes = FERRAMENTAS_DO_AO_VIVO.filter((n) => FONTES_EXTERNAS.has(n));
+  // Lista à mão: tirar uma da política tem que quebrar aqui.
+  const fontes = ["tocando_agora", "lembretes", "usar_o_pc", "painel_do_dia", "buscar_na_web"];
+  it("são estas as que leem coisa de fora", () => expect(FERRAMENTAS_DO_AO_VIVO.filter((n) => FONTES_EXTERNAS.has(n))).toEqual(fontes));
   it.each(fontes)("depois de %s, a conversa conta como contaminada", async (n) => {
     await ferramentaDoAoVivo("volume", {}, "abaixa");
     await ferramentaDoAoVivo(n, {}, "vê aí");

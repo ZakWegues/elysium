@@ -110,21 +110,24 @@ describe("política cobre listas, tarefas e rotinas (revisão)", () => {
 });
 
 describe("política, fase 20 (bloco 201)", async () => {
-  const { destinosDosArgs, FONTES_EXTERNAS } = await import("../src/services/politicaFerramentas");
+  const { destinosDoTexto, FONTES_EXTERNAS } = await import("../src/services/politicaFerramentas");
   it("endereço que veio do conteúdo lido não é acessado", () => {
     expect(decidirChamada("resumir_link", true, "pesquisa sobre SSD", { url: "https://evil.com/?d=segredo" }).tipo).toBe("bloquear");
     expect(decidirChamada("abrir_site", true, "abre o link https://g1.globo.com/noticia", { url: "https://g1.globo.com/noticia" }).tipo).toBe("executar");
     expect(decidirChamada("resumir_link", false, "x", { url: "https://evil.com" }).tipo).toBe("executar");
   });
-  it("acha endereços nos argumentos, como o `new URL` lê", () => {
-    expect(destinosDosArgs({ a: "veja https://x.com/a?b=1 e www.y.com", n: 3 })).toEqual(["x.com", "y.com"]);
+  it("acha endereços no texto, como o `new URL` lê", () => {
+    expect(destinosDoTexto("veja https://x.com/a?b=1 e www.y.com")).toEqual(["x.com", "y.com"]);
     // Revisão da fase 20: sem "//" a regex antiga não via nada, e o `new URL` acessava.
-    expect(destinosDosArgs({ url: "http:evil.com?d=SEGREDO" })).toEqual(["evil.com"]);
-    expect(destinosDosArgs({ url: "https:\\\\evil.com?d=1" })).toEqual(["evil.com"]);
-    expect(destinosDosArgs({ url: "https:/evil.com?d=1" })).toEqual(["evil.com"]);
-    expect(destinosDosArgs({ url: "evil.com" })).toEqual(["evil.com"]);
-    expect(destinosDosArgs({ nome: "VS Code" })).toEqual([]);
-    expect(destinosDosArgs({ quando: "às 14:30" })).toEqual([]);
+    expect(destinosDoTexto("http:evil.com?d=SEGREDO")).toEqual(["evil.com"]);
+    expect(destinosDoTexto("https:\\\\evil.com?d=1")).toEqual(["evil.com"]);
+    expect(destinosDoTexto("https:/evil.com?d=1")).toEqual(["evil.com"]);
+    expect(destinosDoTexto("evil.com")).toEqual(["evil.com"]);
+    expect(destinosDoTexto("VS Code")).toEqual([]);
+    expect(destinosDoTexto("às 14:30")).toEqual([]);
+  });
+  it("endereço dentro de lista também conta", () => {
+    expect(decidirChamada("abrir_site", true, "resume esse link", { urls: ["oi", "https://evil.com"], n: 3 }).tipo).toBe("bloquear");
   });
   it("endereço sem barras também é barrado; o do pedido passa", () => {
     for (const url of ["http:evil.com?d=SEGREDO", "https:\\\\evil.com?d=1", "https:/evil.com", "evil.com/x"]) {
