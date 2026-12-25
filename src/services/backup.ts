@@ -1,5 +1,6 @@
 import { importarTarefas, listarTarefasTodas, Tarefa } from "./tarefas";
 import { exportarCorpo, importarCorpo, listarTreinos } from "./corpo";
+import * as fs from "node:fs";
 import { app } from "electron";
 import Store from "electron-store";
 import { AppConfig, getOverrides, patchDeConfigSeguro, setOverride } from "../main/config";
@@ -17,7 +18,8 @@ import { importarCartoes, listarCartoes, type Cartao } from "./cartoes";
 /**
  * Exportar e importar tudo o que é do dono (bloco 96) — o seguro contra formatar o PC.
  *
- * Vai: memória, lembretes pendentes, presets, rotinas, conversas com a IA e os ajustes.
+ * Vai: memória, lembretes pendentes, presets, rotinas, conversas com a IA, os ajustes e o que as
+ * fases seguintes criaram (ver `Backup`).
  * **Não vai, de propósito**: a chave da Groq e o token do servidor (segredos; o arquivo de
  * backup costuma parar em pendrive e nuvem), a Caixa de recados (os anexos têm até 5 MB
  * cada — um backup com eles viraria centenas de MB; os textos continuam no celular) e o
@@ -80,6 +82,9 @@ export interface ResumoImportacao {
   /** Modos criados por ele restaurados (fase 20). */
   modos?: number;
   cartoes?: number;
+  planos?: number;
+  /** Respostas por tema, erros guardados, sessões, redações e leituras. */
+  estudo?: number;
   /** Itens que não deu para restaurar (inválidos ou que falharam) — antes sumiam calados. */
   pulados?: number;
 }
@@ -90,29 +95,61 @@ const AJUSTES_LOCAIS = new Set<string>(["ollamaBaseUrl", "serverPort"]);
 /**
  * 25/12: planos, estudo, gostos de música, telas salvas, comandos e vigias ficavam de fora, e quem
  * formatasse o PC perdia tudo isso. Vão as chaves abaixo de cada guardado (o que se baixa de novo, como
- * apostila e vídeo, não vai), e as listas só aceitam item com os campos ditos aqui.
+ * apostila e vídeo, não vai), e só entra item com os campos do tipo certo: um torto quebraria a tela depois.
  */
-const INTEIROS: Record<string, Record<string, string[]>> = {
-  planos: { planos: ["id", "titulo", "itens"] },
-  estudo: { temas: [], erros: ["enunciado", "alternativas"], vistas: [], historico: ["tipo", "prova"], redacoes: ["prova", "max"], lidas: [], registradas: [] },
-  gostos: { gostos: [] },
-  "telas-salvas": { telas: ["id", "titulo", "programa"] },
-  "comandos-ia": { meus: ["id", "nome", "instrucao"] },
-  vigias: { vigias: ["id", "tipo", "alvo"] },
-};
-const ehObjeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+type Confere = (x: unknown) => boolean;
+type Forma =
+  /** `novosNoComeco`: a lista vai do mais novo para o mais velho e perde o fim ao encher, então o que está aqui vem primeiro. */
+  | { lista: Confere; novosNoComeco?: true }
+  /** `veioGanha`: quando o item da cópia vale mais que o daqui. */
+  | { mapa: Confere; veioGanha?: (veio: any, aqui: any) => boolean }
+  | { partes: Record<string, Forma> };
 
-/** Soma o que veio ao que há aqui; o que está aqui ganha. Tipo trocado (arquivo estragado) não entra. Pura. */
-function juntar(aqui: unknown, veio: unknown, campos: string[]): unknown {
-  if (Array.isArray(aqui)) {
-    if (!Array.isArray(veio)) return aqui;
+const ehObjeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+const ehTexto: Confere = (x) => typeof x === "string";
+const ehNumero: Confere = (x) => Number.isFinite(x);
+const todos = (x: unknown, confere: Confere) => Array.isArray(x) && x.every(confere);
+const com = (...campos: string[]) => (x: unknown): x is Record<string, unknown> => ehObjeto(x) && campos.every((c) => ehTexto(x[c]));
+
+const INTEIROS: Record<string, Record<string, Forma>> = {
+  planos: { planos: { lista: (x) => com("id", "titulo")(x) && todos(x.itens, com("titulo")) } },
+  estudo: {
+    temas: { mapa: (x) => ehObjeto(x) && ehNumero(x.ok) && ehNumero(x.n), veioGanha: (veio, aqui) => veio.n > aqui.n },
+    erros: { lista: (x) => com("enunciado")(x) && todos(x.alternativas, ehTexto) },
+    vistas: { mapa: ehNumero },
+    historico: { lista: com("tipo", "prova") },
+    redacoes: { lista: (x) => com("prova")(x) && ehNumero(x.max) },
+    lidas: { lista: ehTexto },
+    registradas: { lista: ehTexto },
+  },
+  gostos: { gostos: { partes: {
+    estilos: { mapa: ehNumero },
+    artistas: { mapa: com("nome") },
+    musicas: { mapa: com("artista") },
+    escutados: { mapa: com("nome") },
+    aprendidos: { lista: com("tipo", "nome"), novosNoComeco: true },
+  } } },
+  "telas-salvas": { telas: { lista: com("id", "titulo", "programa"), novosNoComeco: true } },
+  "comandos-ia": { meus: { lista: com("id", "nome", "instrucao") } },
+  vigias: { vigias: { lista: com("id", "tipo", "alvo") } },
+};
+
+/** Soma o que veio ao que há aqui; o que está aqui ganha. O que veio torto fica fora e chama `pulou`. */
+function juntar(aqui: unknown, veio: unknown, f: Forma, pulou: () => void): unknown {
+  const serve = (certo: boolean) => { if (!certo) pulou(); return certo; };
+  if (!serve("lista" in f ? Array.isArray(veio) : ehObjeto(veio))) return aqui;
+  if ("lista" in f) {
     const chave = (x: unknown) => (ehObjeto(x) && typeof x.id === "string" ? x.id : JSON.stringify(x));
-    const tem = new Set(aqui.map(chave));
-    return [...veio.filter((x) => x !== null && campos.every((c) => ehObjeto(x) && x[c]) && !tem.has(chave(x))), ...aqui];
+    const daqui = Array.isArray(aqui) ? aqui : [], tem = new Set(daqui.map(chave));
+    const novos = (veio as unknown[]).filter((x) => serve(f.lista(x)) && !tem.has(chave(x)));
+    return f.novosNoComeco ? [...daqui, ...novos] : [...novos, ...daqui];
   }
-  if (ehObjeto(aqui)) return ehObjeto(veio) ? { ...veio, ...Object.fromEntries(Object.entries(aqui).map(([k, v]) => [k, k in veio ? juntar(v, veio[k], []) : v])) } : aqui;
-  return aqui ?? veio;
+  const daqui = ehObjeto(aqui) ? aqui : {}, deLa = Object.entries(veio as Record<string, unknown>);
+  if ("partes" in f) return { ...daqui, ...Object.fromEntries(deLa.filter(([k]) => k in f.partes).map(([k, x]) => [k, juntar(daqui[k], x, f.partes[k], pulou)])) };
+  const bons = deLa.filter(([, x]) => serve(f.mapa(x)));
+  return { ...Object.fromEntries(bons), ...daqui, ...Object.fromEntries(bons.filter(([k, x]) => k in daqui && f.veioGanha?.(x, daqui[k]))) };
 }
+const quantos = (x: unknown): number => Object.keys(x ?? {}).length;
 
 export function montarBackup(): Backup {
   const ajustes = { ...getOverrides() } as Record<string, unknown>;
@@ -143,6 +180,13 @@ export function montarBackup(): Backup {
   };
 }
 
+/** Primeiro ao lado: disco cheio no meio não estraga a cópia que já estava ali. */
+export function gravarBackup(arquivo: string, b: Backup): void {
+  const parcial = `${arquivo}.parcial`;
+  try { fs.writeFileSync(parcial, JSON.stringify(b, null, 2), "utf8"); fs.renameSync(parcial, arquivo); }
+  catch (e) { fs.rmSync(parcial, { force: true }); throw e; }
+}
+
 /** Lê e valida só a casca; cada item é conferido na hora de somar, e item ruim é pulado. */
 export function lerBackup(bruto: unknown): Backup {
   const b = bruto as Partial<Backup> | null;
@@ -169,7 +213,7 @@ export function lerBackup(bruto: unknown): Backup {
 }
 
 export function aplicarBackup(b: Backup): ResumoImportacao {
-  const resumo: ResumoImportacao = { memoria: 0, lembretes: 0, presets: 0, rotinas: 0, conversas: 0, ajustes: 0, listas: 0, habitos: 0, tarefas: 0, pulados: 0 };
+  const resumo: ResumoImportacao = { memoria: 0, lembretes: 0, presets: 0, rotinas: 0, conversas: 0, ajustes: 0, listas: 0, habitos: 0, tarefas: 0, planos: 0, estudo: 0, pulados: 0 };
   const pulou = () => { resumo.pulados = (resumo.pulados ?? 0) + 1; };
   /**
    * id do lembrete no backup → id aqui (08/10). O agendador dá id novo a cada lembrete
@@ -235,12 +279,17 @@ export function aplicarBackup(b: Backup): ResumoImportacao {
   try { if (b.corpo && !listarTreinos().length) { importarCorpo(b.corpo); resumo.corpo = listarTreinos().length; } } catch { pulou(); }
 
   for (const [name, chaves] of Object.entries(INTEIROS)) {
-    try {
-      const veio = b.inteiros?.[name];
-      if (!ehObjeto(veio)) continue;
-      const s = new Store<Record<string, unknown>>({ name });
-      for (const [k, campos] of Object.entries(chaves)) if (k in veio) s.set(k, juntar(s.get(k), veio[k], campos));
-    } catch { pulou(); }
+    const veio = b.inteiros?.[name];
+    if (!ehObjeto(veio)) continue;
+    for (const [k, forma] of Object.entries(chaves)) {
+      if (!(k in veio)) continue;
+      try {
+        const s = new Store<Record<string, unknown>>({ name }), antes = s.get(k), depois = juntar(antes, veio[k], forma, pulou);
+        if (depois === antes) continue;
+        s.set(k, depois);
+        if (name === "planos" || name === "estudo") resumo[name] = (resumo[name] ?? 0) + quantos(depois) - quantos(antes);
+      } catch { pulou(); }
+    }
   }
 
   const ajustes = { ...b.ajustes } as Record<string, unknown>;

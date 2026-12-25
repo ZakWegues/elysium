@@ -8,7 +8,15 @@ import type { Backup } from "../src/services/backup";
  * 25/12: a cópia de segurança em pastas de mentira, com arquivo de verdade no disco. O dublê dos
  * outros testes guarda na memória; aqui cada "PC" é uma pasta, lida de novo a cada consulta.
  */
-const pc = vi.hoisted(() => ({ pasta: "" }));
+const pc = vi.hoisted(() => ({ pasta: "", cheio: false }));
+/** Disco que enche no meio da gravação da cópia: deixa um pedaço e falha. */
+vi.mock("node:fs", async (original) => {
+  const f = await original<typeof import("node:fs")>();
+  return { ...f, writeFileSync: (p: string, x: string, ...r: never[]) => {
+    if (!pc.cheio) return f.writeFileSync(p, x, ...r);
+    f.writeFileSync(p, x.slice(0, 50)); throw new Error("ENOSPC: no space left on device, write");
+  } };
+});
 vi.mock("electron-store", async () => {
   const f = await import("node:fs"), p = await import("node:path");
   return {
@@ -84,7 +92,7 @@ function comparavel(b: Backup) {
 
 let raiz = "";
 const nova = (n: string) => { const p = path.join(raiz, n); fs.mkdirSync(p); return p; };
-beforeEach(() => { raiz = fs.mkdtempSync(path.join(os.tmpdir(), "ely-copia-")); });
+beforeEach(() => { pc.cheio = false; raiz = fs.mkdtempSync(path.join(os.tmpdir(), "ely-copia-")); });
 afterEach(() => { fs.rmSync(raiz, { recursive: true, force: true }); });
 
 describe("cópia de segurança, ida e volta em disco (25/12)", () => {
@@ -109,13 +117,13 @@ describe("cópia de segurança, ida e volta em disco (25/12)", () => {
     const p = nova("b");
     guardar(p, {
       planos: { planos: [{ ...(CHEIO.planos.planos as object[])[0], titulo: "Viagem de agora" }, { id: "p2", titulo: "Outro", tipo: "geral", emoji: "x", itens: [], criadoEm: 1, atualizadoEm: 1 }] },
-      estudo: { temas: { "mat-1": { ok: 1, n: 2, em: 9 } } },
+      estudo: { temas: { "mat-1": { ok: 1, n: 20, em: 9 } } },
     });
     const b = await ligar(p);
     b.backup.aplicarBackup(b.backup.lerBackup(copia));
     const d = b.backup.montarBackup().inteiros!;
     expect((d.planos.planos as { titulo: string }[]).map((x) => x.titulo)).toEqual(["Viagem de agora", "Outro"]);
-    expect(d.estudo).toMatchObject({ temas: { "mat-1": { ok: 1, n: 2, em: 9 } }, historico: CHEIO.estudo.historico });
+    expect(d.estudo).toMatchObject({ temas: { "mat-1": { ok: 1, n: 20, em: 9 } }, historico: CHEIO.estudo.historico });
   });
 
   it("arquivo estragado não muda nada do que está aqui", async () => {
@@ -132,5 +140,62 @@ describe("cópia de segurança, ida e volta em disco (25/12)", () => {
       expect(comparavel(a.backup.montarBackup())).toEqual(antes);
     }
     expect(fs.existsSync(path.join(p, "desconhecido.json"))).toBe(false);
+  });
+
+  const soInteiros = (inteiros: object) => ({ formato: "elysium-backup", versao: 1, inteiros });
+
+  it("listas da mais nova para a mais velha: o que está aqui não some na próxima vez que ele salvar", async () => {
+    const p = nova("a");
+    const aprendido = (n: string, em: number) => ({ tipo: "artista", nome: n, valor: 1, em });
+    guardar(p, {
+      "telas-salvas": { telas: Array.from({ length: 25 }, (_, i) => ({ id: `a${i}`, titulo: `daqui ${i}`, programa: "x", em: 100 - i })) },
+      gostos: { gostos: { estilos: {}, artistas: {}, musicas: {}, escutados: {}, aprendidos: Array.from({ length: 70 }, (_, i) => aprendido(`daqui ${i}`, 100 - i)) } },
+    });
+    const a = await ligar(p), telas = await import("../src/services/telasSalvas"), gostos = await import("../src/services/gostos");
+    a.backup.aplicarBackup(a.backup.lerBackup(soInteiros({
+      "telas-salvas": { telas: Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, titulo: `cópia ${i}`, programa: "x", em: 1 })) },
+      gostos: { gostos: { aprendidos: Array.from({ length: 30 }, (_, i) => aprendido(`cópia ${i}`, 1)) } },
+    })));
+    telas.salvarTela("nova"); gostos.aprender({ tipo: "artista", nome: "nova" }, 1);
+    expect(telas.listarTelasSalvas().filter((t) => t.titulo.startsWith("daqui"))).toHaveLength(25);
+    expect(gostos.lerGostos().aprendidos!.filter((x) => x.nome.startsWith("daqui"))).toHaveLength(70);
+  });
+
+  it("item torto fica fora, conta, e nada quebra depois", async () => {
+    const a = await ligar(nova("a"));
+    const planos = await import("../src/services/planos"), estudo = await import("../src/services/estudo"), gostos = await import("../src/services/gostos");
+    const r = a.backup.aplicarBackup(a.backup.lerBackup(soInteiros({
+      planos: { planos: [{ id: "x", titulo: "torto", itens: "abc" }, { id: "y", titulo: "torto", itens: [{ titulo: 5 }] }, { id: "z", titulo: "bom", itens: [{ id: "1", titulo: "a", feito: false }] }] },
+      estudo: { lidas: [5, { a: 1 }, "livro"], registradas: [null, "s"], temas: { a: null, b: 5, c: { ok: 1, n: 2, em: 3 } }, vistas: "x", erros: [{ enunciado: 5, alternativas: "x" }] },
+      gostos: { gostos: { estilos: "abc", artistas: { a: null, b: { nome: "B", valor: 1 } }, musicas: { 1: 7 }, escutados: { x: [] }, aprendidos: [{ tipo: "artista" }] } },
+      vigias: { vigias: [{ id: "v", tipo: "web", alvo: 5 }] }, "comandos-ia": { meus: [{ id: "c", nome: 5, instrucao: 7 }] },
+    })));
+    expect(r.pulados).toBe(2 + 2 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1);
+    expect(r).toMatchObject({ planos: 1, estudo: 3 });
+    expect(planos.listarPlanos().map((x) => x.titulo)).toEqual(["bom"]);
+    expect(planos.listarPlanos().map((x) => planos.progresso(x))).toHaveLength(1);
+    expect(() => estudo.planoDeHoje()).not.toThrow();
+    expect(() => gostos.sementes(gostos.lerGostos())).not.toThrow();
+    expect(a.backup.montarBackup().inteiros).toMatchObject({ estudo: { lidas: ["livro"], registradas: ["s"], temas: { c: { ok: 1, n: 2, em: 3 } } }, gostos: { gostos: { artistas: { b: { nome: "B", valor: 1 } } } } });
+  });
+
+  it("tema do estudo: vale o que tem mais respostas", async () => {
+    const p = nova("a");
+    guardar(p, { estudo: { temas: { x: { ok: 1, n: 1, em: 9 }, y: { ok: 30, n: 50, em: 9 } } } });
+    const a = await ligar(p);
+    a.backup.aplicarBackup(a.backup.lerBackup(soInteiros({ estudo: { temas: { x: { ok: 70, n: 100, em: 5 }, y: { ok: 2, n: 3, em: 5 } } } })));
+    expect(a.backup.montarBackup().inteiros!.estudo.temas).toEqual({ x: { ok: 70, n: 100, em: 5 }, y: { ok: 30, n: 50, em: 9 } });
+  });
+
+  it("exportar por cima de uma cópia: troca inteira, e com disco cheio a anterior fica como estava", async () => {
+    const { backup } = await ligar(nova("a")), arq = path.join(raiz, "copia.json");
+    fs.writeFileSync(arq, "a cópia de ontem");
+    pc.cheio = true;
+    expect(() => backup.gravarBackup(arq, backup.montarBackup())).toThrow(/ENOSPC/);
+    expect(fs.readFileSync(arq, "utf8")).toBe("a cópia de ontem");
+    expect(fs.readdirSync(raiz).filter((x) => x.endsWith(".parcial"))).toEqual([]);
+    pc.cheio = false;
+    backup.gravarBackup(arq, backup.montarBackup());
+    expect(backup.lerBackup(JSON.parse(fs.readFileSync(arq, "utf8"))).versao).toBe(1);
   });
 });

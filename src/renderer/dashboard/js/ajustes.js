@@ -627,11 +627,15 @@ document.getElementById("dados-exportar")?.addEventListener("click", async () =>
     showToast(`Exportado: ${r.memoria} fatos, ${r.lembretes} lembretes, ${r.presets} presets, ${r.rotinas} rotinas, ${r.conversas} conversas.`);
   } catch (e) { showToast(`Não consegui exportar: ${e?.message ?? e}`, true); }
 });
+function textoDaImportacao(r) {
+  const fora = r.pulados ? `${r.pulados === 1 ? "1 parte não entrou" : `${r.pulados} partes não entraram`}. Importe de novo. ` : "";
+  return `${fora}Importado: +${r.memoria} fatos, +${r.lembretes} lembretes, +${r.presets} presets, +${r.rotinas} rotinas, +${r.planos} planos, +${r.estudo} registros de estudo, ${r.conversas} conversas, ${r.ajustes} ajustes.`;
+}
 document.getElementById("dados-importar")?.addEventListener("click", async () => {
   try {
     const r = await window.nx.backupImportar();
     if (r?.cancelado) return;
-    showToast(`Importado: +${r.memoria} fatos, +${r.lembretes} lembretes, +${r.presets} presets, +${r.rotinas} rotinas, ${r.conversas} conversas, ${r.ajustes} ajustes.`);
+    showToast(textoDaImportacao(r), r.pulados > 0);
     loadConfig?.();
   } catch (e) { showToast(`Não consegui importar: ${String(e?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")}`, true); }
 });
