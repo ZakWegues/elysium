@@ -12,7 +12,7 @@ import type { Fim } from "./tipos";
  */
 export interface Divisao { partes: string[]; /** "mas não envia": vale para todas. */ restricao: string }
 
-const VERBO = new RegExp(/^(?:(?:me|voce|pode|vai|ja|la|tambem|agora) )*(abr[aei]r?|entr[ae]r?|acess[ae]r?|volt[ae]r?|v[ae]i? (?:em|na|no|nas|nos|ate|pra|pras|pro|pros|para)|cri[ae]r?|mov[ea]|arrast[ae]|renomei[ae]|organiz[ae]|preench[ea]|clic[ae]|clique|apert[ae]|selecion[ae]|escolh[ea]|marc[ae]|desmarc[ae]|rol[ae]|desc[ea] (?:a|ate)|fech[ae]|maximiz[ae]|minimiz[ae]|escrev[ea]|digit[ae]|anot[ae]|copi[ae]|col[ae]|apag[ae]|exclu[ia]|baix[ae]|envi[ae]|mand[ae]|respond[ea]|lig[ae]|deslig[ae]|ativ[ae]|desativ[ae]|export[ae]|salv[ae]|troc[ae]|mud[ae]|jog[ae]|procur[ae]|pesquis[ae]|busc[ae]|coloc[ae]|bot[ae]|poe|toc[ae]|aument[ae]|abaix[ae]|diminu[ia]|paus[ae]|faz|faca|v[ae]?e|vej[ao]|olh[ae]|le|leia|diz|diga|fal[ae]|cont[ae]|mostr[ae]|calcul[ae]|som[ae]|curt[ae]|coment[ae]|trac[ae]|filtr[ae]|adicion[ae]|inclu[ia]|tir[ae]|mut[ae]|desmut[ae]|silenci[ae]|lembr[ae]|cancel[ae]|confirm[ae]|instal[ae]|comec[ae]|inici[ae]|compartilh[ae]|traduz|esper[ae]|aguard[ae]|orden[ae]|classific[ae]|compar[ae]|resum[ae]|explic[ae]|limp[ae]|desenh[ae]|pint[ae]|edit[ae]|esvazi[ae]|imprim[ae]|assist[ae]|execut[ae]|coloque|toque|marque|busque|jogue|troque|ligue|desligue|explique|da (?:play|enter|ok)):? \S/.source.replace(/\[([a-z]+)\](?=[|)])/g, "[$1]r?")); // "fecha", "feche" e "fechar"
+const VERBO = new RegExp(/^(?:(?:me|voce|pode|vai|ja|la|tambem|agora) )*(abr[aei]r?|entr[ae]r?|acess[ae]r?|volt[ae]r?|v[ae]i? (?:em|na|no|nas|nos|ate|pra|pras|pro|pros|para)|cri[ae]r?|mov[ea]|arrast[ae]|renomei[ae]|organiz[ae]|preench[ea]|clic[ae]|clique|apert[ae]|selecion[ae]|escolh[ea]|marc[ae]|desmarc[ae]|rol[ae]|desc[ea] (?:a|ate)|fech[ae]|maximiz[ae]|minimiz[ae]|escrev[ea]|digit[ae]|anot[ae]|copi[ae]|col[ae]|apag[ae]|exclu[ia]|baix[ae]|envi[ae]|mand[ae]|respond[ea]|lig[ae]|deslig[ae]|ativ[ae]|desativ[ae]|export[ae]|salv[ae]|troc[ae]|mud[ae]|jog[ae]|procur[ae]|pesquis[ae]|busc[ae]|coloc[ae]|bot[ae]|poe|toc[ae]|aument[ae]|abaix[ae]|diminu[ia]|paus[ae]|faz|faca|v[ae]?e|vej[ao]|olh[ae]|le|leia|diz|diga|fal[ae]|cont[ae]|mostr[ae]|calcul[ae]|som[ae]|curt[ae]|coment[ae]|trac[ae]|filtr[ae]|adicion[ae]|inclu[ia]|tir[ae]|pass[ae]|pul[ae]|bloquei[ae]|tranc[ae]|mut[ae]|desmut[ae]|silenci[ae]|lembr[ae]|cancel[ae]|confirm[ae]|instal[ae]|comec[ae]|inici[ae]|compartilh[ae]|traduz|esper[ae]|aguard[ae]|orden[ae]|classific[ae]|compar[ae]|resum[ae]|explic[ae]|limp[ae]|desenh[ae]|pint[ae]|edit[ae]|esvazi[ae]|imprim[ae]|assist[ae]|execut[ae]|coloque|toque|marque|busque|jogue|troque|ligue|desligue|explique|da (?:play|enter|ok)):? \S/.source.replace(/\[([a-z]+)\](?=[|)])/g, "[$1]r?")); // "fecha", "feche" e "fechar"
 const ABRIR = /^(?:(?:mano|cara|ei|o|lume|por favor|pode|agora|tambem|voce),? )*(?:abr[aei]r?|abre ai|acess[ae]r?) /;
 /** "Fecha o Discord e o Paint": a lista vale para estes também. */
 const EM_LISTA = /^(?:(?:lume|agora|pode|por favor),? )*(fech\w*|minimiz\w*|maximiz\w*) /;
@@ -80,6 +80,8 @@ function arrumar(p: string): string {
   const q = /^(?:depois que|assim que|logo que|quando) (?:voce |vc )?(?=(?:abr|fech|minimiz|maximiz|entr)\w*r [^,]+, )/.exec(semAcento(t)); if (q) t = t.slice(q[0].length);
   const n = semAcento(t); if (!mesma(t)) return p;
   if (!/(?:^| )(?:escrev|digit|anot|mand|respond|envi)/.test(n)) { const s = SOBRA.exec(n); if (s) t = t.slice(0, s.index); }
+  // "Liga o Wi-Fi e me avisa": ele já avisa quando acaba. "Me avisa às 8" é outra coisa.
+  if (!/(?:^| )(?:escrev|digit|anot|mand|respond|envi)/.test(n)) t = t.replace(/(\S),?(?: e)?(?: depois)? me avis[ae](?: quando (?:acabar|terminar|ficar pronto|estiver pronto))?$/i, "$1");
   // "Abre os três: Discord, Spotify e Steam"; "abre o Discord, se não tiver aberto" (se estiver, ele só vem para a frente).
   t = t.replace(/^(abr\S*) (?:[oa]s )?(?:dois|duas|tr[eê]s|quatro|cinco)(?: programas| apps| aplicativos| sites| coisas)?: ?/i, "$1 ").replace(/^(abr[^,]*?),? (?:s[oó] )?se (?:j[aá] )?n[aã]o (?:tiver|estiver) abert[oa]s?$/i, "$1");
   t = t.replace(/^(abr\S*) (?:[oa] )?(?:chrome|navegador|google|edge|brave|opera|firefox) (?:n[oa]|em) (?=site|p[aá]gina)/i, "$1 o ");
@@ -110,6 +112,15 @@ function paraCadaUm(parte: string): string[] {
   const app = parte.slice(parte.length - (m[8]?.length ?? 0)), sem = parte.slice(0, parte.length - app.length), quem2 = sem.slice(-m[7].length), a = m[1].length + 1, i1 = a + m[2].length + 1 + m[3].length + 1;
   const quem1 = sem.slice(i1, i1 + m[4].length), msg1 = sem.slice(a, a + m[2].length), j = i1 + m[4].length + 3, msg2 = m[5] ? sem.slice(j, j + m[5].length) : msg1;
   return [`${m[1]} ${msg1} ${m[3]} ${quem1}${app}`, `${m[1]} ${msg2} ${m[6]} ${quem2}${app}`];
+}
+const QUANTAS: Record<string, number> = { duas: 2, dois: 2, tres: 3, quatro: 4, cinco: 5 };
+/** "Rola a tela 3 vezes", "passa 3 vídeos", "liga a lanterna por 10 segundos". Pura. */
+function repetir(parte: string): string[] {
+  const n = semAcento(parte).replace(/[.!?]+$/, ""), luz = /^(lig|acend)\w* a (lanterna|luz) (?:por|durante) (\d{1,3} (?:segundos?|minutos?))$/.exec(n);
+  if (luz) return [`liga a ${luz[2]}`, `espera ${luz[3]}`, `desliga a ${luz[2]}`];
+  const m = /^((?:desc|rol|sob|volt)\w*(?: a tela| a pagina| pra cima| pra baixo| para cima| para baixo)*) (\d|duas|tres|quatro|cinco) vezes$/.exec(n), v = /^(?:pass|pul)\w* (?:uns |mais )?(\d|dois|tres|quatro|cinco) (?:videos?|reels?|shorts?|tik ?toks?)$/.exec(n);
+  const vezes = m ? QUANTAS[m[2]] ?? Number(m[2]) : v ? QUANTAS[v[1]] ?? Number(v[1]) : 0;
+  return vezes ? Array.from({ length: vezes }, () => (m ? parte.slice(0, m[1].length) : "passa o reels")) : [parte];
 }
 /** "Abre o Discord e o Spotify, espera e minimiza os dois": um gesto para cada um que ele acabou de abrir. */
 function osDois(parte: string, i: number, l: string[]): string[] {
@@ -218,7 +229,7 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
   }
   guardar(p.length);
   const restricao = restricoes.join("; ");
-  const abrirProgramas = partes.map((x) => (ABRIR.test(`${semAcento(x)} `) ? x.replace(/ em (?:uma|outra|nova)(?: nova)?(?: aba| guia)?$/i, "") : x)).flatMap((x) => { const m = /^(abr\S* .+?) (?:em |n)uma (?:nova )?(aba|janela|guia) (an[oô]nima|privada)$/i.exec(x); return m ? [m[1], `abre uma ${m[2]} ${m[3]}`] : [x]; }).flatMap(osDois).reduce<string[]>((l, x) => { if (l.length && continuaConta(x) && contaDe(l[l.length - 1])) l[l.length - 1] += `, ${x}`; else l.push(x); return l; }, []).flatMap(emCadaLugar).flatMap(cadaLado).flatMap((x) => colados(x, conhece)).map((x) => { const m = /^(?:inici|rod|execut)\S* (?:o |a )?(.+)$/i.exec(x); return m && acharNome(m[1], programas) ? `abre ${m[1]}` : x; });
+  const abrirProgramas = partes.map((x) => (ABRIR.test(`${semAcento(x)} `) ? x.replace(/ em (?:uma|outra|nova)(?: nova)?(?: aba| guia)?$/i, "") : x)).flatMap((x) => { const m = /^(abr\S* .+?) (?:em |n)uma (?:nova )?(aba|janela|guia) (an[oô]nima|privada)$/i.exec(x); return m ? [m[1], `abre uma ${m[2]} ${m[3]}`] : [x]; }).flatMap(repetir).flatMap(osDois).reduce<string[]>((l, x) => { if (l.length && continuaConta(x) && contaDe(l[l.length - 1])) l[l.length - 1] += `, ${x}`; else l.push(x); return l; }, []).flatMap(emCadaLugar).flatMap(cadaLado).flatMap((x) => colados(x, conhece)).map((x) => { const m = /^(?:inici|rod|execut)\S* (?:o |a )?(.+)$/i.exec(x); return m && acharNome(m[1], programas) ? `abre ${m[1]}` : x; });
   const todas = ladoALado(abrirProgramas).flatMap(paraCadaUm).flatMap((x) => { const m = /^(abr\S* .+?) n?a (outra tela|segunda tela|outro monitor)[.!]?$/i.exec(x); return m ? [m[1], `passa a janela pra ${m[2]}`] : [x]; }).flatMap((x, i, l) => completar(x, i, l, conhece)).flatMap(videoNoYoutube).map(fecharOQue)
     // A busca e o site já abrem em aba própria: a aba nova ficaria vazia.
     .filter((x, i, l) => !(i + 1 < l.length && /^(?:abr|cri)\w* (?:uma |outra )?(?:nova aba|aba(?: nova)?)$/.test(semAcento(x)) && /^(?:pesquis|abr|entr|acess|vai )/.test(semAcento(l[i + 1]))));

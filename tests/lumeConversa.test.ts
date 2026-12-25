@@ -104,3 +104,7 @@ it("pesquisa que abriu atrás de outra janela: o navegador vem para a frente", a
   await pedirAoLume("pesquisa a capital da austrália no google e me fala"); v.abertas = []; v.depois = "";
   expect(v.trouxe).toEqual([7]);
 });
+it("conta sem falar na Calculadora: responde na hora, sem abrir nada nem pensar", async () => {
+  v.jogo = null as never; const r = await pedirAoLume("quanto é 15% de 240 e multiplica por 3");
+  expect(r.fim).toBe("feito"); expect(r.texto).toContain("108"); expect(v.aberto).toEqual([]);
+});

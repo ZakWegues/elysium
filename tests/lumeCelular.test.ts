@@ -121,6 +121,6 @@ it("no celular: esperar, rolar e voltar para o início não passam pelo cérebro
 it("chaves do Android abrem a tela certa; print, próximo reels e voltar saem na hora", () => {
   for (const [p, t] of [["liga o wifi", "WIFI"], ["desliga o bluetooth do celular", "BLUETOOTH"], ["ativa o modo avião", "AIRPLANE_MODE"], ["liga a localização", "LOCATION_SOURCE"]]) expect(telaDaChave(p), p).toBe(`ajustes_${t}`);
   for (const p of ["liga pra minha mãe", "liga a lanterna", "abre o wifi", "liga pro pedro"]) expect(telaDaChave(p), p).toBeNull();
-  expect(gestoNoCelular("printa a tela")?.acao).toBe("print"); expect(gestoNoCelular("vai pro próximo reels")?.acao).toBe("rolar_baixo"); expect(gestoNoCelular("volta pro reels anterior")).toBeNull();
+  expect(gestoNoCelular("printa a tela")?.acao).toBe("print"); expect(gestoNoCelular("minimiza o insta")?.acao).toBe("inicio"); expect(gestoNoCelular("passa o reels")?.acao).toBe("rolar_baixo"); expect(gestoNoCelular("vai pro próximo reels")?.acao).toBe("rolar_baixo"); expect(gestoNoCelular("volta pro reels anterior")).toBeNull();
   expect(soAbrir("vai pro próximo reels")).toBe(""); expect(dividir("abre o insta, vê os stories da ana e volta").partes).toEqual(["abre o insta", "vê os stories da ana", "volta"]);
 });

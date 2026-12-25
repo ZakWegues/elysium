@@ -341,6 +341,11 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
     const fim = ajuste ? `Abri as configurações de ${ajuste.nome}.` : `Abri a pasta ${pasta!.nome}.`;
     return { passos: [], fim, feito: fim.toLowerCase() };
   };
+  /** "Quanto é 15% de 240", sem falar na Calculadora: responde, sem abrir nada. */
+  const respostaDaConta = (parte: string): Atalho | null => {
+    const c = /calculadora/i.test(minhaFila.join(" ")) ? null : contaDe(parte);
+    return c && { passos: [], fim: `${c.mostra} = ${c.valor}.`, feito: `${c.mostra} = ${c.valor}` };
+  };
   let noAparelho: string[] = []; // os apps do celular, quando ele não achou o que foi dito
   let recusou = false, primeiro = 0, r: Fim, narrou = false, livreEm = 0;
   /** A explicação do jogo: aqui, na voz da Ely; pedida pelo celular, é ele que fala. */
@@ -359,7 +364,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       bloqueados: [...SEMPRE_BLOQUEADOS, ...cfg.lumeBloqueados], ficha: fichaParaUsar(limparFicha(lerCofre("meusDados"))), senha: (onde) => senhaPara(limparSenhas(lerCofre("lumeSenhas")), onde),
       celular: !!cel, perigo: cel ? perigoNoCelular : noJogo ? (p, nome) => (p.acao.startsWith("clicar") ? gastaNoJogo([p.alvo, nome].filter(Boolean).join(" | ")) : "") : undefined,
       cena: !!noJogo, contexto: noJogo ? dicaNoJogo(noJogo) : undefined,
-      atalho: async (janela, pedido) => { if (noJogo) return null; if (cel) { const s = gestoNoCelular(pedido), feito = s && await fazerNoCelular(cel, s, dormir); if (feito) return feito; const antes = minhaFila[feitas.length - 1] ?? "", q = soAbrir(pedido), b = pesquisaDireta(pedido, antes); return q ? abrirNoCelular(cel, q) : b && (antes || b.disse || !temBusca(janela)) ? pesquisarNoCelular(cel, b) : null; } const g = await direto(pedido); if (g) return g; const c = contaNaCalculadora(pedido, janela); if (c) return c; if (feitas.length && NOME_COMUM.test(semAcento(pedido))) return null; const b = pesquisaDireta(pedido); if (b && (b.disse || !temBusca(janela))) return irPara(m, b.url, `Pesquisei "${b.busca}".`); const q = entender(pedido); if (q?.ir) return /^entr/.test(semAcento(pedido)) ? await atalho(pedido, janela, lerArea, []) ?? programa(q.alvo) : await programa(q.alvo) ?? atalho(pedido, janela, lerArea, []); return await atalho(pedido, janela, lerArea, []) ?? (q?.abrir && !q.area ? await programa(q.alvo) ?? (NAO_E_SITE.test(semAcento(pedido)) ? null : abrirSite(m, q.alvo)) : null); },
+      atalho: async (janela, pedido) => { if (noJogo) return null; if (cel) { const s = gestoNoCelular(pedido), feito = s && await fazerNoCelular(cel, s, dormir); if (feito) return feito; const antes = minhaFila[feitas.length - 1] ?? "", q = soAbrir(pedido), b = pesquisaDireta(pedido, antes); return q ? abrirNoCelular(cel, q) : respostaDaConta(pedido) ?? (b && (antes || b.disse || !temBusca(janela)) ? pesquisarNoCelular(cel, b) : null); } const g = await direto(pedido); if (g) return g; const c = contaNaCalculadora(pedido, janela) ?? respostaDaConta(pedido); if (c) return c; if (feitas.length && NOME_COMUM.test(semAcento(pedido))) return null; const b = pesquisaDireta(pedido); if (b && (b.disse || !temBusca(janela))) return irPara(m, b.url, `Pesquisei "${b.busca}".`); const q = entender(pedido); if (q?.ir) return /^entr/.test(semAcento(pedido)) ? await atalho(pedido, janela, lerArea, []) ?? programa(q.alvo) : await programa(q.alvo) ?? atalho(pedido, janela, lerArea, []); return await atalho(pedido, janela, lerArea, []) ?? (q?.abrir && !q.area ? await programa(q.alvo) ?? (NAO_E_SITE.test(semAcento(pedido)) ? null : abrirSite(m, q.alvo)) : null); },
       abrir: async (nome) => (noJogo ? null : cel ? abrirNoCelular(cel, nome, (l) => { noAparelho = l; }) : await abrir(nome, lerArea, []) ?? await programa(nome) ?? abrirSite(m, nome)),
       programas: noJogo ? async () => [] : cel ? async () => noAparelho : async () => (await programasDoIniciar()).filter((n) => n.length < 30),
       icones: async () => cel || noJogo ? [] : (await m.pedir<{ elementos: Elemento[] }>("area")).elementos.map((e) => e.nome),
@@ -441,7 +446,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
 /** "Volta pro Paint", "quanto é 12 vezes 8 na calculadora": não há o que entender, é só fazer. */
 function ehObvio(pedido: string): boolean {
   const q = entender(pedido);
-  return !!((q?.abrir || q?.ir) && !q.area && acharNome(q.alvo, nomesLidos)) || (/\bcalculadora\b/.test(semAcento(pedido)) && !!contaDe(pedido)) || !!pesquisaDireta(pedido)?.disse || !!gestoDeJanela(pedido);
+  return !!((q?.abrir || q?.ir) && !q.area && acharNome(q.alvo, nomesLidos)) || !!contaDe(pedido) || !!pesquisaDireta(pedido)?.disse || !!gestoDeJanela(pedido);
 }
 
 /** Um pedido de várias coisas em que pelo menos uma é na tela. */

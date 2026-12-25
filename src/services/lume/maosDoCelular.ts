@@ -84,7 +84,7 @@ export function perigoNoCelular(p: Passo, nomeNoPonto: string): string {
 /** O que o próprio Android faz na hora, sem foto nem cérebro (24/12). */
 const GESTOS: [RegExp, string, string][] = [
   [/^(?:volt\w*(?: (?:uma tela|uma vez|a tela))?|apert\w* (?:o |em )?(?:botao )?(?:de )?voltar)$/, "voltar", "Voltei."],
-  [/^(?:(?:vai|ir|volt\w*|abr\w*) )?(?:pra |para a |para o |pro |a |o )?(?:tela inicial|tela de inicio|inicio do celular|home)$|^volt\w* (?:pro|para o|ao) inicio$|^(?:minimiz\w*(?: tudo| o app)?|(?:fech\w*|sai|sair) (?:o|do|desse|deste|esse) (?:app|aplicativo))$/, "inicio", "Fui para a tela inicial."],
+  [/^(?:(?:vai|ir|volt\w*|abr\w*) )?(?:pra |para a |para o |pro |a |o )?(?:tela inicial|tela de inicio|inicio do celular|home)$|^volt\w* (?:pro|para o|ao) inicio$|^(?:minimiz\w*(?: (?:tudo|(?:o|a) [a-z0-9 ]{2,25}))?|(?:fech\w*|sai|sair) (?:o|do|desse|deste|esse) (?:app|aplicativo))$/, "inicio", "Fui para a tela inicial."],
   [/^(?:abr\w*|mostr\w*|ve) (?:os |as )?(?:(?:apps |aplicativos )?recentes|(?:apps|aplicativos) abertos)$/, "recentes", "Abri os apps recentes."],
   [/^(?:abr\w*|mostr\w*|pux\w*|abaix\w*|desc\w*) (?:a |as |minhas )?(?:barra de |central de )?notificac(?:ao|oes)$/, "notificacoes", "Abri as notificações."],
   [/^(?:abr\w*|mostr\w*|pux\w*|abaix\w*) (?:os |as |a )?(?:(?:ajustes|atalhos|configuracoes|controles) rapid[oa]s|central de controle)$/, "rapidos", "Abri os atalhos rápidos."],

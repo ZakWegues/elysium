@@ -54,6 +54,12 @@ describe("mudou de ideia na própria fala, e outros jeitos de pedir", () => {
     ["abre os três: discord, spotify e steam", ["abre discord", "abre spotify", "abre steam"]],
     ["abre o chrome em uma aba anônima", ["abre o chrome", "abre uma aba anônima"]],
     ["abre o discord, se não tiver aberto", ["abre o discord"]],
+    ["abre o tiktok, passa 3 vídeos e volta", ["abre o tiktok", "passa o reels", "passa o reels", "passa o reels", "volta"]],
+    ["abre o chrome e rola a tela 2 vezes", ["abre o chrome", "rola a tela", "rola a tela"]],
+    ["liga a lanterna por 10 segundos", ["liga a lanterna", "espera 10 segundos", "desliga a lanterna"]],
+    ["abaixa o brilho e bloqueia a tela", ["abaixa o brilho", "bloqueia a tela"]],
+    ["liga o modo avião e me avisa", ["liga o modo avião"]],
+    ["manda pra ana que eu fui e me avisa", ["manda pra ana que eu fui e me avisa"]],
     ["fecha a aba e volta pra anterior", ["fecha a aba", "vai pra aba anterior"]],
   ])("%s", (t, r) => { expect(partes(t)).toEqual(r); });
 });
