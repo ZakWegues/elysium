@@ -211,6 +211,12 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     const focado = teclado ? await maos.pedir<Focado>("focado") : null;
     if (focado?.bloqueada) return { fim: "parado", texto: "Esse programa está na sua lista de bloqueados, então não mexi nele." };
     let escrito = p.texto ?? "";
+    if (p.acao === "arrastar" && p.x2 == null) {
+      d.avisar("estado", `Procurando na imagem: ${p.para}`);
+      const onde = await d.localizar(p.para!, foto.jpg, sinal).catch((e: Error) => { if (e.message === "ponto inválido") return null; throw e; });
+      if (!onde) { passos.push(`não achei "${p.para}" na foto`); p.corta = true; return null; }
+      p.x2 = Math.min(foto.w - 1, Math.round((onde.x / 1000) * foto.w)); p.y2 = Math.min(foto.h - 1, Math.round((onde.y / 1000) * foto.h));
+    }
     if (p.acao === "escrever") {
       const pedeSenha = /\{\{\s*senha\s*\}\}/i.test(escrito);
       if (focado?.senha && senhaPosta) { passos.push("não escrevi de novo: a senha JÁ está no campo (só aparecem bolinhas). Agora clique no botão de entrar ou aperte enter"); p.corta = true; return null; }
@@ -257,14 +263,14 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     if (p.x != null && p.y != null) {
       await d.liberarPonto(p.x, p.y);
       const q = await maos.pedir<{ nome: string; area?: boolean; bloqueada?: boolean }>("ponto", { x: p.x, y: p.y }); nomeNoPonto = q.nome;
-      if (q.bloqueada) { passos.push("não cliquei: naquele ponto está um programa que o usuário bloqueou. Não mexa nele"); p.corta = true; return null; }
+      if (q.bloqueada || (p.acao === "arrastar" && (await maos.pedir<{ bloqueada?: boolean }>("ponto", { x: p.x2, y: p.y2 })).bloqueada)) { passos.push("não cliquei: naquele ponto está um programa que o usuário bloqueou. Não mexa nele"); p.corta = true; return null; }
       // A tela andou depois da foto (carregou algo em cima): procura o botão de novo antes de clicar.
       if (p.caixa && !q.area && p.alvo && q.nome && !parecidos(p.alvo, q.nome)) {
         const e = peloNome(p.alvo, (await maos.pedir<Janela>("janela", { ignorar: d.pid })).elementos);
         if (!e) { passos.push(`não cliquei: "${p.alvo}" saiu do lugar enquanto a tela mudava. Olhe de novo`); p.corta = true; return null; }
         Object.assign(p, { x: e.x, y: e.y, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } }); nomeNoPonto = e.nome;
       }
-      if (q.area && p.acao !== "clicar_direito") {
+      if (q.area && !["clicar_direito", "arrastar"].includes(p.acao)) {
         if (!iconeCerto(q.nome.split(" | ")[0], d.pedido, p.fala)) { passos.push(`não cliquei: naquele ponto está "${q.nome || "nada"}", que não é o que foi pedido. Use a ação abrir`); p.corta = true; return null; }
         p.acao = "clicar_duplo"; // na Área de Trabalho um clique só seleciona
       }
@@ -318,6 +324,9 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
           await maos.pedir("rolar", { passos: p.passos }); vezes++;
           if (!p.ate) break;
           await maos.pedir("assentar", { max: 500 });
+      } else if (p.acao === "arrastar") {
+        await maos.pedir("arrastar", { x: p.x, y: p.y, x2: p.x2, y2: p.y2, ms: d.ms });
+        feito = `arrastei "${p.alvo}" até "${p.para}"`;
           const j = await maos.pedir<Janela>("janela", { ignorar: d.pid }), nova = retrato(j);
           achou = !!peloNome(p.ate, j.elementos ?? []);
           if (nova === tela) break; // chegou ao fim

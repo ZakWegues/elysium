@@ -341,3 +341,22 @@ describe("Lume: 24/12, o que a bateria achou", () => {
     expect(chamadas).not.toContain("escrever");
   });
 });
+
+describe("Lume: arrastar (25/12)", () => {
+  const els: any = [{ id: 1, tipo: "ListItem", nome: "foto.png", x: 10, y: 20 }, { id: 2, tipo: "ListItem", nome: "Pasta Viagem", x: 300, y: 40 }];
+  const ler = (o: any) => lerPassos({ passos: [{ acao: "arrastar", id: 1, fala: "Levando", ...o }] }, els).passos[0];
+  it("solta no centro do destino, pelo nome ou pelo id; o que não está na lista fica para a foto", () => {
+    for (const para of ["Pasta Viagem", "2"]) expect(ler({ para })).toMatchObject({ x: 10, y: 20, x2: 300, y2: 40, para: "Pasta Viagem" });
+    expect(ler({ para: "a lixeira azul" }).x2).toBeUndefined();
+    expect(() => ler({})).toThrow(/para onde/);
+  });
+  it("jogar na lixeira pede ok; numa pasta, não", () => {
+    expect(motivoParaConfirmar(ler({ para: "a Lixeira" }), {})).toMatch(/lixeira/);
+    expect(motivoParaConfirmar(ler({ para: "Pasta Viagem" }), {})).toBe("");
+  });
+  it("destino num programa bloqueado: não arrasta", async () => {
+    const { chamadas, d } = cena([{ acao: "arrastar", id: 1, para: "Chat", fala: "Levando" }]); const pedir = d.maos.pedir; let n = 0;
+    d.maos.pedir = async (c: string, x: any) => (c === "ponto" ? { nome: "", bloqueada: ++n === 2 } : pedir(c, x));
+    await rodar(d); expect(chamadas).not.toContain("arrastar");
+  });
+});

@@ -1,7 +1,7 @@
 // Regras puras: o que o modelo pode pedir e o que precisa do seu ok antes.
 import type { Elemento, Focado, Passo, Rodada } from "./tipos";
 
-export const ACOES = ["clicar", "clicar_duplo", "clicar_direito", "escrever", "tecla", "abrir", "rolar", "esperar", "perguntar", "concluir"] as const;
+export const ACOES = ["clicar", "clicar_duplo", "clicar_direito", "arrastar", "escrever", "tecla", "abrir", "rolar", "esperar", "perguntar", "concluir"] as const;
 
 /** Quanto o cursor leva de um ponto a outro: de 1,2 s (0) a 0,15 s (100). Pura. */
 export const msDoCursor = (velocidade: number): number => Math.round(1200 * 0.125 ** (Math.max(0, Math.min(100, velocidade)) / 100));
@@ -116,7 +116,7 @@ export function peloNome(alvo: unknown, elementos: Elemento[]): Elemento | null 
 function lerPasso(o: any, elementos: Elemento[]): Passo {
   if (!o || !ACOES.includes(o.acao)) throw new Error("ação desconhecida");
   const p: Passo = { acao: o.acao, fala: String(o.fala ?? "").trim().slice(0, 1200), arriscado: o.arriscado === true };
-  if (p.acao.startsWith("clicar")) {
+  if (p.acao.startsWith("clicar") || p.acao === "arrastar") {
     const e = (o.id == null ? null : elementos.find((e) => e.id === Number(o.id))) || peloNome(o.alvo, elementos);
     if (e) Object.assign(p, { x: e.x, y: e.y, alvo: e.nome || e.tipo, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } });
     else {
@@ -128,6 +128,11 @@ function lerPasso(o: any, elementos: Elemento[]): Passo {
   if (p.acao === "abrir") { p.texto = String(o.texto || o.alvo || "").trim().slice(0, 80); if (!p.texto) throw new Error("abrir sem nome"); }
   if (p.acao === "tecla") { p.tecla = semAcento(o.tecla).replace(/\s/g, ""); if (!p.tecla) throw new Error("tecla vazia"); }
   if (p.acao === "rolar") { p.passos = o.direcao === "cima" ? 5 : -5; p.ate = String(o.alvo ?? "").trim().slice(0, 80); }
+  if (p.acao === "arrastar") {
+    p.para = String(o.para ?? "").trim().slice(0, 200); if (!p.para) throw new Error("arrastar sem dizer para onde");
+    const e = elementos.find((e) => String(e.id) === p.para) ?? peloNome(p.para, elementos);
+    if (e) Object.assign(p, { x2: e.x, y2: e.y, para: e.nome || e.tipo });
+  }
   return p;
 }
 
@@ -153,6 +158,7 @@ export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focad
   if (p.acao === "tecla") {
     const partes = (p.tecla ?? "").split("+");
     if (partes.includes("delete") || p.tecla === "alt+f4" || p.tecla === "win+r" || p.tecla === "win+x") return `Apertar ${p.tecla}`;
+  if (p.acao === "arrastar" && /\b(lixeira|lixo|trash|recycle bin)\b/.test(semAcento(p.para))) return `Jogar "${(p.alvo ?? "").slice(0, 80)}" na lixeira`;
     if (partes.includes("enter")) {
       if (TERMINAL.test(foco.processo ?? "")) return "Rodar um comando no terminal";
       if (partes.length > 1) return `Apertar ${p.tecla}, que costuma enviar`;
