@@ -33,6 +33,13 @@ export function contaSemPedir(nomes: (string | undefined)[], pedido: string): st
   });
   return n ? `Clicar em "${n.slice(0, 80)}"` : "";
 }
+const DIA_OU_HORA = /\b(?:segunda|terca|quarta|quinta|sexta|sabado|domingo|hoje|amanha|\d{1,2} ?(?:h|:\d\d)|\d{1,2}\/\d{1,2})/;
+/** "Marca a consulta", com três horários na tela e nenhum dito: quem escolhe é ele. Devolve as opções, ou nada. Pura. */
+export function horariosParaEle(alvo: string, elementos: Elemento[], pedido: string, dito: string): string[] {
+  if (!DIA_OU_HORA.test(semAcento(alvo)) || !/\b(?:marc|agend|reserv|remarc)\w*/.test(semAcento(pedido)) || /\b(?:qualquer|primeir|tanto faz|mais cedo|proxim)/.test(semAcento(dito))) return [];
+  const l = elementos.filter((e) => ["Button", "RadioButton", "ListItem"].includes(e.tipo) && e.estado !== "desativado" && DIA_OU_HORA.test(semAcento(e.nome))).map((e) => e.nome), d = semAcento(dito);
+  return l.length > 1 && l.length < 9 && !l.some((x) => semAcento(x).split(/[^a-z0-9:]+/).some((w) => w.length > 1 && new RegExp(`\\b${w}\\b`).test(d))) ? l : [];
+}
 /** O pedido é sobre preencher ou usar os dados dele? Fora disso, escrever um dado da ficha numa página precisa do ok. Pura. */
 export const usaDados = (pedido: string): boolean => /\b(me[ua]s?|minhas?|preench\w*|complet\w*|ficha|formulario|cadastr\w*|inscri\w*|inscrev\w*|dados|matricul\w*|cri\w* (?:uma |a )?conta|nome|escola|enderec\w*|telefone|celular|e-?mail|cpf|rg|nasc\w*|aniversario)\b/.test(semAcento(pedido));
 const TERMINAL = /^(WindowsTerminal|cmd|powershell|pwsh|conhost|OpenConsole|mintty|wsl)$/i;
@@ -54,6 +61,9 @@ const SIMPLES: [RegExp, boolean, string][] = [
  */
 export function jaFez(pedido: string, passos: readonly string[]): string {
   const p = semAcento(pedido).trim().replace(/[.!]+$/, "").replace(/, mas (?:nao|sem) .*$/, "");
+  // "Apaga a foto antiga", apagada e fora da tela: acabou. Sem isto ele procurava outra coisa para apagar.
+  const some = /^(?:apag|exclu|delet|remov)\w* (?:[oa] )?(.+)$/.exec(p)?.[1], foi = /^clicar em "(?:apagar|excluir|deletar|remover) (.+?)" → .*\bsumiu /.exec(semAcento(passos.at(-1) ?? ""))?.[1];
+  if (some && foi && so(some) === so(foi)) return `Apaguei: ${/"\S+ (.+?)" →/.exec(passos.at(-1)!)?.[1] ?? foi}.`;
   const escrito = (t?: string) => /^escrevi "([\s\S]*?)"(?: → |$)/.exec(t ?? "")?.[1] ?? "";
   for (const [r, comEnter, fala] of SIMPLES) {
     const m = r.exec(p);
