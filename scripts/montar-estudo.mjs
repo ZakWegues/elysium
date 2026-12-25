@@ -31,7 +31,8 @@ function questao(bruta, dono) {
   const h = createHash("sha1").update(`${dono}|${bruta.enunciado}`).digest();
   const ordem = [0, 1, 2, 3, 4];
   for (let i = 4; i > 0; i--) { const j = h[i] % (i + 1); [ordem[i], ordem[j]] = [ordem[j], ordem[i]]; }
-  return { id: `p${h.toString("hex").slice(0, 9)}`, e: bruta.enunciado, a: ordem.map((k) => alternativas[k]), c: ordem.indexOf(0), x: bruta.explicacao };
+  // As telas juntam linhas seguidas num parágrafo só: cada linha do enunciado (verso, fala, dado) vira um.
+  return { id: `p${h.toString("hex").slice(0, 9)}`, e: bruta.enunciado.replace(/\n+/g, "\n\n"), a: ordem.map((k) => alternativas[k]), c: ordem.indexOf(0), x: bruta.explicacao };
 }
 
 /** `# id` + texto + questões. */

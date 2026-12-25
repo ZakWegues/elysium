@@ -54,7 +54,7 @@ it("lista de fechar vira uma parte para cada", () => {
 });
 it("páginas de Configurações e pastas", () => {
   expect(paginaDeAjustes("configuracoes de bluetooth")?.uri).toBe("ms-settings:bluetooth"); expect(paginaDeAjustes("as configurações de som")?.uri).toBe("ms-settings:sound"); expect(paginaDeAjustes("configurações do windows update")?.uri).toBe("ms-settings:windowsupdate");
-  expect(paginaDeAjustes("configurações do discord")).toBeNull(); expect(paginaDeAjustes("bluetooth")).toBeNull();
+  expect(paginaDeAjustes("configurações do discord")).toBeNull(); expect(paginaDeAjustes("bluetooth")?.uri).toBe("ms-settings:bluetooth"); expect(paginaDeAjustes("som")).toBeNull();
   expect(pastaComum("a pasta de downloads")?.chave).toBe("downloads"); expect(pastaComum("documentos")?.chave).toBe("documents"); expect(pastaComum("musicas")).toBeNull(); expect(pastaComum("a pasta de fotos")?.chave).toBe("pictures");
 });
 it("\"menos o Discord\" deixa o Discord quieto; nome desconhecido não fecha nada", async () => {

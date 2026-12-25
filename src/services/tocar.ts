@@ -39,6 +39,8 @@ async function urlDoVideo(busca: string): Promise<string> {
   return id ? `https://www.youtube.com/watch?v=${id}` : urlDaBusca("youtube", busca);
 }
 
+const NAO_ABRIU = "Não consegui abrir o Spotify do PC.";
+const abrirNoPc = (uri: string): Promise<boolean> => shell.openExternal(uri).then(() => true, () => false);
 const onde = (a: Aparelho) => (a === "celular" ? "no celular" : "no PC");
 
 /**
@@ -96,7 +98,7 @@ export async function tocarMusica(busca: string, app: "spotify" | "youtube" | nu
         tocarQuandoAcordar("celular", faixa.uri);
         return ja ? `Abri ${nome} no Spotify do celular.` : `Mandei ${nome} para o Spotify do celular.`;
       }
-      await shell.openExternal(faixa.uri).catch(() => {});
+      if (!await abrirNoPc(faixa.uri)) return NAO_ABRIU;
       // O app acorda em alguns segundos; aí a API dá o play.
       for (let i = 0; i < 6; i++) {
         await new Promise((r) => setTimeout(r, 1200));
@@ -132,7 +134,7 @@ async function tocarColecao(busca: string, aparelho: Aparelho): Promise<string |
     tocarQuandoAcordar("celular", { contexto: c.uri });
     return ja ? `Abri ${o} ${c.nome} no Spotify do celular.` : `Mandei ${o} ${c.nome} para o celular.`;
   }
-  await shell.openExternal(c.uri).catch(() => {});
+  if (!await abrirNoPc(c.uri)) return NAO_ABRIU;
   tocarQuandoAcordar("pc", { contexto: c.uri });
   return `Abri ${o} ${c.nome} no Spotify do PC.`;
 }
@@ -156,7 +158,7 @@ export async function gerarPlaylist(pedido: string, nome: string, aparelho: Apar
         tocarQuandoAcordar("celular", { contexto: p.uri });
         return `Montei a playlist ${p.nome}, com ${p.total} músicas, e ${ja ? "abri" : "mandei"} no Spotify do celular.`;
       }
-      await shell.openExternal(p.uri).catch(() => {});
+      if (!await abrirNoPc(p.uri)) return `Montei a playlist ${p.nome}, com ${p.total} músicas. ${NAO_ABRIU}`;
       tocarQuandoAcordar("pc", { contexto: p.uri });
       return `Montei a playlist ${p.nome}, com ${p.total} músicas, e abri no Spotify do PC.`;
     } catch (e) {

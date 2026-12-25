@@ -164,8 +164,8 @@ export interface ChatPedido {
   /** 05/11: vai direto ao Ollama, sem passar pelo Gemini (modo sem censura). */
   soLocal?: boolean;
   /**
-   * 10/12: tarefa de fundo (ideias, aprendizado, resumo…). Vai pela cadeia "fundo" (o
-   * OpenRouter primeiro), e `provider`/`model` só valem se não houver nenhuma reserva.
+   * 10/12: tarefa de fundo (ideias, aprendizado, resumo…). Vai pela cadeia "fundo", e
+   * `provider`/`model` só valem sem chave de nuvem nenhuma.
    */
   fundo?: boolean;
 }
@@ -238,11 +238,86 @@ export function baseDoOllama(): string {
 const RACIOCINIO_CURTO = { reasoning: { effort: "low", exclude: true } };
 
 /**
+ * O raciocínio do gpt-oss e dos grátis do OpenRouter conta no `max_tokens`: pedidos curtos (200 a 300)
+ * acabavam antes do texto. 25/12: vinham vazios, cortados ou como "Failed to validate JSON" (400).
+ */
+export const folgaParaPensar = (prov: Provider, modelo: string) => (prov === "openrouter" || (prov === "groq" && /gpt-oss/i.test(modelo)) ? 700 : 0);
+
+/** No fundo, quanto se espera um grátis do OpenRouter antes de passar ao próximo. */
+const PRAZO_DO_GRATIS_MS = 15_000;
+
+/** O que impede de ler o JSON da resposta (cercas e texto em volta não contam); `null` = está bom. Pura. */
+export function erroDoJson(texto: string): string | null {
+  const t = texto.trim();
+  if (!t) return "a resposta veio vazia";
+  const i = t.search(/[[{]/), f = Math.max(t.lastIndexOf("}"), t.lastIndexOf("]"));
+  try { JSON.parse(i >= 0 && f > i ? t.slice(i, f + 1) : t); return null; }
+  catch (e) { return e instanceof Error ? e.message.slice(0, 120) : "JSON inválido"; }
+}
+
+/** A Groq recusa ela mesma o JSON que o modelo dela não fechou. */
+const jsonRecusado = (status: number | undefined, corpo = "") => status === 400 && /json_validate_failed|validate JSON|generate JSON/i.test(corpo);
+
+/**
+ * 25/12: JSON inválido (a Groq recusa com 400, os outros mandam torto) → o mesmo modelo tenta mais uma
+ * vez, sabendo do erro e com mais espaço. Errou de novo, sobe como falha e a cadeia troca de modelo.
+ */
+async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
+  if (!p.json || p.onToken) return pedirNuvem(p, prov);
+  let erro: string | null;
+  try {
+    const texto = await pedirNuvem(p, prov);
+    erro = erroDoJson(texto);
+    if (!erro) return texto;
+  } catch (e) {
+    if (!(e instanceof ProviderError) || !jsonRecusado(e.status, e.corpo)) throw e;
+    erro = "o JSON não fechou";
+  }
+  const messages: ChatMessage[] = [...p.messages, { role: "user", content: `Sua última resposta não era um JSON válido (${erro}). Responda de novo só com o JSON completo, curto e sem mais nada.` }];
+  const maxTokens = p.maxTokens * 2;
+  const { cabeNoLimite, estimarTokens } = await import("./cadeia");
+  if (!cabeNoLimite({ provider: prov, model: p.model }, estimarTokens(messages) + maxTokens + folgaParaPensar(prov, p.model))) throw new ProviderError(prov, `JSON inválido (${erro}), e a segunda tentativa não cabe no limite do minuto`);
+  const texto = await pedirNuvem({ ...p, messages, maxTokens, temperature: 0 }, prov, true);
+  const denovo = erroDoJson(texto);
+  if (denovo) throw new ProviderError(prov, `JSON inválido duas vezes (${denovo})`);
+  return texto;
+}
+
+/**
+ * Lê a resposta. 25/12: o OpenRouter manda o 200 na hora e o texto só depois; o prazo que vencia aqui
+ * contava como ACERTO, e o modelo mudo voltava sempre para o começo da fila. Um erro no meio da
+ * resposta também vem dentro de um 200.
+ */
+async function lerCorpo<T>(res: Response, prov: Nuvem, modelo: string, sinal?: AbortSignal): Promise<T> {
+  let j: T & { error?: { code?: unknown }; choices?: { error?: { code?: unknown } }[] };
+  try { j = await res.json(); }
+  catch (e) {
+    if (sinal?.aborted) throw e;
+    registrarFalha(prov, modelo, falhaDeRede(e));
+    throw networkError(String(e));
+  }
+  const erro = j.error ?? j.choices?.[0]?.error;
+  if (erro) throw falhaNoMeio(prov, modelo, erro);
+  return j;
+}
+/** Só conta como acerto quem respondeu alguma coisa, e JSON só depois de validado: torto na segunda vez é falha. Vazio porque o nosso teto acabou não é culpa do modelo. */
+function anotarResposta(p: ChatPedido, segunda: boolean, prov: Nuvem, modelo: string, texto: string, fim?: string | null): void {
+  if (p.json && !p.onToken && erroDoJson(texto)) registrarFalha(prov, modelo, segunda ? { torto: true } : { perdoada: true });
+  else if (texto.trim()) registrarSucesso(prov, modelo);
+  else registrarFalha(prov, modelo, fim === "length" ? { perdoada: true } : { vazio: true });
+}
+function falhaNoMeio(prov: Nuvem, modelo: string, erro: { code?: unknown }): ProviderError {
+  const corpo = JSON.stringify(erro).slice(0, 2000), status = Number(erro.code) || 502;
+  registrarFalha(prov, modelo, { status, corpo });
+  return new ProviderError(prov, `HTTP ${status} no meio da resposta ${corpo.slice(0, 300)}`, status, corpo);
+}
+
+/**
  * Uma chamada a um provedor de nuvem no dialeto OpenAI (Groq, Gemini, OpenRouter). Era só
  * Groq/Gemini (`chamarGroq`); 10/12 os quatro passam por aqui, com a cota anotada em
  * `cotaProvedores` para a cadeia pular o que acabou de recusar.
  */
-async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
+async function pedirNuvem(p: ChatPedido, prov: Nuvem, segunda = false): Promise<string> {
   const apiKey = chaveDoProvedor(prov);
   if (!apiKey) throw apiKeyError();
   const gemini = prov === "gemini";
@@ -261,7 +336,7 @@ async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
         model: modeloUsado,
         messages: p.messages,
         temperature: p.temperature,
-        max_tokens: p.maxTokens,
+        max_tokens: p.maxTokens + (p.json || p.fundo ? folgaParaPensar(prov, modeloUsado) : 0),
         ...(p.json ? { response_format: { type: "json_object" } } : {}),
         ...(p.onToken ? { stream: true } : {}),
         ...raciocinio(prov, modeloUsado, p.esforco),
@@ -280,7 +355,7 @@ async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
   if (!res.ok) {
     const corpo = await corpoCurto(res);
     if (gemini) registrarUsoGemini("texto", modeloUsado, res.status, corpo);
-    registrarFalha(prov, modeloUsado, falhaHttp(res, corpo));
+    registrarFalha(prov, modeloUsado, segunda && jsonRecusado(res.status, corpo) ? { torto: true } : falhaHttp(res, corpo));
     if (res.status === 401) throw apiKeyError();
     // Modelo aposentado: anota para o `getConfig()` seguinte já devolver o padrão, em
     // vez de bater no mesmo id morto em todo comando até alguém editar o código.
@@ -291,28 +366,37 @@ async function chamarNuvem(p: ChatPedido, prov: Nuvem): Promise<string> {
     throw new ProviderError(prov, `HTTP ${res.status} ${corpo.slice(0, 300)}`, res.status, corpo);
   }
   if (gemini) registrarUsoGemini("texto", modeloUsado, res.status);
-  registrarSucesso(prov, modeloUsado);
 
   if (p.onToken) {
-    let primeira = 0;
+    let primeira = 0, erro: { code?: unknown } | undefined, fim: string | null | undefined;
     // SSE: linhas "data: {...}" separadas por linha em branco, terminando em "data: [DONE]".
-    const texto = await lerLinhas(res, p.timeoutMs ?? 30_000, (linha) => {
+    const { texto, calou } = await lerLinhas(res, p.timeoutMs ?? 30_000, (linha) => {
       if (!linha.startsWith("data:")) return null;
       const bruto = linha.slice(5).trim();
       if (!bruto || bruto === "[DONE]") return null;
       try {
-        const j = JSON.parse(bruto) as { choices?: { delta?: { content?: string } }[] };
+        const j = JSON.parse(bruto) as { error?: { code?: unknown }; choices?: { delta?: { content?: string }; finish_reason?: string | null }[] };
+        erro ??= j.error;
+        fim = j.choices?.[0]?.finish_reason ?? fim;
         return j.choices?.[0]?.delta?.content ?? null;
       } catch { return null; }
     }, (t) => { if (!primeira) { primeira = Date.now(); aprenderLatencia(prov, p.model, primeira - t0); } p.onToken!(t); });
     // Quem perdeu a largada dupla não assina a resposta.
-    if (!p.sinal?.aborted) registrarModelo(`${prov}/${modeloUsado}`);
+    if (p.sinal?.aborted) return texto;
+    if (erro && !texto) throw falhaNoMeio(prov, modeloUsado, erro);
+    if (calou && !texto) { registrarFalha(prov, modeloUsado, { tempo: true }); throw networkError(`${prov}/${modeloUsado} não escreveu nada no prazo`); }
+    anotarResposta(p, segunda, prov, modeloUsado, texto, fim);
+    registrarModelo(`${prov}/${modeloUsado}`);
     return texto;
   }
 
-  const dados = await res.json() as { choices?: { message?: { content?: string } }[] };
+  const dados = await lerCorpo<{ choices?: { message?: { content?: string | null }; finish_reason?: string }[] }>(res, prov, modeloUsado, p.sinal);
+  const texto = dados.choices?.[0]?.message?.content ?? "";
+  anotarResposta(p, segunda, prov, modeloUsado, texto, dados.choices?.[0]?.finish_reason);
+  // Os grátis do OpenRouter variam muito: a velocidade que vale é a dos pedidos de verdade.
+  if (prov === "openrouter" && texto) aprenderLatencia(prov, p.model, Date.now() - t0);
   if (!p.sinal?.aborted) registrarModelo(`${prov}/${modeloUsado}`);
-  return dados.choices?.[0]?.message?.content ?? "";
+  return texto;
 }
 
 /**
@@ -375,12 +459,12 @@ async function chamarOllama(pedido: ChatPedido): Promise<string> {
 
   if (p.onToken) {
     // NDJSON: um objeto por linha, `message.content` com o pedaço, `done: true` no fim.
-    return lerLinhas(res, p.timeoutMs ?? 60_000, (linha) => {
+    return (await lerLinhas(res, p.timeoutMs ?? 60_000, (linha) => {
       try {
         const j = JSON.parse(linha) as { message?: { content?: string }; done?: boolean };
         return j.message?.content ?? null;
       } catch { return null; }
-    }, p.onToken);
+    }, p.onToken)).texto;
   }
 
   const dados = await res.json() as { message?: { content?: string } };
@@ -388,9 +472,10 @@ async function chamarOllama(pedido: ChatPedido): Promise<string> {
 }
 
 /**
- * Lê o corpo linha a linha, entrega cada pedaço a `onToken` e devolve o texto inteiro.
+ * Lê o corpo linha a linha, entrega cada pedaço a `onToken` e devolve o texto inteiro (`calou` = o prazo venceu).
  *
- * O timeout é de inatividade: o cronômetro recomeça a cada byte que chega. Cancelar o
+ * O timeout é de inatividade: o cronômetro recomeça a cada linha de dados que chega. 25/12: o aviso
+ * ": OPENROUTER PROCESSING" não conta, senão um modelo mudo segura o pedido para sempre. Cancelar o
  * leitor aborta a conexão — o modelo local para de gerar, em vez de terminar a resposta
  * para ninguém e segurar a GPU.
  */
@@ -399,16 +484,16 @@ async function lerLinhas(
   inatividadeMs: number,
   extrair: (linha: string) => string | null,
   onToken: (token: string) => void,
-): Promise<string> {
+): Promise<{ texto: string; calou: boolean }> {
   const reader = res.body?.getReader();
-  if (!reader) return "";
+  if (!reader) return { texto: "", calou: false };
   const decoder = new TextDecoder();
-  let texto = "", resto = "";
+  let texto = "", resto = "", calou = false;
 
   let timer: NodeJS.Timeout | undefined;
   const rearmar = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => { reader.cancel("inatividade").catch(() => {}); }, inatividadeMs);
+    timer = setTimeout(() => { calou = true; reader.cancel("inatividade").catch(() => {}); }, inatividadeMs);
   };
   rearmar();
 
@@ -416,11 +501,12 @@ async function lerLinhas(
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
-      rearmar();
       resto += decoder.decode(value, { stream: true });
       const linhas = resto.split(/\r?\n/);
       resto = linhas.pop() ?? "";
       for (const linha of linhas) {
+        // SSE (nuvem) ou um objeto por linha (Ollama).
+        if (/^(data:|\{)/.test(linha)) rearmar();
         const pedaco = extrair(linha.trim());
         if (pedaco) { texto += pedaco; onToken(pedaco); }
       }
@@ -430,15 +516,23 @@ async function lerLinhas(
   } finally {
     clearTimeout(timer);
   }
-  return texto;
+  return { texto, calou };
 }
 
 export async function callChat(p: ChatPedido): Promise<string> {
   if (p.fundo && !p.soLocal) {
     // Import tardio: a cadeia importa este arquivo.
-    const { elosLivres, naCadeia } = await import("./cadeia");
-    if (elosLivres("fundo").length) {
-      const r = await naCadeia("fundo", (elo, corrida) => elo.provider === "ollama" ? chamarOllama({ ...p, provider: "ollama", model: elo.model, sinal: corrida.sinal }) : chamarNuvem({ ...p, provider: elo.provider, model: elo.model, sinal: corrida.sinal }, elo.provider));
+    const { cabeNoLimite, cadeiaDe, estimarTokens, naCadeia } = await import("./cadeia");
+    // 25/12: todas as reservas fora agora = o fundo desiste. Antes caía no modelo principal da conversa.
+    if (cadeiaDe("fundo").length) {
+      const tam = estimarTokens(p.messages) + p.maxTokens, prazo = p.timeoutMs ?? 30_000;
+      const r = await naCadeia("fundo", async (elo, corrida) => {
+        const q: ChatPedido = { ...p, provider: elo.provider, model: elo.model, sinal: corrida.sinal, esforco: p.esforco ?? "low" };
+        const texto = elo.provider === "ollama" ? await chamarOllama(q)
+          : await chamarNuvem({ ...q, timeoutMs: elo.provider === "openrouter" ? Math.min(prazo, PRAZO_DO_GRATIS_MS) : prazo }, elo.provider);
+        if (!texto.trim()) throw new Error("resposta vazia");
+        return texto;
+      }, { pular: (elo) => !cabeNoLimite(elo, tam + folgaParaPensar(elo.provider, elo.model)) });
       return r.valor;
     }
   }
@@ -524,8 +618,8 @@ export async function callChatComFerramentas(p: PedidoComFerramentas): Promise<R
       throw new ProviderError(prov, `HTTP ${res.status} ${corpo.slice(0, 300)}`, res.status, corpo);
     }
     if (prov === "gemini") registrarUsoGemini("texto", modeloUsado, res.status);
+    const dados = await lerCorpo<{ choices?: { message?: { content?: string | null; tool_calls?: unknown } }[] }>(res, prov, modeloUsado, p.sinal);
     registrarSucesso(prov, modeloUsado);
-    const dados = await res.json() as { choices?: { message?: { content?: string | null; tool_calls?: unknown } }[] };
     aprenderLatencia(prov, p.model, Date.now() - t0);
     if (!p.sinal?.aborted) registrarModelo(`${prov}/${modeloUsado}`);
     const msg = dados.choices?.[0]?.message;

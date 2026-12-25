@@ -373,7 +373,7 @@ function aplicarBarra(cfg) {
 
 function gravarBarra(patch) {
   aplicarBarra({ barraLado: barraCfg.lado, barraRecolhida: barraCfg.fechada, ...patch });
-  window.nx.setConfig(patch).catch(() => {});
+  window.nx.setConfig(patch).catch(() => showToast("Não consegui salvar.", true));
 }
 
 function desenharOpcoesDaBarra() {

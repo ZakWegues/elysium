@@ -32,9 +32,10 @@ describe("cadeia de provedores (10/12)", () => {
     expect(nomes(ruim).at(-1)).toBe(`groq/${GROQ_FERRAMENTAS}`);
   });
 
-  it("fundo: as reservas primeiro e nunca o modelo que o agente usa primeiro", () => {
+  it("fundo: o leve da Groq, um grátis, e nunca o modelo que o agente usa primeiro", () => {
     const c = nomes(montarCadeia("fundo", { ...base, openrouter: true, ollama: true, openrouterLivres: ["a/b:free"] }));
-    expect(c[0]).toBe("openrouter/a/b:free");
+    // 25/12: os grátis do OpenRouter vinham na frente e estouravam o prazo até três vezes por pedido.
+    expect(c.slice(0, 2)).toEqual([`groq/${GROQ_LEVE}`, "openrouter/a/b:free"]);
     expect(c).not.toContain(`groq/${GROQ_FERRAMENTAS}`);
     expect(c).not.toContain("groq/openai/gpt-oss-120b");
     expect(c.at(-1)).toBe("ollama/qwen");
@@ -49,11 +50,11 @@ describe("cadeia de provedores (10/12)", () => {
 
   it("OpenRouter: os grátis da lista viva, ordenados pela medição, até 5", () => {
     const livres = [...OPENROUTER_PREFERIDOS, "outro/modelo:free"];
-    const ranking = { "openrouter/google/gemma-4-31b-it:free": { ms: 300, ferramentas: true }, "openrouter/scaledown/toolcall:free": { ms: 900, ferramentas: true } };
+    const ranking = { "openrouter/google/gemma-4-31b-it:free": { ms: 300, ferramentas: true }, "openrouter/z-ai/glm-5.3:free": { ms: 900, ferramentas: true } };
     const c = montarCadeia("conversa", { ...base, openrouter: true, openrouterLivres: livres, ranking }).filter((e) => e.provider === "openrouter");
     expect(c).toHaveLength(5);
     expect(c[0].model).toBe("google/gemma-4-31b-it:free");
-    expect(c[1].model).toBe("scaledown/toolcall:free");
+    expect(c[1].model).toBe("z-ai/glm-5.3:free");
   });
 
   it("ordenarPelaMedicao: medidos primeiro, depois os não medidos, e os sem ferramentas por último quando precisa", () => {
