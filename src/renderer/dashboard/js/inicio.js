@@ -258,7 +258,7 @@ const CARDS = {
         <span class="clima-temp">${Math.round(c.temperatura)}°</span>
         <div class="clima-detalhes">
           <span class="clima-desc">${escHtml(c.descricao)}</span>
-          <span class="clima-sub">${naTela ? `máx ${Math.round(c.max)}° · mín ${Math.round(c.min)}°` : `${escHtml(c.cidade)}${typeof c.sensacao === "number" ? ` · sensação de ${Math.round(c.sensacao)}°` : ""}`}</span>
+          <span class="clima-sub">${naTela ? `máx ${Math.round(c.max)}° · mín ${Math.round(c.min)}°` : `${escHtml(c.cidade)}${typeof c.sensacao === "number" ? ` · sensação de ${Math.round(c.sensacao)}°` : ""}${c.em && Date.now() - c.em > 30 * 60000 ? ` · lido às ${new Date(c.em).toTimeString().slice(0, 5)}` : ""}`}</span>
         </div>
       </div>
       ${naTela ? `<div class="clima-prox">${palcoHoras(c)}</div>` : `<div class="clima-chips">${chips}</div>${horas}`}`;

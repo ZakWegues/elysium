@@ -128,7 +128,7 @@ describe("damas em qualquer tema", () => {
       expect(k.valida).toBe(true); expect(k.casas.map((x) => (x === "." ? 0 : (x === "b") === clara ? 1 : -1))).toEqual(b.map(Math.sign));
     }
   });
-  it.concurrent.each([["bonecos em pedra", false], ["neon no escuro", true]] as const)("joga em %s", async (n, clara) => {
+  it.concurrent.each([["bonecos em pedra", false, 260], ["neon no escuro", true, 260], ["madeira", true, 0]] as const)("joga em %s (minhas claras: %s, o outro responde em %s ms)", async (n, clara, demora) => {
     const t = TEMAS[n], fim = new AbortController(), LANCES = Number(process.env.LANCES) || 6; let b = COMECO, sel: number[] = [], meus = 0, minhaVez = true, x = 5, ultimo: number[] = [], im: Imagem | null = null;
     const foto = () => (im ??= desenhar(t, desenho(b, clara), { brancas: true, realce: [...ultimo, ...sel.slice(0, 1)] })), sorte = () => (x = (x * 16807) % 2147483647) / 2147483647;
     const mover = (l: ReturnType<typeof lancesDeDamas>[number]) => { b = fazerDamas(b, l); ultimo = [l.caminho[0], l.caminho.at(-1)!]; sel = []; im = null; };
@@ -139,7 +139,7 @@ describe("damas em qualquer tema", () => {
         if (c === "foto") { const f = foto(); return { jpg: "x", w: f.w, h: f.h, mini: "" }; }
         if (c === "clicar" && minhaVez) {
           sel = [...sel, Math.floor((o.y - 90) / t.lado) * 8 + Math.floor((o.x - 37) / t.lado)]; im = null; const ls = lancesDeDamas(b, 1).filter((l) => sel.every((k, i) => l.caminho[i] === k));
-          if (!ls.length) sel = sel.slice(-1); else if (ls[0].caminho.length === sel.length) { mover(ls[0]); minhaVez = false; if (++meus >= LANCES) fim.abort(); setTimeout(outro, 260); }
+          if (!ls.length) sel = sel.slice(-1); else if (ls[0].caminho.length === sel.length) { mover(ls[0]); minhaVez = false; if (++meus >= LANCES) fim.abort(); setTimeout(outro, demora); }
         }
         return { titulo: "Damas", processo: "app", textos: [], elementos: [], url: "" };
       } } };

@@ -5,6 +5,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { getConfig, getGithubToken } from "../main/config";
 import { emJogo } from "./modoJogo";
 
@@ -24,13 +25,14 @@ import { emJogo } from "./modoJogo";
  *   de internet — só de alcançar o PC.
  *
  * **Sem `electron-updater`, de propósito.** Ele exigiria o `latest.yml` + blockmap em cada
- * release e, com repositório privado, um token gravado no `app-update.yml` dentro do
- * instalador. Aqui são ~200 linhas sem dependência nova, e o token nunca sai do userData.
+ * release e, com repositório privado (era o caso), um token gravado no `app-update.yml` dentro
+ * do instalador. Aqui são ~200 linhas sem dependência nova, e o token nunca sai do userData.
  *
- * **O token**: os repositórios são privados. Vale, nesta ordem, o token colado em Ajustes
- * (fica ao lado da chave da Groq, fora do backup) e o login do `gh` desta máquina. Ele só
- * dá leitura a um código que já está dentro do próprio instalador — o `app.asar` é JS puro —,
- * então vazar o token não entrega nada que o arquivo baixado já não entregasse.
+ * **O token**: os repositórios são públicos, então sem token também funciona, com menos consultas
+ * por hora. Se houver, vale, nesta ordem, o colado em Ajustes (fica ao lado da chave da Groq,
+ * fora do backup) e o login do `gh` desta máquina. Ele só dá leitura a um código que já está
+ * dentro do próprio instalador — o `app.asar` é JS puro —, então vazar o token não entrega
+ * nada que o arquivo baixado já não entregasse.
  */
 
 const DONO = "ZakWegues";
@@ -38,6 +40,12 @@ const REPO_DESKTOP = "elysium";
 const REPO_CELULAR = "elysium-m";
 const INTERVALO_MS = 6 * 60 * 60 * 1000;
 const PRIMEIRA_VERIFICACAO_MS = 90 * 1000;
+/** Falhou (a internet caiu, o PC acabou de ligar): tenta de novo logo, em vez de esperar as 6 h. */
+const DE_NOVO_MS = 15 * 60 * 1000;
+const MAX_DE_NOVO = 4;
+const NAO_CONFERE = "o arquivo baixado não confere com o da release (SHA-256)";
+/** O que tem de sobrar no disco depois do download: o instalador ainda abre uns 400 MB. */
+const FOLGA_NO_DISCO = 1024 ** 3;
 
 export interface Pacote {
   versao: string;
@@ -57,7 +65,7 @@ export interface EstadoAtualizacao {
   verificando: boolean;
   verificadoEm?: number;
   erro?: string;
-  /** Sem token nenhum: a tela diz o que fazer em vez de "falhou". */
+  /** Sem token, e o repositório não existe ou é privado: a tela diz o que fazer em vez de "falhou". */
   semToken?: boolean;
   desktop?: Pacote;
   celular?: Pacote;
@@ -185,6 +193,21 @@ async function token(): Promise<string> {
 
 // ── GitHub ───────────────────────────────────────────────────────────────────
 
+const LIMITE = "o GitHub pediu para esperar um pouco; tento de novo mais tarde";
+/** Sem token, 404: o repositório não existe ou é privado. */
+class SemAcesso extends Error {}
+
+/** Uma consulta à API, com token se houver. Sem ele cabem 60 por hora: passou disso é só esperar. */
+async function pedir(caminho: string, tk: string, prazoMs: number, opcoes: { accept?: string; redirect?: RequestRedirect } = {}): Promise<Response> {
+  const r = await fetch(`https://api.github.com/repos/${DONO}/${caminho}`, {
+    headers: { ...(tk ? { Authorization: `Bearer ${tk}` } : {}), Accept: opcoes.accept ?? "application/vnd.github+json", "User-Agent": "ELYSIUM", "X-GitHub-Api-Version": "2022-11-28" },
+    redirect: opcoes.redirect,
+    signal: AbortSignal.timeout(prazoMs),
+  });
+  if (r.status === 429 || (r.status === 403 && (!tk || r.headers.get("x-ratelimit-remaining") === "0"))) throw new Error(LIMITE);
+  return r;
+}
+
 /**
  * A release de MAIOR versão (07/10). O `releases/latest` é a que o GitHub marcou como mais
  * recente, e isso nem sempre bate com a maior tag (uma republicação antiga mexe na marca).
@@ -201,10 +224,8 @@ export function maiorRelease(rels: ReleaseGitHub[]): ReleaseGitHub | null {
 }
 
 async function ultimaRelease(repo: string, tk: string): Promise<ReleaseGitHub | null> {
-  const r = await fetch(`https://api.github.com/repos/${DONO}/${repo}/releases?per_page=20`, {
-    headers: { Authorization: `Bearer ${tk}`, Accept: "application/vnd.github+json", "User-Agent": "ELYSIUM", "X-GitHub-Api-Version": "2022-11-28" },
-    signal: AbortSignal.timeout(15000),
-  });
+  const r = await pedir(`${repo}/releases?per_page=20`, tk, 15000);
+  if (r.status === 404 && !tk) throw new SemAcesso(`o repositório ${repo} não existe ou é privado (404)`);
   if (r.status === 404) throw new Error(`o token do GitHub não enxerga o repositório ${repo} (404)`);
   if (r.status === 401) throw new Error("o token do GitHub foi recusado (401)");
   if (!r.ok) throw new Error(`GitHub respondeu ${r.status}`);
@@ -212,19 +233,18 @@ async function ultimaRelease(repo: string, tk: string): Promise<ReleaseGitHub | 
 }
 
 /**
- * Baixa um asset de release privada. A API responde 302 para um endereço assinado do
+ * Baixa um asset de release. A API responde 302 para um endereço assinado do
  * armazenamento do GitHub; o redirecionamento é seguido À MÃO para não mandar o token para
  * outro domínio (o armazenamento recusa pedido com dois tipos de autenticação).
  * Confere o SHA-256 contra o `digest` que o GitHub publica para cada asset.
  */
 async function baixarAsset(repo: string, asset: AssetGitHub, destino: string, tk: string, aoProgresso: (p: number) => void): Promise<void> {
-  const api = `https://api.github.com/repos/${DONO}/${repo}/releases/assets/${asset.id}`;
+  const disco = await fs.promises.statfs(path.dirname(destino)).catch(() => null);
+  const livre = disco ? disco.bavail * disco.bsize : Infinity;
+  if (livre < asset.size + FOLGA_NO_DISCO) throw new Error(`pouco espaço no disco (${(livre / 1024 ** 3).toFixed(1).replace(".", ",")} GB livres)`);
+
   let vigia: { parar: AbortController; rearmar: () => void; fim: () => void } | null = null;
-  let r = await fetch(api, {
-    headers: { Authorization: `Bearer ${tk}`, Accept: "application/octet-stream", "User-Agent": "ELYSIUM" },
-    redirect: "manual",
-    signal: AbortSignal.timeout(20000),
-  });
+  let r = await pedir(`${repo}/releases/assets/${asset.id}`, tk, 20000, { accept: "application/octet-stream", redirect: "manual" });
   if (r.status >= 300 && r.status < 400) {
     const onde = r.headers.get("location");
     if (!onde) throw new Error("redirecionamento sem destino");
@@ -240,22 +260,22 @@ async function baixarAsset(repo: string, asset: AssetGitHub, destino: string, tk
 
   const temp = `${destino}.parcial`;
   const hash = crypto.createHash("sha256");
-  const saida = fs.createWriteStream(temp);
   let lidos = 0, ultimoAviso = 0;
   try {
-    for await (const pedaco of Readable.fromWeb(r.body as never)) {
-      const b = pedaco as Buffer;
-      vigia?.rearmar();
-      hash.update(b);
-      lidos += b.length;
-      if (!saida.write(b)) await new Promise<void>(res => saida.once("drain", () => res()));
-      // Avisa no máximo a cada 1% — o renderer não precisa de um evento por pacote TCP.
-      const p = asset.size ? lidos / asset.size : 0;
-      if (p - ultimoAviso >= 0.01) { ultimoAviso = p; aoProgresso(Math.min(p, 0.99)); }
-    }
-    await new Promise<void>((res, rej) => saida.end((e?: Error | null) => e ? rej(e) : res()));
+    // 25/12: `pipeline` porque o erro também vem do disco. Cheio, ele deixava a escrita esperando
+    // para sempre, com `baixando` ligado: nenhuma versão nova baixava até reiniciar o app.
+    await pipeline(Readable.fromWeb(r.body as never), async function* (pedacos: AsyncIterable<Buffer>) {
+      for await (const b of pedacos) {
+        vigia?.rearmar();
+        hash.update(b);
+        lidos += b.length;
+        // Avisa no máximo a cada 1% — o renderer não precisa de um evento por pacote TCP.
+        const p = asset.size ? lidos / asset.size : 0;
+        if (p - ultimoAviso >= 0.01) { ultimoAviso = p; aoProgresso(Math.min(p, 0.99)); }
+        yield b;
+      }
+    }, fs.createWriteStream(temp));
   } catch (e) {
-    saida.destroy();
     fs.rmSync(temp, { force: true });
     throw e;
   } finally {
@@ -270,7 +290,7 @@ async function baixarAsset(repo: string, asset: AssetGitHub, destino: string, tk
   const obtido = hash.digest("hex");
   if (esperado && esperado.toLowerCase() !== obtido) {
     fs.rmSync(temp, { force: true });
-    throw new Error("o arquivo baixado não confere com o da release (SHA-256)");
+    throw new Error(NAO_CONFERE);
   }
   fs.renameSync(temp, destino);
 }
@@ -319,12 +339,28 @@ const rejeitadas = new Set<string>();
 
 let baixando = false;
 
+let deNovo: NodeJS.Timeout | null = null;
+let vezesDeNovo = 0;
+function tentarDeNovo(): void {
+  if (!timer || deNovo || vezesDeNovo >= MAX_DE_NOVO) return;
+  vezesDeNovo++;
+  // Com outro download rodando, a verificação não baixa nada: espera ele acabar, sem gastar a vez.
+  const tentar = () => {
+    if (baixando) { deNovo = setTimeout(tentar, DE_NOVO_MS); return; }
+    deNovo = null;
+    void verificarAtualizacoes();
+  };
+  deNovo = setTimeout(tentar, DE_NOVO_MS);
+}
+
 async function baixarPendentes(tk: string, assetPc?: AssetGitHub, assetCel?: AssetGitHub): Promise<void> {
   baixando = true;
   const falhou = (oque: string, e: unknown) => {
     const msg = e instanceof Error ? e.message : String(e);
     console.warn(`[atualizacao] download do ${oque} falhou:`, msg);
     mudar({ erro: `download do ${oque}: ${msg}` });
+    // O arquivo publicado está errado: baixar 100 MB de novo daqui a pouco daria no mesmo.
+    if (msg !== NAO_CONFERE) tentarDeNovo();
   };
   try {
     // Cada um no seu try (07/10): o .exe falhando não impede mais o APK do celular.
@@ -365,16 +401,20 @@ export async function verificarAtualizacoes(): Promise<EstadoAtualizacao> {
   mudar({ verificando: true, erro: undefined });
   try {
     const tk = await token();
-    if (!tk) { mudar({ semToken: true, verificadoEm: Date.now() }); return estadoAtualizacao(); }
 
     // Cada repositório por si (07/10): o token sem acesso a um deles não pode esconder o outro.
     const erros: string[] = [];
     // Repositório que FALHOU (rede, 404) é diferente de "sem release": o pacote que já estava
     // baixado dele fica — antes ele sumia do estado e o `limparAntigos` apagava o arquivo.
     const falhou = new Set<string>();
-    const pegar = (repo: string) => ultimaRelease(repo, tk).catch((e: unknown) => { erros.push(e instanceof Error ? e.message : String(e)); falhou.add(repo); return null; });
+    let semAcesso = false;
+    const pegar = (repo: string) => ultimaRelease(repo, tk).catch((e: unknown) => { if (e instanceof SemAcesso && repo === REPO_DESKTOP) semAcesso = true; erros.push(e instanceof Error ? e.message : String(e)); falhou.add(repo); return null; });
     const [relPc, relCel] = await Promise.all([pegar(REPO_DESKTOP), pegar(REPO_CELULAR)]);
+    mudar({ semToken: semAcesso });
+    // Com o PC acabando de ligar, o `gh` pode só ter demorado a responder.
+    if (semAcesso && erros.length === 2) { mudar({ verificadoEm: Date.now() }); tentarDeNovo(); return estadoAtualizacao(); }
     if (erros.length === 2) throw new Error(erros[0]);
+    if (erros.length) tentarDeNovo();
     const assetPc = relPc?.assets.find(a => /\.exe$/i.test(a.name));
     const assetCel = relCel?.assets.find(a => /\.apk$/i.test(a.name));
 
@@ -386,7 +426,6 @@ export async function verificarAtualizacoes(): Promise<EstadoAtualizacao> {
     // Durante um download, o estado de quem está baixando fica como está: recriar o pacote
     // zeraria a barra até o próximo aviso de progresso.
     mudar({
-      semToken: false,
       desktop: baixando && desktop && estado.desktop?.versao === desktop.versao ? estado.desktop : desktop,
       celular: baixando && celular && estado.celular?.versao === celular.versao ? estado.celular : celular,
       verificadoEm: Date.now(),
@@ -406,6 +445,7 @@ export async function verificarAtualizacoes(): Promise<EstadoAtualizacao> {
     const msg = e instanceof Error ? e.message : String(e);
     console.warn("[atualizacao] falhou:", msg);
     mudar({ erro: msg, verificadoEm: Date.now() });
+    tentarDeNovo();
   } finally {
     mudar({ verificando: false });
   }
@@ -463,7 +503,16 @@ async function conferirAssinatura(d: Pacote): Promise<boolean> {
   return false;
 }
 
-export async function instalarAtualizacaoDesktop(): Promise<{ ok: boolean; mensagem: string }> {
+let instalando: Promise<{ ok: boolean; mensagem: string }> | null = null;
+/** 25/12: o botão, o celular e o "instalar sozinho" podem chegar juntos; o instalador abre uma vez só. */
+export function instalarAtualizacaoDesktop(): Promise<{ ok: boolean; mensagem: string }> {
+  if (instalando) return instalando;
+  let abriu = false;
+  instalando = instalar().then((r) => { abriu = r.ok; return r; }).finally(() => { if (!abriu) instalando = null; });
+  return instalando;
+}
+
+async function instalar(): Promise<{ ok: boolean; mensagem: string }> {
   const d = estado.desktop;
   if (!d?.pronto || !fs.existsSync(d.arquivo)) return { ok: false, mensagem: "Nenhuma atualização baixada." };
   if (!app.isPackaged) return { ok: false, mensagem: "Em desenvolvimento o instalador não roda — ele substituiria a versão instalada." };
@@ -544,28 +593,17 @@ export async function novidadesPendentes(): Promise<{ versao: string; notas: str
   const desde = r.vista && compararVersoes(r.vista, atual) < 0 ? r.vista : r.anterior;
   if (desde && compararVersoes(atual, desde) > 0) {
     try {
-      const tk = await token();
-      if (tk) {
-        const resp = await fetch(`https://api.github.com/repos/${DONO}/${REPO_DESKTOP}/releases?per_page=30`, {
-          headers: { Authorization: `Bearer ${tk}`, Accept: "application/vnd.github+json", "User-Agent": "ELYSIUM" },
-          signal: AbortSignal.timeout(15000),
-        });
-        if (resp.ok) {
-          const texto = juntarNotas((await resp.json()) as ReleaseGitHub[], desde, atual);
-          if (texto) return { versao: atual, notas: texto };
-        }
+      const resp = await pedir(`${REPO_DESKTOP}/releases?per_page=30`, await token(), 15000);
+      if (resp.ok) {
+        const texto = juntarNotas((await resp.json()) as ReleaseGitHub[], desde, atual);
+        if (texto) return { versao: atual, notas: texto };
       }
     } catch { /* cai na nota só desta versão */ }
   }
 
   if (r.notas?.versao === atual && r.notas.texto.trim()) return { versao: atual, notas: r.notas.texto };
   try {
-    const tk = await token();
-    if (!tk) return null;
-    const resp = await fetch(`https://api.github.com/repos/${DONO}/${REPO_DESKTOP}/releases/tags/v${atual}`, {
-      headers: { Authorization: `Bearer ${tk}`, Accept: "application/vnd.github+json", "User-Agent": "ELYSIUM" },
-      signal: AbortSignal.timeout(15000),
-    });
+    const resp = await pedir(`${REPO_DESKTOP}/releases/tags/v${atual}`, await token(), 15000);
     if (!resp.ok) return null;
     const texto = String(((await resp.json()) as ReleaseGitHub).body ?? "").trim();
     if (!texto) return null;
@@ -605,16 +643,10 @@ export async function notasDaVersaoAtual(): Promise<{ versao: string; texto: str
   const r = lerNovidades();
   if (r.notas?.versao === atual && r.notas.texto.trim()) return (cacheNotasAtuais = { versao: atual, texto: r.notas.texto });
   try {
-    const tk = await token();
-    if (tk) {
-      const resp = await fetch(`https://api.github.com/repos/${DONO}/${REPO_DESKTOP}/releases/tags/v${atual}`, {
-        headers: { Authorization: `Bearer ${tk}`, Accept: "application/vnd.github+json", "User-Agent": "ELYSIUM" },
-        signal: AbortSignal.timeout(10000),
-      });
-      if (resp.ok) {
-        const texto = String(((await resp.json()) as ReleaseGitHub).body ?? "").trim();
-        if (texto) return (cacheNotasAtuais = { versao: atual, texto });
-      }
+    const resp = await pedir(`${REPO_DESKTOP}/releases/tags/v${atual}`, await token(), 10000);
+    if (resp.ok) {
+      const texto = String(((await resp.json()) as ReleaseGitHub).body ?? "").trim();
+      if (texto) return (cacheNotasAtuais = { versao: atual, texto });
     }
   } catch { /* sem rede: sem novidades no card */ }
   return { versao: atual, texto: "" };
@@ -666,6 +698,6 @@ export function iniciarAtualizacoes(opcoes: { sair: () => void; ocupado?: () => 
   estado = { atual: app.getVersion(), verificando: false };
   if (timer) return;
   setTimeout(() => { void verificarAtualizacoes(); }, PRIMEIRA_VERIFICACAO_MS);
-  timer = setInterval(() => { void verificarAtualizacoes(); }, INTERVALO_MS);
+  timer = setInterval(() => { vezesDeNovo = 0; void verificarAtualizacoes(); }, INTERVALO_MS);
   timerMadrugada = setInterval(() => { void conferirMadrugada(); }, 60 * 1000);
 }

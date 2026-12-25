@@ -1,6 +1,8 @@
 # Fase 13, bloco 114: os testes rodam a cada push, não só quando alguém lembra.
 # Windows porque o app é só Windows e há teste com caminho e PowerShell em volta.
 # O `npm run release` recusa publicar um commit cujo check não passou.
+# 25/12: em partes ao mesmo tempo. O `lumeTemas` é o mais demorado e tem máquina própria; "testes"
+# roda todos os outros, então arquivo novo entra sozinho.
 name: check
 
 on:
@@ -14,9 +16,23 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  partes:
+    name: ${{ matrix.parte }}
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      # Uma parte que falha não esconde o resultado das outras.
+      fail-fast: false
+      matrix:
+        include:
+          - parte: tipos
+            comando: npx tsc --noEmit -p .
+          - parte: testes
+            comando: npx vitest run --exclude tests/lumeTemas.test.ts
+          - parte: temas
+            comando: npx vitest run tests/lumeTemas.test.ts
+          - parte: ui-render
+            comando: cd ui-render && npm ci && npm run typecheck && npm test && npm run build
     env:
       # O teste não abre janela: baixar os ~100 MB do Electron seria só tempo perdido.
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
@@ -27,16 +43,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run check
-      - name: Install UI renderer dependencies
-        working-directory: ui-render
-        run: npm ci
-      - name: Check UI renderer types
-        working-directory: ui-render
-        run: npm run typecheck
-      - name: Test UI renderer
-        working-directory: ui-render
-        run: npm test
-      - name: Build UI renderer
-        working-directory: ui-render
-        run: npm run build
+      - run: ${{ matrix.comando }}
+        shell: bash
+
+  # O resultado único: verde só com todas as partes verdes.
+  check:
+    needs: partes
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.partes.result }}" = success

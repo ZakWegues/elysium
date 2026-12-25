@@ -25,4 +25,4 @@ O celular pareia com o PC pelo QR mostrado no desktop. A rede local é o caminho
 
 ## Build e testes
 
-O projeto usa TypeScript, Electron, electron-builder e Vitest. O build chama o compilador TypeScript e scripts de cópia/compilação de recursos. O workflow `.github/workflows/check.yml` executa `npm ci` e `npm run check` em Windows para pushes e pull requests. Veja [TESTING.md](TESTING.md).
+O projeto usa TypeScript, Electron, electron-builder e Vitest. O build chama o compilador TypeScript e scripts de cópia/compilação de recursos. O workflow `.github/workflows/check.yml` confere, em Windows, os tipos, os testes e o `ui-render` em pushes para `main` e pull requests. Veja [TESTING.md](TESTING.md).
