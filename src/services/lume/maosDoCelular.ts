@@ -16,7 +16,11 @@ export interface Entrega { cmds: Ordem[]; estado: Pick<EstadoDoLume, "agora" | "
 
 const SUMIU = 40_000;
 
+/** Quem parou, dito pelo celular, para o registro. Só estes: texto de fora não entra lá. Pura. */
+export const motivoDoCelular = (x: unknown): string => (x == null || x === "" ? "" : ["botao", "toque", "tela", "permissao", "rede"].includes(String(x)) ? String(x) : "desconhecido");
+
 export class MaosDoCelular implements Maos {
+  motivo = "";
   readonly id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   private n = 0;
   /** Sem resposta ainda: vão de novo em cada visita, porque a rede pode ter perdido a entrega (o celular não repete a que já fez). */
@@ -25,9 +29,12 @@ export class MaosDoCelular implements Maos {
   private visto = Date.now();
   private novidade = false;
   private fechada = false;
+  /** Já fez uma ordem; mandaram parar daqui; quando a primeira foi recusada. */
+  private comecou = false; private parando = false; private recusada = 0;
 
   pedir<T = Record<string, unknown>>(cmd: string, dados: Record<string, unknown> = {}): Promise<T> {
     if (this.fechada) return Promise.reject(new Error("o celular desligou"));
+    if (cmd === "parar") this.parando = true;
     return new Promise<T>((sim, nao) => {
       const n = ++this.n;
       this.abertas.set(n, { ordem: { n, cmd, dados }, sim: sim as (v: unknown) => void, nao });
@@ -45,6 +52,13 @@ export class MaosDoCelular implements Maos {
     for (const r of respostas) {
       const a = this.abertas.get(r.n); if (!a) continue;
       this.abertas.delete(r.n);
+      // O "parado" da tarefa anterior pode ainda estar guardado lá quando chega a primeira ordem (25/12): tenta
+      // de novo por 2 s. Parar de verdade avisa por outro caminho e vale na hora.
+      if (r.parado && !this.comecou && !this.parando && !this.fechada && Date.now() - (this.recusada ||= Date.now()) < 2000) {
+        const n = ++this.n; setTimeout(() => { if (this.fechada || this.parando) { a.nao(Object.assign(new Error("parado"), { parado: "parar" })); return; } this.abertas.set(n, { ...a, ordem: { ...a.ordem, n } }); this.acordar?.(); }, 150);
+        continue;
+      }
+      if (!r.erro) this.comecou = true;
       if (r.erro) a.nao(Object.assign(new Error(String(r.erro).slice(0, 200)), r.parado ? { parado: r.parado } : {})); else a.sim(r.ok ?? {});
     }
     this.acordar?.(); // uma visita antiga que ficou presa vai embora de mãos vazias

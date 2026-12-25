@@ -32,7 +32,7 @@ export function contaDe(pedido: string): Conta | null {
 }
 /** "Faz 12 vezes 8 por lá", "nela", "na calculadora": onde, e não parte da conta. */
 const ALI = /(?:,? (?:(?:na|nessa|com a|pela|usando a) calculadora|(?:por )?(?:la|ali|aqui)|nela|pra mim|para mim))+$/;
-const VE = "(?:(?:me )?(?:v[eê]j?a?|ver|desc[ou]br\\w*|calcul\\w*|faz\\w*|faca|diz|diga|fal[ae]|mostr\\w*|ach\\w*|sab\\w*)(?: (?:pra|para) mim)?|qual|quanto|quero saber)";
+const VE = "(?:(?:me )?(?:v[eê]j?a?|ver|desc[ou]br\\w*|calcul\\w*|faz\\w*|faca|diz|diga|fal[ae]|mostr\\w*|ach\\w*|sab\\w*)(?: (?:(?:pra|para) mim|(?:por )?(?:ali|la|aqui)|nela))?|qual|quanto|quero saber)";
 const RAIZ = new RegExp(`^(?:${VE} (?:(?:e|da|quanto (?:e|da)|qual (?:e|a)|a conta d[ea]|o valor d[ea]) )?)?(?:a )?raiz(?: (quadrada|cubica))?(?: d[eo](?: numero)?)? (\\d[\\d.]*(?:,\\d+)?)$`);
 const POTENCIA = new RegExp(`^(?:${VE} (?:(?:e|da|quanto e) )?)?(\\d+(?:,\\d+)?) (?:(?:elevad[oa] )?a[o]? (quadrado|cubo)|elevad[oa] (?:a|ao|na) (?:potencia )?(\\d{1,2}))$`);
 /** "Raiz de 259", "5 ao quadrado", "2 elevado a 10". */

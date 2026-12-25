@@ -1,6 +1,7 @@
 import { jogoDoPedido } from "./jogos/pedido";
 import { pedidoDeArquivo } from "./arquivos";
 import { gestoDeJanela, telaDoAjuste } from "./janelas";
+import { loginDe } from "./login";
 import { pediuParaEnsinar, pediuSoMostrar } from "./ensino";
 import type { Fim } from "./tipos";
 
@@ -12,7 +13,7 @@ export interface PonteDoLume {
   atender(pedido: string): Promise<Fim>;
   /** "Continua", com algo para continuar. */
   retoma(texto: string): boolean;
-  parar(): void;
+  parar(p?: { id?: unknown; motivo?: unknown }): void;
   estado(): unknown;
   recado(texto: string): boolean;
   responder(sim: boolean): boolean;
@@ -63,7 +64,7 @@ export function parteDaEly(parte: string, anterior = "", noCelular = false): boo
 export function ehTarefaDoLume(texto: string): boolean {
   const t = norm(texto).replace(/[!?.]+$/, "");
   if (jogoDoPedido(texto) || pediuParaEnsinar(texto) || pediuSoMostrar(texto) || ponte?.ensinada(texto) || ponte?.retoma(texto)) return true;
-  if (SOM_DO_JOGO.test(t) || telaDoAjuste(texto) || pedidoDeArquivo(texto)) return true;
+  if (SOM_DO_JOGO.test(t) || telaDoAjuste(texto) || pedidoDeArquivo(texto) || loginDe(texto)) return true;
   if (!t || DA_ELY.test(t)) return false;
   return VERBO.test(t) || DO_QUE_SE_VE.test(t) || (NA_TELA.test(t) && /^(o que|qual|quais|quant|tem|le|leia|resume)\b/.test(t));
 }

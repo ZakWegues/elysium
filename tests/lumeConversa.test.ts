@@ -9,8 +9,8 @@ vi.mock("../src/main/lumeCamada", () => ({ abrirCamada: () => {}, areaDaCamada: 
 vi.mock("../src/main/lumeJanela", () => ({ abrirJanelaDoLume: () => {}, devolverJanela: () => {}, recolherJanela: () => {} }));
 vi.mock("../src/services/lume/cerebro", () => ({ pensar: null, localizar: null, ver: null, triar: (o: { pedido: string; janela: string }) => { v.janelas.push(o.janela); return v.triar(o); } }));
 vi.mock("../src/services/lume/maos", () => ({ MaosDoWindows: class { ligar(): void { v.ligou++; } fechar(): void {} async pedir(c: string, q?: { h?: number; acao?: string }): Promise<unknown> { if (c === "gesto") { v.gestos.push(`${q!.acao} ${q!.h}`); if (q!.acao === "fechar") v.abertas = v.abertas.filter((j) => (j as { h: number }).h !== q!.h); return {}; } if (c === "trazer") { v.trouxe.push(q?.h ?? 0); v.url = v.depois; } return c === "janelas" ? { janelas: v.abertas } : c === "jogo" ? v.jogo : c === "endereco" ? { url: v.url } : c === "area" ? { elementos: [] } : { titulo: "Bloco", processo: "x", elementos: [] }; } } }));
-vi.mock("../src/services/lume/tarefa", () => ({ rodar: async (d: { pedido: string; feitos?: string[]; atalho(j: unknown, pedido: string): Promise<{ fim: string } | null>; avisar(e: string, d: unknown): void }) => {
-  v.rodou.push({ pedido: d.pedido, feitos: d.feitos }); if (v.passo) d.avisar("passo", { texto: v.passo });
+vi.mock("../src/services/lume/tarefa", () => ({ rodar: async (d: { pedido: string; login?: unknown; feitos?: string[]; atalho(j: unknown, pedido: string): Promise<{ fim: string } | null>; avisar(e: string, d: unknown): void }) => {
+  v.rodou.push({ pedido: d.pedido, feitos: d.feitos, login: d.login } as never); if (v.passo) d.avisar("passo", { texto: v.passo });
   const a = await d.atalho({ titulo: "", processo: "", elementos: [] }, d.pedido); return a ? { fim: "feito", texto: a.fim } : v.fim; } }));
 import { atenderNoLume, estadoDoLume, pararLume, pedirAoLume, podeRetomar, recadoAoLume, responderAoLume } from "../src/main/lume";
 import { definirLume, type PonteDoLume } from "../src/services/lume/ponte";
@@ -149,3 +149,8 @@ it("fecha um programa que não está aberto: responde na hora, sem procurar na t
   v.abertas = [{ h: 9, titulo: "Trabalho - Google Chrome", processo: "chrome", frente: true }]; v.gestos = [];
   expect((await atenderNoLume("fecha o paint")).texto).toBe("Não achei Paint entre as janelas abertas."); expect(v.gestos).toEqual([]);
 });
+it("login no PC: abre a página de entrar e entrega ao ciclo já sabendo de que site é", async () => {
+  v.abertas = [{ h: 9, titulo: "Trabalho - Google Chrome", processo: "chrome", frente: true }]; v.rodou = [];
+  await atenderNoLume("me ajuda a fazer login no chess.com, no site");
+  expect(v.rodou).toHaveLength(1); expect((v.rodou[0] as unknown as { login?: unknown }).login).toEqual({ nome: "chess.com", direta: true });
+}, 20_000);

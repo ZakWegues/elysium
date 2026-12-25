@@ -199,10 +199,10 @@ describe("Lume: dados, senha e bloqueio (24/12)", () => {
     assert.ok(chamadas.includes("escrever") && chamadas.includes("tecla"));
     assert.ok(!JSON.stringify(ditos).includes("segredo-de-teste"));
   });
-  it("site que não é o da senha: não escreve", async () => {
+  it("site que não é o da senha: não escreve, e quem digita é ele, vendo o endereço", async () => {
     const { chamadas, d } = cena([passo({ texto: "{{senha}}" })], { focado: { senha: true } });
-    d.senha = () => ({ falta: "Este endereço não é o do site." });
-    const r = await rodar(d); assert.equal(r.fim, "parado"); assert.match(r.texto, /não é o do site/); assert.ok(!chamadas.includes("escrever"));
+    d.senha = () => ({ falta: "Este endereço não é o do site." }); let motivo = ""; d.confirmar = async (m: string) => { motivo = m; return false; };
+    const r = await rodar(d); assert.equal(r.fim, "parado"); assert.match(motivo, /^Entrar.*depois que você digitar usuário e senha na tela$/); assert.ok(!chamadas.includes("escrever"));
   });
   it("senha pedida fora de um campo de senha, ou inventada pelo cérebro: não escreve", async () => {
     const fora = cena([passo({ texto: "{{senha}}" })]); fora.d.senha = () => ({ valor: "x" });

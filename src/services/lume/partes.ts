@@ -349,6 +349,17 @@ async function trocarPronome(parte: string, feitas: Feita[], achar?: (palavra: s
   return `${parte.slice(0, m[1].length)}${v}${parte.slice(m[0].length)}`;
 }
 
+/**
+ * "Parei." sozinho não diz nada: conta até onde chegou, o que faltou e como seguir. `passos`: o que ele
+ * mostrou enquanto fazia. Pura.
+ */
+export function contarParada(r: Fim, pedido: string, passos: readonly string[]): Fim {
+  if (r.fim === "feito" || !/^Parei\.(?= |$)/.test(r.texto)) return r;
+  const ate = [...new Set(passos.map((p) => (/^Escrev/.test(p) ? "escrevi o texto" : semPonto(noPassado(`${p} `)))))].slice(-2).map((p) => `${p[0].toLowerCase()}${p.slice(1)}`);
+  const resto = r.texto.slice(6).trim() || `Faltou: ${semPonto(pedido).slice(0, 160)}.`;
+  return { ...r, texto: ate.length || r.texto.length > 6 ? `Parei. ${ate.length && r.texto.length <= 6 ? `Cheguei até aqui: ${lista(ate)}. ` : ""}${resto} Diga "continua" que eu sigo daí.` : `Parei antes de começar. ${resto} Diga "tenta de novo" que eu recomeço.` };
+}
+
 /** Uma parte por vez. `fila` pode crescer no meio. `desde`: o que já estava pronto antes de uma interrupção. */
 export async function emPartes(o: {
   fila: string[]; restricao: string; feitas?: Feita[]; sinal: AbortSignal;
@@ -360,14 +371,14 @@ export async function emPartes(o: {
   const feitas = o.feitas ?? [];
   for (let i = feitas.length; i < o.fila.length; i++) {
     let parte = o.fila[i]; const total = o.fila.length;
-    if (o.sinal.aborted) return { feitas, fim: { fim: "parado", texto: "Parei." } };
+    if (o.sinal.aborted) return { feitas, fim: { fim: "parado", texto: `Parei. ${resumir(feitas, o.fila.slice(i))}` } };
     const antes = feitas[i - 1];
     if (antes && falhou(antes) && DEPENDE.test(semAcento(parte))) { feitas.push({ parte, r: { fim: "erro", texto: "dependia da anterior" } }); continue; }
     parte = await trocarPronome(parte, feitas, o.achar);
     o.andou?.(i, total, parte);
     let r = await o.fazer(parte, total > 1 ? contexto(feitas, i, total, o.restricao) : "", i);
     if (r.fim === "feito") r = { ...r, texto: noPassado(r.texto) };
-    if (r.fim === "parado") return { feitas, fim: total > 1 && feitas.length ? { fim: "parado", texto: `${semPonto(r.texto)}. ${resumir(feitas, o.fila.slice(i))}` } : r };
+    if (r.fim === "parado") return { feitas, fim: total > 1 ? { fim: "parado", texto: `${semPonto(r.texto)}. ${resumir(feitas, o.fila.slice(i))}` } : r };
     feitas.push({ parte, r });
   }
   if (feitas.length === 1) return { feitas, fim: feitas[0].r };
