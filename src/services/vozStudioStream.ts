@@ -1,5 +1,6 @@
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
+import * as net from "node:net";
 import * as path from "node:path";
 import { getConfig } from "../main/config";
 import { escolherPerfilStudio, VOICESTUDIO_URL, vozesDoStudio } from "./voiceStudio";
@@ -34,15 +35,43 @@ let ultimoSomEm = 0;
 export function somRecente(): boolean { return Date.now() - ultimoSomEm < 1500; }
 export function registrarTocador(t: Tocador): void { tocador = t; }
 
-/** Studio caiu (fechado, erro): a fala vai pelo Gemini/Edge enquanto ele descansa. */
+/** Studio caiu (erro, demora): a fala vai pelo Gemini/Edge enquanto ele descansa. */
 let ruimAte = 0;
 let falhas = 0;
-/** Caiu uma vez, 1 min; duas seguidas, 30 min (23/12: insistir só atrasava cada fala). Pura. */
-export function pausaDoStudio(n: number): number { return n < 2 ? 60_000 : 30 * 60_000; }
+/** 5, 10, 20… até 30 min de descanso, conforme ele falha em seguida. Pura. */
+export function pausaDoStudio(n: number): number { return Math.min(30, 5 * 2 ** (Math.max(1, n) - 1)) * 60_000; }
 
-/** O motor escolhido é o VoiceStudio e ele não falhou há pouco. */
-export function usaStudio(): boolean {
-  return getConfig().vozProvedor === "voicestudio" && Date.now() > ruimAte && tocador !== null;
+/**
+ * 25/12: fechado, ele nem é tentado. Uma batida na porta responde em ~1 ms e vale por 15 s; quando
+ * ele abre de novo, volta a falar na fala seguinte, sem o descanso da queda anterior.
+ */
+let porta: { em: number; aberta: boolean | null } = { em: 0, aberta: null };
+let batendo: Promise<boolean> | null = null;
+function portaAberta(): Promise<boolean> {
+  if (ws?.readyState === WebSocket.OPEN) return Promise.resolve(true);
+  if (porta.aberta !== null && Date.now() - porta.em < 15_000) return Promise.resolve(porta.aberta);
+  return batendo ??= new Promise<boolean>((ok) => {
+    const url = new URL(VOICESTUDIO_URL);
+    const s = net.connect({ host: url.hostname, port: Number(url.port) });
+    const fim = (aberta: boolean) => {
+      s.destroy();
+      batendo = null;
+      if (aberta !== porta.aberta) {
+        console.log(`[TTS] VoiceStudio ${aberta ? "aberto: a voz é a dele" : "fechado: quem fala é a outra voz"}`);
+        if (aberta) { falhas = 0; ruimAte = 0; }
+      }
+      porta = { em: Date.now(), aberta };
+      ok(aberta);
+    };
+    s.setTimeout(300, () => fim(false));
+    s.once("connect", () => fim(true));
+    s.once("error", () => fim(false));
+  });
+}
+
+/** O motor escolhido é o VoiceStudio, ele está aberto e não falhou há pouco. */
+export async function usaStudio(): Promise<boolean> {
+  return getConfig().vozProvedor === "voicestudio" && tocador !== null && await portaAberta() && Date.now() >= ruimAte;
 }
 
 /**
@@ -87,23 +116,41 @@ let atual: Pedido | null = null;
 let sobra: number | null = null;
 let prazo: NodeJS.Timeout | null = null;
 let perfil: { em: number; id: string | null } | null = null;
+/** Começou a chegar e parou: depois disto a frase é dada como caída. */
+const PARADO_MS = 5000;
 
+/** Solta a conexão sem que o fim dela conte como queda. */
+function desligar(): void {
+  const s = ws;
+  ws = null;
+  if (!s) return;
+  s.onopen = s.onerror = s.onclose = s.onmessage = null;
+  try { s.close(); } catch { /* já fechado */ }
+}
 
-function falhar(motivo: string): void {
-  // 25/11: fechado, cada fala tentava e falhava. Só a primeira queda vai para o log. A conta zera
-  // numa frase falada até o fim, não ao abrir: ele abria, caía no meio e recomeçava do 1.
-  if (falhas === 0) console.warn(`[TTS] VoiceStudio: ${motivo} — a fala vai pela outra voz`);
-  ruimAte = Date.now() + pausaDoStudio(++falhas);
-  for (const p of [atual, ...filaEnvio]) if (p) { p.falhou = true; avisarFluxo(p); pedidos.delete(p.texto); }
+/** Larga o que ainda ia ser gerado. O que já ficou pronto continua guardado. */
+function largarPedidos(): void {
+  desarmar();
+  const largados = [atual, ...filaEnvio].filter((p): p is Pedido => p !== null);
+  // No meio de uma frase, só fechando a conexão ele para de gerar.
+  if (atual) desligar();
   filaEnvio.length = 0;
   atual = null;
-  try { ws?.close(); } catch { /* já fechado */ }
-  ws = null;
+  for (const p of largados) { p.falhou = true; pedidos.delete(p.texto); avisarFluxo(p); }
+}
+
+/** O estúdio caiu ou demorou: larga tudo e descansa. A conta zera numa frase gerada até o fim. */
+export function falharStudio(motivo: string): void {
+  ruimAte = Date.now() + pausaDoStudio(++falhas);
+  porta.em = 0;
+  console.warn(`[TTS] VoiceStudio: ${motivo}; a outra voz fala por ${Math.round((ruimAte - Date.now()) / 60_000)} min`);
+  desligar();
+  largarPedidos();
 }
 
 function armar(ms: number, motivo: string): void {
   if (prazo) clearTimeout(prazo);
-  prazo = setTimeout(() => falhar(motivo), ms);
+  prazo = setTimeout(() => falharStudio(motivo), ms);
 }
 function desarmar(): void { if (prazo) { clearTimeout(prazo); prazo = null; } }
 
@@ -119,12 +166,20 @@ function abrir(): Promise<boolean> {
   if (abrindo) return abrindo;
   abrindo = new Promise<boolean>((ok) => {
     let s: WebSocket;
-    try { s = new WebSocket(`${VOICESTUDIO_URL.replace(/^http/, "ws")}/ws/tts`); } catch { falhar("não abriu"); ok(false); return; }
+    try { s = new WebSocket(`${VOICESTUDIO_URL.replace(/^http/, "ws")}/ws/tts`); } catch { falharStudio("não abriu"); ok(false); return; }
     s.binaryType = "arraybuffer";
-    const t = setTimeout(() => { falhar("não respondeu ao abrir"); ok(false); }, 5000);
-    s.onopen = () => { clearTimeout(t); ws = s; ok(true); bombear(); };
-    s.onerror = () => { clearTimeout(t); if (ws === s || !ws) { falhar("conexão caiu"); ok(false); } };
-    s.onclose = () => { clearTimeout(t); if (ws === s) { ws = null; if (atual) falhar("fechou no meio"); } };
+    const naoAbriu = (motivo: string) => { clearTimeout(t); s.onopen = s.onerror = s.onclose = null; s.close(); falharStudio(motivo); ok(false); };
+    const t = setTimeout(() => naoAbriu("não respondeu ao abrir"), 5000);
+    s.onerror = () => naoAbriu("conexão caiu");
+    s.onclose = () => naoAbriu("conexão caiu");
+    s.onopen = () => {
+      clearTimeout(t);
+      ws = s;
+      // Fechou sem ninguém falando (ele saiu do programa): não é falha, só some.
+      s.onerror = s.onclose = () => { if (ws !== s) return; ws = null; porta.em = 0; if (atual) falharStudio("fechou no meio"); };
+      ok(true);
+      void bombear();
+    };
     s.onmessage = (e) => {
       const p = atual;
       if (!p) return;
@@ -133,12 +188,12 @@ function abrir(): Promise<boolean> {
         try { m = JSON.parse(e.data); } catch { return; }
         if (m.type === "start") { p.taxa = Number(m.sample_rate) || 24000; sobra = null; }
         else if (m.type === "done") { desarmar(); falhas = 0; p.pronto = true; avisarFluxo(p); atual = null; bombear(); }
-        else if (m.type === "error") falhar(`erro: ${String(m.detail ?? "").slice(0, 120)}`);
+        else if (m.type === "error") falharStudio(`erro: ${String(m.detail ?? "").slice(0, 120)}`);
         return;
       }
       const j = juntarPcm(sobra, new Uint8Array(e.data as ArrayBuffer));
       sobra = j.sobra;
-      if (j.pcm.length) { p.pedacos.push(j.pcm); armar(30_000, "parou no meio da frase"); avisarFluxo(p); }
+      if (j.pcm.length) { p.pedacos.push(j.pcm); armar(PARADO_MS, "parou no meio da frase"); avisarFluxo(p); }
     };
   }).finally(() => { abrindo = null; });
   return abrindo;
@@ -152,9 +207,16 @@ async function bombear(): Promise<void> {
   atual = p;
   sobra = null;
   const voz = await perfilAtual();
-  try { ws.send(JSON.stringify({ text: p.texto, ...(voz ? { voice: voz } : {}) })); } catch { falhar("envio falhou"); return; }
+  // Mandaram parar (ou ele fechou) enquanto a voz era escolhida.
+  if (atual !== p || !ws) return;
+  try { ws.send(JSON.stringify({ text: p.texto, ...(voz ? { voice: voz } : {}) })); } catch { falharStudio("envio falhou"); return; }
   // A primeira fala carrega o modelo na GPU: prazo largo.
   armar(60_000, "demorou demais");
+}
+
+/** Pede a frase ao estúdio (ou devolve a que já foi pedida). */
+export function pedirAoStudio(texto: string): Fluxo {
+  return pedir(texto.trim());
 }
 
 function pedir(texto: string): Pedido {
@@ -169,20 +231,7 @@ function pedir(texto: string): Pedido {
   return p;
 }
 
-/** Começa a gerar a frase agora (a próxima da fila, enquanto a atual toca). */
-export function prepararNoStudio(texto: string): void {
-  if (usaStudio() && texto.trim()) pedir(texto.trim());
-}
-
 let idAtual = "";
-
-/**
- * Fala a frase pelo estúdio. `true` = tocou (ou foi interrompida); `false` = o estúdio falhou
- * antes de sair som — quem chama fala pela outra voz. `aoComecar` recebe a duração estimada.
- */
-export function falarNoStudio(texto: string, ganho: number, aoComecar: (durMs: number) => void, cancelado: () => boolean): Promise<boolean> {
-  return tocador ? falarFluxo(pedir(texto.trim()), texto, ganho, aoComecar, cancelado) : Promise.resolve(false);
-}
 
 /** Toca um MP3/WAV inteiro. `false` = não há onde tocar. */
 export function falarArquivo(audio: Uint8Array, ganho: number): Promise<boolean> {
@@ -193,8 +242,12 @@ export function falarArquivo(audio: Uint8Array, ganho: number): Promise<boolean>
   return new Promise((ok) => { esperarTocar.set(id, () => ok(true)); t.arquivo(id, audio, ganho); });
 }
 
-/** Toca uma fala que ainda está chegando. As mesmas regras do `falarNoStudio`, com qualquer origem. */
-export function falarFluxo(p: Fluxo, texto: string, ganho: number, aoComecar: (durMs: number) => void, cancelado: () => boolean): Promise<boolean> {
+/**
+ * Toca uma fala que ainda está chegando. `true` = tocou (ou foi interrompida); `false` = falhou antes
+ * de sair som. `aoComecar` recebe a duração estimada. Caiu no meio: `aoCair` recebe na hora quanto
+ * já saiu, e a promessa resolve quando esse pedaço termina de tocar.
+ */
+export function falarFluxo(p: Fluxo, texto: string, ganho: number, aoComecar: (durMs: number) => void, cancelado: () => boolean, aoCair?: (faladoMs: number) => void): Promise<boolean> {
   const t = tocador;
   if (!t) return Promise.resolve(false);
   const id = crypto.randomUUID();
@@ -211,13 +264,13 @@ export function falarFluxo(p: Fluxo, texto: string, ganho: number, aoComecar: (d
         ultimoSomEm = Date.now();
         if (!comecou) {
           comecou = true;
-          const amostras = p.pedacos.reduce((n, c) => n + c.length / 2, 0);
           // Pronto: a duração é exata; senão, pelo texto (~70 ms por letra falada, medido no motor).
-          aoComecar(p.pronto ? Math.round((amostras / p.taxa) * 1000) : Math.max(800, texto.length * 70));
+          aoComecar(p.pronto ? msDoFluxo(p) : Math.max(800, texto.length * 70));
         }
       }
       if (p.pronto || p.falhou) {
         p.ouvintes.delete(passo);
+        if (p.falhou) aoCair?.(msDoFluxo(p));
         esperarTocar.set(id, () => ok(true));
         t.fim(id);
       }
@@ -235,9 +288,10 @@ export function tocou(id: string): void {
   f?.();
 }
 
-/** Interromper: cala o tocador e solta quem esperava. Os pedidos já gerados ficam no cache. */
+/** Interromper: cala o tocador, solta quem esperava e larga o que o estúdio ainda ia gerar. */
 export function pararStudio(): void {
   idAtual = "";
+  largarPedidos();
   tocador?.parar();
   for (const f of esperarTocar.values()) f();
   esperarTocar.clear();
@@ -267,7 +321,7 @@ function arquivoBeat(frase: string, voz: string): string {
 /** Na abertura: grava os beats que faltam (um por vez, sem pressa). */
 export async function prepararBeats(pasta: string): Promise<void> {
   pastaBeats = pasta;
-  if (!usaStudio()) return;
+  if (!(await usaStudio()) || !(await abrir())) return;
   const voz = (await perfilAtual()) ?? "padrao";
   try { fs.mkdirSync(pasta, { recursive: true }); } catch { return; }
   for (const frase of BEATS) {
@@ -289,7 +343,8 @@ export async function prepararBeats(pasta: string): Promise<void> {
 
 /** Toca um beat agora, se houver gravado. `true` = tocou. */
 export function tocarBeat(ganho: number): boolean {
-  if (!usaStudio() || !tocador || !pastaBeats) return false;
+  // Só com a conexão viva: um "Certo." do estúdio antes de uma resposta em outra voz são duas vozes.
+  if (getConfig().vozProvedor !== "voicestudio" || ws?.readyState !== WebSocket.OPEN || !tocador || !pastaBeats) return false;
   const voz = perfil?.id ?? "padrao";
   const i = proximoBeat(ultimoBeat, BEATS.length);
   let buf: Buffer;
