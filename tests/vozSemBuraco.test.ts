@@ -400,3 +400,17 @@ describe("interromper (item 5)", () => {
     expect(estudio.textos).toEqual(["Agora.", "Depois."]);
   });
 });
+
+describe("medir (item 7)", () => {
+  it("diz o tempo do primeiro som de cada voz e não toca nada", async () => {
+    cfg.vozProvedor = "voicestudio"; porta.aberta = true;
+    const app = await abrirApp();
+    const medir = async (voz: string) => { const p = app.medirVoz(FRASE, voz); await passar(10_000); return p; };
+    expect(await medir("gemini")).toMatchObject({ primeiroMs: 1100, falaMs: 2000, letras: FRASE.length });
+    expect(await medir("edge")).toMatchObject({ primeiroMs: 900 });
+    expect((await medir("studio")).primeiroMs).toBeGreaterThanOrEqual(1600);
+    expect(saiu).toEqual([]);
+    plano[LITE] = plano[FLASH] = { status: 500 };
+    expect(await medir("gemini")).toMatchObject({ primeiroMs: null });
+  });
+});

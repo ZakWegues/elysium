@@ -9,7 +9,7 @@ import { getConfig, getGeminiKey } from "../main/config";
 import { estiloDaFala, fluxoVozGemini, restoDaFala, sintetizarVozGemini, temVozGemini, vozGeminiValida } from "./vozGemini";
 import type { Humor } from "./humor";
 import { duracaoDoMp3, Palavra, palavrasDoMetadado, palavrasPeloTexto } from "./bolota";
-import { falarArquivo, falarFluxo, falharStudio, pararStudio, pedirAoStudio, usaStudio, type Fluxo } from "./vozStudioStream";
+import { falarArquivo, falarFluxo, falharStudio, msDoFluxo, pararStudio, pedirAoStudio, usaStudio, type Fluxo } from "./vozStudioStream";
 
 // 13/10: a Thalita Multilingual é a geração mais nova das vozes pt-BR do Edge (a Francisca é a
 // antiga) — o dono achou a voz "estranha" e pediu a melhor possível.
@@ -519,4 +519,27 @@ async function falarAgora(texto: string, clean: string, humor: Humor | undefined
   console.log(`[TTS] Edge: primeiro som em ${Date.now() - t0} ms`);
   comecou("edge", duracaoDoMp3(audio.length), cachePalavras.get(chaveMp3(voz, clean, prosodiaAgora(voz, humor))));
   await falarArquivo(audio, 1);
+}
+
+/** 25/12: quanto uma voz demora até o primeiro som, sem tocar nada (`scripts/medirVoz.mjs`). `null` = não falou. */
+export async function medirVoz(texto: string, voz: string): Promise<{ voz: string; letras: number; primeiroMs: number | null; totalMs: number; falaMs: number }> {
+  const limpo = cleanTextForSpeech(texto), t0 = Date.now();
+  const r = (primeiroMs: number | null, falaMs: number) => ({ voz, letras: limpo.length, primeiroMs, totalMs: Date.now() - t0, falaMs });
+  if (voz === "edge") {
+    // Só toca com o MP3 inteiro na mão: o primeiro som é a síntese toda.
+    const mp3 = await sintetizarMp3(texto).catch(() => null);
+    return r(mp3 && Date.now() - t0, mp3 ? duracaoDoMp3(mp3.length) : 0);
+  }
+  if (voz === "studio" && !(await usaStudio())) return r(null, 0);
+  const cfg = getConfig();
+  const f = voz === "studio" ? pedirAoStudio(limpo) : fluxoVozGemini(limpo, vozGeminiValida(cfg.vozGemini), estiloDaFala({ noite: ehNoite(), velocidade: cfg.velocidadeFala }));
+  const primeiroMs = await comecouATempo(f, 15_000) ? Date.now() - t0 : null;
+  if (primeiroMs !== null) await new Promise<void>((ok) => {
+    const t = setTimeout(() => fim(), 30_000);
+    const fim = () => { clearTimeout(t); f.ouvintes.delete(ver); ok(); };
+    const ver = () => { if (f.pronto || f.falhou) fim(); };
+    f.ouvintes.add(ver);
+    ver();
+  });
+  return r(primeiroMs, msDoFluxo(f));
 }
