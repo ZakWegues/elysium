@@ -4,7 +4,7 @@ const chaves = { groq: "g", gemini: "", openrouter: "o" };
 vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getVersion: () => "0" }, safeStorage: {} }));
 vi.mock("electron-store", () => ({ default: class { o: Record<string, unknown>; constructor(c: { defaults?: Record<string, unknown> }) { this.o = { ...c?.defaults }; } get(k: string, d?: unknown) { return this.o[k] ?? d; } set(k: string, v: unknown) { this.o[k] = v; } } }));
 vi.mock("../src/main/config", () => ({
-  getConfig: () => ({ ollamaReserva: false, brainModel: "openai/gpt-oss-120b", ollamaChatModel: "qwen" }),
+  getConfig: () => ({ ollamaReserva: false, brainModel: "openai/gpt-oss-120b", ollamaChatModel: "qwen", sttModel: "whisper-large-v3-turbo" }),
   getApiKey: () => chaves.groq,
   getGeminiKey: () => chaves.gemini,
   getOpenRouterKey: () => chaves.openrouter,
@@ -12,6 +12,7 @@ vi.mock("../src/main/config", () => ({
 }));
 const { callChat, erroDoJson } = await import("../src/services/llm");
 const { elosLivres, montarCadeia, naCadeia } = await import("../src/services/cadeia");
+const { transcribe } = await import("../src/services/stt");
 const cotas = await import("../src/services/cotaProvedores");
 const { modeloBloqueado, registrarFalha, registrarSucesso, latenciasAprendidas, zerarCotas } = cotas;
 import * as fs from "node:fs";
@@ -84,6 +85,15 @@ describe("quem falha descansa cada vez mais (25/12)", () => {
     expect(registrarFalha("gemini", "l", { status: 503 }, 1000)).toBe(30_000);
     expect(registrarFalha("gemini", "l", { status: 503 }, 1200)).toBe(30_000);
     expect(registrarFalha("gemini", "l", { status: 503 }, 40_000)).toBe(2 * 60_000);
+  });
+
+  it("a transcrição que dá certo zera o tropeço, sem virar \"o último modelo\"", async () => {
+    registrarSucesso("groq", "da-conversa");
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ text: "abre o bloco de notas" })));
+    registrarFalha("groq", "whisper-large-v3-turbo", { tempo: true }, Date.now() - 60_000);
+    expect(await transcribe(new Uint8Array(5000), [])).toBe("abre o bloco de notas");
+    expect(cotas.resumoDosProvedores().ultimo?.modelo).toBe("groq/da-conversa");
+    expect(registrarFalha("groq", "whisper-large-v3-turbo", { tempo: true })).toBe(30_000);
   });
 });
 

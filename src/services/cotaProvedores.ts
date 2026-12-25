@@ -163,7 +163,8 @@ export function registrarSucesso(provedor: string, modelo: string, agora = Date.
   const k = chave(provedor, modelo);
   const tropecou = tropecos.delete(k);
   if (bloqueios.delete(k) || tropecou) gravar();
-  if (provedor !== "busca") ultimo = { modelo: k, em: agora };
+  // "Último" é quem respondeu a ele, não quem buscou ou transcreveu.
+  if (provedor !== "busca" && !/whisper/.test(modelo)) ultimo = { modelo: k, em: agora };
   contar(provedor, true, agora);
   if (agora - gravadoEm > 60_000) gravar();
 }
