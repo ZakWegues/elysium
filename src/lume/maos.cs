@@ -191,7 +191,7 @@ static class Maos
             case "rolar": Retomar(); Liberada(); Rolar(I(c, "passos", -3)); break;
             case "escrever": Retomar(); Liberada(); Escrever(S(c, "texto"), I(c, "ritmo", 14)); break;
             case "tecla": Retomar(); Tecla(S(c, "combo")); break;
-            case "jogo": return Cheia(I(c, "ignorar", 0));
+            case "jogo": if (c.ContainsKey("bloqueados")) bloqueados = Lista(c, "bloqueados"); return Cheia(I(c, "ignorar", 0));
             case "caixa": { RECT q; GetWindowRect(Alvo(I(c, "ignorar", 0)), out q); return new Dictionary<string, object> { { "l", q.L }, { "t", q.T }, { "w", q.R - q.L }, { "h", q.B - q.T } }; }
             case "gravar": Gravador.Ligar(I(c, "ignorar", 0), Lista(c, "bloqueados")); break;
             case "gravado": return Gravador.Ler(I(c, "max", 1000));
@@ -383,7 +383,7 @@ static class Maos
         var h = Alvo(ignorar); RECT r; var m = new MONITOR { Tam = Marshal.SizeOf(typeof(MONITOR)) }; var c = new CURSOR { Tam = Marshal.SizeOf(typeof(CURSOR)) };
         bool cobre = h != IntPtr.Zero && GetWindowRect(h, out r) && GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Tudo.L && r.T <= m.Tudo.T && r.R >= m.Tudo.R && r.B >= m.Tudo.B
             && (GetWindowLong(h, -16) & 0x00C00000) != 0x00C00000 && !IsZoomed(h);
-        return new Dictionary<string, object> { { "cobre", cobre }, { "processo", Processo(Pid(h)) }, { "titulo", Titulo(h) }, { "preso", GetCursorInfo(ref c) && (c.F & 1) == 0 } };
+        return new Dictionary<string, object> { { "cobre", cobre }, { "processo", Processo(Pid(h)) }, { "titulo", Bloqueada(h) ? "" : Titulo(h) }, { "preso", GetCursorInfo(ref c) && (c.F & 1) == 0 } };
     }
 
     static Dictionary<string, object> Janela(int ignorar, int max)

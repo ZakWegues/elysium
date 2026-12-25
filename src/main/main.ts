@@ -849,11 +849,10 @@ async function atenderPedidoDoLume(texto: string): Promise<void> {
   try {
     if (await agirDireto(texto, meu, true) || turnoAtual() !== meu) return;
     desenharNoLume(texto);
-    const r = await atenderNoLume(texto, { aoPerguntar: (t) => { void speak(t).catch(() => {}); }, janela: tituloDaFrente, ely: peloLume });
+    const r = await atenderNoLume(texto, { aoPerguntar: (t) => { void speak(t).catch(() => {}); }, ely: peloLume });
     if (turnoAtual() === meu) await responderAcao(texto, r.texto, "");
   } finally { if (turnoAtual() === meu) state.set("idle"); }
 }
-const tituloDaFrente = async (): Promise<string> => { const j = janelaDaFrente(await listarJanelas().catch(() => [])); return j ? `${j.titulo}`.slice(0, 160) : ""; };
 /** Música, lembrete, notícia… pedidos ao Lume: a Ely faz e a conversa dela não guarda. */
 async function peloLume(pedido: string): Promise<string> {
   const { reply } = await executarComando(pedido, { canal: "texto", deFundo: true });
@@ -2419,7 +2418,7 @@ app.on("ready", async () => {
   // A ferramenta (Chat, voz, Ao vivo e celular): devolve o que aconteceu para o cérebro contar.
   definirLume({
     ajustes: ajustesDoLume, dados: dadosDoLume, ensinada: ehEnsinada, nomes: nomesDoLume, celular: (p) => visitaDoCelular(p, peloLume), tarefas: (op) => tarefasEnsinadas(op as { apagar?: unknown } | undefined),
-    atender: (pedido) => atenderNoLume(pedido, { quieto: true, janela: tituloDaFrente, ely: peloLume }), retoma: podeRetomar,
+    atender: (pedido) => atenderNoLume(pedido, { quieto: true, ely: peloLume }), retoma: podeRetomar,
     usar: (pedido, quieto) => pedirAoLume(pedido, quieto ? { quieto: true } : { aoPerguntar: (t) => { void speak(t).catch(() => {}); } }),
     parar: pararLume, estado: estadoDoLume, recado: recadoAoLume, responder: responderAoLume,
   });

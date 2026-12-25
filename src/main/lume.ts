@@ -288,7 +288,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
     protegerCamada(true); // a camada não entra na foto que vai para o cérebro
     ligarEsc();
   }
-  const m = maos = cel ?? new MaosDoWindows();
+  const m = maos = cel ?? prontas ?? new MaosDoWindows(); prontas = cel ? prontas : null;
   if (m instanceof MaosDoWindows) m.ligar();
   void programasDoIniciar();
   const div = retomada?.partes ?? (ensinada || mostrar ? { partes: [pedido], restricao: "" } : dividir(pedido, nomesLidos));
@@ -442,14 +442,24 @@ function temParteDaTela(pedido: string): boolean {
  * Ele falou com o próprio Lume (janela, cápsula ou celular). Pedido claro vai direto para a tela; o
  * resto o Lume entende primeiro: conversa ele responde, música e lembrete a Ely faz por trás.
  */
-export async function atenderNoLume(pedido: string, o: OpcoesDoPedido & { janela?: () => Promise<string> } = {}): Promise<Fim> {
+export async function atenderNoLume(pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> {
   if (tarefa || gravador || estado.mostrou || ehTarefaDoLume(pedido) || ehObvio(pedido)) return pedirAoLume(pedido, o);
   // "Abre o GitHub e coloca uma música": cada parte vai para quem sabe.
   if (temParteDaTela(pedido)) return pedirAoLume(pedido, o);
   const meu = tarefa = new AbortController(), t0 = Date.now(); recados = [];
   mudar({ trabalhando: true, pedido, agora: "Pensando", passos: [], pergunta: "", confirma: "", fim: null, celular: false });
-  const janela = await o.janela?.().catch(() => "") ?? "";
-  const t = o.ely && ehDaEly(pedido) ? { tipo: "ely" as const, pedido, resposta: "" } : await triar({ pedido, conversa: conversa.slice(-6), janela }, AbortSignal.any([meu.signal, AbortSignal.timeout(7_000)])).catch(() => null);
+  const daEly = !!o.ely && ehDaEly(pedido), m = daEly ? null : prontas = new MaosDoWindows();
+  try { return await entenderEFazer(pedido, o, meu, t0, daEly, m && await janelaDaVez(m)); } finally { if (m && prontas === m) { prontas = null; m.fechar(); } }
+}
+/** As mãos já ligadas para ler a janela da frente; a tarefa que vier em seguida usa as mesmas. */
+let prontas: MaosDoWindows | null = null;
+async function janelaDaVez(m: MaosDoWindows): Promise<string> {
+  m.ligar();
+  const j = await Promise.race([m.pedir<JanelaCheia>("jogo", { ignorar: process.pid, bloqueados: [...SEMPRE_BLOQUEADOS, ...getConfig().lumeBloqueados] }), new Promise<null>((ok) => setTimeout(ok, 2000, null))]).catch(() => null);
+  return j ? `${(j.titulo ?? "").trim().slice(0, 160)}${ehJogoAberto(j) ? " (jogo em tela cheia; pedido sobre o jogo é \"tela\")" : ""}` : "";
+}
+async function entenderEFazer(pedido: string, o: OpcoesDoPedido, meu: AbortController, t0: number, daEly: boolean, janela: string | null): Promise<Fim> {
+  const t = daEly ? { tipo: "ely" as const, pedido, resposta: "" } : await triar({ pedido, conversa: conversa.slice(-6), janela: janela ?? "" }, AbortSignal.any([meu.signal, AbortSignal.timeout(7_000)])).catch(() => null);
   console.log(`[lume] entendeu "${t?.tipo ?? "nada"}" em ${Date.now() - t0} ms`);
   const acabar = (r: Fim): Fim => { tarefa = null; if (r.fim !== "parado") lembrar(pedido, r.texto); mudar({ trabalhando: false, agora: "", fim: r }); return r; };
   if (meu.signal.aborted || (o.vale && !o.vale())) return acabar({ fim: "parado", texto: "Parei." });

@@ -3,7 +3,7 @@ import { apiKeyError, networkError } from "./errors";
 import { modelosGemini } from "./gemini";
 import { cotaEsgotada, registrarUsoGemini } from "./cotaGemini";
 import { registrarModelo } from "./contextoComando";
-import { anotarLimites, aprenderLatencia, duracaoMs, Falha, modeloBloqueado, registrarFalha, registrarSucesso } from "./cotaProvedores";
+import { anotarLimites, aprenderLatencia, Falha, falhaHttp, modeloBloqueado, registrarFalha, registrarSucesso } from "./cotaProvedores";
 import { modeloLocalDisponivel } from "./modeloLocal";
 import { garantirOllama } from "./ollamaVivo";
 
@@ -198,11 +198,6 @@ function sinalDeConexao(p: ChatPedido): { signal: AbortSignal; liberar: () => vo
 
 /** A falha de rede como a cota entende: passou do prazo é diferente de sem conexão. */
 const falhaDeRede = (e: unknown): Falha => (e instanceof Error && e.name === "TimeoutError" ? { tempo: true } : { rede: true });
-/** A falha HTTP, com o prazo que o provedor deu para voltar (`retry-after`, só a Groq manda). */
-function falhaHttp(res: Response, corpo: string): Falha {
-  const esperaMs = res.status === 429 ? duracaoMs(res.headers.get("retry-after")) : undefined;
-  return { status: res.status, corpo, ...(esperaMs ? { esperaMs } : {}) };
-}
 
 /**
  * O raciocínio de cada família. Os Gemini fortes pensam bastante por padrão (o Flash levava de 3 a

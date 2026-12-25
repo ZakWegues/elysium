@@ -88,6 +88,12 @@ export function duracaoMs(t: string | null | undefined): number | undefined {
   return achou ? Math.ceil(total) : undefined;
 }
 
+/** A falha HTTP, com o prazo que o provedor deu para voltar (`retry-after`, só a Groq manda). */
+export function falhaHttp(res: { status: number; headers: { get(nome: string): string | null } }, corpo: string): Falha {
+  const esperaMs = res.status === 429 ? duracaoMs(res.headers.get("retry-after")) : undefined;
+  return { status: res.status, corpo, ...(esperaMs ? { esperaMs } : {}) };
+}
+
 /** Lê os `x-ratelimit-*` de uma resposta (só a Groq manda). Sem pedidos no dia → fora até a volta. */
 export function anotarLimites(provedor: string, modelo: string, h: { get(nome: string): string | null }, agora = Date.now()): void {
   const num = (n: string) => { const v = h.get(`x-ratelimit-${n}`); return v === null || v === "" || Number.isNaN(Number(v)) ? undefined : Number(v); };

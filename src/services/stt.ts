@@ -1,6 +1,6 @@
 import { getApiKey, getConfig, getGeminiKey } from "../main/config";
 import { cotaEsgotada, registrarUsoGemini } from "./cotaGemini";
-import { modeloBloqueado, registrarFalha } from "./cotaProvedores";
+import { falhaHttp, modeloBloqueado, registrarFalha } from "./cotaProvedores";
 import { apiKeyError, ElysiumError, networkError } from "./errors";
 import { transcreverPcm } from "./parakeet";
 import { nomesParaOuvir } from "./gostos";
@@ -122,7 +122,7 @@ async function pelaGroq(audio: Uint8Array, modelo: string, mime: string, ext: st
   if (!res.ok) {
     const text = await safeText(res);
     console.error(`[STT] Groq retornou ${res.status}: ${text}`);
-    registrarFalha("groq", modelo, { status: res.status, corpo: text });
+    registrarFalha("groq", modelo, falhaHttp(res, text));
     throw networkError(`STT HTTP ${res.status} ${text}`);
   }
 
