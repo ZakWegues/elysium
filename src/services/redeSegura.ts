@@ -68,3 +68,13 @@ export function hostPermitido(host: string | undefined, nomeDoPc = os.hostname()
   const pc = nomeDoPc.toLowerCase();
   return h === "localhost" || h === pc || h === `${pc}.local` || /^[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net$/.test(h);
 }
+
+export const JANELA_RECUSA_MS = 10 * 60_000;
+
+/** Pura, para teste: o estado novo depois de uma recusa. */
+export function proximaRecusa(r: { n: number; desde: number; bloqueadoAte: number } | undefined, agora: number): { n: number; desde: number; bloqueadoAte: number } {
+  const atual = !r || agora - r.desde > JANELA_RECUSA_MS ? { n: 0, desde: agora, bloqueadoAte: 0 } : { ...r };
+  atual.n++;
+  if (atual.n >= 20) atual.bloqueadoAte = agora + JANELA_RECUSA_MS;
+  return atual;
+}

@@ -65,7 +65,7 @@ import { criarCanal, CanalDeInput } from "./inputCanal";
 import { inputHost } from "./inputHost";
 import { estadoAtualizacao } from "./atualizacao";
 import * as fsAtualizacao from "node:fs";
-import { enderecoPermitido, hostPermitido } from "./redeSegura";
+import { enderecoPermitido, hostPermitido, JANELA_RECUSA_MS, proximaRecusa } from "./redeSegura";
 import { ehDoProprioPc, ExecutorMcp, responderMcp } from "./mcpElysium";
 import { abrirPedido, enviarUi, idValido, parar, pedaco, retomar, soltarDestino, terminar, type Pedido } from "./retomada";
 import { atalhoDeTela, cancelarTelaDoCelular, depoisDaResposta, gerarParaCelular } from "./telasDoCelular";
@@ -505,15 +505,6 @@ function rateLimited(req: http.IncomingMessage): boolean {
 // 20 recusas em 10 min do mesmo IP = 10 min sem resposta. Adivinhar 256 bits não é viável, mas
 // um celular com o token VELHO martelando a cada 15 s enchia o log e o disco (cada 401 gravava).
 const recusas = new Map<string, { n: number; desde: number; bloqueadoAte: number }>();
-const JANELA_RECUSA_MS = 10 * 60_000;
-
-/** Pura, para teste: o estado novo depois de uma recusa. */
-export function proximaRecusa(r: { n: number; desde: number; bloqueadoAte: number } | undefined, agora: number): { n: number; desde: number; bloqueadoAte: number } {
-  const atual = !r || agora - r.desde > JANELA_RECUSA_MS ? { n: 0, desde: agora, bloqueadoAte: 0 } : { ...r };
-  atual.n++;
-  if (atual.n >= 20) atual.bloqueadoAte = agora + JANELA_RECUSA_MS;
-  return atual;
-}
 
 function contarRecusa(req: Pick<http.IncomingMessage, "socket">, grupo = ""): void {
   const ip = grupo + (req.socket.remoteAddress ?? "unknown");
