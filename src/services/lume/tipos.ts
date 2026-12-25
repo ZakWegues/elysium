@@ -15,7 +15,11 @@ export interface Visto { janela: Janela; foto: Foto }
 export interface Passo {
   acao: (typeof ACOES)[number]; fala: string; arriscado: boolean;
   x?: number; y?: number; alvo?: string; caixa?: { l: number; t: number; w: number; h: number };
+  /** Arrastar: onde solta. Sem o ponto, `para` é procurado na foto. */
+  para?: string; x2?: number; y2?: number;
   procurar?: string; texto?: string; tecla?: string; passos?: number; ate?: string;
+  /** Digitar foi pensado olhando a janela deste programa: se outro entrou na frente, não vale. */
+  naJanela?: string;
   /** Os passos seguintes da mesma resposta não valem mais. */
   corta?: boolean;
 }
@@ -73,7 +77,7 @@ export interface OpcoesDaTarefa {
   /** A senha guardada para onde o cursor está agora, ou por que não tem. */
   senha?(onde: { url: string; urls?: string[]; processo: string }): { valor: string; usuario?: string } | { falta: string };
   /** O pedido é entrar numa conta, e a página de entrar já foi aberta. */
-  login?: { nome: string; direta: boolean };
+  login?: { nome: string; url: string; direta: boolean };
   /** No fim, para o registro: o que aconteceu, sem nada da tela nem do que foi escrito. */
   relato?(r: { passos: string[]; parou: string }): void;
   /** Um jogo na tela: o cenário se mexe sozinho, então "a tela mudou" não prova nada. */

@@ -1293,9 +1293,9 @@ const METHODS: Record<string, MethodDef> = {
   // A bateria do Lume em telas de mentira (não mexe no mouse): começa e depois se lê o resultado.
   "lume.provas": {
     handler: async (p) => {
-      const o = (p ?? {}) as { comecar?: boolean; nomes?: string[]; jogos?: boolean; modelo?: string; local?: boolean; celular?: boolean };
+      const o = (p ?? {}) as { comecar?: boolean; nomes?: string[]; grupo?: string; jogos?: boolean; modelo?: string; local?: boolean; celular?: boolean };
       const { andamentoDasProvas, comecarProvas } = await import("./lume/provas");
-      if (o.comecar) comecarProvas({ jogos: o.jogos === true, nomes: Array.isArray(o.nomes) ? o.nomes.map(String) : undefined, modelo: o.modelo ? String(o.modelo) : undefined, local: o.local === true, celular: o.celular === true });
+      if (o.comecar) comecarProvas({ jogos: o.jogos === true, nomes: Array.isArray(o.nomes) ? o.nomes.map(String) : undefined, grupo: o.grupo ? String(o.grupo) : undefined, modelo: o.modelo ? String(o.modelo) : undefined, local: o.local === true, celular: o.celular === true });
       return andamentoDasProvas();
     },
   },
@@ -2351,6 +2351,14 @@ const METHODS: Record<string, MethodDef> = {
   // 23/12: 20 conversas fixas com nota de jeito e de velocidade (`scripts/bancada.mjs`).
   "cerebro.bancada": {
     handler: async () => rodarBancada(),
+  },
+  // 25/12: tempo até o primeiro som de cada voz, sem tocar (`scripts/medirVoz.mjs`).
+  "voz.medir": {
+    handler: async (p) => {
+      const voz = requireString(p, "voz");
+      if (!["studio", "gemini", "edge"].includes(voz)) throw new RpcError(400, "voz desconhecida");
+      return (await import("./tts")).medirVoz(requireString(p, "texto").slice(0, 600), voz);
+    },
   },
   "cerebro.medir": {
     handler: async (params) => ({ medidas: await medirProvedores({ comOpenRouter: params["openrouter"] === true }) }),

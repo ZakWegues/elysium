@@ -1,6 +1,7 @@
 import { siteConhecido } from "../../actions/sites";
 import { acharNome } from "../acharApp";
 import { contaDe, continuaConta } from "./conta";
+import { loginDe } from "./login";
 import { opcoesDaResposta } from "../respostasRapidas";
 import { semAcento } from "../texto";
 import { falaDeJogo, jogoDoPedido } from "./jogos/pedido";
@@ -18,7 +19,7 @@ export interface Divisao { partes: string[]; /** "mas não envia": vale para tod
 
 /** Ordem de uma palavra só: "salva, minimiza e fecha". */
 const SOZINHO = /^(?:maximiz|minimiz|fech|instal|baix|volt|resum|salv|imprim|esvazi|copi|col|paus|traduz|desc|sob)\w*$/;
-export const VERBO = new RegExp(/^(?:(?:me|voce|pode|vai|ja|la|tambem|agora|so) )*(desc[ou]br[ae]|extra[ie]|descompact[ae]|dezip[ae]|curt[ae]|corrig[ei]|abr[aei]r?|entr[ae]r?|acess[ae]r?|volt[ae]r?|v[ae]i? (?:em|na|no|nas|nos|ate|pra|pras|pro|pros|para)|cri[ae]r?|mov[ea]|arrast[ae]|renomei[ae]|organiz[ae]|preench[ea]|clic[ae]|clique|apert[ae]|selecion[ae]|escolh[ea]|marc[ae]|desmarc[ae]|rol[ae]|desc[ea] (?:a|ate)|fech[ae]|maximiz[ae]|minimiz[ae]|escrev[ea]|digit[ae]|anot[ae]|copi[ae]|col[ae]|apag[ae]|exclu[ia]|baix[ae]|envi[ae]|mand[ae]|respond[ea]|lig[ae]|deslig[ae]|ativ[ae]|desativ[ae]|export[ae]|salv[ae]|troc[ae]|mud[ae]|jog[ae]|procur[ae]|pesquis[ae]|busc[ae]|coloc[ae]|bot[ae]|poe|toc[ae]|aument[ae]|abaix[ae]|diminu[ia]|paus[ae]|faz|faca|v[ae]?e|vej[ao]|olh[ae]|le|leia|diz|diga|fal[ae]|cont[ae]|mostr[ae]|calcul[ae]|som[ae]|curt[ae]|coment[ae]|trac[ae]|filtr[ae]|adicion[ae]|inclu[ia]|tir[ae]|pass[ae]|pul[ae]|bloquei[ae]|tranc[ae]|mut[ae]|desmut[ae]|silenci[ae]|lembr[ae]|cancel[ae]|confirm[ae]|instal[ae]|comec[ae]|inici[ae]|compartilh[ae]|traduz|esper[ae]|aguard[ae]|orden[ae]|classific[ae]|compar[ae]|resum[ae]|explic[ae]|limp[ae]|desenh[ae]|pint[ae]|edit[ae]|esvazi[ae]|imprim[ae]|assist[ae]|execut[ae]|coloque|toque|marque|busque|jogue|troque|ligue|desligue|explique|da (?:play|enter|ok)):? \S/.source.replace(/\[([a-z]+)\](?=[|)])/g, "[$1]r?")); // "fecha", "feche" e "fechar"
+export const VERBO = new RegExp(/^(?:(?:me|voce|pode|vai|ja|la|tambem|agora|so) )*(desc[ou]br(?:[ae]|ir)|dizer|fazer|ler|ver|traduzir|imprimir|extra[ie]|descompact[ae]|dezip[ae]|curt[ae]|corrig[ei]|abr[aei]r?|entr[ae]r?|acess[ae]r?|volt[ae]r?|v[ae]i? (?:em|na|no|nas|nos|ate|pra|pras|pro|pros|para)|cri[ae]r?|mov[ea]|arrast[ae]|renomei[ae]|organiz[ae]|preench[ea]|clic[ae]|clique|apert[ae]|selecion[ae]|escolh[ea]|marc[ae]|desmarc[ae]|rol[ae]|desc[ea] (?:a|ate)|fech[ae]|maximiz[ae]|minimiz[ae]|escrev[ea]|digit[ae]|anot[ae]|copi[ae]|col[ae]|apag[ae]|exclu[ia]|baix[ae]|envi[ae]|mand[ae]|respond[ea]|lig[ae]|deslig[ae]|ativ[ae]|desativ[ae]|export[ae]|salv[ae]|troc[ae]|mud[ae]|jog[ae]|procur[ae]|pesquis[ae]|busc[ae]|coloc[ae]|bot[ae]|poe|toc[ae]|aument[ae]|abaix[ae]|diminu[ia]|paus[ae]|faz|faca|v[ae]?e|vej[ao]|olh[ae]|le|leia|diz|diga|fal[ae]|cont[ae]|mostr[ae]|calcul[ae]|som[ae]|curt[ae]|coment[ae]|trac[ae]|filtr[ae]|adicion[ae]|inclu[ia]|tir[ae]|pass[ae]|pul[ae]|bloquei[ae]|tranc[ae]|mut[ae]|desmut[ae]|silenci[ae]|lembr[ae]|cancel[ae]|confirm[ae]|instal[ae]|comec[ae]|inici[ae]|compartilh[ae]|traduz|esper[ae]|aguard[ae]|orden[ae]|classific[ae]|compar[ae]|resum[ae]|explic[ae]|limp[ae]|desenh[ae]|pint[ae]|edit[ae]|esvazi[ae]|imprim[ae]|assist[ae]|execut[ae]|coloque|toque|marque|busque|jogue|troque|ligue|desligue|explique|da (?:play|enter|ok)):? \S/.source.replace(/\[([a-z]+)\](?=[|)])/g, "[$1]r?")); // "fecha", "feche" e "fechar"
 const ABRIR = /^(?:(?:mano|cara|ei|o|lume|por favor|pode|agora|tambem|voce),? )*(?:abr[aei]r?|abre ai|acess[ae]r?) /;
 /** "Fecha o Discord e o Paint": a lista vale para estes também. */
 const EM_LISTA = /^(?:(?:lume|agora|pode|por favor),? )*(fech\w*|minimiz\w*|maximiz\w*) /;
@@ -225,8 +226,19 @@ function fecharOQue(parte: string, i: number, l: string[]): string {
 /** É o nome de um programa ou site que ele conhece. `nome` sem acento. Pura. */
 export const nomeConhecido = (nome: string, programas: readonly string[] = []): boolean => COMUM.test(nome) || /^pasta \S/.test(nome) || !!siteConhecido(nome) || !!acharNome(nome, programas);
 
+const NA_CALC = "(?:abr|us|peg|entr)\\S* (?:n?a|com a) calc\\w*";
+/** "Usa a calculadora pra descobrir a raiz de 259", "raiz de 259, abre a calculadora": abrir, e a conta. Pura. */
+export function contaNaCalc(pedido: string): string[] | null {
+  const p = pedido.trim().replace(/[.!?]+$/, ""), n = semAcento(p).slice(0, 200); if (n.length !== p.length) return null;
+  const ini = ENCHE.exec(n)?.[0].length ?? /^(?:(?:mano|cara|ei|lume|por favor),? )*/.exec(n)![0].length, m = new RegExp(`^${NA_CALC}(?: ai)?(?:,? (?:e|ai|pra|para|depois)(?= )|,)* `).exec(n.slice(ini));
+  const conta = m ? p.slice(ini + m[0].length) : p.slice(0, new RegExp(`(?:,| e| ai)* ${NA_CALC}$`).exec(n)?.index ?? 0);
+  return conta && contaDe(conta) ? ["abre a calculadora", conta] : null;
+}
+
 /** As partes do pedido, na ordem. Uma parte só: ele inteiro. `programas`: para reconhecer "Bloco de notas e Paint". Pura. */
 export function dividir(pedido: string, programas: readonly string[] = []): Divisao {
+  const calc = contaNaCalc(pedido.normalize("NFC")); if (calc) return { partes: calc, restricao: "" };
+  if (loginDe(pedido)) return { partes: [pedido.normalize("NFC").trim()], restricao: "" };
   const conhece = (nome: string) => nomeConhecido(nome, programas);
   // "No YouTube pesquisa lofi", "no Paint, desenha uma casa": primeiro abre o lugar.
   const la = traduzir(corrigirFala(arrumar(pedido.normalize("NFC").trim()))), k = [1, 2, 3].map((q) => new RegExp(`^n([oa]) ((?:[^\\s,]+ ){${q - 1}}[^\\s,]+)(?:, ?| )(?=\\S)`, "i").exec(la)).find((m) => m && conhece(semAcento(m[2])) && VERBO.test(semAcento(la.slice(m[0].length))));
@@ -265,7 +277,9 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
   const abrirProgramas = partes.map((x) => enxugar(x, programas)).map((x) => (ABRIR.test(`${semAcento(x)} `) ? x.replace(/ em (?:uma|outra|nova)(?: nova)?(?: aba| guia)?$/i, "") : x)).flatMap((x) => { const m = /^(abr\S* .+?) (?:em |n)uma (?:nova )?(aba|janela|guia) (an[oô]nima|privada)$/i.exec(x); return m ? [m[1], `abre uma ${m[2]} ${m[3]}`] : [x]; }).flatMap(umPorUm).flatMap(repetir).flatMap(osDois).reduce<string[]>((l, x) => { if (l.length && continuaConta(x) && contaDe(l[l.length - 1])) l[l.length - 1] += `, ${x}`; else l.push(x); return l; }, []).flatMap(emCadaLugar).flatMap(cadaLado).flatMap((x) => colados(x, conhece)).map((x) => { const m = /^(?:inici|rod|execut)\S* (?:o |a )?(.+)$/i.exec(x); return m && acharNome(m[1], programas) ? `abre ${m[1]}` : x; });
   const todas = ladoALado(abrirProgramas).flatMap(paraCadaUm).flatMap((x) => { const m = /^(abr\S* .+?) n?a (outra tela|segunda tela|outro monitor)[.!]?$/i.exec(x); return m ? [m[1], `passa a janela pra ${m[2]}`] : [x]; }).flatMap((x, i, l) => completar(x, i, l, conhece)).flatMap(videoNoYoutube).map(fecharOQue)
     // A busca e o site já abrem em aba própria: a aba nova ficaria vazia.
-    .filter((x, i, l) => !(i + 1 < l.length && /^(?:abr|cri)\w* (?:uma |outra )?(?:nova aba|aba(?: nova)?)$/.test(semAcento(x)) && x !== l[i + 1] && /^(?:pesquis|abr|entr|acess|vai )/.test(semAcento(l[i + 1]))));
+    .filter((x, i, l) => !(i + 1 < l.length && /^(?:abr|cri)\w* (?:uma |outra )?(?:nova aba|aba(?: nova)?)$/.test(semAcento(x)) && x !== l[i + 1] && /^(?:pesquis|abr|entr|acess|vai )/.test(semAcento(l[i + 1]))))
+    // "Abre o chess.com e faz login" é uma coisa só: a página de entrar.
+    .reduce<string[]>((l, x) => { const junto = l.length ? `${l.at(-1)} e ${x}` : ""; if (junto && !loginDe(l.at(-1)!) && loginDe(junto)) l[l.length - 1] = junto; else l.push(x); return l; }, []);
   // "Abre o Discord mas não entra em call": só abrir já respeita.
   if (todas.length < 2) return partes.length > 1 ? { partes: todas, restricao } : restricao && (pesquisaDireta(todas[0] ?? "") || ABRIR.test(semAcento(todas[0] ?? "")) && conhece(semAcento(todas[0]).replace(/^\S+ (?:o |a )?/, ""))) ? { partes: todas, restricao } : so;
   return { partes: juntarJogo(todas), restricao };

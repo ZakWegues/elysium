@@ -441,7 +441,7 @@
         bt.addEventListener("click", () => {
           if (b.faz === "perguntar") perguntar(b.valor);
           else if (b.faz === "abrir") window.ely.abrir(b.valor);
-          else navigator.clipboard.writeText(b.valor).then(() => { bt.textContent = "Copiado"; setTimeout(() => (bt.textContent = b.texto), 1200); }).catch(() => {});
+          else navigator.clipboard.writeText(b.valor).then(() => { bt.textContent = "Copiado"; setTimeout(() => (bt.textContent = b.texto), 1200); }).catch(() => { bt.textContent = "Não copiou"; setTimeout(() => (bt.textContent = b.texto), 1600); });
         });
         linha.appendChild(bt);
       }

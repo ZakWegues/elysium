@@ -2,6 +2,7 @@ import { jogoDoPedido } from "./jogos/pedido";
 import { pedidoDeArquivo } from "./arquivos";
 import { gestoDeJanela, telaDoAjuste } from "./janelas";
 import { loginDe } from "./login";
+import { contaNaCalc } from "./partes";
 import { pediuParaEnsinar, pediuSoMostrar } from "./ensino";
 import type { Fim } from "./tipos";
 
@@ -64,7 +65,7 @@ export function parteDaEly(parte: string, anterior = "", noCelular = false): boo
 export function ehTarefaDoLume(texto: string): boolean {
   const t = norm(texto).replace(/[!?.]+$/, "");
   if (jogoDoPedido(texto) || pediuParaEnsinar(texto) || pediuSoMostrar(texto) || ponte?.ensinada(texto) || ponte?.retoma(texto)) return true;
-  if (SOM_DO_JOGO.test(t) || telaDoAjuste(texto) || pedidoDeArquivo(texto) || loginDe(texto)) return true;
+  if (SOM_DO_JOGO.test(t) || telaDoAjuste(texto) || pedidoDeArquivo(texto) || loginDe(texto) || contaNaCalc(texto)) return true;
   if (!t || DA_ELY.test(t)) return false;
   return VERBO.test(t) || DO_QUE_SE_VE.test(t) || (NA_TELA.test(t) && /^(o que|qual|quais|quant|tem|le|leia|resume)\b/.test(t));
 }

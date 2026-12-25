@@ -152,5 +152,5 @@ it("fecha um programa que não está aberto: responde na hora, sem procurar na t
 it("login no PC: abre a página de entrar e entrega ao ciclo já sabendo de que site é", async () => {
   v.abertas = [{ h: 9, titulo: "Trabalho - Google Chrome", processo: "chrome", frente: true }]; v.rodou = [];
   await atenderNoLume("me ajuda a fazer login no chess.com, no site");
-  expect(v.rodou).toHaveLength(1); expect((v.rodou[0] as unknown as { login?: unknown }).login).toEqual({ nome: "chess.com", direta: true });
+  expect(v.rodou).toHaveLength(1); expect((v.rodou[0] as unknown as { login?: unknown }).login).toEqual({ nome: "chess.com", url: "https://www.chess.com/login", direta: true });
 }, 20_000);

@@ -458,7 +458,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
         const aberta = !!feitos && i === jaFeitas;
         if (!aberta) { if (cel) { if (!(await abrirNoSite(entrada.url))) return { fim: "erro", texto: `Não consegui abrir o site do ${entrada.nome}. Abra você e me peça de novo.` }; } else await irPara(m, entrada.url); }
         d.avisar("passo", { texto: `Abri o ${entrada.nome} para entrar` });
-        return rodar({ ...d, pedido: parte, feitos: i === jaFeitas ? feitos : undefined, login: { nome: entrada.nome, direta: entrada.direta && !aberta },
+        return rodar({ ...d, pedido: parte, feitos: i === jaFeitas ? feitos : undefined, login: { nome: entrada.nome, url: entrada.url, direta: entrada.direta && !aberta },
           contexto: [contexto, `O site ${entrada.nome} já está aberto. Falta entrar na conta dele: se não há onde digitar usuário e senha, clique em Entrar (Log in, Sign in). Nunca crie conta nova. Verificação de robô e código de segurança são só com ele.`].filter(Boolean).join("\n") });
       }
       if (varias && o.ely && parteDaEly(parte, minhaFila[i - 1], !!cel) && !(cel && (/\b(toca|musica|spotify|playlist|volume)\b/.test(semAcento(parte)) || /relogio/.test(semAcento(minhaFila[i - 1] ?? ""))) && !pedeNoPc(parte))) {
@@ -576,6 +576,7 @@ async function entenderEFazer(pedido: string, o: OpcoesDoPedido, meu: AbortContr
 export async function visitaDoCelular(p: Record<string, unknown>, ely?: OpcoesDoPedido["ely"]): Promise<{ id: string } | { lume: false } | { erro: string } | Entrega> {
   const pedido = typeof p.comecar === "string" ? semDizerCelular(p.comecar).slice(0, 2000) : "";
   if (pedido) {
+    for (let i = 0; i < 25 && tarefa?.signal.aborted; i++) await new Promise((ok) => setTimeout(ok, 80)); // a que ele parou ainda está saindo
     if (tarefa || gravador) return { erro: "Estou no meio de outra tarefa. Pare aquela ou espere terminar." };
     const s = completo(pedido, true), claro = "pedido" in s ? s.pedido : "", limpo = enxugar(pedido, nomesLidos);
     if (p.decidir === true && claro === limpo) {

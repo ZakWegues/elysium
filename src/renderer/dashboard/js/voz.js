@@ -186,6 +186,7 @@ function mostrarPensando(sim) {
   }
 }
 window.nx.onFalando?.((f) => { ttsFalando = f; mostrarStop(); });
+window.nx.onSemVoz?.(() => showToast("Sem voz agora. A resposta fica no texto."));
 
 function doStop() {
   window.nx.stopTts();
