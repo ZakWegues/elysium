@@ -1,6 +1,6 @@
 /* GERADO por scripts/copiar-do-celular.mjs a partir de elysium-m/src/theme/areas.ts. Não editar aqui. */
-:root { --area-hoje: #E8C26A; --area-academia: #7FD6A6; --area-musculo: #FF8A5B; --area-estudo: #7AA7FF; --area-musica: #FF9E75; --area-pc: #9AA8BF; --area-ely: #C79BFF; --area-planos: #5CC8E8; --area-clima: #8EC5FF; }
-body.theme-claro { --area-hoje: #946A12; --area-academia: #1F7A52; --area-musculo: #B4471B; --area-estudo: #2F5FBF; --area-musica: #B0502A; --area-pc: #4A5872; --area-ely: #7A3FC2; --area-planos: #1A7896; --area-clima: #2C6CB0; }
+:root { --area-hoje: #E8C26A; --area-academia: #7FD6A6; --area-musculo: #FF8A5B; --area-estudo: #7AA7FF; --area-musica: #FF9E75; --area-pc: #9AA8BF; --area-ely: #C79BFF; --area-planos: #5CC8E8; --area-clima: #8EC5FF; --area-jogos: #FF6BB3; }
+body.theme-claro { --area-hoje: #946A12; --area-academia: #1F7A52; --area-musculo: #B4471B; --area-estudo: #2F5FBF; --area-musica: #B0502A; --area-pc: #4A5872; --area-ely: #7A3FC2; --area-planos: #1A7896; --area-clima: #2C6CB0; --area-jogos: #B3236B; }
 /* A cor da área também manda no ícone Colorido que está dentro dela. */
 [style*="--area-hoje)"] { --ig: url(#ig-dourado); --is: #E2931A; --im: #ecaf44; --cheia: var(--cheia-dourado); }
 [style*="--area-academia)"] { --ig: url(#ig-verde); --is: #1B965C; --im: #3db379; --cheia: var(--cheia-verde); }
@@ -11,4 +11,5 @@ body.theme-claro { --area-hoje: #946A12; --area-academia: #1F7A52; --area-muscul
 [style*="--area-ely)"] { --ig: url(#ig-roxo); --is: #6B43D8; --im: #8966e6; --cheia: var(--cheia-roxo); }
 [style*="--area-planos)"] { --ig: url(#ig-ciano); --is: #188FA6; --im: #3faec1; --cheia: var(--cheia-ciano); }
 [style*="--area-clima)"] { --ig: url(#ig-azul); --is: #2C6BDB; --im: #4e8ae8; --cheia: var(--cheia-azul); }
+[style*="--area-jogos)"] { --ig: url(#ig-rosa); --is: #D03F88; --im: #e063a2; --cheia: var(--cheia-rosa); }
 :root { --cheia-azul: linear-gradient(145deg, #2F6BDD, #1B3F91); --cheia-roxo: linear-gradient(145deg, #7B4BE0, #47289A); --cheia-verde: linear-gradient(145deg, #17804D, #0D4F30); --cheia-vermelho: linear-gradient(145deg, #CE3F39, #84201B); --cheia-laranja: linear-gradient(145deg, #C24E14, #7C2E08); --cheia-rosa: linear-gradient(145deg, #C93B80, #7E1F4E); --cheia-ciano: linear-gradient(145deg, #0F7A89, #094B55); --cheia-grafite: linear-gradient(145deg, #5D6A92, #343D5E); --cheia-dourado: linear-gradient(145deg, #AE6400, #743F00); }
