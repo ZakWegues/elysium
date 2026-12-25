@@ -362,6 +362,12 @@ describe("troca sem buraco (item 3)", () => {
     expect(vozes()).toEqual(["edge", "lite"]);
   });
 
+  it("texto com < não quebra o pedido ao Edge, que é XML", async () => {
+    cfg.vozProvedor = "edge";
+    const app = await abrirApp();
+    void app.synthesize("x < y e pronto"); await passar(5000);
+    expect(edge.pedidos).toEqual(["x &lt; y e pronto"]);
+  });
 });
 
 describe("falhou tudo (item 4)", () => {

@@ -13,7 +13,7 @@ import { escolherPerfilStudio, VOICESTUDIO_URL, vozesDoStudio } from "./voiceStu
  *
  * O PCM vai para a janela escondida do gravador, que toca com Web Audio (ver `recorder.html`):
  * sem arquivo, sem processo novo por frase. A frase seguinte é pedida enquanto a atual toca
- * (`prepararNoStudio`, chamado pelo `preSintetizar`) — o motor gera mais rápido que a fala
+ * (`pedirAoStudio`, chamado pelo `preSintetizar`) — o motor gera mais rápido que a fala
  * (rtf 0,43 medido), então depois da primeira não há espera.
  *
  * Medido em 12/11: ~1,6 s até o primeiro áudio, quase fixo (frase curta ou longa). Os "beats"
@@ -221,10 +221,6 @@ async function bombear(): Promise<void> {
 
 /** Pede a frase ao estúdio (ou devolve a que já foi pedida). */
 export function pedirAoStudio(texto: string): Fluxo {
-  return pedir(texto.trim());
-}
-
-function pedir(texto: string): Pedido {
   const ja = pedidos.get(texto);
   if (ja && !ja.falhou) return ja;
   const p: Pedido = { texto, ...novoFluxo() };
@@ -332,7 +328,7 @@ export async function prepararBeats(pasta: string): Promise<void> {
   for (const frase of BEATS) {
     const arq = arquivoBeat(frase, voz);
     if (fs.existsSync(arq)) continue;
-    const p = pedir(frase);
+    const p = pedirAoStudio(frase);
     await new Promise<void>((ok) => {
       const ver = () => { if (p.pronto || p.falhou) { p.ouvintes.delete(ver); ok(); } };
       p.ouvintes.add(ver);

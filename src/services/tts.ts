@@ -352,8 +352,8 @@ async function sintetizarMp3Com(texto: string, voz: string, humor?: Humor): Prom
   // 25/12: o padrão da biblioteca (10 s para conectar, 60 s parada) deixava a Ely muda por meio minuto.
   if (!_ttsCelular) _ttsCelular = new MsEdgeTTS({ connectionTimeoutMs: 4000, synthesisTimeoutMs: 8000 });
   await _ttsCelular.setMetadata(voz, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3, { wordBoundaryEnabled: true });
-  // O pedido é XML: um "&" ou "<" solto no texto derruba a síntese.
-  const { audioStream, metadataStream } = _ttsCelular.toStream(limpo.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), prosodia);
+  // O pedido é XML: um "<" solto no texto derruba a síntese ("&" já virou "e" na limpeza).
+  const { audioStream, metadataStream } = _ttsCelular.toStream(limpo.replace(/</g, "&lt;").replace(/>/g, "&gt;"), prosodia);
   const palavras = coletarPalavras(metadataStream);
   const pedacos: Buffer[] = [];
   await new Promise<void>((ok, falha) => {
@@ -472,8 +472,8 @@ const ESPERA_DO_STUDIO_MS = 4000;
  */
 async function falarAgora(texto: string, clean: string, humor: Humor | undefined, cancelado: () => boolean, comecou: (voz: Voz, durMs: number, palavras?: Palavra[]) => void): Promise<void> {
   const t0 = Date.now();
-  /** Toca o fluxo até onde der. Devolve o que faltou dizer. */
-  const tocar = async (voz: Voz, f: Fluxo, ganho: number): Promise<string> => {
+  /** Toca o fluxo até onde der; o que faltar, a voz de baixo diz. */
+  const tocar = async (voz: Voz, f: Fluxo, ganho: number): Promise<void> => {
     console.log(`[TTS] ${voz === "studio" ? "VoiceStudio" : "Gemini"}: primeiro som em ${Date.now() - t0} ms`);
     let falta = "";
     const tocou = await falarFluxo(f, clean, ganho, (ms) => comecou(voz, ms), cancelado, (faladoMs) => {
@@ -481,7 +481,10 @@ async function falarAgora(texto: string, clean: string, humor: Humor | undefined
       if (voz === "gemini") marcarGeminiLento("caiu no meio");
       if (falta) prepararSemStudio(falta, falta, humor);
     });
-    return tocou ? falta : clean;
+    if (!tocou) falta = clean;
+    if (!falta || cancelado()) return;
+    trocar();
+    return falarAgora(falta, falta, humor, cancelado, comecou);
   };
   /** Esta voz não veio: a frase seguinte, que vinha nela, é refeita na de baixo. */
   const trocar = () => {
@@ -496,12 +499,7 @@ async function falarAgora(texto: string, clean: string, humor: Humor | undefined
     const veio = await comecouATempo(f, ESPERA_DO_STUDIO_MS);
     clearTimeout(reserva);
     if (cancelado()) return;
-    if (veio) {
-      const falta = await tocar("studio", f, ehNoite() ? 0.7 : 1);
-      if (!falta || cancelado()) return;
-      trocar();
-      return falarAgora(falta, falta, humor, cancelado, comecou);
-    }
+    if (veio) return tocar("studio", f, ehNoite() ? 0.7 : 1);
     if (!f.falhou && !f.pronto) falharStudio("demorou para começar");
     trocar();
   }
@@ -527,10 +525,7 @@ async function falarAgora(texto: string, clean: string, humor: Humor | undefined
     if (cancelado()) return;
     if (veio) {
       geminiLento = 0;
-      const falta = await tocar("gemini", f, ehNoite() ? 0.8 : 1);
-      if (!falta || cancelado()) return;
-      trocar();
-      return falarAgora(falta, falta, humor, cancelado, comecou);
+      return tocar("gemini", f, ehNoite() ? 0.8 : 1);
     }
     marcarGeminiLento(f.falhou ? "não respondeu" : "demorou para começar");
     trocar();

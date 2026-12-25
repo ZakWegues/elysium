@@ -52,6 +52,7 @@ describe("código no meio da resposta (25/12)", () => {
     const texto = "Olha como fica no seu projeto agora:\n```js\nescreve('Oi. Tudo bem?'); // Fim. Pronto.\n```\nAgora é só rodar de novo e me contar o que apareceu. ";
     const frases = [...texto].flatMap((c) => f.push(c));
     frases.push(f.fim());
-    expect(frases.filter(Boolean).every((x) => (x.match(/```/g) ?? []).length % 2 === 0)).toBe(true);
+    expect(frases.join(" ").replace(/\s+/g, " ").trim()).toBe(texto.replace(/\s+/g, " ").trim());
+    expect(frases.every((x) => (x.match(/```/g) ?? []).length % 2 === 0)).toBe(true);
   });
 });
