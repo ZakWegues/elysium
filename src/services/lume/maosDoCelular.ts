@@ -70,7 +70,7 @@ export const semDizerCelular = (t: string): string => t.replace(/\s*\b(?:aqui )?
 /** "Abre o WhatsApp", e só isso: vai direto, sem pensar. Pura. */
 export function soAbrir(pedido: string): string {
   const t = semDizerCelular(pedido).replace(/[.!?]+$/, ""), m = /^(?:(?:ei|oi|lume|por favor|pode|agora),? )*(?:abre|abra|abrir|entra n[oa]|entre n[oa]|(?:volta|vai) (?:pr[oa]|para [oa])) (?:para mim |pra mim )?(?:(?:o|a|os|as) )?(?:(?:app|aplicativo) (?:do|da|de)? ?)?([^,;:]{2,40})$/i.exec(t);
-  return m && m[1].trim().split(/\s+/).length <= 4 && !/\b(e|depois|para|pra|com|que|conversa|aba|pagina|site|perfil|configurac\w+ d\w)\b/.test(norm(m[1])) ? m[1].trim() : "";
+  return m && m[1].trim().split(/\s+/).length <= 4 && !/\b(e|depois|para|pra|com|que|proxim\w+|conversa|aba|pagina|site|perfil|configurac\w+ d\w)\b/.test(norm(m[1])) ? m[1].trim() : "";
 }
 
 /** Toque que o PC não conhece e custa caro ou incomoda alguém: ligar para uma pessoa. Pura. */
@@ -88,7 +88,7 @@ const GESTOS: [RegExp, string, string][] = [
   [/^(?:abr\w*|mostr\w*|ve) (?:os |as )?(?:(?:apps |aplicativos )?recentes|(?:apps|aplicativos) abertos)$/, "recentes", "Abri os apps recentes."],
   [/^(?:abr\w*|mostr\w*|pux\w*|abaix\w*|desc\w*) (?:a |as |minhas )?(?:barra de |central de )?notificac(?:ao|oes)$/, "notificacoes", "Abri as notificações."],
   [/^(?:abr\w*|mostr\w*|pux\w*|abaix\w*) (?:os |as |a )?(?:(?:ajustes|atalhos|configuracoes|controles) rapid[oa]s|central de controle)$/, "rapidos", "Abri os atalhos rápidos."],
-  [/^(?:tir\w*|faz|bat\w*) (?:um |o |uma )?(?:print|screenshot|captura)(?: (?:da|dessa|desta) tela)?$/, "print", "Tirei o print: está nas suas fotos."],
+  [/^(?:tir\w*|faz|bat\w*) (?:um |o |uma )?(?:print|screenshot|captura)(?: (?:da|dessa|desta) tela)?$|^print\w*(?: (?:a|essa|esta) tela| isso)?$/, "print", "Tirei o print: está nas suas fotos."],
   [/^(?:bloque\w*|tranc\w*|apag\w*) (?:a )?tela$|^(?:bloque\w*|tranc\w*) (?:o )?(?:celular|telefone)$/, "bloquear", "Bloqueei a tela."],
   [/^(?:lig\w*|acend\w*) a (?:lanterna|luz)$/, "lanterna", "Liguei a lanterna."],
   [/^(?:deslig\w*|apag\w*) a (?:lanterna|luz)$/, "sem_lanterna", "Desliguei a lanterna."],
@@ -104,6 +104,9 @@ const AJUSTES_DO_ANDROID: Record<string, string> = {
 export function gestoNoCelular(pedido: string): { acao: string; fala: string } | null {
   const t = norm(semDizerCelular(pedido)).replace(/[.!?]+$/, "").replace(/^(?:(?:lume|ei|agora|ai|por favor|pode)[, ]+)+/, "").replace(/(?:,? (?:ai|agora|por favor|pra mim))+$/, "").trim();
   const g = GESTOS.find(([r]) => r.test(t)); if (g) return { acao: g[1], fala: g[2] };
+  // Reels, Shorts e TikTok trocam de vídeo rolando.
+  const r = /^(?:(?:pass\w*|vai|pul\w*|volt\w*) )?(?:pr[oa] |para [oa] |[oa] )?(proxim|anterior)\w* (?:reels?|shorts?|tik ?tok|stor(?:y|ies) de baixo)$|^(?:pass\w*|pul\w*) (?:esse |este |o )?(?:reels?|shorts?|tik ?tok)$/.exec(t);
+  if (r) return { acao: r[1] === "anterior" ? "rolar_cima" : "rolar_baixo", fala: "Passei." };
   // Esperar e rolar são os mesmos do PC, feitos aqui sem o cérebro.
   const igual = gestoDeJanela(t);
   if (igual?.op === "esperar") return { acao: `esperar_${igual.ms}`, fala: `Esperei ${igual.ms / 1000} segundos.` };
@@ -112,6 +115,15 @@ export function gestoNoCelular(pedido: string): { acao: string; fala: string } |
   if (v) { const n = v[1] === "maximo" ? 100 : v[1] === "metade" ? 50 : Math.min(100, Number(v[1])); return { acao: `volume_${n}`, fala: `Volume em ${n}%.` }; }
   const p = /^(?:abr\w*|vai (?:em|na|nas|pra|para)|entr\w* (?:em|na|nas)) /.test(t) ? paginaDeAjustes(t.replace(/^(?:abr\w*|vai \S+|entr\w* \S+) /, "")) : null, tela = p && AJUSTES_DO_ANDROID[p.uri.slice(12)];
   return tela ? { acao: `ajustes_${tela}`, fala: `Abri as configurações de ${p!.nome}.` } : null;
+}
+/**
+ * "Liga o Wi-Fi", "desativa o modo avião": o Android não deixa um app virar essas chaves, então o Lume
+ * abre a tela delas e o cérebro só toca no botão. A ordem para abrir a tela, ou null. Pura.
+ */
+export function telaDaChave(pedido: string): string | null {
+  const m = /^(?:(?:lume|ei|agora|ai|por favor|pode)[, ]+)*(?:lig|deslig|ativ|desativ|habilit|desabilit)\w* (?:o |a )?(.+)$/.exec(norm(semDizerCelular(pedido)).replace(/[.!?]+$/, ""));
+  const tela = m && ([[/^wi-?fi$/, "WIFI"], [/^bluetooth$/, "BLUETOOTH"], [/^modo aviao$/, "AIRPLANE_MODE"], [/^(?:localizacao|gps)$/, "LOCATION_SOURCE"], [/^nfc$/, "NFC"], [/^(?:economia de (?:bateria|energia)|modo de economia)$/, "BATTERY_SAVER"], [/^modo escuro$/, "DISPLAY"]] as const).find(([r]) => r.test(m[1]));
+  return tela ? `ajustes_${tela[1]}` : null;
 }
 /** Null: o APK ainda não sabe, e o cérebro faz do jeito dele. */
 export async function fazerNoCelular(m: Maos, g: { acao: string; fala: string }, dormir: (ms: number) => Promise<void> = (ms) => new Promise((ok) => setTimeout(ok, ms))): Promise<Atalho | null> {

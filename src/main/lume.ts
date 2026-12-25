@@ -10,7 +10,7 @@ import { abrirFoto, folha, motor, pedaco } from "../services/lume/jogos/olhos";
 import { COMO_SOLO, dicaDeJogo, falaDeJogo, jogoDaConversa, jogoDaTela, jogoDoPedido, NOME_DO_JOGO, querSolo, VALE_PONTOS } from "../services/lume/jogos/pedido";
 import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
-import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, perigoNoCelular, pesquisarNoCelular, semDizerCelular, soAbrir, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
+import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, perigoNoCelular, pesquisarNoCelular, semDizerCelular, soAbrir, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
 import { ehDaEly, ehTarefaDoLume, parteDaEly } from "../services/lume/ponte";
 import { acrescimo, comRestricao, dividir, emPartes, type Feita } from "../services/lume/partes";
 import { fazerGesto, gestoDeJanela, paginaDeAjustes, pastaComum } from "../services/lume/janelas";
@@ -405,6 +405,8 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       // "Escreve o resultado nas notas": primeiro o programa citado, para não escrever no que estava na frente.
       const citado = cel || noJogo || partida || aprendida || mostrar || pesquisaDireta(parte)?.disse ? null : programaCitado(parte, nomesLidos);
       if (citado) await programa(citado);
+      const chave = cel ? telaDaChave(parte) : null;
+      if (cel && chave) await fazerNoCelular(cel, { acao: chave, fala: "" }, dormir);
       const dica = noJogo || partida || aprendida || mostrar || gestoDeJanela(parte) ? "" : dicaDeJogo(parte);
       const p = { ...d, ...(jogoAberto && !noJogo ? { cena: false, perigo: undefined } : {}), contexto: noJogo ? [dicaNoJogo(noJogo), contexto].filter(Boolean).join("\n") : contexto || undefined, ensinada: aprendida, feitos: i === jaFeitas ? feitos : undefined, pedido: comRestricao(parte, div.restricao) + dica + (apontou && !i ? `. (${apontou})` : "") };
       const r = partida ? await jogarNaTela(partida, p, narrar) : await rodar(p);

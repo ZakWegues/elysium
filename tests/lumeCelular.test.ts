@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, perigoNoCelular, semDizerCelular, soAbrir, type Entrega } from "../src/services/lume/maosDoCelular";
+import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, perigoNoCelular, semDizerCelular, soAbrir, telaDaChave, type Entrega } from "../src/services/lume/maosDoCelular";
 import { dividir } from "../src/services/lume/partes";
 import { pesquisaDireta } from "../src/services/lume/rapido";
 import { rodar } from "../src/services/lume/tarefa";
@@ -117,4 +117,10 @@ it("no celular: esperar, rolar e voltar para o início não passam pelo cérebro
   expect(dividir("abre o google drive e o youtube").partes).toEqual(["abre o google drive", "abre o youtube"]);
   expect(dividir("abre a play store, procura duolingo e instala").partes).toEqual(["abre a play store", "procura duolingo", "instala"]);
   expect(pesquisaDireta("procura duolingo", "abre a play store")?.url).toContain("play.google.com/store/search?c=apps&q=duolingo");
+});
+it("chaves do Android abrem a tela certa; print, próximo reels e voltar saem na hora", () => {
+  for (const [p, t] of [["liga o wifi", "WIFI"], ["desliga o bluetooth do celular", "BLUETOOTH"], ["ativa o modo avião", "AIRPLANE_MODE"], ["liga a localização", "LOCATION_SOURCE"]]) expect(telaDaChave(p), p).toBe(`ajustes_${t}`);
+  for (const p of ["liga pra minha mãe", "liga a lanterna", "abre o wifi", "liga pro pedro"]) expect(telaDaChave(p), p).toBeNull();
+  expect(gestoNoCelular("printa a tela")?.acao).toBe("print"); expect(gestoNoCelular("vai pro próximo reels")?.acao).toBe("rolar_baixo"); expect(gestoNoCelular("volta pro reels anterior")).toBeNull();
+  expect(soAbrir("vai pro próximo reels")).toBe(""); expect(dividir("abre o insta, vê os stories da ana e volta").partes).toEqual(["abre o insta", "vê os stories da ana", "volta"]);
 });

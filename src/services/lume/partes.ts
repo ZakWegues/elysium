@@ -186,7 +186,7 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
     let corta = false, lista = "", negaAgora = false;
     // Num texto ditado, "quero ir mas não posso" é o texto; "mas não envia" é ordem.
     if (NEGA.test(resto) && (!ESCREVER.test(atual) || /^(?:mas )?(?:nao|sem) (?:(?:me|precisa) )?(?:envi|mand|salv|public|post|fech|apert|clic|confirm|apag)/.test(resto))) corta = negaAgora = true;
-    else if (VERBO.test(resto) || /^(?:maximiz|minimiz|fech|instal|baix|resum|salv|imprim|esvazi|copi)\w*[.!]?$|^deix\w* [^,;.]*\b(?:lado a lado|esquerda|direita|minimizad[oa]|maximizad[oa]|tocando|segundo plano)\b|^(?:me )?(?:fal|diz|cont|mostr)\w*(?: (?:a resposta|o resultado|o que (?:deu|achou|apareceu)))?[.!?]*$/.test(resto)) {
+    else if (VERBO.test(resto) || /^(?:maximiz|minimiz|fech|instal|baix|volt|resum|salv|imprim|esvazi|copi)\w*[.!]?$|^deix\w* [^,;.]*\b(?:lado a lado|esquerda|direita|minimizad[oa]|maximizad[oa]|tocando|segundo plano)\b|^(?:me )?(?:fal|diz|cont|mostr)\w*(?: (?:a resposta|o resultado|o que (?:deu|achou|apareceu)))?[.!?]*$/.test(resto)) {
       const ditado = ESCREVER.test(atual);
       // "Clica em salvar e fechar", "anota que preciso abrir a conta e fechar o contrato": só é outra ordem se a primeira também veio assim ("quero fechar X e abrir Y").
       const solto = !forte && /^[a-z]+[aei]r\b/.test(resto) && !/^[a-z]+[aei]r\b/.test(atual);
