@@ -1,3 +1,5 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { instaladorEhDaEtiqueta } from "../src/services/versaoDoInstalador";
 
@@ -12,5 +14,10 @@ describe("o instalador é mesmo o da versão anunciada (25/12)", () => {
     expect(instaladorEhDaEtiqueta("2.11.0", "2.110.0")).toBe(false);
     expect(instaladorEhDaEtiqueta("", "2.117.0")).toBe(false);
     expect(instaladorEhDaEtiqueta("", "")).toBe(false);
+  });
+  it("o atualizador confere antes de instalar", () => {
+    const fonte = fs.readFileSync(path.join(__dirname, "../src/services/atualizacao.ts"), "utf8");
+    expect(fonte).toMatch(/VersionInfo\.ProductVersion/);
+    expect(fonte).toMatch(/instaladorEhDaEtiqueta\(a\.versao, d\.versao\)/);
   });
 });
