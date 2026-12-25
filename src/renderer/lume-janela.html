@@ -36,6 +36,12 @@
   #passos li:last-child { color: var(--texto); font-weight: 600; }
   #passos li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--b); }
   #passos li:last-child::before { background: var(--a); }
+  /* Pedido de várias coisas: feito, não deu, fazendo agora e o que falta. */
+  #passos.lista { height: 176px; } #passos.lista li { color: var(--apagado); font-weight: 400; } #passos.lista li.agora { color: var(--texto); font-weight: 600; }
+  #passos.lista li::before { width: 18px; height: 18px; background: none; border: 2px solid var(--b); align-self: center; font: 700 12px/14px "Segoe UI", sans-serif; text-align: center; }
+  #passos.lista .feito::before { content: "✓"; background: var(--a); border-color: var(--a); color: var(--sobre); }
+  #passos.lista .erro::before { content: "!"; background: #ff6b5e; border-color: #ff6b5e; color: #fff; }
+  #passos.lista .agora::before { border-color: var(--a); border-width: 5px; }
   #passos .vazio::before { display: none; } #passos .vazio { font-weight: 400; color: var(--apagado); }
   #conversa { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   #falas { flex: 1; min-height: 0; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; user-select: text; }

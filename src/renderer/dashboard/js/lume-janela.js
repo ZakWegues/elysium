@@ -60,7 +60,7 @@
   let idDaDuvida = "", desenhados = 0;
   function perguntar(id, texto) { idDaDuvida = id; duvida.querySelector("span").textContent = texto; duvida.classList.toggle("ve", !!id); }
   for (const b of duvida.querySelectorAll("button")) b.addEventListener("click", () => { if (idDaDuvida) window.ely.confirmar(idDaDuvida, b.className === "sim"); perguntar("", ""); });
-  const ESCREVA = campo.placeholder;
+  const ESCREVA = campo.placeholder, NA_LISTA = { feito: "Feito", erro: "Não deu", agora: "Fazendo agora", falta: "Falta" };
   let ultimaPergunta = "", gravava = false;
   function tarefa(e) {
     if (!e) return;
@@ -74,6 +74,14 @@
     if (!e.pergunta) document.querySelector(".escolhas")?.remove();
     campo.placeholder = e.mostrou && !e.trabalhando ? "O que faço nesse lugar que você mostrou?" : ESCREVA;
     ultimaPergunta = e.pergunta;
+    // Pedido de várias coisas: no lugar dos passos, a lista com o que já foi.
+    const lista = e.parte?.lista ?? [];
+    $("passos").classList.toggle("lista", lista.length > 1);
+    if (lista.length > 1) {
+      $("passos").replaceChildren(...lista.map((p) => { const li = document.createElement("li"); li.className = p.foi; li.textContent = p.texto; li.title = NA_LISTA[p.foi]; return li; }));
+      desenhados = 0; $("passos").querySelector(".agora, li:last-child").scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (e.passos.length < desenhados) { desenhados = 0; }
     if (!desenhados && e.passos.length) $("passos").textContent = "";
     for (; desenhados < e.passos.length; desenhados++) { const li = document.createElement("li"); li.textContent = e.passos[desenhados].texto; $("passos").appendChild(li); }

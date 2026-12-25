@@ -98,6 +98,8 @@ function arrumar(p: string): string {
   const q = /^(?:depois que|assim que|logo que|quando) (?:voce |vc )?(?=(?:abr|fech|minimiz|maximiz|entr)\w*r [^,]+, )/.exec(semAcento(t)); if (q) t = t.slice(q[0].length);
   const n = semAcento(t); if (!mesma(t)) return p;
   if (!/(?:^| )(?:escrev|digit|anot|mand|respond|envi)/.test(n)) { const s = SOBRA.exec(n); if (s) t = t.slice(0, s.index); }
+  // "Primeiro abre o Paint, segundo abre a calculadora, terceiro…": a conta é da lista, e não do pedido.
+  if (/^primeiro\b/.test(semAcento(p))) t = t.replace(/[,;.] (?:e )?(?:segundo|terceiro|quarto|quinto|sexto|s[eé]timo|oitavo|nono|d[eé]cimo|[uú]ltimo),? (?=(\S+ \S+))/gi, (m, ordem: string) => (VERBO.test(`${semAcento(ordem)} `) ? "; " : m));
   // "Fecha o Discord mas deixa o Spotify aberto": deixar como está não é ordem.
   if (/^(?:fech|minimiz)/.test(n)) t = t.replace(/,?(?: mas| e| s[oó])+ deixa (?:s[oó] )?(?:o|a|os|as) .{2,40} abert[oa]s?[.!]?$/i, "");
   // "Liga o Wi-Fi e me avisa": ele já avisa quando acaba. "Me avisa às 8" é outra coisa.
@@ -257,7 +259,9 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
     const atual = listando ? `${listando} ${a}` : a, verbo = ABRIR.test(`${atual} `) ? "abre" : EM_LISTA.exec(`${atual} `)?.[1] ?? "";
     let corta = false, lista = "", negaAgora = false;
     // Num texto ditado, "quero ir mas não posso" é o texto; "mas não envia" é ordem.
-    if (NEGA.test(resto) && (!ESCREVER.test(atual) || /^(?:mas )?(?:so )?(?:nao|sem) (?:(?:me|precisa) )?(?:envi|mand|salv|public|post|fech|apert|clic|confirm|apag)/.test(resto))) corta = negaAgora = true;
+    // "Abre o Paint, depois quanto é 12 vezes 8": sem verbo, mas é outra coisa.
+    if (forte && contaDe(/^quanto (?:e|eh|da|fica) [^,;]+?(?= depois | ai |[,;]|$)/.exec(resto)?.[0] ?? "")) corta = true;
+    else if (NEGA.test(resto) && (!ESCREVER.test(atual) || /^(?:mas )?(?:so )?(?:nao|sem) (?:(?:me|precisa) )?(?:envi|mand|salv|public|post|fech|apert|clic|confirm|apag)/.test(resto))) corta = negaAgora = true;
     else if (VERBO.test(resto) || /^(?:maximiz|minimiz|fech|instal|baix|volt|resum|salv|imprim|esvazi|copi|col[ae]|paus|traduz|desc|sob)\w*(?=[.!]?$|,| e | depois | ai )|^deix\w* [^,;.]*\b(?:lado a lado|esquerda|direita|minimizad[oa]|maximizad[oa]|tocando|segundo plano)\b|^(?:me )?(?:fal|diz|cont|mostr)\w*(?: (?:a resposta|o resultado|o que (?:deu|achou|apareceu)))?[.!?]*$/.test(resto)) {
       const ditado = ESCREVER.test(atual);
       // "Clica em salvar e fechar", "anota que preciso abrir a conta e fechar o contrato": só é outra ordem se a primeira também veio assim ("quero fechar X e abrir Y").
@@ -401,6 +405,10 @@ export function opcoesDaPergunta(texto: string): string[] | undefined {
   if (ditas.length > 1 && ditas.length < 5 && ditas.every((x) => x && x.length <= 40)) return ditas;
   return r.opcoes.length ? r.opcoes : r.sim ? ["Sim", "Não"] : undefined;
 }
+
+export interface ParteDaLista { texto: string; foi: "feito" | "erro" | "agora" | "falta" }
+/** O pedido em lista, para mostrar o que já foi. Pura. */
+export const listaDasPartes = (fila: string[], feitas: Feita[]): ParteDaLista[] => fila.map((parte, i) => ({ texto: (feitas[i]?.parte ?? parte).slice(0, 120), foi: feitas[i] ? (falhou(feitas[i]) ? "erro" : "feito") : i === feitas.length ? "agora" : "falta" }));
 
 /** Uma parte por vez. `fila` pode crescer no meio. `desde`: o que já estava pronto antes de uma interrupção. */
 export async function emPartes(o: {

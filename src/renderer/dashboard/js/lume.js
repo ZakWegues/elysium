@@ -908,8 +908,15 @@
     for (const o of opcoes) { const b = el("button", "acao", o); b.addEventListener("click", () => perguntar(o)); linha.appendChild(b); }
     return linha;
   }
+  /** Pedido de várias coisas: a lista com o que já foi. O clique passa por ela. */
+  const listaEl = document.getElementById("lista");
+  function mostrarLista(l) {
+    listaEl.classList.toggle("mostra", l.length > 2);
+    listaEl.replaceChildren(...l.map((p) => el("li", p.foi, p.texto)));
+  }
   function mostrarTarefa(e) {
     if (!e) return;
+    mostrarLista(e.trabalhando && !e.pergunta && !e.confirma ? e.parte?.lista ?? [] : []);
     if (e.trabalhando && !trabalhando) { limpar(); fecharCampo(); }
     // Acabou: volta para o lugar dela (tinha saído da frente do clique) e nada fica preso.
     if (!e.trabalhando && trabalhando) { toque = null; arrastando = false; voltarAoLugar(); if (e.fim?.texto) respostaFinal(e.fim.texto); }

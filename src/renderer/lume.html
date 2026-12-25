@@ -101,6 +101,14 @@
   .balao { display: none; width: 100%; max-height: 260px; overflow-y: auto; border-radius: 24px; padding: 13px 18px; font-size: 14.5px; background: var(--fundo); border: 1px solid var(--borda);
     box-shadow: 0 10px 26px rgba(3,5,20,.4); scrollbar-width: thin; scrollbar-color: rgba(128,128,150,.4) transparent; overscroll-behavior: contain; }
   .balao.ve { display: block; animation: entra .2s cubic-bezier(.2,.9,.3,1.15); }
+  #lista { display: none; width: 340px; margin: 0; padding: 12px 18px; list-style: none; border-radius: 24px; background: var(--fundo); border: 1px solid var(--borda); box-shadow: 0 10px 26px rgba(3,5,20,.4); font-size: 14px; line-height: 1.3; }
+  [data-design="galatico"] #lista { background: #131743; } .claro[data-design="galatico"] #lista { background: #f1e2f6; } /* sem estrela atrás do texto */
+  #lista.mostra { display: block; animation: entra .2s cubic-bezier(.2,.9,.3,1.15); }
+  #lista li { position: relative; padding-left: 27px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .7; }
+  #lista li::before { content: ""; position: absolute; left: 0; top: 5px; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; font: 700 11px/12px "Segoe UI", sans-serif; text-align: center; }
+  #lista .agora { opacity: 1; font-weight: 600; } #lista .agora::before { border: 5px solid var(--a); }
+  #lista .feito::before { content: "✓"; background: var(--a); border-color: var(--a); color: var(--sobre); }
+  #lista .erro::before { content: "!"; background: #ff6b5e; border-color: #ff6b5e; color: #fff; }
 
   /* ── o trabalho na tela: a cauda de cometa, o caminho e o alvo ───────────── */
   #trabalho { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 4; }
@@ -302,6 +310,7 @@
       <button class="rb" id="parar" title="Parar (Esc)" aria-label="Parar"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
     </div>
     <div class="lado">
+      <ol id="lista"></ol>
       <div class="balao interativo" id="balao"><div class="resp" id="balaoTexto"></div></div>
       <div class="pilula interativo" id="pilula"><span id="pilulaTexto"></span><button class="ps sim">Sim</button><button class="ps nao">Não</button></div>
     </div>
