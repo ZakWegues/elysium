@@ -8,11 +8,11 @@ const jogo = (title: string, promotions: unknown, extra: Record<string, unknown>
 const epic = (elements: unknown[]) => ({ data: { Catalog: { searchStore: { elements } } } });
 const RESPOSTA = epic([
   jogo("Mystery Game 10", { promotionalOffers: [], upcomingPromotionalOffers: [oferta(0, "2026-12-25T16:00:00Z", "2026-12-26T16:00:00Z")] }),
-  jogo("Mar de Estrelas", { promotionalOffers: [oferta(0, "2026-12-24T16:00:00Z", "2026-12-25T16:00:00Z")], upcomingPromotionalOffers: [] }, { productSlug: "mar-de-estrelas/home", price: { totalPrice: { originalPrice: 10999, currencyInfo: { decimals: 2 } } } }),
+  jogo("Mar de Estrelas", { promotionalOffers: [oferta(0, "2026-12-24T16:00:00Z", "2026-12-25T16:00:00Z")], upcomingPromotionalOffers: [] }, { productSlug: "mar-de-estrelas/home", price: { totalPrice: { originalPrice: 10999, currencyCode: "BRL", currencyInfo: { decimals: 2 } } } }),
   jogo("Só Metade", { promotionalOffers: [oferta(50, "2026-12-24T16:00:00Z", "2026-12-30T16:00:00Z")], upcomingPromotionalOffers: [] }),
   jogo("Sem promoção", null),
 ]);
-const STEAM = { specials: { items: [{ id: 7, type: 0, name: "RDR", discount_percent: 75, original_price: 29990, final_price: 7497, discount_expiration: T0 / 1000 + 3600, header_image: "https://x/h.jpg" }, { id: 8, type: 1, name: "Pacote", discount_percent: 40, final_price: 100 }] }, top_sellers: { items: [{ id: 9, type: 0, name: "Futebol", discount_percent: 60, final_price: 11960 }, { id: 7, type: 0, name: "RDR", discount_percent: 75, final_price: 7497 }] } };
+const STEAM = { specials: { items: [{ id: 7, type: 0, name: "RDR", discount_percent: 75, original_price: 29990, final_price: 7497, discount_expiration: T0 / 1000 + 3600, header_image: "https://shared.akamai.steamstatic.com/h.jpg" }, { id: 8, type: 1, name: "Pacote", discount_percent: 40, final_price: 100 }] }, top_sellers: { items: [{ id: 9, type: 0, name: "Futebol", discount_percent: 60, final_price: 11960 }, { id: 7, type: 0, name: "RDR", discount_percent: 75, final_price: 7497 }] } };
 
 /** Responde pelo endereço; `null` = sem internet. */
 function rede(r: Record<string, unknown> | null) {
@@ -25,6 +25,12 @@ afterEach(() => vi.unstubAllGlobals());
 const novo = async () => { vi.resetModules(); return import("../src/services/biblioteca/ofertas"); };
 
 describe("ofertas", () => {
+  it("Epic: preço em outra moeda não vira real, e a imagem só vem da loja", () => {
+    const gratis = { promotionalOffers: [oferta(0, "2026-12-24T16:00:00Z", "2026-12-30T16:00:00Z")] }, preco = (currencyCode: string) => ({ price: { totalPrice: { originalPrice: 1999, currencyCode, currencyInfo: { decimals: 2 } } } });
+    const um = (x: Record<string, unknown>) => lerGratis(epic([jogo("A", gratis, x)]))[0];
+    expect([um(preco("BRL")).de, um(preco("USD")).de]).toEqual([19.99, null]);
+    for (const url of ["https://192.168.0.1/admin", "https://epicgames.com.mau.com/x", "http://cdn1.epicgames.com/x"]) expect(um({ keyImages: [{ type: "OfferImageTall", url }] }).imagem, url).toBe(null);
+  });
   it("Epic: só o que é de graça mesmo, com preço, página e surpresa", () => {
     const l = lerGratis(RESPOSTA);
     expect(l.map((x) => x.nome)).toEqual(["Mar de Estrelas", "Mystery Game 10"]);
@@ -34,7 +40,7 @@ describe("ofertas", () => {
   });
   it("Steam: número, preço antigo e até quando; pacote fica sem número", () => {
     const l = lerLoja(STEAM).promocoes;
-    expect(l[0]).toEqual({ nome: "RDR", desconto: 75, preco: 74.97, appid: 7, de: 299.9, ate: T0 + H, imagem: "https://x/h.jpg" });
+    expect(l[0]).toEqual({ nome: "RDR", desconto: 75, preco: 74.97, appid: 7, de: 299.9, ate: T0 + H, imagem: "https://shared.akamai.steamstatic.com/h.jpg" });
     expect(l[1].appid).toBeUndefined();
   });
   it("Steam: preço em outra moeda não vira real", () => {

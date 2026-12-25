@@ -1,6 +1,6 @@
 import Store from "electron-store";
 import { diaLocal } from "../hora";
-import { lojaDaSteam, type JogoDaLoja } from "../jogos";
+import { emReais, fotoDaLoja, lojaDaSteam, type JogoDaLoja } from "../jogos";
 import { semAcento } from "../texto";
 
 /**
@@ -15,7 +15,7 @@ type Cru = Record<string, unknown>;
 const lista = (v: unknown): Cru[] => (Array.isArray(v) ? v as Cru[] : []);
 const objeto = (v: unknown): Cru => (v && typeof v === "object" ? v as Cru : {});
 
-export interface JogoGratis { nome: string; /** Preço normal em reais; null quando a Epic não diz. */ de: number | null; inicio: number; fim: number; imagem: string | null; url: string; /** Presente surpresa: o nome só sai no dia. */ surpresa: boolean }
+export interface JogoGratis { nome: string; /** Preço normal em reais; null quando a Epic não diz ou veio em outra moeda. */ de: number | null; inicio: number; fim: number; imagem: string | null; url: string; /** Presente surpresa: o nome só sai no dia. */ surpresa: boolean }
 
 /** A resposta da Epic → os de graça agora e os que já têm data, por ordem de começo. Pura. */
 export function lerGratis(j: unknown): JogoGratis[] {
@@ -27,11 +27,11 @@ export function lerGratis(j: unknown): JogoGratis[] {
     const o = ofertas.map((x) => ({ inicio: Date.parse(String(x.startDate)), fim: Date.parse(String(x.endDate)), paga: objeto(x.discountSetting).discountPercentage }))
       .filter((x) => x.paga === 0 && x.fim > x.inicio).sort((a, b) => a.inicio - b.inicio)[0];
     if (!nome || !o) continue;
-    const preco = objeto(objeto(e.price).totalPrice), casas = Number(objeto(preco.currencyInfo).decimals ?? 2), de = Number(preco.originalPrice) / 10 ** casas;
-    const imagens = lista(e.keyImages), imagem = ["OfferImageTall", "OfferImageWide", "DieselStoreFrontWide", "Thumbnail"].map((t) => imagens.find((k) => k.type === t)?.url).find((u) => /^https:\/\//.test(String(u)));
+    const preco = objeto(objeto(e.price).totalPrice), casas = Number(objeto(preco.currencyInfo).decimals ?? 2), de = preco.currencyCode === "BRL" ? Number(preco.originalPrice) / 10 ** casas : 0;
+    const imagens = lista(e.keyImages), imagem = ["OfferImageTall", "OfferImageWide", "DieselStoreFrontWide", "Thumbnail"].map((t) => fotoDaLoja(imagens.find((k) => k.type === t)?.url)).find(Boolean);
     const pagina = [...lista(objeto(e.catalogNs).mappings), ...lista(e.offerMappings)].map((m) => String(m.pageSlug ?? ""));
     const slug = [...pagina, String(e.productSlug ?? "").replace(/\/home$/, "")].find((s) => /^[\w-]+$/.test(s)), pacote = lista(e.categories).some((c) => c.path === "bundles");
-    achados.push({ nome, de: de > 0 ? de : null, inicio: o.inicio, fim: o.fim, imagem: imagem ? String(imagem) : null, url: LOJA_EPIC + (slug ? `${pacote ? "bundles" : "p"}/${slug}` : "free-games"), surpresa: /^mystery game/i.test(nome) });
+    achados.push({ nome, de: de > 0 ? de : null, inicio: o.inicio, fim: o.fim, imagem: imagem ?? null, url: LOJA_EPIC + (slug ? `${pacote ? "bundles" : "p"}/${slug}` : "free-games"), surpresa: /^mystery game/i.test(nome) });
   }
   return achados.sort((a, b) => a.inicio - b.inicio);
 }
@@ -48,7 +48,7 @@ export interface Achado { appid: number; nome: string; imagem: string | null; pr
 export function lerBusca(j: unknown): Achado[] {
   return lista(objeto(j).items).filter((i) => i.type === "app" && Number(i.id) > 0 && i.name).map((i) => {
     const p = objeto(i.price), real = p.currency === "BRL" && typeof p.final === "number";
-    return { appid: Number(i.id), nome: String(i.name).slice(0, 100), imagem: /^https:\/\//.test(String(i.tiny_image)) ? String(i.tiny_image) : null, preco: real ? Number(p.final) / 100 : null, de: real ? Number(p.initial) / 100 : null };
+    return { appid: Number(i.id), nome: String(i.name).slice(0, 100), imagem: fotoDaLoja(i.tiny_image), preco: real ? Number(p.final) / 100 : null, de: real ? Number(p.initial) / 100 : null };
   }).slice(0, 12);
 }
 
@@ -90,7 +90,6 @@ export function precosNovos(l: Desejo[], precos: ReadonlyMap<number, Preco | nul
   return { lista: nova, cairam: nova.filter((d) => precos.has(d.appid) && bom(d) && (d.sabe === null || d.preco! < d.sabe)) };
 }
 
-export const emReais = (v: number): string => `R$ ${v.toFixed(2).replace(".", ",")}`;
 /** Pura. */
 export function textoDaQueda(l: Desejo[]): { titulo: string; corpo: string } {
   const um = (d: Desejo): string => `${d.nome} por ${emReais(d.preco!)}`;
@@ -118,7 +117,7 @@ export async function desejar(appid: number, alvo: number | null, agora = Date.n
     const j = await pegar(`${STEAM}appdetails?appids=${appid}&cc=br&l=brazilian&filters=basic,price_overview`).catch(() => { throw new Error("Não consegui falar com a Steam. Tente de novo daqui a pouco."); });
     const d = objeto(objeto(objeto(j)[String(appid)]).data), nome = String(d.name ?? "").trim().slice(0, 100), p = lerPreco(j, appid);
     if (!nome) throw new Error("A Steam não conhece esse jogo.");
-    novo = { appid, nome, imagem: /^https:\/\//.test(String(d.header_image)) ? String(d.header_image) : null, alvo, preco: p?.preco ?? null, de: p?.de ?? null, desconto: p?.desconto ?? 0, em: agora, sabe: null };
+    novo = { appid, nome, imagem: fotoDaLoja(d.header_image), alvo, preco: p?.preco ?? null, de: p?.de ?? null, desconto: p?.desconto ?? 0, em: agora, sabe: null };
   }
   // O preço de agora ele acabou de ver na tela: avisar dele seria repetir.
   novo.sabe = bom(novo) ? novo.preco : null;
@@ -131,7 +130,7 @@ export function importarDesejos(l: unknown): number {
   for (const d of (Array.isArray(l) ? l : []) as Partial<Desejo>[]) {
     if (!d || !Number.isInteger(d.appid) || d.appid! <= 0 || typeof d.nome !== "string" || !d.nome.trim() || tem.has(d.appid!)) continue;
     tem.add(d.appid!);
-    novos.push({ appid: d.appid!, nome: d.nome.trim().slice(0, 100), imagem: typeof d.imagem === "string" && d.imagem.startsWith("https://") ? d.imagem : null, alvo: num(d.alvo) || null, preco: num(d.preco), de: num(d.de), desconto: num(d.desconto) ?? 0, em: Number(d.em) || 0, sabe: num(d.sabe) });
+    novos.push({ appid: d.appid!, nome: d.nome.trim().slice(0, 100), imagem: fotoDaLoja(d.imagem), alvo: num(d.alvo) || null, preco: num(d.preco), de: num(d.de), desconto: num(d.desconto) ?? 0, em: Number(d.em) || 0, sabe: num(d.sabe) });
   }
   const cabem = novos.slice(0, Math.max(0, MAX_DESEJOS - desejos().length));
   if (cabem.length) loja().set("desejos", [...desejos(), ...cabem]);
