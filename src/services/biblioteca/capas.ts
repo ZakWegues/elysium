@@ -20,9 +20,16 @@ export function tipoDaImagem(b: Buffer): "image/jpeg" | "image/png" | "image/web
   return b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP" ? "image/webp" : null;
 }
 
+const TETO = 3_000_000;
+/** É imagem e o app consegue abrir? O leitor do app não conhece webp: esse vale pelos primeiros bytes. */
+function abre(b: Buffer): boolean {
+  const t = tipoDaImagem(b);
+  return t === "image/webp" || (!!t && !nativeImage.createFromBuffer(b).isEmpty());
+}
+
 /**
  * A capa em pé que a Steam já guardou: direto na pasta do jogo ou, no jeito novo, numa pasta por versão.
- * Apesar do nome, `library_capsule` também é em pé: 300x450 nos 72 que havia neste PC.
+ * Apesar do nome, `library_capsule` também é em pé (300x450).
  */
 export async function capaDaSteamNoDisco(steam: string, appid: string): Promise<Buffer | null> {
   const raiz = path.join(steam, "appcache", "librarycache", appid), itens = await fs.readdir(raiz, { withFileTypes: true }).catch(() => []);
@@ -30,7 +37,7 @@ export async function capaDaSteamNoDisco(steam: string, appid: string): Promise<
   for (const d of itens) if (d.isDirectory()) arquivos.push(...(await fs.readdir(path.join(raiz, d.name)).catch(() => [])).map((f) => path.join(d.name, f)));
   for (const nome of [/^library_600x900.*\.(jpg|png)$/i, /^library_capsule.*\.(jpg|png)$/i]) {
     const f = arquivos.find((a) => nome.test(path.basename(a)));
-    if (f) return fs.readFile(path.join(raiz, f)).catch(() => null);
+    if (f) return (await fs.stat(path.join(raiz, f)).catch(() => null))?.size! <= TETO ? fs.readFile(path.join(raiz, f)).catch(() => null) : null;
   }
   return null;
 }
@@ -45,18 +52,19 @@ export function capaNoCatalogoDaEpic(catalogo: string, appName: string): string 
   } catch { return null; }
 }
 
-const TETO = 3_000_000;
-export async function baixar(url: string): Promise<Buffer | null> {
+/** null = a loja não tem (ou não serve); undefined = não deu para falar com ela. */
+export async function baixar(url: string): Promise<Buffer | null | undefined> {
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (r.status >= 500) return undefined;
     if (!r.ok || !r.body || Number(r.headers.get("content-length")) > TETO) return null;
     const partes: Uint8Array[] = [];
     let total = 0;
     // Sair do laço no meio também larga a conexão: o resto não é baixado.
     for await (const p of r.body as unknown as AsyncIterable<Uint8Array>) { if ((total += p.length) > TETO) return null; partes.push(p); }
     const b = Buffer.concat(partes);
-    return tipoDaImagem(b) ? b : null;
-  } catch { return null; }
+    return abre(b) ? b : null;
+  } catch { return undefined; }
 }
 
 let catalogo: Promise<string | null> | null = null;
@@ -66,11 +74,11 @@ function catalogoDaEpic(): Promise<string | null> {
   return catalogo;
 }
 
-async function buscarCapa(j: Jogo): Promise<Buffer | null> {
+async function buscarCapa(j: Jogo): Promise<Buffer | null | undefined> {
   const chave = j.id.slice(j.id.indexOf(":") + 1);
   if (j.loja === "steam") {
     const steam = await pastaDaSteam(), local = steam ? await capaDaSteamNoDisco(steam, chave) : null;
-    return local && tipoDaImagem(local) ? local : baixar(`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${chave}/library_600x900.jpg`);
+    return local && abre(local) ? local : baixar(`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${chave}/library_600x900.jpg`);
   }
   if (j.loja === "epic") {
     const cat = await catalogoDaEpic(), url = cat ? capaNoCatalogoDaEpic(cat, chave) : null;
@@ -88,17 +96,18 @@ async function coresDoIcone(exe: string | null): Promise<string[]> {
 }
 
 const arquivoDa = (id: string): string => path.join(app.getPath("userData"), "capas-jogos", id.replace(/[^\w.-]/g, "_"));
+/** Quem ficou sem capa, e até quando não adianta tentar de novo. */
 const semCapa = new Map<string, number>();
 const andando = new Map<string, Promise<Capa>>();
 
 async function fazer(j: Jogo): Promise<Capa> {
   const arq = arquivoDa(j.id);
-  let b: Buffer | null = await fs.readFile(arq).catch(() => null);
+  let b: Buffer | null | undefined = await fs.readFile(arq).catch(() => null);
   // Arquivo vazio ou estragado não é capa: busca de novo.
-  if (b && !tipoDaImagem(b)) b = null;
-  if (!b && Date.now() - (semCapa.get(j.id) ?? 0) > 6 * 3_600_000) {
+  if (b && !abre(b)) b = null;
+  if (!b && Date.now() >= (semCapa.get(j.id) ?? 0)) {
     b = await buscarCapa(j);
-    if (b) { await fs.mkdir(path.dirname(arq), { recursive: true }); await fs.writeFile(`${arq}.novo`, b); await fs.rename(`${arq}.novo`, arq); } else semCapa.set(j.id, Date.now());
+    if (b) { await fs.mkdir(path.dirname(arq), { recursive: true }); await fs.writeFile(`${arq}.novo`, b); await fs.rename(`${arq}.novo`, arq); } else semCapa.set(j.id, Date.now() + (b === undefined ? 10 * 60_000 : 6 * 3_600_000));
   }
   if (!b) return { mime: null, base64: null, cores: await coresDoIcone(j.exe) };
   let cores: string[] = [];
