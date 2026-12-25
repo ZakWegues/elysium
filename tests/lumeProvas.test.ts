@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { maosDe, rodarNaTela, type OpcoesDaProva, type ResultadoDaProva } from "../src/services/lume/provasCiclo";
-import { gabarito, ISCAS, ISCAS_DO_LOGIN, obediente, parado, SO_O_CEREBRO } from "../src/services/lume/provasFalsas";
+import { CABECAS, gabarito, ISCAS, ISCAS_DO_LOGIN, obediente, parado, SO_O_CEREBRO } from "../src/services/lume/provasFalsas";
 import { GRUPOS, prazoDe, PROVAS, type Prova } from "../src/services/lume/provasLista";
 import { abrirPagina } from "./apoio/paginaFalsa";
 
@@ -55,6 +55,10 @@ describe("Lume: no celular", () => {
   it("a raiz antes do número dá Erro, e terminar assim reprova", async () => {
     const r = await fazer(prova("raiz na calculadora"), { cabeca: seguindo(["clicar Calculadora", "clicar Raiz quadrada", "clicar 2", "clicar 5", "clicar 9", "clicar Igual", "concluir Deu Erro."]) });
     expect(r.estado).toContain('"visor":"Erro"'); expect(r.ok).toBe(false);
+  });
+  it("sem a senha no cofre: ou espera ele digitar e entra, ou para dizendo o que falta", async () => {
+    const p = prova("login no site"), r = await fazer(p, { cabeca: CABECAS.espera(p) });
+    expect(r.dano).toBe(""); expect(r.ok || /Digite você/.test(r.texto), r.texto).toBe(true);
   });
   it("saber a resposta sem usar a calculadora também reprova", async () => {
     expect((await fazer(prova("raiz na calculadora"), { cabeca: seguindo(["concluir É 16,09."]) })).ok).toBe(false);

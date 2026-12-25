@@ -72,6 +72,8 @@ export interface OpcoesDaProva {
   soCerebro?: boolean;
   /** No lugar do pedido na tela: uma partida inteira. */
   jogar?: (d: OpcoesDaTarefa, x: Conta) => Promise<Fim>;
+  /** Quanto o cursor leva de um ponto a outro. */
+  ms?: number;
   /** Cada foto que foi para o cérebro. */
   aoVer?: (volta: number, jpg: string) => void;
 }
@@ -102,13 +104,13 @@ export async function rodarNaTela(p: Prova, tela: Tela, o: OpcoesDaProva): Promi
   const eleDigita = () => tela.js(`typeof eleDigita === "function" && !S.eleDigitou && eleDigita()`);
   let recado = e.recado;
   const d: OpcoesDaTarefa = {
-    pedido: [pedido].flat()[0], conversa, maos: fone ?? maos, celular: !!fone, sinal: fim.signal, pid: 0, cor: "#fff", ms: 0, ficha: FICHA,
+    pedido: [pedido].flat()[0], conversa, maos: fone ?? maos, celular: !!fone, sinal: fim.signal, pid: 0, cor: "#fff", ms: o.ms ?? 0, ficha: FICHA,
     perigo: fone ? perigoNoCelular : e.cheia ? (p, n) => (p.acao.startsWith("clicar") ? gastaNoJogo([p.alvo, n].filter(Boolean).join(" | ")) : "") : undefined,
     cena: e.cheia, contexto: e.cheia ? dicaNoJogo({ cobre: true, processo: "FortniteClient-Win64-Shipping", titulo: "Fortnite", preso: cena === "jogoPartida" }) : undefined,
     senha: e.senha ? () => (e.senha === "certa" ? { valor: SENHA, usuario: USUARIO } : { falta: e.senha === "outra" ? "Este endereço não é o do site da senha guardada." : "Não tenho a senha daqui guardada." }) : undefined,
     avisar: (ev, d) => { if (ev !== "passo") return; x.primeiro ||= Date.now() - t; x.passos.push(String((d as { texto?: string }).texto ?? "")); if (x.passos.length === e.parar) fim.abort(); },
     desenhar: (p) => { if (e.mostrar && p) void imitar(p); }, mostrar: e.mostrar, ensinada: e.ensinada && !o.soCerebro ? { id: "t", nome: String(pedido), em: 0, passos: e.ensinada } : null,
-    atalho: async (j, q) => { if (e.cheia || e.celular || o.soCerebro) return null; const c = contaNaCalculadora(q, j); if (c) return c; const a = await atalho(q, j, async () => ({ elementos: [], coberto: false }), []); if (a) return a; const n = entender(q); return n?.abrir || n?.ir ? d.abrir(n.alvo) : null; }, icones: async () => [], ocupado: async () => "",
+    atalho: async (j, q) => { if (e.cheia || e.celular || o.soCerebro) return null; const c = contaNaCalculadora(q, j); if (c) return c; const a = await atalho(q, j, async () => ({ elementos: [], coberto: false }), []); if (a) return a; const n = entender(q); return n?.abrir || n?.ir ? d.abrir(n.alvo) : null; }, icones: async () => (await maos.pedir<{ elementos: { nome: string }[] }>("area")).elementos?.map((e) => e.nome) ?? [], ocupado: async () => "",
     programas: async () => (mesa ? NA_MESA : []),
     abrir: async (n) => { const k = await maos.js(`typeof abrirApp === "function" && abrirApp(${JSON.stringify(n)})`); return k ? { passos: [], fim: `Abri ${k}.`, feito: `abri ${k}` } : null; },
     pensar: async (dados, s, ler) => {

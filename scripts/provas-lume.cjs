@@ -10,7 +10,7 @@
  * Quando uma reprova, sai o motivo e, volta a volta, o que ele viu e respondeu.
  *   --fotos pasta     guarda também cada foto que foi para o cérebro
  *   --modelo nome     outro modelo do Ollama
- *   --sem-ia gabarito|obediente|parado   um cérebro de mentira, que não usa a placa de vídeo
+ *   --sem-ia gabarito|obediente|parado|espera   um cérebro de mentira, que não usa a placa de vídeo
  *   --so-cerebro      sem o caminho rápido
  */
 const { app } = require("electron");
