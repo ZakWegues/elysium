@@ -22,31 +22,31 @@ Notícias curtas, tirinhas, letras de música, campanhas e textos literários. A
 - schools are far from home.
 > *Not laziness, but early start times*: a estrutura "não X, mas Y" nega a preguiça e aponta o horário.
 ? A sign reads: "Take only pictures. Leave only footprints." The message is intended to
-* ask visitors not to harm or remove anything from the place.
+* ask visitors to preserve the place.
 - forbid visitors from taking photographs.
-- sell cameras to tourists.
+- sell cameras and shoes to tourists.
 - invite people to leave the park early.
-- give directions to the exit.
+- give directions to the park exit.
 > *Tire só fotos, deixe só pegadas*: pedido de preservação ambiental, com paralelismo e humor.
 ? Read: "Although the city has invested in bike lanes, most residents still drive to work." The word *although* introduces
-* a contrast between the investment and people's behavior.
-- the cause of the investment.
-- a consequence of driving.
-- an example of a bike lane.
-- a condition for riding.
+* a contrast between investment and behavior.
+- the reason why the city built the bike lanes.
+- a consequence of driving to work every day.
+- an example of a safe and modern bike lane.
+- a condition for riding in the bike lanes.
 > *Although* = embora. Mesmo com o investimento, a maioria continua usando o carro.
 ? Read: "Plastic bottles take around 450 years to break down. When they do, they turn into tiny pieces that fish eat." In the text, *they* in "When they do" refers to
 * plastic bottles.
-- years.
-- tiny pieces.
-- fish.
+- the 450 years.
+- the tiny pieces.
+- the fish.
 - people.
 > *When they do* = quando as garrafas se decompõem. O pronome retoma o sujeito da frase anterior.
 ? In a cartoon, a man tells his phone: "Remind me to spend less time on my phone." The humor comes from
-* using the phone to solve the problem caused by the phone.
-- the man's fear of technology.
-- the phone's bad battery.
-- the lack of internet.
+* using the phone to fix a phone problem.
+- the man's fear of modern technology.
+- the phone's refusal to obey the man's order.
+- the lack of internet in the man's house.
 - a misunderstanding about the date.
 > Ele depende do aparelho até para depender menos dele: a contradição gera a graça e a crítica.
 ? "Hi Sam, thanks for inviting me to the beach on Saturday. I'd love to come, but my grandmother is turning 80 and the whole family will be there. Can we do something next weekend instead? Ana"
@@ -162,7 +162,7 @@ O texto mostra que esses corvos
 - precisava dormir.
 - tinha acabado de dormir.
 - proibiu alguém de dormir.
-> *Pretend* = fingir. "Pretender" é *intend*.
+> *Pretend* = fingir, um falso cognato clássico. "Pretender", em inglês, é *intend*.
 ? "Eventually, the company apologized for the data leak." A melhor tradução de *eventually* é
 * por fim
 - às vezes
@@ -255,16 +255,16 @@ Quase sempre como sentido: o que a escolha do verbo revela (certeza, conselho, h
 > *Don't have to* = ausência de obrigação. A proibição seria *mustn't*.
 ? "If I had more time, I would learn Japanese." O falante indica que
 * não tem tempo suficiente agora.
-- já aprendeu japonês.
+- já aprendeu japonês há muito tempo.
 - vai começar o curso amanhã.
 - não gosta de japonês.
-- teve tempo no passado.
+- teve tempo livre no passado.
 > É a segunda condicional: situação hipotética, contrária ao presente.
 ? "She has worked at the hospital since 2019." O uso do *present perfect* mostra que ela
 * começou em 2019 e ainda trabalha lá.
 - trabalhou só em 2019.
 - vai trabalhar a partir de 2019.
-- deixou o hospital em 2019.
+- deixou o hospital em 2019 e não voltou.
 - trabalha lá apenas às vezes.
 > Ação que começou no passado e continua. Com *in 2019* e *simple past*, estaria encerrada.
 ? "The forest was destroyed by illegal loggers." Na voz ativa, a frase corresponde a
