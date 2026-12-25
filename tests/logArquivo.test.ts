@@ -92,3 +92,19 @@ describe("25/12: aviso repetido vira uma linha com a contagem", () => {
     expect(arquivo()).toHaveLength(6);
   });
 });
+
+describe("o diagnóstico colado numa issue não leva dado pessoal", () => {
+  it.each([
+    ["OpenRouter", "chave sk-or-v1-" + "ab12".repeat(10), "chave sk-[oculto]"],
+    ["Tavily", "chave tvly-dev-" + "Ab12".repeat(6), "chave tvly-[oculto]"],
+    ["Firecrawl", "chave fc-" + "ab12".repeat(8), "chave fc-[oculto]"],
+    ["e-mail", "conta fulano.tal@exemplo.com.br ok", "conta [e-mail] ok"],
+    ["pasta do usuário", "abri C:\\Users\\Fulano Tal\\AppData\\x.log e C:/Users/fulano/y", "abri C:\\Users\\[você]\\AppData\\x.log e C:/Users/[você]/y"],
+  ])("%s", (_n, entra, sai) => expect(mascarar(entra)).toBe(sai));
+  it("frase comum com hífen e arroba solto fica igual", () => {
+    for (const x of ["ask-or-tell", "task-list pronta", "às 8 @ casa", "C:\\Windows\\System32"]) expect(mascarar(x)).toBe(x);
+  });
+  it("mensagem inválida do celular: só o tamanho vai para o registro", () => {
+    expect(fs.readFileSync("src/services/server.ts", "utf8")).not.toMatch(/"raw:"/);
+  });
+});
