@@ -2354,7 +2354,11 @@ const METHODS: Record<string, MethodDef> = {
   },
   // 25/12: tempo até o primeiro som de cada voz, sem tocar (`scripts/medirVoz.mjs`).
   "voz.medir": {
-    handler: async (p) => (await import("./tts")).medirVoz(requireString(p, "texto").slice(0, 600), requireString(p, "voz")),
+    handler: async (p) => {
+      const voz = requireString(p, "voz");
+      if (!["studio", "gemini", "edge"].includes(voz)) throw new RpcError(400, "voz desconhecida");
+      return (await import("./tts")).medirVoz(requireString(p, "texto").slice(0, 600), voz);
+    },
   },
   "cerebro.medir": {
     handler: async (params) => ({ medidas: await medirProvedores({ comOpenRouter: params["openrouter"] === true }) }),
