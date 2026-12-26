@@ -16,7 +16,7 @@ import { buildSync } from "esbuild";
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const CELULAR = path.resolve(RAIZ, "..", "elysium-m", "src", "lib");
 const AVISO = "// GERADO por scripts/copiar-do-celular.mjs a partir de elysium-m/src/lib. Não editar aqui.\n";
-const PACOTES = { treino: ["NxTreino", ["treinoAtivo", "academiaExtras", "numeros", "partesDoCorpo"]], estudo: ["NxEstudo", ["estudoSessao", "fsrs", "geradorMatematica", "entradaPalco"]], palco: ["NxPalco", ["palco", "palcoArte", "desenhos", "destaques", "layoutInicio", "ceu", "semanaDeTreino", "gradeInicio", "teclas", "../widgets/icones"]], planeta: ["NxPlaneta", ["planetaArte"]] };
+const PACOTES = { treino: ["NxTreino", ["treinoAtivo", "academiaExtras", "numeros", "partesDoCorpo"]], estudo: ["NxEstudo", ["estudoSessao", "simulado", "cadernoDeErros", "redacaoNota", "fsrs", "geradorMatematica", "entradaPalco"]], palco: ["NxPalco", ["palco", "palcoArte", "desenhos", "destaques", "layoutInicio", "ceu", "semanaDeTreino", "gradeInicio", "teclas", "../widgets/icones"]], planeta: ["NxPlaneta", ["planetaArte"]] };
 
 /** 22/12: as imagens das partes do corpo, as mesmas nos dois. */
 export const CORPO = { de: path.resolve(CELULAR, "..", "..", "assets", "corpo"), para: path.join(RAIZ, "src", "renderer", "dashboard", "img", "corpo") };
@@ -24,7 +24,7 @@ export const CORPO = { de: path.resolve(CELULAR, "..", "..", "assets", "corpo"),
 /** Os arquivos que deveriam existir: caminho relativo → conteúdo (com \n). */
 export function gerar() {
   const saida = {};
-  for (const m of ["treinoAtivo", "academiaExtras", "fsrs", "numeros", "tempo", "partesDoCorpo"]) {
+  for (const m of ["treinoAtivo", "academiaExtras", "fsrs", "numeros", "tempo", "partesDoCorpo", "cadernoDeErros", "redacaoNota"]) {
     const t = fs.readFileSync(path.join(CELULAR, `${m}.ts`), "utf8").replace(/\r\n/g, "\n").replace("from './rpc'", "from './tiposAcademia'");
     saida[`src/compartilhado/${m}.ts`] = AVISO + t;
   }

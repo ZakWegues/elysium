@@ -1,6 +1,8 @@
 import Store from "electron-store";
 import crypto from "node:crypto";
 import { getApiKey, getConfig } from "../main/config";
+import { errosDeHoje, noCaderno, situacao, somarResposta, type RespostaNoCaderno } from "../compartilhado/cadernoDeErros";
+import { correcaoValida, jsonDaResposta, pedidoDeCorrecao, type Correcao, type RedacaoCorrigida } from "../compartilhado/redacaoNota";
 import { criarCartao, type Cartao } from "./cartoes";
 import { MATERIAS, TEMAS, materiaPorId, nomeDaProva, temaPorId, type ProvaId } from "./edital";
 import { diaLocal } from "./hora";
@@ -35,7 +37,8 @@ export interface Questao {
 
 export interface Desempenho { ok: number; n: number; em: number }
 export interface Registro { tipo: TipoSessao; prova: ProvaId; ok: number; n: number; em: number }
-export interface Redacao { em: number; prova: ProvaId; nota: number; max: number; resumo: string }
+/** 26/12: no caderno, com as respostas de cada questão (a que saiu fica guardada, se uma resposta antiga chegar depois). */
+type Erro = Questao & { r?: RespostaNoCaderno[] };
 export interface Leituras { ano: string; lista: { id: string; titulo: string; autor: string }[]; fontes: string[]; em: number }
 export interface Datas { lista: { prova: string; fase: string; data: string; previsao?: boolean }[]; fontes: string[]; em: number }
 
@@ -43,14 +46,14 @@ export type TipoSessao = "tema" | "materia" | "mini" | "simulado" | "erros" | "m
 
 interface Dados {
   temas: Record<string, Desempenho>;
-  erros: Questao[];
+  erros: Erro[];
   banco: Record<string, Questao[]>;
   vistas: Record<string, number>;
   historico: Registro[];
   apostilas: Record<string, { texto: string; em: number }>;
   videos: Record<string, { videos: Video[]; em: number }>;
   feitos: { dia: string; blocos: string[] };
-  redacoes: Redacao[];
+  redacoes: RedacaoCorrigida[];
   leituras: Leituras | null;
   lidas: string[];
   datas: Datas | null;
@@ -64,6 +67,7 @@ const store = new Store<Dados>({ name: "estudo", defaults: VAZIO });
 const ler = <K extends keyof Dados>(k: K): Dados[K] => store.get(k) ?? VAZIO[k];
 
 const MAX_ERROS = 80;
+const MAX_SAIDOS = 60;
 const MAX_BANCO = 30;
 const MAX_HIST = 200;
 
@@ -110,7 +114,7 @@ export interface EntradaDoPlano {
   temas: Record<string, Desempenho>;
   erros: number;
   historico: Registro[];
-  redacoes: Redacao[];
+  redacoes: RedacaoCorrigida[];
   leituraPendente?: string;
   feitos: { dia: string; blocos: string[] };
   cartoesVencidos: number;
@@ -235,14 +239,7 @@ export function diasAte(datas: Datas | null, hoje = new Date()): { dias: number;
   return p ? { dias: Math.round((p.t - dia0) / DIA_MS), prova: p.prova, fase: p.fase, ...(p.previsao ? { previsao: true } : {}) } : null;
 }
 
-/** Tira o JSON da resposta do modelo (com ou sem cerca de código, com texto em volta). */
-export function jsonDaResposta(texto: string): unknown {
-  const limpo = texto.replace(/```(?:json)?/g, "").trim();
-  try { return JSON.parse(limpo); } catch { /* procura o objeto */ }
-  const i = limpo.indexOf("{"), j = limpo.lastIndexOf("}");
-  if (i >= 0 && j > i) { try { return JSON.parse(limpo.slice(i, j + 1)); } catch { /* sem jeito */ } }
-  return null;
-}
+export { correcaoValida, jsonDaResposta };
 
 // ---------- modelo ----------
 
@@ -341,8 +338,8 @@ export async function montarSessao(p: { tipo: TipoSessao; tema?: string; materia
   const prova: ProvaId = p.prova ?? "fuvest";
   let questoes: Questao[];
   if (p.tipo === "erros") {
-    questoes = embaralhar(ler("erros")).slice(0, 10);
-    if (!questoes.length) throw new Error("o caderno de erros está vazio");
+    questoes = embaralhar(errosDeHoje(ler("erros"))).slice(0, 10).map(({ r: _r, ...q }) => q);
+    if (!questoes.length) throw new Error(noCaderno(ler("erros")).length ? "as questões do caderno voltam amanhã" : "o caderno de erros está vazio");
   } else if (p.tipo === "tema") {
     if (!p.tema || !temaPorId(p.tema)) throw new Error("tema desconhecido");
     questoes = await questoesDosTemas([{ tema: p.tema, n: 8 }], prova, p.gerar);
@@ -366,7 +363,7 @@ export async function montarSessao(p: { tipo: TipoSessao; tema?: string; materia
   return { sessao: sessao.id, tipo: p.tipo, prova, questoes };
 }
 
-/** Corrige a sessão: soma por tema, erro vai para o caderno e vira cartão; acerto tira do caderno. */
+/** Corrige a sessão: soma por tema, erro vai para o caderno e vira cartão; acerto em dias diferentes tira do caderno. */
 export function responderSessao(sessaoId: string, respostas: { id: string; resposta: number | null }[], agora = Date.now()): { ok: number; n: number; porMateria: { materia: string; ok: number; n: number }[]; errados: string[] } {
   const s = ler("sessao");
   if (!s || s.id !== sessaoId) throw new Error("essa sessão já acabou; comece outra");
@@ -379,7 +376,7 @@ export function responderSessao(sessaoId: string, respostas: { id: string; respo
 
 interface ItemCorrigido { id: string; tema: string; acertou: boolean; questao?: Questao }
 
-/** Soma por tema, erro vai para o caderno e vira cartão, acerto tira do caderno, e o bloco do plano se marca. */
+/** Soma por tema, erro vai para o caderno e vira cartão, a resposta conta no caderno, e o bloco do plano se marca. */
 function somarSessao(s: { tipo: TipoSessao; prova: ProvaId; itens: ItemCorrigido[] }, em: number): { ok: number; n: number; porMateria: { materia: string; ok: number; n: number }[]; errados: string[] } {
   const vistas = { ...ler("vistas") };
   let erros = [...ler("erros")];
@@ -390,10 +387,12 @@ function somarSessao(s: { tipo: TipoSessao; prova: ProvaId; itens: ItemCorrigido
     const materia = temaPorId(tema)!.materia;
     const m = porMat.get(materia) ?? { ok: 0, n: 0 };
     porMat.set(materia, { ok: m.ok + (acertou ? 1 : 0), n: m.n + 1 });
-    if (acertou) { erros = erros.filter((e) => e.id !== id); continue; }
+    const estava = erros.some((e) => e.id === id);
+    if (estava) erros = erros.map((e) => (e.id === id ? { ...e, r: somarResposta(e.r, em, acertou) } : e));
+    if (acertou) continue;
     errados.push(id);
     if (!q) continue;
-    if (!erros.some((e) => e.id === id)) erros.push(q);
+    if (!estava) erros.push({ ...q, r: [[em, 0]] });
     // O fim do enunciado é onde está a pergunta; o começo costuma ser o texto de apoio.
     const resumo = q.enunciado.replace(/\s+/g, " ");
     criarCartao(resumo.length > 290 ? `…${resumo.slice(-288)}` : resumo, `${q.alternativas[q.certa]}${q.explicacao ? ` — ${q.explicacao}` : ""}`, "quiz");
@@ -402,7 +401,7 @@ function somarSessao(s: { tipo: TipoSessao; prova: ProvaId; itens: ItemCorrigido
   const ok = n - errados.length;
   store.set("temas", somarRespostas(ler("temas"), s.itens, em));
   store.set("vistas", vistas);
-  store.set("erros", erros.slice(-MAX_ERROS));
+  store.set("erros", [...erros.filter((e) => situacao(e.r).saiu).slice(-MAX_SAIDOS), ...noCaderno(erros).slice(-MAX_ERROS)]);
   if (n) store.set("historico", [...ler("historico"), { tipo: s.tipo, prova: s.prova, ok, n, em }].sort((a, b) => a.em - b.em).slice(-MAX_HIST));
   // Terminou o que o plano pedia: o bloco se marca sozinho (o de outro dia não vale mais).
   if (n && diaLocal(new Date(em)) === diaLocal()) {
@@ -513,51 +512,39 @@ export function buscaNoYoutube(temaId: string): string {
 
 // ---------- redação ----------
 
-export interface Correcao { nota: number; max: number; criterios: { nome: string; nota: number; max: number; comentario: string }[]; melhorar: string[]; resumo: string }
-
-const CRITERIOS: Record<"fuvest" | "enem", { nome: string; max: number }[]> = {
-  enem: [
-    { nome: "Norma culta", max: 200 }, { nome: "Compreensão da proposta", max: 200 }, { nome: "Seleção e organização dos argumentos", max: 200 },
-    { nome: "Coesão", max: 200 }, { nome: "Proposta de intervenção", max: 200 },
-  ],
-  fuvest: [
-    { nome: "Tema e tipo de texto", max: 20 }, { nome: "Coerência e argumentação", max: 15 }, { nome: "Coesão e norma culta", max: 15 },
-  ],
-};
-
-/** Confere a correção do modelo contra os critérios (notas dentro do máximo, soma recalculada). */
-export function correcaoValida(bruto: unknown, prova: "fuvest" | "enem"): Correcao | null {
-  const j = bruto as { criterios?: { nome?: string; nota?: number; comentario?: string }[]; melhorar?: unknown[]; resumo?: string } | null;
-  if (!j || !Array.isArray(j.criterios)) return null;
-  const crit = CRITERIOS[prova].map((c, i) => {
-    const v = j.criterios![i] ?? {};
-    let nota = Math.max(0, Math.min(c.max, Math.round(Number(v.nota) || 0)));
-    if (prova === "enem") nota = Math.round(nota / 40) * 40; // o Enem dá 0, 40, 80, 120, 160 ou 200
-    return { nome: c.nome, nota, max: c.max, comentario: String(v.comentario ?? "").trim().slice(0, 600) };
-  });
-  return {
-    nota: crit.reduce((s, c) => s + c.nota, 0), max: crit.reduce((s, c) => s + c.max, 0), criterios: crit,
-    melhorar: (Array.isArray(j.melhorar) ? j.melhorar : []).map((m) => String(m).trim()).filter(Boolean).slice(0, 5),
-    resumo: String(j.resumo ?? "").trim().slice(0, 400),
-  };
+/** O histórico na ordem da hora, uma vez cada. */
+function guardarRedacao(r: RedacaoCorrigida): void {
+  store.set("redacoes", [...ler("redacoes"), r].sort((a, b) => a.em - b.em).slice(-30));
+  if (diaLocal(new Date(r.em)) === diaLocal()) marcarBloco("redacao", true);
 }
 
-export async function corrigirRedacao(p: { texto?: string; imagem?: { mime: string; base64: string }; prova: "fuvest" | "enem"; tema?: string }): Promise<Correcao> {
+/**
+ * Nota por competência, trechos a melhorar e o que fazer na próxima. `id`: o mesmo pedido mandado de novo
+ * devolve a correção que já existe. `pronta`: a que o celular fez sem o PC, só para guardar.
+ */
+export async function corrigirRedacao(p: { texto?: string; imagem?: { mime: string; base64: string }; prova: "fuvest" | "enem"; tema?: string; id?: string; pronta?: unknown; em?: number }, agora = Date.now()): Promise<Correcao & { id: string; em: number }> {
+  const id = p.id?.slice(0, 60) || crypto.randomBytes(5).toString("hex");
+  const guardada = () => { const r = ler("redacoes").find((x) => x.id === id); return r?.criterios ? { nota: r.nota, max: r.max, resumo: r.resumo, criterios: r.criterios, trechos: r.trechos ?? [], melhorar: r.melhorar ?? [], id, em: r.em } : null; };
+  const ja = guardada();
+  if (ja) return ja;
   const texto = (p.texto ?? "").trim();
-  if (!texto && !p.imagem) throw new Error("mande o texto ou a foto da redação");
-  if (texto && texto.length < 300) throw new Error("a redação está curta demais para corrigir");
-  const crit = CRITERIOS[p.prova].map((c) => `- ${c.nome} (0 a ${c.max})`).join("\n");
-  const sistema = `Você corrige redações de vestibular como um corretor experiente da ${p.prova === "enem" ? "banca do Enem" : "Fuvest"}, com rigor e de forma construtiva, em português do Brasil. É uma estimativa, não a nota oficial.
-Critérios:
-${crit}
-${p.imagem ? "A redação vem em foto de folha manuscrita: leia com cuidado; palavra ilegível não conta como erro." : ""}
-Responda só JSON: {"criterios":[{"nome":"...","nota":0,"comentario":"o que está bom e o que falta, citando trechos"}],"melhorar":["ação concreta 1","ação 2","ação 3"],"resumo":"uma frase"} — os critérios na ordem acima.`;
-  const { texto: bruto } = await pedirModelo(sistema, `${p.tema ? `Tema proposto: ${p.tema}\n\n` : ""}${texto || "(redação na foto)"}`, { imagem: p.imagem, json: true, maxTokens: 3000 });
-  const c = correcaoValida(jsonDaResposta(bruto), p.prova);
-  if (!c) throw new Error("não consegui ler a correção; tente de novo");
-  store.set("redacoes", [...ler("redacoes"), { em: Date.now(), prova: p.prova, nota: c.nota, max: c.max, resumo: c.resumo }].slice(-30));
-  marcarBloco("redacao", true);
-  return c;
+  let c: Correcao | null;
+  if (p.pronta) {
+    c = correcaoValida(p.pronta, p.prova, texto);
+    if (!c) throw new Error("correção inválida");
+  } else {
+    if (!texto && !p.imagem) throw new Error("mande o texto ou a foto da redação");
+    if (texto && texto.length < 300) throw new Error("a redação está curta demais para corrigir");
+    const { texto: bruto } = await pedirModelo(pedidoDeCorrecao(p.prova, !!p.imagem), `${p.tema ? `Tema proposto: ${p.tema}\n\n` : ""}${texto || "(redação na foto)"}`, { imagem: p.imagem, json: true, maxTokens: 3000 });
+    c = correcaoValida(jsonDaResposta(bruto), p.prova, texto);
+    if (!c) throw new Error("não consegui ler a correção; tente de novo");
+  }
+  // O celular pode ter mandado a dele enquanto a IA daqui escrevia.
+  const chegou = guardada();
+  if (chegou) return chegou;
+  const em = p.pronta ? Math.min(Number(p.em) || agora, agora) : Date.now();
+  guardarRedacao({ ...c, id, em, prova: p.prova, ...(p.tema ? { tema: p.tema.slice(0, 300) } : {}) });
+  return { ...c, id, em };
 }
 
 // ---------- pesquisa: leituras e datas ----------
@@ -626,7 +613,7 @@ export function leituraPendente(): string | undefined {
 
 export function planoDeHoje(cartoesVencidos: number, hoje = new Date()): Bloco[] {
   return planoDoDia({
-    temas: ler("temas"), erros: ler("erros").length, historico: ler("historico"), redacoes: ler("redacoes"),
+    temas: ler("temas"), erros: errosDeHoje(ler("erros"), hoje.getTime()).length, historico: ler("historico"), redacoes: ler("redacoes"),
     leituraPendente: leituraPendente(), feitos: ler("feitos"), cartoesVencidos, diasParaProva: diasAte(datasAgora(), hoje)?.dias ?? null,
   }, hoje);
 }
@@ -642,7 +629,7 @@ export function estadoDoEstudo(cartoesVencidos: number, hoje = new Date()) {
     datas: datasAgora(),
     materias: porMateria(temas),
     fracos: temasFracos(temas).slice(0, 8).map((f) => ({ ...f, nome: temaPorId(f.tema)!.nome, materia: materiaPorId(temaPorId(f.tema)!.materia)!.nome })),
-    erros: ler("erros").length,
+    erros: noCaderno(ler("erros")).length,
     ultimo: [...hist].reverse().find((h) => h.tipo === "mini" || h.tipo === "simulado") ?? null,
     historico: hist.slice(-10),
     redacoes: ler("redacoes").slice(-5),
@@ -660,7 +647,7 @@ export function copiaDoEstudo(cartoes: Cartao[], vencidos: number, hoje = new Da
     plano: planoDeHoje(vencidos, hoje),
     temas,
     vistas: ler("vistas"),
-    erros: ler("erros").map((q) => ({ id: q.id, tema: q.tema, e: q.enunciado, a: q.alternativas, c: q.certa, x: q.explicacao })),
+    erros: noCaderno(ler("erros")).map((q) => ({ id: q.id, tema: q.tema, e: q.enunciado, a: q.alternativas, c: q.certa, x: q.explicacao, ...(q.r ? { r: q.r } : {}) })),
     cartoes: cartoes.map(({ origem: _o, criadoEm: _c, ...c }) => c),
     historico: ler("historico"),
     redacoes: ler("redacoes"),

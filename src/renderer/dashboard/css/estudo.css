@@ -5,10 +5,17 @@
 .est-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .est-grade.tres { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
 .est-grade .u-cartao .seta { display: none; }
+.est-grade:not(.tres) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .est-estreita { max-width: 700px; margin: 0 auto; }
+#est-corpo .u-btn.acao.g { min-height: 52px; }
 .est-dias { font-size: 46px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; }
 .est-mat .u-trilho { margin-top: 9px; }
 .est-pe { margin: 14px 2px; }
+.est-passo { display: flex; align-items: center; gap: 18px; padding: 18px; } .est-passo .u-t2 { margin: 2px 0; }
+.est-modelo { min-height: 58px; } .est-modelo > .ico { color: var(--u-acao); }
+.est-parado { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 30px 16px; } .est-parado b { font-size: 46px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+.est-centro { text-align: center; margin: 0; }
+.est-trecho { display: flex; flex-direction: column; gap: 9px; } .est-trecho small { display: block; font-size: 12px; font-weight: 600; }
 .est-temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 8px; }
 .est-temas .u-linha { background: var(--u-s1); border: 1px solid var(--u-divisor); border-radius: 13px; box-shadow: none; }
 .est-tema { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
@@ -72,4 +79,4 @@
 .est-escrever textarea, .est-estreita textarea { font-size: 15px; }
 #est-corpo details summary { cursor: pointer; font-weight: 600; } #est-corpo details[open] summary { margin-bottom: 10px; }
 @media (max-width: 900px) { .est-duas, .est-tema, .est-escrever, .est-quiz.prova { grid-template-columns: minmax(0, 1fr); } .est-lado, .est-mapa { position: static; } .est-mapa { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); } }
-@media (max-width: 640px) { .est-grade { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .est-grade { grid-template-columns: minmax(0, 1fr); } .est-passo { flex-direction: column; align-items: stretch; } }

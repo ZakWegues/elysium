@@ -2166,7 +2166,7 @@ const METHODS: Record<string, MethodDef> = {
       // 21/12: "nota" de 1 (Errei) a 4 (Fácil); "acertou" é o do celular antigo.
       const nota = params["nota"] ?? params["acertou"];
       if (typeof nota !== "boolean" && nota !== 1 && nota !== 2 && nota !== 3 && nota !== 4) throw new RpcError(400, "\"nota\" precisa ser de 1 a 4 (ou \"acertou\" true ou false)");
-      const c = responderCartao(requireString(params, "id"), nota, new Date(), optionalString(params, "dia"));
+      const c = responderCartao(requireString(params, "id"), nota, new Date(), optionalString(params, "dia"), optionalString(params, "op"));
       if (!c) throw new RpcError(404, "cartão não encontrado");
       return { cartao: c, restantes: cartoesDeHoje().length };
     },
@@ -2237,6 +2237,7 @@ const METHODS: Record<string, MethodDef> = {
       return estadoDoEstudo(cartoesDeHoje().length);
     },
   },
+  // `id` evita corrigir ou guardar a mesma duas vezes; `pronta` é a nota que o celular deu sem o PC.
   "estudo.redacao": {
     handler: async (params) => {
       const prova = requireString(params, "prova");
@@ -2244,7 +2245,7 @@ const METHODS: Record<string, MethodDef> = {
       const img = params["imagem"] as { mime?: unknown; base64?: unknown } | undefined;
       const imagem = img && typeof img.base64 === "string" && typeof img.mime === "string" && /^image\//.test(img.mime) ? { mime: img.mime, base64: img.base64 } : undefined;
       if (imagem && imagem.base64.length > 14_000_000) throw new RpcError(400, "foto grande demais");
-      try { return await corrigirRedacao({ prova, texto: optionalString(params, "texto"), tema: optionalString(params, "tema"), imagem }); } catch (e) { throw new RpcError(400, e instanceof Error ? e.message : String(e)); }
+      try { return await corrigirRedacao({ prova, texto: optionalString(params, "texto"), tema: optionalString(params, "tema"), imagem, id: optionalString(params, "id"), pronta: params["pronta"], em: Number(params["em"]) || undefined }); } catch (e) { throw new RpcError(400, e instanceof Error ? e.message : String(e)); }
     },
   },
   "estudo.leituras": {

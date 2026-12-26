@@ -126,11 +126,11 @@ describe("sessão", () => {
     E._zerarEstudo({ erros: [q("1", "hist", 0), q("2", "geo", 1), q("3", "mat", 2)] });
     const m = await E.montarSessao({ tipo: "erros" });
     expect(m.questoes).toHaveLength(3);
-    const r = E.responderSessao(m.sessao, [{ id: "1", resposta: 0 }, { id: "2", resposta: 4 }]);
+    const r = E.responderSessao(m.sessao, [{ id: "1", resposta: 0 }, { id: "2", resposta: 4 }], hoje.getTime());
     expect(r).toMatchObject({ ok: 1, n: 2, errados: ["2"] });
     expect(criarCartao).toHaveBeenCalledTimes(1);
     const est = E.estadoDoEstudo(0, hoje);
-    expect(est.erros).toBe(2); // acertou a 1 (sai), errou a 2 (fica), a 3 nem viu (fica)
+    expect(est.erros).toBe(3); // acertou a 1 (falta outro dia), errou a 2, a 3 nem viu
     expect(est.materias.find((x) => x.id === "hist")).toMatchObject({ ok: 1, n: 1 });
     expect(est.historico).toHaveLength(1);
     expect(() => E.responderSessao(m.sessao, [])).toThrow();
@@ -254,7 +254,7 @@ describe("sessão feita no celular (21/12)", () => {
     expect(E.registrarSessao({ ...s, em: Date.now() })).toMatchObject({ repetida: true });
     const c = E.copiaDoEstudo([], 0);
     expect(c.temas[t]).toMatchObject({ ok: 1, n: 2 });
-    expect(c.erros).toEqual([{ id: "p2", tema: t, ...questao }]);
+    expect(c.erros).toEqual([{ id: "p2", tema: t, ...questao, r: [[expect.any(Number), 0]] }]);
     expect(c.historico).toHaveLength(1);
     expect(c.vistas).toEqual({ p1: 1, p2: 1 });
     expect(criarCartao).toHaveBeenCalledTimes(1);
