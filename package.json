@@ -13,6 +13,7 @@
     "dist": "npm run build && electron-builder --win nsis",
     "test": "vitest run",
     "check": "tsc --noEmit -p . && vitest run",
+    "abrir": "npm run build && node scripts/abrir-app.mjs",
     "release": "node scripts/publicar-release.mjs"
   },
   "build": {

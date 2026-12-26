@@ -2082,7 +2082,7 @@ app.on("ready", async () => {
   });
 
   const estragados = avisoDosEstragados(app.getPath("userData"));
-  if (estragados) { definirDadosEstragados(estragados.corpo); notify(estragados.titulo, estragados.corpo); }
+  if (estragados) { console.warn(`[dados] aviso: ${estragados.corpo}`); definirDadosEstragados(estragados.corpo); notify(estragados.titulo, estragados.corpo); }
 
   recorderWin = createRecorderWindow();
   // 13/11: o modelo da transcrição local (Parakeet, ~490 MB) baixa sozinho uma vez, sem pressa.
