@@ -533,7 +533,39 @@ async function readBody(req: http.IncomingMessage, teto = MAX_BODY_BYTES): Promi
   return Buffer.concat(chunks).toString("utf8");
 }
 
+/**
+ * 26/12: o prazo para o corpo do pedido chegar. O do Node vale para o pedido inteiro e não muda por rota:
+ * um vídeo de 500 MB só passava acima de uns 35 Mbit/s. Agora o prazo é daqui: os mesmos 120 s para
+ * tudo, e no envio de arquivo eles recomeçam a cada 2 MB recebidos (parado, ou pingando, cai igual).
+ */
+export const PRAZO_DO_CORPO = { ms: 120_000, blocoDoEnvio: 2 * 1024 * 1024 };
+
+function vigiarCorpo(req: http.IncomingMessage, res: http.ServerResponse): { recomecar: () => void } {
+  const cortar = () => {
+    if (req.complete || req.destroyed) return;
+    if (!res.headersSent) {
+      res.writeHead(408, { "Content-Type": "application/json; charset=utf-8", Connection: "close" });
+      res.end(JSON.stringify({ error: "O envio parou no meio. Tente de novo." }));
+    }
+    // Um respiro para a resposta sair antes de soltar a conexão.
+    setTimeout(() => req.destroy(), 200);
+  };
+  let relogio = setTimeout(cortar, PRAZO_DO_CORPO.ms);
+  req.once("close", () => clearTimeout(relogio));
+  return { recomecar: () => { clearTimeout(relogio); relogio = setTimeout(cortar, PRAZO_DO_CORPO.ms); } };
+}
+
+async function* comProgresso(req: http.IncomingMessage, recomecar: () => void): AsyncGenerator<Buffer> {
+  let n = 0;
+  for await (const pedaco of req as AsyncIterable<Buffer>) {
+    n += pedaco.length;
+    if (n >= PRAZO_DO_CORPO.blocoDoEnvio) { n = 0; recomecar(); }
+    yield pedaco;
+  }
+}
+
 function sendJson(res: http.ServerResponse, status: number, payload: unknown): void {
+  if (res.headersSent) return; // o prazo do corpo já respondeu
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(payload));
 }
@@ -545,6 +577,7 @@ function makeHandler(
   processStream?: ComandoComStream,
 ): http.RequestListener {
   return async (req, res) => {
+    const prazo = vigiarCorpo(req, res);
     // Sem CORS de propósito. O cliente é um app React Native, que não é browser e
     // nunca precisou de preflight. Manter Access-Control-Allow-Origin:* deixava
     // qualquer página aberta em qualquer máquina da rede chamar esta API de dentro
@@ -739,7 +772,7 @@ function makeHandler(
         return;
       }
       try {
-        const criada = await receberUpload("mobile", req, nome, tamanho, {
+        const criada = await receberUpload("mobile", comProgresso(req, prazo.recomecar), nome, tamanho, {
           mimeType: q.get("tipo"),
           text: (q.get("texto") ?? "").trim().slice(0, 2000) || null,
           sessionId: (q.get("sessionId") ?? "").trim() || null,
@@ -1290,7 +1323,7 @@ export function startServer(
   // esgotavam o processo principal; os padrões do Node só cortavam em 60 s/300 s.
   server.maxConnections = 200;
   server.headersTimeout = 15_000;
-  server.requestTimeout = 120_000;   // anexo de 5 MB num Wi-Fi ruim ainda cabe
+  server.requestTimeout = 0;   // o prazo do corpo é o do vigiarCorpo; o dos cabeçalhos segue acima
 
   server.on("upgrade", (req, socket, head) => {
     if (req.url?.startsWith("/api/stream")) {
@@ -1306,7 +1339,7 @@ export function startServer(
     const seguro = https.createServer({ key: c.key, cert: c.cert }, makeHandler(processCommand, processStream));
     seguro.maxConnections = 200;
     seguro.headersTimeout = 15_000;
-    seguro.requestTimeout = 120_000;
+    seguro.requestTimeout = 0;
     seguro.on("upgrade", (req, socket, head) => {
       if (req.url?.startsWith("/api/stream")) handleUpgrade(processCommand, processStream, req, socket as Socket, head);
       else (socket as Socket).destroy();
