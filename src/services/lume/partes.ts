@@ -2,6 +2,7 @@ import { siteConhecido } from "../../actions/sites";
 import { acharNome } from "../acharApp";
 import { contaDe, continuaConta } from "./conta";
 import { loginDe } from "./login";
+import { opcoesDaResposta } from "../respostasRapidas";
 import { semAcento } from "../texto";
 import { falaDeJogo, jogoDoPedido } from "./jogos/pedido";
 import { pedidoDeArquivo } from "./arquivos";
@@ -97,6 +98,8 @@ function arrumar(p: string): string {
   const q = /^(?:depois que|assim que|logo que|quando) (?:voce |vc )?(?=(?:abr|fech|minimiz|maximiz|entr)\w*r [^,]+, )/.exec(semAcento(t)); if (q) t = t.slice(q[0].length);
   const n = semAcento(t); if (!mesma(t)) return p;
   if (!/(?:^| )(?:escrev|digit|anot|mand|respond|envi)/.test(n)) { const s = SOBRA.exec(n); if (s) t = t.slice(0, s.index); }
+  // "Primeiro abre o Paint, segundo abre a calculadora, terceiro…": a conta é da lista, e não do pedido.
+  if (/^primeiro\b/.test(semAcento(p))) t = t.replace(/[,;.] (?:e )?(?:segundo|terceiro|quarto|quinto|sexto|s[eé]timo|oitavo|nono|d[eé]cimo|[uú]ltimo),? (?=(\S+ \S+))/gi, (m, ordem: string) => (VERBO.test(`${semAcento(ordem)} `) ? "; " : m));
   // "Fecha o Discord mas deixa o Spotify aberto": deixar como está não é ordem.
   if (/^(?:fech|minimiz)/.test(n)) t = t.replace(/,?(?: mas| e| s[oó])+ deixa (?:s[oó] )?(?:o|a|os|as) .{2,40} abert[oa]s?[.!]?$/i, "");
   // "Liga o Wi-Fi e me avisa": ele já avisa quando acaba. "Me avisa às 8" é outra coisa.
@@ -256,7 +259,9 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
     const atual = listando ? `${listando} ${a}` : a, verbo = ABRIR.test(`${atual} `) ? "abre" : EM_LISTA.exec(`${atual} `)?.[1] ?? "";
     let corta = false, lista = "", negaAgora = false;
     // Num texto ditado, "quero ir mas não posso" é o texto; "mas não envia" é ordem.
-    if (NEGA.test(resto) && (!ESCREVER.test(atual) || /^(?:mas )?(?:so )?(?:nao|sem) (?:(?:me|precisa) )?(?:envi|mand|salv|public|post|fech|apert|clic|confirm|apag)/.test(resto))) corta = negaAgora = true;
+    // "Abre o Paint, depois quanto é 12 vezes 8": sem verbo, mas é outra coisa.
+    if (forte && contaDe(/^quanto (?:e|eh|da|fica) [^,;]+?(?= depois | ai |[,;]|$)/.exec(resto)?.[0] ?? "")) corta = true;
+    else if (NEGA.test(resto) && (!ESCREVER.test(atual) || /^(?:mas )?(?:so )?(?:nao|sem) (?:(?:me|precisa) )?(?:envi|mand|salv|public|post|fech|apert|clic|confirm|apag)/.test(resto))) corta = negaAgora = true;
     else if (VERBO.test(resto) || /^(?:maximiz|minimiz|fech|instal|baix|volt|resum|salv|imprim|esvazi|copi|col[ae]|paus|traduz|desc|sob)\w*(?=[.!]?$|,| e | depois | ai )|^deix\w* [^,;.]*\b(?:lado a lado|esquerda|direita|minimizad[oa]|maximizad[oa]|tocando|segundo plano)\b|^(?:me )?(?:fal|diz|cont|mostr)\w*(?: (?:a resposta|o resultado|o que (?:deu|achou|apareceu)))?[.!?]*$/.test(resto)) {
       const ditado = ESCREVER.test(atual);
       // "Clica em salvar e fechar", "anota que preciso abrir a conta e fechar o contrato": só é outra ordem se a primeira também veio assim ("quero fechar X e abrir Y").
@@ -272,7 +277,8 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
     guardar(m.index); inicio = depois; listando = lista; nega = negaAgora;
   }
   guardar(p.length);
-  const restricao = restricoes.join("; ");
+  // "Preenche a ficha e salva o rascunho": a primeira parte, sozinha, não saberia que não é para enviar.
+  const restricao = restricoes.join("; ") || (partes.length > 1 && partes.some((x) => /\brascunho\b/i.test(x)) && !partes.some((x) => /^(?:envi|mand|public|post)/i.test(x)) ? "não envia" : "");
   const abrirProgramas = partes.map((x) => enxugar(x, programas)).map((x) => (ABRIR.test(`${semAcento(x)} `) ? x.replace(/ em (?:uma|outra|nova)(?: nova)?(?: aba| guia)?$/i, "") : x)).flatMap((x) => { const m = /^(abr\S* .+?) (?:em |n)uma (?:nova )?(aba|janela|guia) (an[oô]nima|privada)$/i.exec(x); return m ? [m[1], `abre uma ${m[2]} ${m[3]}`] : [x]; }).flatMap(umPorUm).flatMap(repetir).flatMap(osDois).reduce<string[]>((l, x) => { if (l.length && continuaConta(x) && contaDe(l[l.length - 1])) l[l.length - 1] += `, ${x}`; else l.push(x); return l; }, []).flatMap(emCadaLugar).flatMap(cadaLado).flatMap((x) => colados(x, conhece)).map((x) => { const m = /^(?:inici|rod|execut)\S* (?:o |a )?(.+)$/i.exec(x); return m && acharNome(m[1], programas) ? `abre ${m[1]}` : x; });
   const todas = ladoALado(abrirProgramas).flatMap(paraCadaUm).flatMap((x) => { const m = /^(abr\S* .+?) n?a (outra tela|segunda tela|outro monitor)[.!]?$/i.exec(x); return m ? [m[1], `passa a janela pra ${m[2]}`] : [x]; }).flatMap((x, i, l) => completar(x, i, l, conhece)).flatMap(videoNoYoutube).map(fecharOQue)
     // A busca e o site já abrem em aba própria: a aba nova ficaria vazia.
@@ -354,25 +360,55 @@ const NO_LUGAR = /^((?:me )?(?:pesquis|procur|busc|escrev|digit|anot)\S* (?:por 
  * "Pesquisa ele no navegador" vira "pesquisa Rua das Flores, 120 no navegador" antes de começar. O valor
  * tem que estar escrito no que já ficou pronto: nada inventado. Sem certeza, a parte segue como veio.
  */
-async function trocarPronome(parte: string, feitas: Feita[], achar?: (palavra: string, parte: string, texto: string) => Promise<string>): Promise<string> {
-  const limpa = semAcento(parte), m = NO_LUGAR.exec(limpa), fonte = feitas.filter((f) => !falhou(f)).map((f) => f.r.texto);
+async function trocarPronome(parte: string, feitas: Feita[], achar?: (palavra: string, parte: string, texto: string) => Promise<string>, antes: string[] = []): Promise<string> {
+  // Sem nada feito neste pedido, "ele" é do anterior. "Isso" e "esse" aí costumam ser o que está na tela.
+  const limpa = semAcento(parte), m = NO_LUGAR.exec(limpa), fonte = feitas.length || /^(?:iss|ist|ess)/.test(m?.[2] ?? "") ? feitas.filter((f) => !falhou(f)).map((f) => f.r.texto) : antes;
   if (!m || !fonte.length || limpa.length !== parte.length) return parte;
-  const conta = /resultado|valor|total|isso/.test(m[2]) ? / = (-?[\d.,]*\d)\.?$/.exec(feitas.filter((f) => !falhou(f) && !ABRIR.test(`${semAcento(f.parte)} `)).at(-1)?.r.texto ?? "")?.[1] : "";
+  const conta = /resultado|valor|total|isso/.test(m[2]) ? / = (-?[\d.,]*\d)\.?$/.exec((feitas.length ? feitas.filter((f) => !falhou(f) && !ABRIR.test(`${semAcento(f.parte)} `)).at(-1)?.r.texto : antes.at(-1)) ?? "")?.[1] : "";
   const v = (conta || await achar?.(m[2], parte, fonte.slice(-3).join("\n")).catch(() => "") || "").trim().replace(/^["“']+|["”'.]+$/g, "");
   if (!v || v.length > 120 || !semAcento(fonte.join("\n")).includes(semAcento(v))) return parte;
   return `${parte.slice(0, m[1].length)}${v}${parte.slice(m[0].length)}`;
 }
 
+/** "Diga o nome", "me peça de novo": o texto já traz o que fazer. */
+const TEM_SAIDA = /\bdiga\b|\bme (?:peca|chame|diga)\b|\bpeca de novo\b|\btermine\b|\bcomece\b/;
 /**
- * "Parei." sozinho não diz nada: conta até onde chegou, o que faltou e como seguir. `passos`: o que ele
- * mostrou enquanto fazia. Pura.
+ * Nenhuma parada fica muda ou vaga: conta até onde chegou, o que faltou e o que falar para seguir. `passos`:
+ * o que ele mostrou enquanto fazia. Pura.
  */
 export function contarParada(r: Fim, pedido: string, passos: readonly string[]): Fim {
-  if (r.fim === "feito" || !/^Parei\.(?= |$)/.test(r.texto)) return r;
+  const falta = / (?:Não deu|Faltou): |^Não deu: /.test(r.texto);
+  if (r.fim === "feito") return falta ? { ...r, texto: `${r.texto} Diga "continua" que eu tento de novo o que faltou.` } : r;
   const ate = [...new Set(passos.map((p) => (/^Escrev/.test(p) ? "escrevi o texto" : semPonto(noPassado(`${p} `)))))].slice(-2).map((p) => `${p[0].toLowerCase()}${p.slice(1)}`);
+  if (!/^Parei\.(?= |$)/.test(r.texto)) {
+    const t = r.texto.replace(/ Diga "continua" que eu sigo de onde parei\.$/, ""), volta = ate.length || falta ? "continua" : "tenta de novo";
+    if (TEM_SAIDA.test(semAcento(t))) return r;
+    return { ...r, texto: `${/[?!]$/.test(t) ? t : `${semPonto(t)}.`} ${falta ? "" : `${ate.length ? `Cheguei até aqui: ${lista(ate)}. ` : ""}Faltou: ${semPonto(pedido).slice(0, 160)}. `}${/^Certo, /.test(t) ? `Se mudar de ideia, diga "${volta}".` : `Diga "${volta}" que eu ${volta === "continua" ? "sigo daí" : "recomeço"}.`}` };
+  }
   const resto = r.texto.slice(6).trim() || `Faltou: ${semPonto(pedido).slice(0, 160)}.`;
   return { ...r, texto: ate.length || r.texto.length > 6 ? `Parei. ${ate.length && r.texto.length <= 6 ? `Cheguei até aqui: ${lista(ate)}. ` : ""}${resto} Diga "continua" que eu sigo daí.` : `Parei antes de começar. ${resto} Diga "tenta de novo" que eu recomeço.` };
 }
+
+/** Para "continua": o que deu certo fica pronto; o que falhou volta para a fila, antes do que nem começou. Pura. */
+export function paraContinuar(fila: string[], feitas: Feita[]): { fila: string[]; feitas: Feita[] } {
+  const boas = feitas.filter((f) => !falhou(f));
+  return { fila: [...boas, ...feitas.filter(falhou)].map((f) => f.parte).concat(fila.slice(feitas.length)), feitas: boas };
+}
+
+/** As respostas que cabem na pergunta, para virar botão: as que ela mesma oferece, ou Sim e Não. Pura. */
+export function opcoesDaPergunta(texto: string): string[] | undefined {
+  // "Qual delas?" e a lista embaixo: a pergunta vai para o fim, onde a leitura espera por ela.
+  const linhas = texto.split(/\n+/).map((l) => l.trim()).filter(Boolean), item = (l: string) => /^(?:\d+[.)]|[-•*])\s+/.test(l), resto = linhas.filter((l) => !item(l));
+  const r = opcoesDaResposta([...resto.slice(0, -1), ...linhas.filter(item), ...resto.slice(-1)].join("\n"));
+  // "Achei duas contas: Ana Silva e Ana Souza. Qual delas?"
+  const ditas = r.opcoes.length || !/\bqua(?:l|is)\b/i.test(texto) ? [] : (/:\s+([^:?.\n]+)\./.exec(texto)?.[1] ?? "").split(/, (?:e |ou )?| e | ou /).map((x) => x.trim());
+  if (ditas.length > 1 && ditas.length < 5 && ditas.every((x) => x && x.length <= 40)) return ditas;
+  return r.opcoes.length ? r.opcoes : r.sim ? ["Sim", "Não"] : undefined;
+}
+
+export interface ParteDaLista { texto: string; foi: "feito" | "erro" | "agora" | "falta" }
+/** O pedido em lista, para mostrar o que já foi. Pura. */
+export const listaDasPartes = (fila: string[], feitas: Feita[]): ParteDaLista[] => fila.map((parte, i) => ({ texto: (feitas[i]?.parte ?? parte).slice(0, 120), foi: feitas[i] ? (falhou(feitas[i]) ? "erro" : "feito") : i === feitas.length ? "agora" : "falta" }));
 
 /** Uma parte por vez. `fila` pode crescer no meio. `desde`: o que já estava pronto antes de uma interrupção. */
 export async function emPartes(o: {
@@ -381,6 +417,8 @@ export async function emPartes(o: {
   andou?(i: number, total: number, parte: string): void;
   /** O que "ele" quer dizer, lido do que já ficou pronto. */
   achar?(palavra: string, parte: string, texto: string): Promise<string>;
+  /** O que o Lume respondeu nos últimos pedidos: "pesquisa ele", sozinho, é sobre isso. */
+  antes?: string[];
 }): Promise<{ fim: Fim; feitas: Feita[] }> {
   const feitas = o.feitas ?? [];
   for (let i = feitas.length; i < o.fila.length; i++) {
@@ -388,7 +426,7 @@ export async function emPartes(o: {
     if (o.sinal.aborted) return { feitas, fim: { fim: "parado", texto: `Parei. ${resumir(feitas, o.fila.slice(i))}` } };
     const antes = feitas[i - 1];
     if (antes && falhou(antes) && DEPENDE.test(semAcento(parte))) { feitas.push({ parte, r: { fim: "erro", texto: "dependia da anterior" } }); continue; }
-    parte = await trocarPronome(parte, feitas, o.achar);
+    parte = await trocarPronome(parte, feitas, o.achar, o.antes);
     o.andou?.(i, total, parte);
     let r = await o.fazer(parte, total > 1 ? contexto(feitas, i, total, o.restricao) : "", i);
     if (r.fim === "feito") r = { ...r, texto: noPassado(r.texto) };

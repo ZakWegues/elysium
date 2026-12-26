@@ -75,3 +75,12 @@ export function dicaDeJogo(pedido: string): string {
   const cartas = /paciencia|solitaire|klondike|freecell|spider/.test(t) ? " Na paciência, dois cliques numa carta a mandam para a base; clique no monte quando não houver lance." : "";
   return `. É um jogo: leia as regras e a situação na tela e faça um lance por vez, sozinho ou contra o computador, nunca com dinheiro de verdade nem em partida ranqueada.${cartas} Conclua quando a partida acabar`;
 }
+
+/**
+ * Não consegui ler o tabuleiro que ele deixou aberto: começar outra partida, noutra aba, estragaria a dele.
+ * Vale no tabuleiro de análise e quando a nossa partida parou no meio há pouco, a não ser que ele peça uma nova. Pura.
+ */
+export function naoAbraOutra(jogo: NomeDoJogo, titulo: string, pedeNova: boolean, ultima: { jogo: NomeDoJogo; em: number } | null, agora = Date.now()): boolean {
+  if (pedeNova || (jogo !== "xadrez" && jogo !== "damas")) return false;
+  return /\b(analys\w*|analis\w*|estudo|study|editor)\b/.test(semAcento(titulo).toLowerCase()) || !!ultima && ultima.jogo === jogo && agora - ultima.em < 20 * 60_000;
+}

@@ -35,6 +35,12 @@
     falas.scrollTop = falas.scrollHeight;
     return f;
   }
+  /** As respostas possíveis, um botão para cada; escrever outra coisa continua valendo. */
+  function escolhas(opcoes) {
+    const l = document.createElement("div"); l.className = "escolhas";
+    for (const o of opcoes) { const b = document.createElement("button"); b.textContent = o; b.addEventListener("click", () => { l.remove(); pedir(o); }); l.appendChild(b); }
+    falas.appendChild(l); falas.scrollTop = falas.scrollHeight;
+  }
   const limpo = (t) => String(t || "").replace(/^#{1,6}\s+/gm, "").replace(/\*\*/g, "").replace(/^\s*```\w*\s*$/gm, "");
   function pedaco(t) { aberta ??= { el: falar(""), bruto: "" }; aberta.bruto += t; aberta.el.textContent = limpo(aberta.bruto); falas.scrollTop = falas.scrollHeight; }
   function fechou(t) { const r = aberta; aberta = null; if (!t && !r) return; if (r) r.el.textContent = limpo(t || r.bruto); else falar(limpo(t)); falas.scrollTop = falas.scrollHeight; }
@@ -54,7 +60,7 @@
   let idDaDuvida = "", desenhados = 0;
   function perguntar(id, texto) { idDaDuvida = id; duvida.querySelector("span").textContent = texto; duvida.classList.toggle("ve", !!id); }
   for (const b of duvida.querySelectorAll("button")) b.addEventListener("click", () => { if (idDaDuvida) window.ely.confirmar(idDaDuvida, b.className === "sim"); perguntar("", ""); });
-  const ESCREVA = campo.placeholder;
+  const ESCREVA = campo.placeholder, NA_LISTA = { feito: "Feito", erro: "Não deu", agora: "Fazendo agora", falta: "Falta" };
   let ultimaPergunta = "", gravava = false;
   function tarefa(e) {
     if (!e) return;
@@ -64,9 +70,18 @@
     if (e.fim?.texto && e.gravando === false && gravava) falar(e.fim.texto);
     gravava = e.gravando === true;
     if (e.confirma) perguntar("tarefa", e.confirma); else if (idDaDuvida === "tarefa") perguntar("", "");
-    if (e.pergunta && e.pergunta !== ultimaPergunta) { falar(e.pergunta); campo.focus(); }
+    if (e.pergunta && e.pergunta !== ultimaPergunta) { falar(e.pergunta); if (e.opcoes?.length) escolhas(e.opcoes); campo.focus(); }
+    if (!e.pergunta) document.querySelector(".escolhas")?.remove();
     campo.placeholder = e.mostrou && !e.trabalhando ? "O que faço nesse lugar que você mostrou?" : ESCREVA;
     ultimaPergunta = e.pergunta;
+    // Pedido de várias coisas: no lugar dos passos, a lista com o que já foi.
+    const lista = e.parte?.lista ?? [];
+    $("passos").classList.toggle("lista", lista.length > 1);
+    if (lista.length > 1) {
+      $("passos").replaceChildren(...lista.map((p) => { const li = document.createElement("li"); li.className = p.foi; li.textContent = p.texto; li.title = NA_LISTA[p.foi]; return li; }));
+      desenhados = 0; $("passos").querySelector(".agora, li:last-child").scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (e.passos.length < desenhados) { desenhados = 0; }
     if (!desenhados && e.passos.length) $("passos").textContent = "";
     for (; desenhados < e.passos.length; desenhados++) { const li = document.createElement("li"); li.textContent = e.passos[desenhados].texto; $("passos").appendChild(li); }
@@ -101,6 +116,28 @@
     window.ely.apontar(x, y);
   });
 
+  // ── histórico: o que ele já fez, e Desfazer onde dá ────────────────────────────────────
+  const quando = (em) => { const d = new Date(em), hora = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); return d.toDateString() === new Date().toDateString() ? hora : `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}, ${hora}`; };
+  let fotos = [];
+  async function historico(op) {
+    const r = await window.ely.historico(op).catch(() => null), l = r?.lista ?? [];
+    if (!r) showToast("Não consegui abrir o histórico."); else if (r.aviso) showToast(r.aviso);
+    for (const u of fotos) URL.revokeObjectURL(u);
+    fotos = [];
+    $("historico").innerHTML = l.length ? "" : '<p class="cfg-nota">Nada ainda. O que você pedir aparece aqui.</p>';
+    $("apagar-historico").hidden = !l.length;
+    for (const t of l) {
+      const li = document.createElement("div"), foto = document.createElement(t.foto ? "img" : "i"); li.className = "feita"; foto.className = "foto";
+      if (t.foto) { const u = URL.createObjectURL(new Blob([Uint8Array.from(atob(t.foto), (c) => c.charCodeAt(0))], { type: "image/jpeg" })); fotos.push(u); foto.src = u; foto.alt = ""; }
+      const txt = document.createElement("div"); txt.innerHTML = `<b>${escHtml(t.pedido[0].toUpperCase() + t.pedido.slice(1))}</b><span>${escHtml(t.texto)}</span><em>${quando(t.em)}</em>`;
+      const volta = document.createElement(t.volta ? "button" : "em"); volta.textContent = t.volta ? "Desfazer" : t.desfeito ? "Desfeito" : t.fim === "feito" ? "Sem volta" : "";
+      if (t.volta) { volta.type = "button"; volta.className = "desfazer"; volta.addEventListener("click", () => { volta.disabled = true; historico({ desfazer: t.id }); }); }
+      const tira = document.createElement("button"); tira.type = "button"; tira.className = "u-ico"; tira.title = "Apagar"; tira.setAttribute("aria-label", `Apagar: ${t.pedido}`); tira.innerHTML = ico("trash"); tira.addEventListener("click", () => historico({ apagar: t.id }));
+      li.append(foto, txt, volta, tira); $("historico").appendChild(li);
+    }
+  }
+  $("apagar-historico").addEventListener("click", () => historico({ apagar: true }));
+
   // ── ajustes: os mesmos do ELYSIUM, menos a aparência ───────────────────────────────────
   const engrenagem = $("abrir-ajustes"), bloqueados = $("bloqueados");
   function aba(qual) {
@@ -109,6 +146,7 @@
     if (qual === "dados") desenharMeusDados();
     else if (qual === "senhas") desenharSenhasDoLume();
     else if (qual === "tarefas") desenharTarefasDoLume();
+    else if (qual === "historico") historico();
     else { desenharCursorDoLume(); window.ely.ajustes().then((c) => { if (document.activeElement !== bloqueados) bloqueados.value = c.lumeBloqueados.join("\n"); }).catch(() => {}); }
   }
   function ajustar(v) { document.body.classList.toggle("ajustando", v); engrenagem.setAttribute("aria-expanded", v); if (v) aba("jeito"); else campo.focus(); }

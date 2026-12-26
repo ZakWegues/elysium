@@ -83,7 +83,7 @@ beforeEach(async () => {
   for (const n of ["log", "warn", "error"] as const) vi.spyOn(console, n).mockImplementation(() => {});
   vi.resetModules();
   m = await import("../src/services/atualizacao");
-  v.assinatura = `UnknownError|${m.ASSINATURAS_ACEITAS[0]}`;
+  v.assinatura = `UnknownError|${m.ASSINATURAS_ACEITAS[0]}|1.1.0`;
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); fs.rmSync(v.pasta, { recursive: true, force: true }); });
 
@@ -126,7 +126,7 @@ describe("atualização com tudo dando errado (25/12)", () => {
 
   it("instalador mexido depois de baixado: não abre e some", async () => {
     await verificar();
-    v.assinatura = `HashMismatch|${m.ASSINATURAS_ACEITAS[0]}`;
+    v.assinatura = `HashMismatch|${m.ASSINATURAS_ACEITAS[0]}|1.1.0`;
     expect((await m.instalarAtualizacaoDesktop()).ok).toBe(false);
     expect(v.abertos).toEqual([]);
     expect(noDisco()).toEqual([]);

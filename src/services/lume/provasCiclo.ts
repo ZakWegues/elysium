@@ -135,7 +135,7 @@ export async function rodarNaTela(p: Prova, tela: Tela, o: OpcoesDaProva): Promi
     if (especial) return rodar(d);
     const div = dividir(dito);
     return (await emPartes({
-      fila: div.partes, restricao: div.restricao, sinal: fim.signal, achar: (q, p, t) => o.cabeca.achar(q, p, t, fim.signal),
+      fila: div.partes, restricao: div.restricao, sinal: fim.signal, antes: conversa.filter((c) => c.de === "Lume").map((c) => c.texto).slice(-3), achar: (q, p, t) => o.cabeca.achar(q, p, t, fim.signal),
       fazer: async (parte, contexto) => { const c = mesa && programaCitado(parte, ["Calculadora", "Bloco de notas", ...NA_MESA.slice(2)]); if (c) await d.abrir(c); const l = o.soCerebro ? null : loginDe(parte); return rodar({ ...d, login: l && "url" in l ? { nome: l.nome, url: l.url, direta: false } : undefined, pedido: comRestricao(parte, div.restricao), contexto: contexto || undefined }); },
     })).fim;
   };

@@ -39,7 +39,12 @@ export function camadaAberta(): boolean { return aberta && camadaVisivel(); }
 /** Manda um evento à cápsula e à janela do Lume, a que estiver aberta (o espelho do dashboard). */
 export function enviarAoLume(canal: string, ...args: unknown[]): void {
   enviarAJanela(canal, ...args);
-  if (!camadaAberta()) return;
+  if (!camadaAberta()) {
+    // Fechada no meio: ela precisa saber que acabou, senão volta achando que ainda trabalha.
+    const e = args[0] as { trabalhando?: boolean } | undefined;
+    if (canal === "lume:tarefa" && e && !e.trabalhando) naCamada("lume:sossego");
+    return;
+  }
   try { janela!.webContents.send(canal, ...args); } catch { /* fechando */ }
 }
 
@@ -91,17 +96,24 @@ function cobrirMonitorDe(w: BrowserWindow, pt: { x: number; y: number }): Area {
   return area!;
 }
 
+/** Barra do Windows escondida, ou trocada por outra que não reserva lugar: ela aparece na beirada, por cima da cápsula. */
+export function folgaEmbaixo(tela: Area, util: Area): number { return tela.y + tela.height - (util.y + util.height) < 8 ? 64 : 0; }
+const medidas = (a: Area, pt: { x: number; y: number }) => ({ w: a.width, h: a.height, pe: folgaEmbaixo(screen.getDisplayNearestPoint(pt).bounds, a) });
+
 /** A posição do cursor, ~60×/s, enquanto aberta (só manda quando muda). */
 function seguir(): void {
   pararDeSeguir();
+  let voltas = 0;
   seguidor = setInterval(() => {
     if (!camadaAberta()) { pararDeSeguir(); return; }
+    // Outra barra que também fica por cima de tudo engolia o clique: a cápsula volta para a frente.
+    if (++voltas % 40 === 0) janela!.moveTop();
     const pt = screen.getCursorScreenPoint();
     if (pt.x === ultimo.x && pt.y === ultimo.y) return;
     ultimo = pt;
     const antes = area;
     const a = cobrirMonitorDe(janela!, pt);
-    janela!.webContents.send("lume:cursor", { ...relativoNaArea(pt, a), ...(antes !== a ? { tela: { w: a.width, h: a.height } } : {}) });
+    janela!.webContents.send("lume:cursor", { ...relativoNaArea(pt, a), ...(antes !== a ? { tela: medidas(a, pt) } : {}) });
   }, 24);
 }
 function pararDeSeguir(): void { if (seguidor) { clearInterval(seguidor); seguidor = null; } }
@@ -117,8 +129,8 @@ export function abrirCamada(): void {
   const pt = screen.getCursorScreenPoint();
   const a = cobrirMonitorDe(w, pt);
   aberta = true;
-  ultimo = pt;
-  const mandar = () => w.webContents.send("lume:abrir", { ...aparenciaDoLume(), cursor: relativoNaArea(pt, a), tela: { w: a.width, h: a.height } });
+  ultimo = { x: NaN, y: NaN }; // manda já: parado em cima de um botão, o clique atravessava
+  const mandar = () => w.webContents.send("lume:abrir", { ...aparenciaDoLume(), cursor: relativoNaArea(pt, a), tela: medidas(a, pt) });
   if (w.webContents.isLoading()) w.webContents.once("did-finish-load", mandar);
   else mandar();
   w.setIgnoreMouseEvents(true, { forward: true });

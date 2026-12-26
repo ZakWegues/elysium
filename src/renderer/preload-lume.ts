@@ -6,7 +6,7 @@ import { contextBridge, ipcRenderer } from "electron";
  */
 const CANAIS = [
   "lume:abrir", "lume:fechar", "lume:tema", "lume:cartoes", "lume:desenhando",
-  "lume:cursor", "lume:status", "voice:parcial", "voice:action-label", "lume:marcas", "lume:confirmar", "lume:tarefa", "lume:tarefas", "lume:quadro", "lume:desenho", "lume:liberar",
+  "lume:cursor", "lume:status", "voice:parcial", "voice:action-label", "lume:marcas", "lume:confirmar", "lume:tarefa", "lume:tarefas", "lume:quadro", "lume:desenho", "lume:liberar", "lume:afastar", "lume:sossego",
   "lume:aovivo-ligar", "lume:aovivo-estado", "lume:aovivo-aviso",
   "voice:state", "voice:transcript", "voice:reply", "voice:error", "voice:audio-level",
   "chat:chunk", "chat:reply", "chat:error", "chat:busy", "chat:tela", "tts:falando",
@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld("ely", {
   dados: (novo?: unknown) => ipcRenderer.invoke("lume:dados", novo),
   senhas: (op?: unknown) => ipcRenderer.invoke("lume:senhas", op),
   tarefas: (op?: unknown) => ipcRenderer.invoke("lume:tarefas", op),
+  historico: (op?: unknown) => ipcRenderer.invoke("lume:historico", op),
   abrir: (url: string) => ipcRenderer.send("lume:abrir-link", String(url ?? "")),
   telaGrande: (programa: string) => ipcRenderer.send("lume:tela-grande", String(programa ?? "")),
   salvarTela: (programa: string) => ipcRenderer.send("lume:salvar-tela", String(programa ?? "")),

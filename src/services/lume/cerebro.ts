@@ -74,7 +74,7 @@ Regras:
 - Confie no resultado de cada passo. Se depois do enter o campo ficou vazio, já foi enviado: não escreva de novo.
 - Se o resultado diz que a tela não mudou, não repita igual: tente outro controle, role, ou espere.
 - Se o lugar abriu mas está vazio, conclua e diga isso. Não clique em área vazia.
-- Se uma janela ou aviso cobre o que você precisa, feche-o primeiro, recusando o que for opcional.
+- Se uma janela ou aviso cobre o que você precisa, feche-o primeiro, recusando o que for opcional. A barra de tarefas não conta, nem a de outro programa (como a Smooth), nem relógio e medidor flutuante: fazem parte da tela. Nunca feche nem peça para fechar; siga o pedido.
 - Se os passos que você mandou terminam o pedido inteiro, ponha "concluir" como último passo da mesma resposta, com a frase final. Se falta qualquer parte, não ponha.
 - Um botão ou item com o nome do que o usuário quer ver ainda não é a coisa aberta: clique nele antes de concluir.
 - Só diga que terminou o que a tela confirma. Uma opção marcada aparece como (marcado) ou (selecionado); se já está como o usuário quer, não clique.
@@ -92,7 +92,7 @@ const NO_CELULAR = SISTEMA
   .replace(/ Para trocar o que está escrito, .*/, ' Para trocar o que está escrito, tecla "ctrl+a" antes: é a única que existe com ctrl.')
   .replace(/- abrir: .*/, '- abrir: abre pelo nome um app instalado ("texto" = nome). Use isto em vez de procurar o ícone.')
   .replace("- Se o lugar abriu mas está vazio", "- Escrever numa busca ou dar um nome não confirma nada: mande a tecla enter junto, ou toque no botão de confirmar.\n- Lista com páginas: siga em Próxima até achar ou até acabar o botão.\n- Se o lugar abriu mas está vazio");
-const linha = (e: Elemento): string => `${e.id}|${e.tipo}|${e.nome}${e.valor ? ` = "${e.valor}"` : ""}${e.estado ? ` (${e.estado})` : ""}${e.foco ? " (foco)" : ""}`;
+const linha = (e: Elemento): string => `${e.id}|${e.tipo}|${e.nome}${e.valor ? ` = "${e.valor}"${/^\{\{.*\}\}$/.test(e.valor) ? " (já preenchido com o valor certo)" : ""}` : ""}${e.estado ? ` (${e.estado})` : ""}${e.foco ? " (foco)" : ""}`;
 
 function mensagem({ pedido, conversa, passos, janela, icones, apelidos, contexto }: DadosParaPensar): string {
   return [

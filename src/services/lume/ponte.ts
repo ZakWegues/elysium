@@ -35,8 +35,8 @@ export function definirLume(p: PonteDoLume): void { ponte = p; }
 export const lume = (): PonteDoLume => { if (!ponte) throw new Error("O Lume ainda não está pronto."); return ponte; };
 export const nomesParaOLume = (): string[] => ponte?.nomes() ?? [];
 export async function usarOLume(pedido: string): Promise<Fim> {
-  if (!pedido.trim()) return { fim: "erro", texto: "Faltou dizer o que fazer." };
-  return ponte ? ponte.usar(pedido.trim().slice(0, 2000)) : { fim: "erro", texto: "O Lume ainda não está pronto." };
+  if (!pedido.trim()) return { fim: "erro", texto: "Faltou dizer o que fazer. Diga, por exemplo, \"abre a calculadora\"." };
+  return ponte ? ponte.usar(pedido.trim().slice(0, 2000)) : { fim: "erro", texto: "O Lume ainda está abrindo. Espere uns segundos e peça de novo." };
 }
 
 const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();

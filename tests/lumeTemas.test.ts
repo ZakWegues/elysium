@@ -117,6 +117,35 @@ describe("partida inteira em tema estranho", () => {
   }, 170_000);
 });
 
+describe("xadrez: só conta o que o tabuleiro mostra", () => {
+  beforeEach(esquecerTemas);
+  /** `trava`: a peça não anda, como com algo na frente dela. `troca`: depois do meu lance, entra outra partida na tela. */
+  const partida = async (o: { trava?: boolean; troca?: boolean }) => {
+    const t = TEMAS["bonecos em pedra"], c = { p: deFen(INICIO), de: -1 }; let meus = 0, cliques = 0, area: { l: number; t: number; w: number; h: number } | null = null; const contou: string[] = [];
+    const d = { pedido: "joga xadrez", conversa: [], sinal: new AbortController().signal, pid: 0, cor: "#fff", ms: 0, narrar: async (x: string) => { contou.push(x); }, avisar: () => {}, desenhar: () => {}, liberarPonto: async () => {}, liberarArea: (q: typeof area) => { area = q; }, confirmar: async () => true,
+      abrirFoto: () => desenhar(t, nomes(c.p), { brancas: true }), ver: async () => { throw new Error("não precisava da IA"); }, motor: async () => null,
+      maos: { pedir: async (cmd: string, q: { x: number; y: number }) => {
+        if (cmd === "foto") { const f = desenhar(t, nomes(c.p), { brancas: true }); return { jpg: "x", w: f.w, h: f.h, mini: "" }; }
+        if (cmd === "clicar") {
+          cliques++; const casa = Math.floor((q.y - 90) / t.lado) * 8 + Math.floor((q.x - 37) / t.lado), l = lances(c.p).find((x) => x.de === c.de && x.para === casa);
+          if (l && !o.trava) { c.p = fazer(c.p, l); meus++; if (o.troca) setTimeout(() => { c.p = deFen("r2q1rk1/1b2bppp/p1n1pn2/1p6/3P4/1BN2N2/PP3PPP/R1BQR1K1 w - - 0 1"); }, 900); } else c.de = casa;
+        }
+        return { titulo: "Xadrez", processo: "app", textos: [], elementos: [], url: "" };
+      } } };
+    const r = await jogar({ ...jogoDoPedido("joga xadrez")!, facil: true }, d as unknown as OpcoesDoJogo);
+    return { r, meus, cliques, contou, area: area as { l: number; t: number; w: number; h: number } | null, lado: t.lado };
+  };
+  it.concurrent("lance que não entrou: não anuncia, e diz o que houve", async () => {
+    const x = await partida({ trava: true });
+    expect(x.r).toMatchObject({ fim: "erro", texto: expect.stringContaining("não entrou no tabuleiro") }); expect(x.contou).toEqual([]);
+  }, 60_000);
+  it.concurrent("outra partida no lugar da nossa: não joga nem narra, e avisa", async () => {
+    const x = await partida({ troca: true });
+    expect(x.r).toMatchObject({ fim: "parado", texto: expect.stringContaining("não é mais o da nossa partida") }); expect(x.contou).toHaveLength(1); expect(x.cliques).toBe(2);
+    expect(x.area!.w).toBeGreaterThan(x.lado * 7.5); // e pediu para a cápsula sair de cima do tabuleiro inteiro
+  }, 60_000);
+});
+
 describe("damas em qualquer tema", () => {
   const COMECO: Damas = Array.from({ length: 64 }, (_, i) => (((i >> 3) + i) % 2 ? (i < 24 ? -1 : i > 39 ? 1 : 0) : 0));
   /** As minhas são sempre as de baixo; `clara`: as minhas são as claras. */

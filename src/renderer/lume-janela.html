@@ -36,15 +36,21 @@
   #passos li:last-child { color: var(--texto); font-weight: 600; }
   #passos li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--b); }
   #passos li:last-child::before { background: var(--a); }
+  /* Pedido de várias coisas: feito, não deu, fazendo agora e o que falta. */
+  #passos.lista { height: 176px; scrollbar-color: var(--apagado) transparent; } #passos.lista li { color: var(--apagado); font-weight: 400; } #passos.lista li.agora { color: var(--texto); font-weight: 600; }
+  #passos.lista li::before { box-sizing: border-box; width: 18px; height: 18px; background: none; border: 2px solid var(--b); align-self: center; font: 700 12px/14px "Segoe UI", sans-serif; text-align: center; }
+  #passos.lista .feito::before { content: "✓"; background: var(--a); border-color: var(--a); color: var(--sobre); }
+  #passos.lista .erro::before { content: "!"; background: #ff6b5e; border-color: #ff6b5e; color: #fff; }
+  #passos.lista .agora::before { border-color: var(--a); border-width: 5px; }
   #passos .vazio::before { display: none; } #passos .vazio { font-weight: 400; color: var(--apagado); }
   #conversa { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   #falas { flex: 1; min-height: 0; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; user-select: text; }
   .fala { max-width: 88%; padding: 10px 15px; border-radius: 20px; white-space: pre-wrap; overflow-wrap: anywhere; background: color-mix(in srgb, var(--b) 18%, transparent); align-self: flex-start; animation: entra .2s ease both; }
   .fala.dele { align-self: flex-end; background: var(--a); color: var(--sobre); }
   @keyframes entra { from { opacity: 0; transform: translateY(8px); } }
-  #ideias { display: grid; gap: 8px; margin-top: auto; }
-  #ideias button { min-height: 50px; text-align: left; padding: 0 18px; border-radius: 18px; border: 1px solid var(--linha); background: var(--peca); color: var(--texto); font: inherit; cursor: pointer; transition: transform .14s; }
-  #ideias button:hover { transform: translateX(3px); }
+  #ideias, .escolhas { display: grid; gap: 8px; } #ideias { margin-top: auto; }
+  :is(#ideias, .escolhas) button { min-height: 50px; text-align: left; padding: 0 18px; border-radius: 18px; border: 1px solid var(--linha); background: var(--peca); color: var(--texto); font: inherit; cursor: pointer; transition: transform .14s; }
+  :is(#ideias, .escolhas) button:hover { transform: translateX(3px); }
   #duvida { display: none; align-items: center; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--linha); }
   #duvida.ve { display: flex; } #duvida span { flex: 1; }
   #duvida button { height: 46px; min-width: 64px; border: 0; border-radius: 23px; background: var(--peca); color: var(--texto); font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; }
@@ -121,10 +127,16 @@
   .ensinada ol { margin: 10px 0; padding: 0; list-style: none; counter-reset: p; } .ensinada li { display: grid; grid-template-columns: 28px 1fr 44px; align-items: center; min-height: 52px; font-size: 14.5px; counter-increment: p; }
   .ensinada li::before { content: counter(p); color: var(--apagado); font-size: 13px; }
   #ajustes .ensinada-apagar { height: 44px; padding: 0 18px; margin-bottom: 14px; border: 1px solid var(--linha); border-radius: 22px; background: none; color: var(--texto); font: inherit; cursor: pointer; }
+  .feita { display: grid; grid-template-columns: 144px 1fr auto 44px; align-items: center; gap: 14px; min-height: 104px; padding: 12px 0; border-bottom: 1px solid var(--linha); }
+  .feita .foto { width: 144px; height: 81px; border-radius: 14px; object-fit: cover; background: var(--peca); }
+  .feita div { min-width: 0; display: grid; gap: 3px; } .feita :is(b, span) { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  .feita span, .feita em { font-size: 13.5px; font-style: normal; color: var(--apagado); }
+  #ajustes .desfazer { height: 46px; padding: 0 20px; border: 0; border-radius: 23px; background: var(--a); color: var(--sobre); font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; }
+  #apagar-historico { margin-top: 18px; }
   #recado { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 20px); padding: 13px 22px; border-radius: 22px; background: var(--a); color: var(--sobre); font-weight: 600; opacity: 0; pointer-events: none; transition: .2s; }
   #recado.ve { opacity: 1; transform: translate(-50%, 0); }
   :focus-visible { outline: 3px solid var(--b); outline-offset: 2px; } #campo:focus-visible { outline: none; }
-  @media (max-width: 860px) { main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 42%) minmax(0, 1fr); } #passos { display: none; } }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 42%) minmax(0, 1fr); } #passos { display: none; } .feita { grid-template-columns: 1fr auto 44px; } .feita .foto { display: none; } }
   html.reduzir * { animation-duration: .01ms !important; transition: none !important; }
 </style>
 </head>
@@ -148,11 +160,12 @@
     </form>
   </section>
   <section id="ajustes" class="peca" aria-label="Ajustes do Lume">
-    <div id="abas" role="tablist"><button type="button" role="tab" data-aba="jeito">Jeito</button><button type="button" role="tab" data-aba="dados">Meus dados</button><button type="button" role="tab" data-aba="senhas">Senhas</button><button type="button" role="tab" data-aba="tarefas">Ensinar</button></div>
+    <div id="abas" role="tablist"><button type="button" role="tab" data-aba="jeito">Jeito</button><button type="button" role="tab" data-aba="dados">Meus dados</button><button type="button" role="tab" data-aba="senhas">Senhas</button><button type="button" role="tab" data-aba="tarefas">Ensinar</button><button type="button" role="tab" data-aba="historico">Histórico</button></div>
     <div data-de="jeito"><div id="lume-cursor"></div><h3>Programas bloqueados</h3><p class="cfg-nota">Um por linha. O Lume não vê nem toca. Bancos e guardadores de senha já ficam de fora.</p><textarea id="bloqueados" rows="4" maxlength="4000" spellcheck="false" aria-label="Programas bloqueados"></textarea></div>
     <div data-de="dados" id="meus-dados-corpo"></div>
     <div data-de="senhas" id="lume-senhas-corpo"></div>
     <div data-de="tarefas" id="lume-tarefas-corpo"></div>
+    <div data-de="historico"><p class="cfg-nota">As últimas 20 tarefas. Ficam só neste PC.</p><div id="historico"></div><button type="button" class="ensinada-apagar" id="apagar-historico">Apagar tudo</button></div>
   </section>
 </main>
 <div id="recado" role="status"></div>
