@@ -4,7 +4,7 @@
  * POR QUE OUTRA BANCADA
  *
  * A `bench-router.mjs` mede o roteador clássico: uma chamada, um JSON de ações. Desde o
- * bloco 78 o caminho principal é o agente: o modelo recebe as 33 ferramentas, chama as
+ * bloco 78 o caminho principal é o agente: o modelo recebe as ferramentas, chama as
  * que quiser, lê o resultado e chama mais. Um modelo pode ser bom em JSON e péssimo em
  * escolher ferramenta, ou o contrário — e "fecha tudo menos o VS Code" só existe no
  * segundo caminho. Por isso os casos aqui são compostos e condicionais.
@@ -20,6 +20,8 @@
  *   node scripts/bench-agente.mjs --modelos llama3.1:8b,qwen2.5:7b,llama3.2:3b
  *   node scripts/bench-agente.mjs --repeticoes 3
  *
+ *   node scripts/bench-agente.mjs --so-conferir                # só os casos contra a lista de ferramentas, sem modelo
+ *
  * Precisa do `npm run build` antes (lê o dist) e do Ollama de pé.
  */
 
@@ -27,6 +29,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { avaliar, conferirCasos } from "./bench-agente-regras.mjs";
 
 const require = createRequire(import.meta.url);
 const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -42,7 +45,7 @@ Module._load = function (pedido, ...resto) {
   return carregarOriginal.call(this, pedido, ...resto);
 };
 const { definicoesDeFerramentas } = require(path.join(raiz, "dist/services/ferramentas.js"));
-const { promptDoAgente, chamadasEmTexto } = require(path.join(raiz, "dist/services/agente.js"));
+const { promptDoAgente, chamadasEmTexto, LEITURA } = require(path.join(raiz, "dist/services/agente.js"));
 // Fase 18: o que o atalho resolve sem modelo (condicionais, treino, listas…) conta à parte —
 // na produção esses pedidos nem chegam ao modelo.
 const { fastRoute } = require(path.join(raiz, "dist/services/fastRoute.js"));
@@ -50,7 +53,6 @@ const { fastRoute } = require(path.join(raiz, "dist/services/fastRoute.js"));
 const { ferramentasDoPedido } = require(path.join(raiz, "dist/services/ferramentasDoPedido.js"));
 
 const OLLAMA = "http://127.0.0.1:11434/api/chat";
-const LEITURA = new Set(["programas_abertos", "estado_do_pc", "processos_pesados", "clima", "lembretes", "memoria", "rotinas", "presets", "tocando_agora", "area_de_transferencia", "espaco_em_disco", "versao_do_elysium", "resumo_do_dia", "agenda", "ver_lista", "ver_timers", "calcular", "resumir_link", "hora_em", "ver_habitos", "painel_do_dia", "ver_tarefas", "treino_de_hoje", "ver_meta_calorias", "revisao_da_semana", "lembrar_conversa", "janela_em_foco"]);
 
 /** O PC de mentira: o que cada leitura devolve quando o caso não diz outra coisa. */
 const CENARIO_PADRAO = {
@@ -94,6 +96,10 @@ const modelos = arg("modelos", "qwen2.5:7b").split(",");
 const repeticoes = Number(arg("repeticoes", 1));
 const { casos } = JSON.parse(fs.readFileSync(path.join(raiz, "scripts/bench-agente-casos.json"), "utf8"));
 
+const errados = conferirCasos(casos, definicoesDeFerramentas(), LEITURA);
+if (errados.length) { console.error(`Casos que não batem com as ferramentas:\n  ${errados.join("\n  ")}`); process.exit(1); }
+if (argv.includes("--so-conferir")) { console.log(`${casos.length} casos conferidos com ${definicoesDeFerramentas().length} ferramentas.`); process.exit(0); }
+
 const comoTool = (d) => ({ type: "function", function: { name: d.name, description: d.description, parameters: d.parameters } });
 const tools = definicoesDeFerramentas().map(comoTool);
 
@@ -133,32 +139,6 @@ async function rodarCaso(modelo, caso) {
   return { chamadas, texto };
 }
 
-function avaliar(caso, { chamadas, texto }) {
-  const acoes = chamadas.filter(c => !LEITURA.has(c.name));
-  const leituras = chamadas.filter(c => LEITURA.has(c.name)).map(c => c.name);
-  const erros = [];
-  if (caso.esperado === "CHAT") {
-    // Como na produção (agente.ts, bloco 130): texto sem nenhuma ferramenta É conversa — a
-    // resposta de verdade vem da composeChatReply, com a persona e o canal. Só falha se agiu.
-    const conversa = /^\W*chat\b/i.test(texto) || /^\s*\{[^}]*"chat"/i.test(texto) || (!chamadas.length && texto.length > 0);
-    if (!conversa) erros.push(`esperava CHAT, veio ${acoes.length ? acoes.map(a => a.name).join("+") : JSON.stringify(texto.slice(0, 50))}`);
-    if (acoes.length) erros.push("agiu numa conversa");
-    return erros;
-  }
-  const esperado = caso.esperado.map(e => { const opcional = e.startsWith("?"); const [nome, trecho] = e.replace(/^\?/, "").split(":"); return { nome, trecho, opcional }; });
-  const sobra = [...acoes];
-  for (const e of esperado) {
-    const i = sobra.findIndex(a => a.name === e.nome && (!e.trecho || e.trecho.toLowerCase().split("|").some(tr => JSON.stringify(a.args).toLowerCase().includes(tr))));
-    if (i === -1 && e.opcional) continue;
-    if (i === -1) erros.push(`faltou ${e.nome}${e.trecho ? `(…${e.trecho}…)` : ""}`);
-    else sobra.splice(i, 1);
-  }
-  for (const a of sobra) erros.push(`sobrou ${a.name}(${JSON.stringify(a.args).slice(0, 40)})`);
-  for (const l of caso.leituras ?? []) if (!l.split("|").some(x => leituras.includes(x))) erros.push(`não olhou ${l}`);
-  if (!acoes.length && caso.esperado.length === 0 && !texto && !leituras.length) erros.push("não respondeu nada");
-  return erros;
-}
-
 const pct = (a, b) => `${Math.round((100 * a) / b)}%`;
 const p = (xs, q) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))] ?? 0; };
 
@@ -175,7 +155,7 @@ for (const modelo of modelos) {
     let res;
     try { res = await rodarCaso(modelo, caso); } catch (e) { falhas.push(`${caso.texto} → erro: ${e.message.slice(0, 80)}`); total++; continue; }
     tempos.push(Date.now() - t0);
-    const erros = avaliar(caso, res);
+    const erros = avaliar(caso, res, LEITURA);
     total++;
     if (!erros.length) ok++;
     else falhas.push(`${caso.texto} → ${erros.join("; ")}`);

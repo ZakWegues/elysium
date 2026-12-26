@@ -2,10 +2,11 @@ import { LINHA_DA_MEMORIA_VELHA } from "./atualidade";
 import { provedorDaConversa } from "./cerebroHibrido";
 import { blocoDoModo, modoAtivo, tocarModo } from "./modos";
 import { filtroDeMarcas, guardarRevisoesDoTexto } from "./cartoes";
-import { marcarReserva } from "./contextoComando";
+import { fezAlgo, marcarReserva } from "./contextoComando";
+import { filtroDePromessas, semPromessaVazia } from "./promessa";
 import { getApiKey, getConfig, getGeminiKey, AppConfig, nomeDoUsuario } from "../main/config";
 import { blocoDeInstrucoes, Canal, estiloValido, JEITO_DE_CONVERSAR, lembreteDaFala, maxTokensDaConversa, personaStark, regrasDaConversa } from "./estiloResposta";
-import { apiKeyError } from "./errors";
+import { apiKeyError, falaDaFalha, falaDoErro } from "./errors";
 import { callChat, ChatMessage, Provider } from "./llm";
 import { cabeNoLimite, Corrida, elosLivres, estimarTokens, naCadeia } from "./cadeia";
 import { quemOcupaGpu } from "./gpuGuard";
@@ -489,17 +490,6 @@ export function conversaRecente(n = 10): string {
   return history.slice(-n).map(m => `${m.role === "user" ? "Usuário" : "Ely"}: ${m.content.slice(0, 900)}`).join("\n");
 }
 
-/** A falha técnica em português de gente — a fala que substitui o "não entendi". */
-export function motivoDaFalha(falha: string): string {
-  if (/\b429\b|rate limit|sem cota/i.test(falha)) {
-    const s = /try again in ([\d.]+)s/i.exec(falha)?.[1];
-    return s ? `Bati no limite de uso de agora. Em ${Math.ceil(Number(s))} segundos eu volto; me pede de novo.` : "Bati no limite de uso de todos os modelos agora. Me pede de novo em um minutinho.";
-  }
-  // O Ollama é local: o "fetch failed" dele não é falta de internet.
-  if (/ollama/i.test(falha)) return "O modelo deste PC não respondeu. Me pede de novo em instantes.";
-  if (/sem conex|network|fetch failed|ENOTFOUND/i.test(falha)) return "Estou sem internet agora. Confere a conexão e me pede de novo.";
-  return "Travei aqui e não consegui responder. Me pede de novo, por favor.";
-}
 
 export async function decideBrain(text: string, jaRegistrado = false): Promise<BrainAction[]> {
   const cfg = getConfig();
@@ -555,7 +545,7 @@ export async function decideBrain(text: string, jaRegistrado = false): Promise<B
   if (!actions) {
     console.error(`[brain] nenhum provedor entregou ação: ${falha}`);
     if (provider === "ollama" && !getApiKey()) throw apiKeyError();
-    actions = [{ action: "unknown", motivo: motivoDaFalha(falha) }];
+    actions = [{ action: "unknown", motivo: falaDaFalha(falha) }];
   }
 
   // Nada vai pro histórico aqui: a resposta de verdade entra pelo `recordAssistantReply`,
@@ -594,8 +584,13 @@ export async function composeChatReply(
   pesquisaAgora?: string,
 ): Promise<string | null> {
   // Fase 20: a marca [[REVISAR: …]] do quiz vira cartão e nunca chega à tela nem à voz.
-  const r = await comporResposta(userText, onToken ? filtroDeMarcas(onToken) : undefined, canal, semCensura, pesquisaAgora);
-  return r ? guardarRevisoesDoTexto(r, modoAtivo()?.id === "estudo") || null : r;
+  // A conversa não tem ferramenta: "abri o Spotify" escrito aqui só vale se algo rodou neste pedido.
+  const filtro = onToken ? filtroDePromessas(onToken, userText, fezAlgo) : null;
+  const r = await comporResposta(userText, filtro ? filtroDeMarcas(filtro.empurrar) : undefined, canal, semCensura, pesquisaAgora);
+  if (!r) return r;
+  const limpa = semPromessaVazia(guardarRevisoesDoTexto(r, modoAtivo()?.id === "estudo"), userText, fezAlgo());
+  filtro?.fim(limpa);
+  return limpa || null;
 }
 
 /**
@@ -608,8 +603,13 @@ function blocoSemCensura(sc?: { pesquisa?: string }): string {
   return sc.pesquisa ? `${base}\n\n[RESULTADO DA PESQUISA NA WEB — use como fonte e não invente além disso]\n${sc.pesquisa.slice(0, 6000)}` : base;
 }
 
+/** Por que a última conversa não saiu, em português: antes virava "Não consegui responder isso agora." e pronto. */
+let motivoDaConversa = "";
+export function porqueNaoConversou(): string { return motivoDaConversa || falaDaFalha(""); }
+
 async function comporResposta(userText: string, onToken: ((token: string) => void) | undefined, canal: Canal, semCensura?: { pesquisa?: string }, pesquisaAgora = ""): Promise<string | null> {
   const cfg = getConfig();
+  motivoDaConversa = "";
 
   // O mesmo histórico do roteador, para o modelo entender "e ele?" depois de uma
   // pergunta anterior. Sem o bloco de ações: aqui ele só conversa. O pedido atual já é o
@@ -647,7 +647,7 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
   // 05/11: sem censura, só o modelo local responde — cair no Gemini ou na Groq traria a censura de volta.
   if (semCensura) {
     try { return await tentar("ollama", cfg.ollamaSemCensuraModel || cfg.ollamaChatModel); }
-    catch (e) { console.error("[brain] o modelo local (sem censura) falhou:", e); return parcial.trim() || null; }
+    catch (e) { motivoDaConversa = falaDoErro(e); console.error("[brain] o modelo local (sem censura) falhou:", e); return parcial.trim() || null; }
   }
 
   // Fase 16: "auto" escolhe por pedido — conhecimento e chat escrito na Groq, o resto local.
@@ -667,6 +667,7 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
       if (r.elo.provider === "ollama") marcarReserva();
       return r.valor;
     } catch (e) {
+      motivoDaConversa = falaDoErro(e);
       console.error("[brain] nenhum provedor da cadeia escreveu a conversa:", e instanceof Error ? e.message : e);
       return parcial.trim() || null;
     }
@@ -676,6 +677,7 @@ async function comporResposta(userText: string, onToken: ((token: string) => voi
     const reply = await tentar(primeiro);
     if (reply) return reply;
   } catch (e) {
+    motivoDaConversa = falaDoErro(e);
     console.error(`[brain] resposta de conversa falhou no provedor "${primeiro}":`, e);
     if (parcial.trim()) return parcial.trim();
   }

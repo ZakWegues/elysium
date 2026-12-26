@@ -80,7 +80,7 @@ export async function volumeControl(level: VolumeLevel): Promise<string> {
     console.warn("[volume] Core Audio falhou, usando teclas de mídia:", (e as Error).message);
     const tecla = level === "mute" || level === "unmute" ? 173 : level === "down" ? 174 : 175;
     const vezes = typeof level === "number" ? 0 : level === "mute" || level === "unmute" ? 1 : 5;
-    if (vezes) await rodarPs(`$s=New-Object -ComObject WScript.Shell; 1..${vezes}|ForEach-Object{$s.SendKeys([char]${tecla})}`).catch(() => {});
-    return typeof level === "number" ? "Não consegui ajustar o volume agora." : "Feito.";
+    const foi = vezes > 0 && await rodarPs(`$s=New-Object -ComObject WScript.Shell; 1..${vezes}|ForEach-Object{$s.SendKeys([char]${tecla})}`).then(() => true, () => false);
+    return foi ? "Mexi no volume pelas teclas do teclado." : "Não consegui ajustar o volume agora.";
   }
 }

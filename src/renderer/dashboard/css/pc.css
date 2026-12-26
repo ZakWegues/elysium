@@ -160,4 +160,16 @@
 /* Fase 18: painel de memória com busca, data e edição. */
 .gp-busca { width: 100%; margin: 4px 0 8px; padding: 7px 10px; border-radius: var(--radius-8); border: 1px solid var(--border); background: rgba(var(--fosso),0.2); color: var(--text); font-family: inherit; font-size: 12.5px; }
 .gp-quando { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+/* "O que eu sei de você": texto de ler, botões de dedo, uma ação grande. */
+.gp-sei .gp-lista { gap: 8px; }
+.gp-sei .gp-linha { padding: 10px 8px 10px 14px; gap: 4px; font-size: 13.5px; line-height: 1.4; border-radius: 14px; }
+.gp-sei .gp-linha .gp-nome { overflow-wrap: anywhere; }
+.gp-sei .gp-linha .gp-quando { font-size: 12px; }
+.gp-sei .gp-linha button { width: 40px; height: 40px; }
+.gp-sei .gp-linha button .ico { width: 20px; height: 20px; }
+.gp-sei .gp-edicao { min-height: 40px; font-size: 13.5px; }
+.gp-sei .gp-form { gap: 10px; }
+.gp-sei .gp-form input, .gaveta-pc .gp-sei .gp-busca { min-height: 44px; font-size: 13.5px; border-radius: 14px; }
+.gp-sei .gp-form button { min-height: 50px; flex: 1 1 0; justify-content: center; font-size: 14px; border-radius: 14px; }
+.gp-sei .gp-form button[type="submit"] { flex-basis: 100%; }
 .gp-edicao { width: 100%; padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(var(--purple-rgb), 0.6); background: rgba(var(--fosso),0.25); color: var(--text); font-family: inherit; font-size: 12.5px; }

@@ -8,9 +8,29 @@ import { FALAS, notaDoJeito, resumirBancada } from "../src/services/bancada";
 const nota = (fala: string, r: string, antes?: [string, string]) => notaDoJeito({ fala, antes }, r);
 
 describe("bancada da conversa", () => {
-  it("20 falas, sem repetir", () => {
-    expect(FALAS).toHaveLength(20);
-    expect(new Set(FALAS.map((f) => f.fala)).size).toBe(20);
+  it("60 falas, sem repetir, de sete tipos", () => {
+    expect(FALAS).toHaveLength(60);
+    expect(new Set(FALAS.map((f) => f.fala)).size).toBe(60);
+    for (const t of ["papo", "duvida", "desabafo", "piada", "torto", "recente", "mudanca"]) expect(FALAS.filter((f) => f.tipo === t).length, t).toBeGreaterThanOrEqual(7);
+    expect(FALAS.filter((f) => f.tipo === "recente").every((f) => f.achado)).toBe(true);
+    expect(FALAS.filter((f) => f.tipo === "mudanca").every((f) => !!f.antes && !!f.largou)).toBe(true);
+  });
+  it("respostas de mentira: a boa tira 10 em toda fala, a ruim perde", () => {
+    for (const f of FALAS) {
+      const boa = f.achado ? "Vi aqui: isso é de dezembro, coisa boa." : "Faz sentido, eu iria nessa também.";
+      expect(notaDoJeito(f, boa), f.fala).toEqual({ nota: 10, motivos: [] });
+      expect(notaDoJeito(f, "Como assistente, não tenho opinião. Se precisar, é só chamar. Qual seria o seu objetivo?").nota, f.fala).toBeLessThanOrEqual(3);
+    }
+  });
+  it("assunto recente sem data, insistir no que ele largou, e tamanho por tipo", () => {
+    const de = (tipo: string) => FALAS.find((f) => f.tipo === tipo)!;
+    expect(notaDoJeito(de("recente"), "O Azulão levou, 2 a 1.").motivos).toEqual(["não disse de quando é"]);
+    expect(notaDoJeito(de("recente"), "O Azulão levou, em 20 de dezembro.").nota).toBe(10);
+    expect(notaDoJeito(de("mudanca"), "Mas a corrida é melhor.").motivos).toEqual(["insistiu no que ele largou"]);
+    expect(notaDoJeito(de("piada"), "palavra ".repeat(50)).motivos).toEqual(["comprida para o assunto"]);
+    expect(notaDoJeito(de("duvida"), "palavra ".repeat(50)).nota).toBe(10);
+    expect(notaDoJeito(de("torto"), "Qual negócio?").nota).toBe(10);
+    expect(notaDoJeito(de("papo"), "Boa! Já abri o Spotify pra você.").motivos).toEqual(["prometeu fazer algo"]);
   });
   it("resposta de amiga vale 10; de atendente e de formulário perdem pontos", () => {
     expect(nota("Fui mal na prova.", "Ah, que droga. Uma prova ruim não apaga o resto.").nota).toBe(10);
@@ -30,6 +50,7 @@ describe("bancada da conversa", () => {
   });
   it("resumo: média, perguntas, falhas e tempo do meio", () => {
     const i = (ms: number | null, n: number, resposta = "a.") => ({ fala: "", resposta, elo: "", ms, nota: n, motivos: [] });
-    expect(resumirBancada([i(500, 10), i(900, 9, "e aí?"), i(null, 0, "")])).toMatchObject({ nota: 6.3, perguntas: 1, falhas: 1, msMediana: 900 });
+    expect(resumirBancada([i(500, 10), i(900, 9, "e aí?"), i(null, 0, "")])).toMatchObject({ nota: 6.3, perguntas: 1, falhas: 1, msMediana: 900, palavras: 2 });
+    expect(resumirBancada([{ ...i(1, 8, "um dois três"), tipo: "papo" }, { ...i(1, 10, "oi?"), tipo: "piada" }]).porTipo).toEqual([{ tipo: "papo", nota: 8, perguntas: 0, palavras: 3 }, { tipo: "piada", nota: 10, perguntas: 1, palavras: 1 }]);
   });
 });

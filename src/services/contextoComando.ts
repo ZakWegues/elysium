@@ -19,12 +19,21 @@ export interface MusicasDaResposta { itens: { id: number; titulo: string; artist
 /** 15/12: o plano que este pedido criou ou mudou — o chat do celular desenha um cartão com "Abrir". */
 export interface PlanoDaResposta { id: string; titulo: string; emoji: string; modelo: string; feitos: number; total: number; linhaDoTotal?: string; secoes: { nome: string; n: number }[] }
 
-interface Contexto { canal: Canal; fontes: Fonte[]; pedido?: string; reserva?: boolean; origem: Aparelho; abreNoCelular: boolean; abrir?: AlvoNoCelular; musicas?: MusicasDaResposta; caminho?: Caminho; motivoReserva?: string; modelo?: string; plano?: PlanoDaResposta }
+interface Contexto { canal: Canal; fontes: Fonte[]; pedido?: string; reserva?: boolean; origem: Aparelho; abreNoCelular: boolean; abrir?: AlvoNoCelular; musicas?: MusicasDaResposta; caminho?: Caminho; motivoReserva?: string; modelo?: string; plano?: PlanoDaResposta; fez?: boolean }
 
 const als = new AsyncLocalStorage<Contexto>();
 
 export function comContexto<T>(canal: Canal, fn: () => Promise<T>, pedido?: string, origem: Aparelho = "pc", abreNoCelular = false): Promise<T> {
   return als.run({ canal, fontes: [], pedido, origem, abreNoCelular }, fn);
+}
+
+/** Uma ação rodou e deu certo neste pedido: é a prova de um "abri" ou "marquei" na resposta. */
+export function marcarFeito(): void {
+  const c = als.getStore();
+  if (c) c.fez = true;
+}
+export function fezAlgo(): boolean {
+  return als.getStore()?.fez === true;
 }
 
 /** De que aparelho veio o pedido (23/11). App antigo, que não sabe abrir nada, conta como PC. */
@@ -115,7 +124,7 @@ export function fontesDoPedido(): Fonte[] {
  * qual modelo escreveu a resposta — vai no log `[comando]` e no frame `reply`, e a bancada
  * (`scripts/testeVelocidade.mjs`) mede cada caminho.
  */
-export type Caminho = "atalho" | "sem-censura" | "via-rapida" | "hermes" | "agente" | "roteador";
+export type Caminho = "atalho" | "sem-censura" | "via-rapida" | "pesquisa" | "hermes" | "agente" | "roteador";
 
 export function marcarCaminho(c: Caminho): void {
   const x = als.getStore();

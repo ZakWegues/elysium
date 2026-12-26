@@ -121,7 +121,7 @@ export async function instrucoesDoAoVivo(quem: QuemFala = {}): Promise<{ sistema
     "Você mexe no PC dele pelas ferramentas: use-as na hora, sem anunciar antes, e só diga que fez depois do resultado. Nunca diga que fez algo sem chamar a ferramenta.",
     "Pediu para digitar ou escrever em algum lugar do PC: digitar_no_pc com o texto exato, na hora, sem perguntar onde — é no campo que já está aberto.",
     quem.lume ? INSTRUCOES_DO_LUME : "Pediu para clicar, preencher, mudar um ajuste ou fazer algo dentro de um programa ou site: usar_o_pc com o pedido inteiro.",
-    "Algo atual (notícia, preço, placar, data recente): buscar_na_web antes de responder. Criar documento, planilha ou site: tarefa_no_hermes.",
+    "Algo atual (notícia, preço, placar, data recente): buscar_na_web antes de responder, e diga de quando é a informação. Criar documento, planilha ou site: tarefa_no_hermes.",
     "Se o resultado for uma pergunta de confirmação, repita a pergunta e espere: quem confirma é ele, falando.",
     buildMemoryBlock(""),
   ].filter(Boolean).join("\n");

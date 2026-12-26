@@ -33,6 +33,31 @@ export function pedeAtualidade(texto: string, anterior = ""): boolean {
   return !!anterior && CONTINUA.test(t.trim()) && t.length < 160 && pedeAtualidade(anterior);
 }
 
+/** É sobre o PC, as coisas ou a vida dele: "o último lembrete", "o que eu fiz esta semana". A web não sabe. */
+const DELE = /\b(pc|computador|notebook|celular|eu|meus?|minhas?|nosso|nossa|arquivos?|pastas?|programas?|janelas?|tela|lembretes?|tarefas?|agenda|compromissos?|treinos?|habitos?|mensage(m|ns)|notificac\w+|e-?mails?|whatsapp|conversas?|falamos|falei|disse|disso|isso|app|elysium|ely|lume|voce (fez|disse|falou|mandou|abriu|sabe de mim)|tocou|tocando|playlist)\b/;
+
+/** Pergunta recente sobre o MUNDO: pesquisa antes de qualquer cérebro responder. Na dúvida, `false` = o caminho de sempre. Pura. */
+export function recenteDoMundo(texto: string, anterior = ""): boolean {
+  return pedeAtualidade(texto, anterior) && !DELE.test(sem(perguntaParaPesquisa(texto, anterior)));
+}
+
+/** Vai em todo prompt que responde com pesquisa. */
+export const DIGA_DE_QUANDO = "Diga de quando é a informação, com o dia ou o mês da fonte, dentro de uma frase natural (\"isso é de 12 de dezembro\"); se a fonte não traz data, diga que foi o que achou hoje.";
+
+const MESES = "janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro";
+const DIZ_QUANDO = new RegExp(`\\b(hoje(?! em dia)|ontem|anteontem|agora ha pouco|[nd]?(esta|essa) semana|[nd]?(este|esse) (mes|ano)|(semana|mes|ano) passad[oa]|ha (\\d+|um|uma|dois|duas|tres|poucos?|poucas?|alguns|algumas) (minutos?|horas?|dias?|semanas?|mes|meses|anos?)|(de|em) (${MESES})|20[2-9]\\d)\\b|\\b\\d{1,2}/\\d{1,2}\\b`);
+
+/**
+ * A resposta de assunto recente que saiu sem dizer de quando é: a frase que falta, com a data da fonte
+ * mais nova do material ("(site, 24/12/2026)"). Vazio = já disse. Pura.
+ */
+export function deQuandoFalta(resposta: string, achado: string, agora = new Date()): string {
+  if (!resposta.trim() || DIZ_QUANDO.test(sem(resposta))) return "";
+  const datas = [...achado.matchAll(/^\[\d+\].*, (\d{2})\/(\d{2})\/(\d{4})\)$/gm)].map((m) => new Date(+m[3], +m[2] - 1, +m[1]).getTime()).filter((d) => d <= agora.getTime());
+  const dia = (d: Date) => d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", ...(d.getFullYear() === agora.getFullYear() ? {} : { year: "numeric" }) });
+  return datas.length ? ` A fonte mais nova que achei é de ${dia(new Date(Math.max(...datas)))}.` : ` Pesquisei isso agora, em ${dia(agora)}.`;
+}
+
 /** A pergunta que vai para a pesquisa (com a anterior, se for continuação). Pura. */
 export function perguntaParaPesquisa(texto: string, anterior = ""): string {
   const t = sem(texto);
@@ -43,7 +68,7 @@ export function perguntaParaPesquisa(texto: string, anterior = ""): string {
 /** O bloco do prompt com a pesquisa de agora — ou o aviso de que ela falhou. Pura. */
 export function blocoDaPesquisa(achado: string | null): string {
   if (achado && achado.trim()) {
-    return `\n\n[PESQUISA DE AGORA NA WEB — é a informação atual; use isto, não a sua memória, e não invente além disso. Conte com as suas palavras, no seu jeito de conversar: só o que responde o que ele perguntou, em palavras simples, sem recitar a pesquisa. Um caso isolado não é a média. Regra, prazo ou preço vem da fonte oficial; se as páginas não trouxerem a regra com clareza, diga que vale confirmar no site oficial]\n${achado.trim().slice(0, 7500)}`;
+    return `\n\n[PESQUISA DE AGORA NA WEB — é a informação atual; use isto, não a sua memória, e não invente além disso. Conte com as suas palavras, no seu jeito de conversar: só o que responde o que ele perguntou, em palavras simples, sem recitar a pesquisa. Um caso isolado não é a média. Regra, prazo ou preço vem da fonte oficial; se as páginas não trouxerem a regra com clareza, diga que vale confirmar no site oficial. ${DIGA_DE_QUANDO}]\n${achado.trim().slice(0, 7500)}`;
   }
   return "\n\n[PESQUISA DE AGORA] Tentei pesquisar e não consegui agora. Diga que não conseguiu confirmar o que há de mais recente; não responda de memória como se fosse atual e nunca diga que algo não existe.";
 }

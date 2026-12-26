@@ -7,7 +7,7 @@ vi.mock("../src/main/config", async (original) => ({
   getConfig: () => ({ ollamaReserva: false, brainModel: "openai/gpt-oss-120b", ollamaChatModel: "q" }),
   getApiKey: () => "g", getGeminiKey: () => "", getOpenRouterKey: () => "o", marcarModeloMorto: () => {},
 }));
-const { fraseHumana } = await import("../src/services/hoje");
+const { arrumarFrase, fraseHumana } = await import("../src/services/hoje");
 const { ideiaDoDia } = await import("../src/services/ideiasDoDia");
 const { zerarCotas } = await import("../src/services/cotaProvedores");
 
@@ -31,6 +31,25 @@ describe("a frase do Hoje (25/12: 16 descartadas em 6 dias, todas com 0 caracter
     expect(await fraseHumana(dia("Consulta"), RESERVA, "", agora)).toBe(RESERVA);
     responder(() => "a".repeat(500));
     expect(await fraseHumana(dia("Mercado"), RESERVA, "", agora)).toBe(RESERVA);
+  });
+
+  it("comprida ou com o raciocínio junto: fica o que presta, em vez de ir tudo fora", async () => {
+    const longa = `<think>preciso ser breve</think>**O relatório vence às 15h.** Depois a tarde é sua. ${"E ainda dá para falar de muita coisa que ninguém perguntou agora. ".repeat(8)}`;
+    const frase = arrumarFrase(longa);
+    expect(frase).toMatch(/^O relatório vence às 15h\. Depois a tarde é sua\./);
+    expect(frase.length).toBeLessThanOrEqual(260);
+    expect(frase).toMatch(/\.$/);
+    responder(() => longa);
+    expect(await fraseHumana(dia("Longa"), RESERVA, "", agora)).toBe(frase);
+  });
+
+  it("um grau de diferença não pede outra frase", async () => {
+    let n = 0;
+    responder(() => { n++; return "Leva o guarda-chuva."; });
+    const com = (t: number) => ({ ...(dia("Clima") as object), clima: { temperatura: t, descricao: "nublado", chuvaHoje: true } }) as never;
+    await fraseHumana(com(22), RESERVA, "", agora);
+    await fraseHumana(com(23), RESERVA, "", agora);
+    expect(n).toBe(1);
   });
 
   it("modelo lento não segura a página, e a frase dele aparece na próxima", async () => {

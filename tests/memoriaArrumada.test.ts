@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp" }, safeStorage: {} }));
 vi.mock("electron-store", () => ({ default: class { get(_k: string, d: unknown) { return d; } set() { /* */ } } }));
 
-import { aplicarJuncoes, ehDesfazerArrumacao, horaDeArrumar, lerJuncoes } from "../src/services/memoriaArrumada";
+import { aplicarJuncoes, ehDesfazerArrumacao, horaDeArrumar, lerJuncoes, promptDeArrumar } from "../src/services/memoriaArrumada";
 
 const f = (id: string, text: string, createdAt: number) => ({ id, text, createdAt });
 const fatos = [f("a", "gosta de café", 1), f("b", "mora em Cidade A", 2), f("c", "gosta muito de café", 3), f("d", "mudou para Cidade B", 4)];
@@ -27,7 +27,12 @@ describe("memória que se arruma (10/12)", () => {
   it("aplicarJuncoes fica no lugar do mais antigo e nada mais some", () => {
     const novos = aplicarJuncoes(fatos, [{ ids: ["b", "d"], texto: "mora em Cidade B" }]);
     expect(novos.map((x) => x.id)).toEqual(["a", "b", "c"]);
-    expect(novos[1]).toEqual({ id: "b", text: "mora em Cidade B", createdAt: 2 });
+    expect(novos[1]).toEqual({ id: "b", text: "mora em Cidade B", createdAt: 4 });
+  });
+
+  it("o modelo recebe a ordem e a data: sem isso não tinha como saber qual é a mais nova", () => {
+    const linhas = promptDeArrumar([f("n", "mudou para Cidade B", Date.UTC(2026, 10, 5, 12)), f("v", "mora em Cidade A", Date.UTC(2026, 1, 3, 12))]).split("\n");
+    expect(linhas.slice(-2)).toEqual(["v (03/02/2026): mora em Cidade A", "n (05/11/2026): mudou para Cidade B"]);
   });
 
   it("o pedido do botão Desfazer é reconhecido", () => {

@@ -21,7 +21,7 @@ export function promptDePesquisa(pergunta: string, canal: Canal, agora = new Dat
   return [
     `[PESQUISA NA WEB — hoje é ${data}]`,
     "Pesquise AGORA na internet (use suas ferramentas de busca e abra as páginas que importam) e responda em português do Brasil.",
-    "Prefira fontes recentes e confiáveis; diga de quando é a informação quando isso importar (lançamento, preço, placar, previsão).",
+    "Prefira fontes recentes e confiáveis; diga sempre de quando é a informação.",
     "Não rode comandos no computador, não crie arquivos, não use memória — só pesquise e responda.",
     forma,
     "Se não achar, diga em uma frase em vez de inventar.",

@@ -1,7 +1,7 @@
 import { getApiKey, getConfig, getGeminiKey } from "../main/config";
 import { cotaEsgotada, registrarUsoGemini } from "./cotaGemini";
 import { falhaHttp, modeloBloqueado, registrarFalha, registrarSucesso } from "./cotaProvedores";
-import { apiKeyError, ElysiumError, networkError } from "./errors";
+import { apiKeyError, audioError, ElysiumError, networkError } from "./errors";
 import { transcreverPcm } from "./parakeet";
 import { nomesParaOuvir } from "./gostos";
 
@@ -37,7 +37,7 @@ export async function transcribe(audio: Uint8Array, nomes?: string[]): Promise<s
       catch (e) { falha = e; if (e instanceof ElysiumError && e.kind === "api_key") break; }
     }
   }
-  const g = await peloGemini(audio, mime, undefined, nomes);
+  const g = await peloGemini(audio, mime, undefined, nomes, (e) => { if (!getApiKey()) falha = e; });
   if (g !== null) return acertarNomes(g);
   try {
     const pcm = await decodificar(audio);
@@ -66,7 +66,7 @@ export function textoDaInteracao(j: unknown): string | null {
 }
 
 /** `null` = não deu (sem chave, sem cota, recusou); "" = não havia fala. */
-async function peloGemini(audio: Uint8Array, mime: string, limpo?: { nomes: string[]; prazoMs: number }, vocabulario = limpo?.nomes ?? nomesParaOuvir()): Promise<string | null> {
+async function peloGemini(audio: Uint8Array, mime: string, limpo?: { nomes: string[]; prazoMs: number }, vocabulario = limpo?.nomes ?? nomesParaOuvir(), aoFalhar?: (e: ElysiumError) => void): Promise<string | null> {
   const chave = getGeminiKey();
   if (!chave || cotaEsgotada(MODELO_GEMINI) || audio.byteLength > 12 * 1024 * 1024) return null;
   try {
@@ -76,11 +76,12 @@ async function peloGemini(audio: Uint8Array, mime: string, limpo?: { nomes: stri
     });
     const corpo = await r.text();
     registrarUsoGemini("escuta", MODELO_GEMINI, r.status, r.ok ? "" : corpo);
+    if (!r.ok) aoFalhar?.(r.status === 400 ? audioError(corpo.slice(0, 200)) : networkError(`HTTP ${r.status} ${corpo.slice(0, 200)}`));
     if (!r.ok) { console.warn(`[STT] Gemini respondeu ${r.status}: ${corpo.replace(/\s+/g, " ").slice(0, 160)}`); return null; }
     const texto = textoDaInteracao(JSON.parse(corpo));
     if (texto !== null) console.log("[STT] transcrito pelo Gemini");
     return texto;
-  } catch (e) { console.warn("[STT] Gemini:", e instanceof Error ? e.message : e); return null; }
+  } catch (e) { aoFalhar?.(networkError(String(e))); console.warn("[STT] Gemini:", e instanceof Error ? e.message : e); return null; }
 }
 
 /** 21/12 — ditado: sem os vícios da fala e com as correções faladas já aplicadas. `null` = não deu. */
@@ -123,7 +124,7 @@ async function pelaGroq(audio: Uint8Array, modelo: string, mime: string, ext: st
     const text = await safeText(res);
     console.error(`[STT] Groq retornou ${res.status}: ${text}`);
     registrarFalha("groq", modelo, falhaHttp(res, text));
-    throw networkError(`STT HTTP ${res.status} ${text}`);
+    throw res.status === 400 || res.status === 422 ? audioError(text) : networkError(`STT HTTP ${res.status} ${text}`);
   }
 
   let data: { text?: string; segments?: { text?: string; no_speech_prob?: number; avg_logprob?: number }[] };

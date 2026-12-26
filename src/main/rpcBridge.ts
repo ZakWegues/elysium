@@ -1,4 +1,5 @@
 import { BrowserWindow, dialog, ipcMain } from "electron";
+import { listFacts } from "../services/memoryStore";
 import { handleRpc, listRpcMethods, RpcError } from "../services/rpc";
 
 /**
@@ -87,7 +88,7 @@ function descreverAlvo(method: string, params: Record<string, unknown>): { titul
     case "chat.delete":
       return { titulo: "Apagar a conversa", detalhe: "Ela some do PC e do celular." };
     case "memory.remove":
-      return { titulo: "Esquecer esta lembrança", detalhe: "A Ely deixa de saber isto sobre você." };
+      return { titulo: `Apagar "${listFacts().find(f => f.id === params.id)?.text ?? "esta lembrança"}"`, detalhe: "A Ely deixa de saber isto sobre você." };
     case "tarefas.delete":
       return { titulo: "Apagar a tarefa", detalhe: "Os avisos que ainda faltavam são cancelados." };
     case "comandos.delete":

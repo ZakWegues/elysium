@@ -65,6 +65,8 @@ import { deriveProcessNames } from "../actions/closeApp";
 import { buscarNasConversas } from "./buscaConversas";
 import { listSessions } from "./chatSessionsStore";
 import { semAcento } from "./texto";
+import { ElysiumError } from "./errors";
+import { falhou } from "./promessa";
 
 /**
  * As ferramentas do cérebro (bloco 78).
@@ -130,12 +132,15 @@ export function janelaCombina(nome: string, apps: { name?: string; title?: strin
   });
 }
 
+/** A ferramenta terminou calada: não dá para dizer que deu certo. */
+const SEM_CONFIRMACAO = "Não recebi a confirmação de que deu certo; vale conferir.";
+
 /** Executa uma BrainAction pelo executor de sempre e devolve a fala dele. */
 async function acao(a: BrainAction): Promise<string> {
   const r = await routeAction(a);
   // 31/10: a linha do tempo "O que a Ely fez hoje" (agente e Hermes passam por aqui).
-  if (contaComoAtividade(a)) registrarAtividade(actionSummary(a));
-  return r || "Feito.";
+  if (contaComoAtividade(a) && r && !falhou(r)) registrarAtividade(actionSummary(a));
+  return r || SEM_CONFIRMACAO;
 }
 
 export const FERRAMENTAS: Ferramenta[] = [
@@ -212,7 +217,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "resumo_do_dia",
-    description: "Resumo do dia: clima, lembretes e rotinas de hoje, recados novos do celular e o que precisa de atenção no PC. Use para 'bom dia', 'como está meu dia', 'o que tenho hoje'.",
+    description: "O resumo do dia, para ele se situar: clima, lembretes e rotinas de hoje, recados novos do celular e o que precisa de atenção no PC. Use para 'bom dia', 'resumo do dia', 'como está meu dia'.",
     parameters: obj({}),
     executar: () => resumoDoDia(),
   },
@@ -249,7 +254,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "lembretes",
-    description: "Os lembretes e alarmes agendados. Use para 'o que tenho hoje', 'meus lembretes', antes de cancelar um.",
+    description: "Só os lembretes e alarmes agendados. Use para 'meus lembretes', 'que alarmes estão marcados', e antes de cancelar um. As coisas a fazer são ver_tarefas; a agenda do Google é agenda.",
     parameters: obj({}),
     executar: async () => {
       const l = listPending();
@@ -260,7 +265,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "memoria",
-    description: "Os FATOS que o ELYSIUM guardou sobre o usuário (ditos com 'lembre que…'): nome, gostos, onde mora. NÃO é a memória RAM do PC — para RAM use estado_do_pc. Use quando a pergunta depender de algo pessoal.",
+    description: "Os FATOS que o ELYSIUM guardou sobre o usuário (ditos com 'lembre que…'): nome, gostos, onde mora. Use quando a pergunta depender de algo pessoal, ou para 'o que você sabe de mim'. NÃO é a memória RAM do PC (estado_do_pc) nem o que foi dito em outra conversa (lembrar_conversa).",
     parameters: obj({}),
     executar: async () => {
       const f = listFacts();
@@ -285,7 +290,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "rotinas",
-    description: "As rotinas automáticas (o que o ELYSIUM faz sozinho em certas horas) e quando é a próxima.",
+    description: "Mostra as rotinas automáticas (o que o ELYSIUM faz sozinho em certas horas) e quando é a próxima. Use para 'quais são minhas rotinas'.",
     parameters: obj({}),
     executar: async () => {
       const r = listarRotinas();
@@ -295,7 +300,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "presets",
-    description: "Os presets (modos de um clique, ex.: 'modo trabalho') disponíveis para rodar.",
+    description: "Os presets (modos de um clique) que existem, sem rodar nenhum. Use para 'que presets eu tenho'.",
     parameters: obj({}),
     executar: async () => {
       const p = Object.entries(getAllPresets());
@@ -365,7 +370,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "janela",
-    description: "Maximiza, minimiza, foca ou fecha a janela de um programa aberto.",
+    description: "Maximiza, minimiza, traz para a frente ou fecha UMA janela de um programa aberto ('minimiza o Chrome', 'traz o Word pra frente'). Para encerrar o programa inteiro, use fechar_programa; para arrumar lado a lado, organizar_janelas.",
     parameters: obj({ programa: s("Nome do programa"), operacao: s("O que fazer", { enum: ["maximize", "minimize", "focus", "close"] }) }, ["programa", "operacao"]),
     executar: a => acao({ action: "window_management", target_app: str(a, "programa"), operation: str(a, "operacao") as never }),
     acao: a => ({ action: "window_management", target_app: str(a, "programa"), operation: str(a, "operacao") as never }),
@@ -434,7 +439,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "abrir_site",
-    description: "Abre um site ou faz uma busca no navegador. Aceita URL ou termo de busca (Google). Busca dentro do YouTube: https://www.youtube.com/results?search_query=… . Serve também para 'abre o Chrome no site X'.",
+    description: "Abre um site ou uma busca no navegador, na tela dele ('abre o YouTube'). Aceita URL ou termo de busca (Google). Busca dentro do YouTube: https://www.youtube.com/results?search_query=… . Serve também para 'abre o Chrome no site X'.",
     parameters: obj({ url_ou_busca: s("URL completa ou o que buscar") }, ["url_ou_busca"]),
     executar: a => acao({ action: "open_url", url_or_query: str(a, "url_ou_busca") }),
     acao: a => ({ action: "open_url", url_or_query: str(a, "url_ou_busca") }),
@@ -474,7 +479,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "midia",
-    description: "Controla o que está tocando: pausar, continuar, próxima, anterior.",
+    description: "Controla o que JÁ está tocando: pausar, continuar, próxima, anterior. Para pôr uma música, use tocar_musica.",
     parameters: obj({ operacao: s("Operação", { enum: ["play", "pause", "skip", "previous"] }) }, ["operacao"]),
     executar: a => acao({ action: "media_control", operation: str(a, "operacao") as never }),
     acao: a => ({ action: "media_control", operation: str(a, "operacao") as never }),
@@ -506,7 +511,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   {
     name: "modo_foco",
     // "Para o modo foco" é PARAR (o verbo), não "para" preposição — o 7B religava o foco.
-    description: "Liga ou desliga o modo foco: por N minutos, abrir Discord, Steam, WhatsApp e afins vira aviso. comecar: 'modo foco', 'preciso me concentrar por 1 hora', 'foco por 30 minutos'. parar: 'para o foco', 'para o modo foco', 'desliga o foco', 'encerra o foco', 'chega de foco'. status: 'quanto falta do foco'.",
+    description: "Liga ou desliga o modo foco: por N minutos, abrir Discord, Steam, WhatsApp e afins vira aviso. comecar: 'modo foco', 'preciso me concentrar por 1 hora', 'foco por 30 minutos'. Com pausas ou ciclos é pomodoro. parar: 'para o foco', 'para o modo foco', 'desliga o foco', 'encerra o foco', 'chega de foco'. status: 'quanto falta do foco'.",
     parameters: obj({
       acao: s("comecar, parar ou status. Frase que começa com 'para o foco' ou 'desliga o foco' é parar", { enum: ["comecar", "parar", "status"] }),
       minutos: { type: "integer", description: "Duração ao começar; padrão 25" },
@@ -522,7 +527,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   // Listas compartilhadas com o celular (bloco 135).
   {
     name: "adicionar_na_lista",
-    description: "Põe um ou mais itens numa lista (compras, tarefas ou outra que o usuário nomear). Use para 'põe leite e ovo na lista do mercado', 'anota comprar presente nas tarefas'. Sem nome de lista, é Compras.",
+    description: "Põe um ou mais itens numa lista simples (compras, tarefas ou outra que ele nomear). Use para 'põe leite e ovo na lista do mercado', 'anota comprar presente nas tarefas'. Sem nome de lista, é Compras. Para a aba Hoje ou um plano com partes, use criar_plano.",
     parameters: obj({ itens: { type: "array", items: { type: "string" }, description: "Cada item separado" }, lista: s("Nome da lista: compras, tarefas, ou outro") }, ["itens"]),
     executar: a => acao({ action: "list_add", items: arr(a, "itens"), list: normalizarNomeLista(str(a, "lista")) }),
     acao: a => ({ action: "list_add", items: arr(a, "itens"), list: normalizarNomeLista(str(a, "lista")) }),
@@ -536,7 +541,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   // ── tarefas (fase 17): os lembretes como lista de afazeres ──
   {
     name: "ver_tarefas",
-    description: "Lê a lista de tarefas (os lembretes pendentes e o que já foi feito hoje, com ressalvas). Use para 'o que tenho pra fazer', 'minhas tarefas', 'o que falta'.",
+    description: "Lê a lista de tarefas dele (o que falta fazer e o que já foi feito hoje, com ressalvas). Use para 'minhas tarefas', 'o que tenho pra fazer'.",
     parameters: obj({}),
     executar: async () => {
       const ts = listarTarefas();
@@ -560,7 +565,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   // ── tarefas: mudar, adiar e anotar várias (fase 18) ──
   {
     name: "adiar_tarefa",
-    description: "Adia uma tarefa da lista: 'adia a prova para amanhã', 'joga o relatório para semana que vem', 'me lembra disso daqui a uma hora'.",
+    description: "Empurra uma tarefa da lista para daqui a uma hora, hoje às 16h, amanhã ou semana que vem: 'adia a prova para amanhã', 'joga o relatório para semana que vem'. Outra data ou hora é editar_tarefa.",
     parameters: obj({ tarefa: s("Trecho do texto da tarefa"), para: { type: "string", enum: ["1h", "hoje16", "amanha", "semana"], description: "1h = daqui a uma hora; hoje16 = hoje às 16h; amanha; semana = daqui a 7 dias" } }, ["tarefa", "para"]),
     executar: async a => {
       const t = acharTarefa(listarTarefas(), str(a, "tarefa"));
@@ -572,7 +577,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "editar_tarefa",
-    description: "Muda o texto ou a data de uma tarefa que já está na lista ('muda a prova para dia 20', 'a reunião passou para as 15h'). Para criar uma nova, use criar_lembrete.",
+    description: "Muda o texto ou marca outra data exata numa tarefa que já está na lista ('muda a prova para dia 20', 'a reunião passou para as 15h'). Para criar uma nova, use criar_lembrete; para só empurrar, adiar_tarefa.",
     parameters: obj({ tarefa: s("Trecho do texto da tarefa"), novo_texto: s("Texto novo, se mudou"), quando: s("Data nova: AAAA-MM-DD sem hora, AAAA-MM-DDTHH:MM com hora") }, ["tarefa"]),
     executar: async a => {
       const t = acharTarefa(listarTarefas(), str(a, "tarefa"));
@@ -591,7 +596,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "anotar_varias",
-    description: "Anota VÁRIAS tarefas de uma vez, quando o usuário despeja uma lista: 'anota: comprar pão, ligar pro dentista sexta e prova de física dia 20'. Cada item com a data dita junto, se houver.",
+    description: "Anota de uma vez VÁRIAS tarefas soltas que ele despeja numa frase, cada uma com a data dita junto: 'anota: comprar pão, ligar pro dentista sexta e prova de física dia 20'. Uma só com data é criar_lembrete.",
     parameters: obj({ itens: { type: "array", items: { type: "string" }, description: "Cada tarefa, com o dia/hora falados junto (ex.: 'ligar pro dentista sexta')" } }, ["itens"]),
     executar: async a => {
       const itens = arr(a, "itens").slice(0, 15);
@@ -613,7 +618,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   // ── hábitos, metas e o painel do dia (fase 16) ──
   {
     name: "ver_habitos",
-    description: "Lê os hábitos de hoje (feito ou não, sequência 🔥) e as metas com o progresso. Use para 'como estão meus hábitos', 'o que falta hoje', 'quanto falta da meta'.",
+    description: "Lê os hábitos de hoje (feito ou não, sequência 🔥) e as metas com o progresso. Use para 'como estão meus hábitos', 'quanto falta da meta'.",
     parameters: obj({}),
     executar: async () => {
       const hs = listarHabitos().map(h => resumirHabito(h));
@@ -756,7 +761,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "painel_do_dia",
-    description: "O briefing de hoje: clima, lembretes, timers, listas pendentes, hábitos, metas, próxima rotina e alertas do PC. Use para 'como está meu dia', 'o que tenho hoje', 'me dá o status'.",
+    description: "Tudo o que ainda está em aberto hoje, junto: lembretes, timers, listas pendentes, hábitos, metas, próxima rotina, clima e alertas do PC. Use para 'me dá o status de tudo', 'o que está em aberto hoje'.",
     parameters: obj({}),
     executar: async () => {
       const p = await montarPainelHoje();
@@ -771,7 +776,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "marcar_item",
-    description: "Marca um item de lista como feito/comprado (ou desmarca). Use para 'já comprei o leite', 'tira o ovo da lista'.",
+    description: "Marca um item de uma LISTA (mercado, compras) como feito ou comprado, ou desmarca. Use para 'já comprei o leite', 'risca o ovo da lista'. Item de um plano do Hoje é marcar_no_plano.",
     parameters: obj({ item: s("O item"), lista: s("Nome da lista; padrão compras"), feito: { type: "boolean", description: "true = feito (padrão)" } }, ["item"]),
     executar: async a => {
       const i = marcarItem(str(a, "lista") || "compras", str(a, "item"), a["feito"] !== false);
@@ -952,7 +957,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "tirar_print",
-    description: "Tira um print da tela e salva na Área de Trabalho.",
+    description: "Tira um print da tela e salva na Área de Trabalho. Para responder sobre o que aparece nela, use olhar_a_tela.",
     parameters: obj({}),
     executar: () => acao({ action: "screenshot" }),
     acao: () => ({ action: "screenshot" }),
@@ -978,7 +983,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "buscar_na_web",
-    description: "Pesquisa na internet (Google) e resume. Use para notícias, preços, fatos recentes que você não sabe.",
+    description: "Pesquisa na internet e resume, sem abrir nada na tela dele. Use para notícias, preços, fatos recentes que você não sabe. Se ele citou um site, use ler_site; se quer ver no navegador, abrir_site.",
     parameters: obj({ busca: s("O que pesquisar") }, ["busca"]),
     executar: async a => {
       // 27/11: o pedido era para ABRIR um site ("entra no portwatch", "entra aí e me diz") e o
@@ -1029,7 +1034,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "esquecer_fato",
-    description: "Apaga um fato guardado, pelo texto.",
+    description: "Apaga um fato que ela guardou sobre ele ('esquece que eu moro em X'). Para tirar um lembrete, use cancelar_lembrete.",
     parameters: obj({ texto: s("Trecho do fato") }, ["texto"]),
     executar: a => acao({ action: "forget", query: str(a, "texto") }),
     acao: a => ({ action: "forget", query: str(a, "texto") }),
@@ -1050,7 +1055,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "criar_rotina",
-    description: "Cria uma AUTOMAÇÃO: um pedido que o ELYSIUM executa sozinho numa hora, em certos dias, e entrega no PC e/ou no celular. Ex.: 'todo dia às 7h me manda o clima'. NÃO é para coisas que ele quer fazer, ver, comprar ou estudar (\"coloca na minha rotina ver os filmes X\", \"comprar material\"): isso é criar_plano.",
+    description: "Cria uma AUTOMAÇÃO: um pedido que o ELYSIUM executa sozinho numa hora, em certos dias, e entrega no PC e/ou no celular. Ex.: 'todo dia às 7h me manda o clima'. NÃO é para coisas que ele quer fazer, ver, comprar ou estudar (\"coloca na minha rotina ver os filmes X\", \"comprar material\"): isso é criar_plano. 'Toda segunda me lembra de X' é criar_lembrete com semanal.",
     parameters: obj({
       nome: s("Nome curto"),
       texto: s("O pedido, como o usuário falaria (ex.: 'como está o tempo hoje')"),
@@ -1179,7 +1184,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "marcar_no_plano",
-    description: "Marca (ou desmarca) itens de um plano como feitos/vistos/comprados: 'vi o Edward', 'comprei o caderno'.",
+    description: "Marca (ou desmarca) itens de um PLANO do Hoje como feitos/vistos/comprados: 'vi o Edward', 'comprei o cabo do Xbox'. Item da lista do mercado é marcar_item.",
     parameters: obj({
       plano: s("Nome (ou parte) do plano"),
       itens: { type: "array", items: { type: "string" }, description: "Os itens (nome ou parte)" },
@@ -1368,7 +1373,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "escrever_texto",
-    description: "Salva um texto pedido (e-mail, mensagem, lista) num arquivo da Área de Trabalho e copia. Para digitar no campo aberto: digitar_no_pc.",
+    description: "Escreve um texto que ele pediu (e-mail, mensagem, bilhete), salva na Área de Trabalho e copia, pronto para colar. Para digitar no campo aberto: digitar_no_pc. Arquivo com nome e extensão: criar_arquivo.",
     parameters: obj({ conteudo: s("O texto completo"), descricao: s("O que é") }, ["conteudo", "descricao"]),
     executar: a => acao({ action: "write_text", content: str(a, "conteudo"), description: str(a, "descricao") }),
     acao: a => ({ action: "write_text", content: str(a, "conteudo"), description: str(a, "descricao") }),
@@ -1394,7 +1399,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     name: "criar_arquivo",
-    description: "Salva um arquivo de texto na Área de Trabalho.",
+    description: "Cria na Área de Trabalho um arquivo com o nome e a extensão que ele pediu ('cria um arquivo notas.txt com isso'). Se ele pediu o texto, e não um arquivo com nome, use escrever_texto.",
     parameters: obj({ nome: s("nome.txt"), conteudo: s("Conteúdo"), descricao: s("O que é") }, ["nome", "conteudo", "descricao"]),
     executar: a => acao({ action: "create_file", filename: str(a, "nome"), content: str(a, "conteudo"), description: str(a, "descricao") }),
     acao: a => ({ action: "create_file", filename: str(a, "nome"), content: str(a, "conteudo"), description: str(a, "descricao") }),
@@ -1513,8 +1518,9 @@ export async function executarFerramenta(nome: string, args: Record<string, unkn
   // 13/11: o estado ao vivo do Lume ("Abrindo o Chrome…").
   avisarEstadoAoVivo(estadoDaFerramenta(nome, args ?? {}));
   try {
-    return (await f.executar(normalizarArgs(nome, args ?? {}))).trim() || "Feito.";
+    return (await f.executar(normalizarArgs(nome, args ?? {}))).trim() || SEM_CONFIRMACAO;
   } catch (e) {
+    if (e instanceof ElysiumError) return /^não /i.test(e.spoken) ? e.spoken : `Não consegui: ${e.spoken}`;
     return `Não consegui (${nome}): ${e instanceof Error ? e.message : String(e)}`;
   }
 }

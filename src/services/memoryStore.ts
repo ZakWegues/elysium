@@ -1,5 +1,6 @@
 import Store from "electron-store";
 import * as crypto from "node:crypto";
+import { assuntoUnico, encaixar } from "./memoriaEncaixe";
 import { radicais, semAcento } from "./texto";
 
 /**
@@ -48,14 +49,20 @@ export function listFacts(): MemoryFact[] {
 /**
  * Guarda um fato novo. Devolve o fato criado, ou o existente quando já havia um
  * equivalente — repetir "lembra que eu moro em Recife" não deve gerar duplicata.
+ * O que contradiz ou completa um fato antigo fica no lugar dele, e `antes` diz o que saiu.
  */
-export function addFact(text: string): { fact: MemoryFact; created: boolean } {
+export function addFact(text: string): { fact: MemoryFact; created: boolean; antes?: MemoryFact } {
   const clean = text.trim().slice(0, MEMORY_MAX_TEXT_LENGTH);
   if (!clean) throw new Error("fato vazio");
 
   const facts = store.get("facts");
-  const existing = facts.find(f => f.text.toLowerCase() === clean.toLowerCase());
-  if (existing) return { fact: existing, created: false };
+  const encaixe = encaixar(facts, clean);
+  if (encaixe.tipo === "repetido") return { fact: encaixe.fato, created: false };
+  if (encaixe.tipo === "troca") {
+    const fact = { ...encaixe.fato, text: clean, createdAt: Date.now() };
+    store.set("facts", facts.map(f => f.id === fact.id ? fact : f));
+    return { fact, created: true, antes: encaixe.fato };
+  }
 
   const fact: MemoryFact = {
     id: crypto.randomBytes(8).toString("hex"),
@@ -73,7 +80,7 @@ export function addFact(text: string): { fact: MemoryFact; created: boolean } {
 /**
  * Corrige um fato (fase 18, 08/10): a pesquisa sobre a memória do ChatGPT — o que mais irrita
  * é não ter como ver e ajustar o que o assistente "acha" que sabe. Apagar e criar de novo
- * perdia a data; editar mantém.
+ * perdia a data; editar mantém. Corrigido para o que outro fato já diz, fica um só.
  */
 export function editFact(id: string, text: string): MemoryFact | null {
   const clean = text.trim().slice(0, MEMORY_MAX_TEXT_LENGTH);
@@ -82,7 +89,8 @@ export function editFact(id: string, text: string): MemoryFact | null {
   const f = facts.find(x => x.id === id);
   if (!f) return null;
   const novo = { ...f, text: clean };
-  store.set("facts", facts.map(x => x.id === id ? novo : x));
+  const outros = facts.filter(x => x.id !== id), e = encaixar(outros, clean);
+  store.set("facts", facts.map(x => x.id === id ? novo : x).filter(x => e.tipo === "novo" || x.id !== e.fato.id));
   return novo;
 }
 
@@ -182,7 +190,9 @@ export function sugerirFato(texto: string): SugestaoDeFato | null {
   const limpo = texto.trim().slice(0, MEMORY_MAX_TEXT_LENGTH);
   if (limpo.length < 8) return null;
   const k = chave(limpo);
-  if (listFacts().some(f => chave(f.text) === k || parecido(f.text, limpo))) return null;
+  // Mudou de cidade: é parecido com o que está guardado, mas é justamente a novidade.
+  const e = encaixar(listFacts(), limpo), mudou = e.tipo === "troca" && !!assuntoUnico(limpo);
+  if (!mudou && listFacts().some(f => chave(f.text) === k || parecido(f.text, limpo))) return null;
   if (store.get("sugestoes").some(s => chave(s.text) === k)) return null;
   if (store.get("recusadas").includes(k)) return null;
   const s: SugestaoDeFato = { id: crypto.randomBytes(8).toString("hex"), text: limpo, createdAt: Date.now() };

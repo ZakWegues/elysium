@@ -1,3 +1,4 @@
+import { pedeAtualidade } from "./atualidade";
 /**
  * Cérebro híbrido (fase 16, 07/10): quem escreve a resposta de CONVERSA.
  *
@@ -57,7 +58,7 @@ export function provedorDeFundo(pref: PreferenciaChat | string | undefined): "gr
  */
 export function viaRapida(texto: string): boolean {
   const t = texto.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-  if (!ehPerguntaDeConhecimento(texto)) return false;
+  if (!ehPerguntaDeConhecimento(texto) || pedeAtualidade(texto)) return false;
   // 27/11 ("o port de GTA 6 está a quantos porcento pronto de acordo com o portwatch?" foi pela via
   // rápida e voltou "não tenho a informação"): só o começo clássico de pergunta de conhecimento
   // passa — pergunta longa qualquer vai ao Hermes, que pesquisa. E nada que cite site ou progresso.

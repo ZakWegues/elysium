@@ -14,6 +14,7 @@ import { Corrida, elosLivres, naCadeia, cabeNoLimite, estimarTokens } from "./ca
 import { comFontesDoPedido, enderecosAchados, marcarReserva } from "./contextoComando";
 import { ferramentasDoPedido } from "./ferramentasDoPedido";
 import { blocoDoAppAgora } from "./conhecerOApp";
+import { alegaAcao, falhou } from "./promessa";
 
 /**
  * O cérebro com ferramentas (bloco 78) — o laço "olha, age, responde".
@@ -143,12 +144,6 @@ export function chamadasEmTexto(texto: string, ferramentas: Map<string, Record<s
   return chamadas;
 }
 
-/** Verbos de ação no passado, em primeira pessoa: o sinal de que o modelo NARROU em vez de agir. */
-const ALEGA_ACAO = /\b(fechei|abri|toquei|pausei|coloquei|ajustei|aumentei|diminuí|criei|agendei|cancelei|apaguei|esqueci|guardei|mandei|enviei|desliguei|reiniciei|bloqueei|suspendi|tirei|salvei|escrevi|rodei|ativei|maximizei|minimizei)\b|\b(foi|foram|está|estão)\s+(aberto|aberta|abertos|abertas|fechad[oa]s?|criad[oa]s?|apagad[oa]s?|cancelad[oa]s?|agendad[oa]s?|pausad[oa]s?|ativad[oa]s?|enviad[oa]s?|mandad[oa]s?|salv[oa]s?|bloquead[oa]s?|desligad[oa]s?|reiniciad[oa]s?|guardad[oa]s?)\b/i;
-function alegaAcao(texto: string): boolean {
-  return ALEGA_ACAO.test(texto);
-}
-
 /**
  * Depois de só LER, o texto do modelo vale como resposta? Não quando ele nega o que a
  * ferramenta devolveu ("não achei" com a lista cheia), fala de "ferramenta"/"função", ou
@@ -185,7 +180,7 @@ export function soQuerSaber(texto: string): boolean {
 }
 
 /** Ferramentas que só OLHAM. Chamá-las não conta como "ter feito" alguma coisa. */
-const LEITURA = new Set(["ver_planos", "programas_abertos", "estado_do_pc", "processos_pesados", "clima", "lembretes", "memoria", "rotinas", "presets", "tocando_agora", "area_de_transferencia", "espaco_em_disco", "versao_do_elysium", "resumo_do_dia", "agenda", "ver_lista", "ver_timers", "calcular", "nota_necessaria", "resumir_link", "hora_em", "ver_habitos", "painel_do_dia", "ver_tarefas", "treino_de_hoje", "ver_meta_calorias", "revisao_da_semana", "lembrar_conversa", "janela_em_foco", "escola_atividades", "escola_notas", "escola_material", "estudo_desempenho", "estudo_questoes", "historico_academia"]);
+export const LEITURA = new Set(["ver_planos", "programas_abertos", "estado_do_pc", "processos_pesados", "clima", "lembretes", "memoria", "rotinas", "presets", "tocando_agora", "area_de_transferencia", "espaco_em_disco", "versao_do_elysium", "resumo_do_dia", "agenda", "ver_lista", "ver_timers", "calcular", "nota_necessaria", "resumir_link", "hora_em", "ver_habitos", "painel_do_dia", "ver_tarefas", "treino_de_hoje", "ver_meta_calorias", "revisao_da_semana", "lembrar_conversa", "janela_em_foco", "escola_atividades", "escola_notas", "escola_material", "estudo_desempenho", "estudo_questoes", "historico_academia"]);
 
 export async function agir(
   texto: string,
@@ -456,7 +451,9 @@ export function falasDaTarefa(lista: ResultadoAgente["chamadas"], modoTarefa: bo
   if (!modoTarefa) return falasDasChamadas(lista);
   const falas = [...new Set(lista.map(c => c.resultado.trim()).filter(Boolean))];
   if (falas.length < 2) return falas[0] ?? "Feito.";
-  return `Feito:\n${falas.map(f => `- ${f}`).join("\n")}`;
+  // O que não deu certo não entra no "Feito".
+  const lista2 = (titulo: string, l: string[]) => (l.length ? `${titulo}\n${l.map(f => `- ${f}`).join("\n")}` : "");
+  return [lista2("Feito:", falas.filter(f => !falhou(f))), lista2("Não deu:", falas.filter(falhou))].filter(Boolean).join("\n\n");
 }
 
 /** As falas dos executores, sem repetir a mesma frase (duas leituras iguais viram uma). */

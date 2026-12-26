@@ -1,5 +1,6 @@
 import { getConfig, setOverride } from "../main/config";
-import { composeChatReply, decideBrain, type BrainAction } from "./brain";
+import { perguntaParaPesquisa, recenteDoMundo } from "./atualidade";
+import { composeChatReply, decideBrain, pedidoAnterior, type BrainAction } from "./brain";
 import { searchWeb } from "./webSearch";
 import type { Canal } from "./estiloResposta";
 
@@ -55,11 +56,12 @@ export async function responderSemCensura(
   }
 
   const acoes = await decideBrain(texto, true);
-  if (soConversa(acoes)) {
+  const recente = soConversa(acoes) && recenteDoMundo(texto, pedidoAnterior());
+  if (soConversa(acoes) && !recente) {
     const reply = await composeChatReply(texto, onToken, canal, {});
     return { reply: reply ?? "O modelo deste PC não respondeu agora. O Ollama está aberto?", acoes: [{ action: "chat" }] };
   }
-  const busca = acoes.length === 1 && acoes[0].action === "web_search" ? acoes[0] : null;
+  const busca = recente ? { query: perguntaParaPesquisa(texto, pedidoAnterior()) } : acoes.length === 1 && acoes[0].action === "web_search" ? acoes[0] : null;
   if (busca) {
     // O Gemini pesquisa (e registra as fontes); o local escreve a resposta final.
     let pesquisa = "";

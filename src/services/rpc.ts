@@ -861,8 +861,8 @@ const METHODS: Record<string, MethodDef> = {
   },
   "memory.add": {
     handler: async (params) => {
-      const { fact, created } = addFact(requireString(params, "text"));
-      return { fact, created };
+      const { fact, created, antes } = addFact(requireString(params, "text"));
+      return { fact, created, antes };
     },
   },
   "memory.edit": {
@@ -1414,7 +1414,8 @@ const METHODS: Record<string, MethodDef> = {
   "iniciativas.get": { handler: async () => ({ controle: (await import("./iniciativa")).controleDosAvisos() }) },
   "iniciativas.salvar": {
     handler: async (params) => {
-      const { controleDosAvisos, ligarTipo, limparAssuntos, MAX_POR_DIA } = await import("./iniciativa");
+      const { controleDosAvisos, esquecerAprendido, ligarTipo, limparAssuntos, MAX_POR_DIA } = await import("./iniciativa");
+      if (params["esquecerAprendido"] === true) esquecerAprendido();
       const patch: Partial<AppConfig> = {};
       if (params["porDia"] !== undefined) {
         const n = Number(params["porDia"]);
@@ -2376,7 +2377,7 @@ const METHODS: Record<string, MethodDef> = {
   "aoVivo.resposta": {
     handler: async (params) => ({ resultado: await (await import("./liveGemini")).responderAoVivo(requireString(params, "ouvido").slice(0, 500)) }),
   },
-  // 23/12: 20 conversas fixas com nota de jeito e de velocidade (`scripts/bancada.mjs`).
+  // 23/12: 60 conversas fixas com nota de jeito e de velocidade (`scripts/bancada.mjs`).
   "cerebro.bancada": {
     handler: async () => rodarBancada(),
   },

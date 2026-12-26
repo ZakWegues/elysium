@@ -21,6 +21,7 @@ import { obterPlano, type ItemPlano } from "./planos";
 import { planoDeHoje } from "./estudo";
 import { cartoesDeHoje } from "./cartoes";
 import { estadoAcademia } from "./corpo";
+import { emFrases } from "./promessa";
 
 /**
  * Central "Hoje" (fase 16, 07/10): o briefing de manhã do Jarvis, numa tela. Junta o que
@@ -182,7 +183,8 @@ const ESPERA_DA_FRASE_MS = 5_000;
 
 export async function fraseHumana(p: Omit<PainelHoje, "frase" | "geradoEm" | "ideia" | "novidades" | "elysium" | "amanha" | "ocultos" | "acompanhamentos">, reserva: string, tratamento: string, agora: Date, esperaMs = ESPERA_DA_FRASE_MS): Promise<string> {
   const fatos = fatosDoDia(p, agora);
-  const chave = `${agora.getHours() < 12 ? "m" : agora.getHours() < 18 ? "t" : "n"}|${tratamento}|${fatos.join("|")}`;
+  // Um grau a mais no termômetro não é outro dia: refazia a frase, e a que estava pronta nunca aparecia.
+  const chave = `${agora.getHours() < 12 ? "m" : agora.getHours() < 18 ? "t" : "n"}|${tratamento}|${fatos.join("|").replace(/Clima: -?\d+ graus/, "Clima")}`;
   if (cacheHumano && cacheHumano.chave === chave && Date.now() - cacheHumano.em < 20 * 60_000) return cacheHumano.frase;
   // 14/12: "frase do modelo descartada (0 caracteres)" ×21 num dia — cada abertura do Hoje refazia a
   // cadeia de fundo (e em dobro), queimando a cota grátis do dia do OpenRouter.
@@ -191,6 +193,18 @@ export async function fraseHumana(p: Omit<PainelHoje, "frase" | "geradoEm" | "id
   const promessa = gerarFraseHumana(fatos, reserva, tratamento, agora, chave).finally(() => { if (fraseEmCurso?.promessa === promessa) fraseEmCurso = null; });
   fraseEmCurso = { chave, promessa };
   return noPrazo(promessa, esperaMs, reserva);
+}
+
+/**
+ * A resposta do modelo pronta para o topo do Hoje: sem o raciocínio, aspas nem marcação. Comprida demais,
+ * ficam as frases inteiras que cabem (antes ia tudo fora). Vazio = não serviu. Pura.
+ */
+export function arrumarFrase(texto: string, teto = 260): string {
+  const limpo = texto.replace(/<think>[\s\S]*?(<\/think>|$)/gi, "").replace(/[*_#`]+/g, "").replace(/\s+/g, " ").trim().replace(/^["“]|["”]$/g, "").trim();
+  if (limpo.length <= 400) return limpo;
+  let fica = "";
+  for (const f of emFrases(limpo)) { if ((fica + f).trim().length > teto) break; fica += f; }
+  return fica.trim();
 }
 
 async function gerarFraseHumana(fatos: string[], reserva: string, tratamento: string, agora: Date, chave: string): Promise<string> {
@@ -211,11 +225,12 @@ async function gerarFraseHumana(fatos: string[], reserva: string, tratamento: st
         { role: "user", content: `Agora: ${agora.toLocaleString("pt-BR", { weekday: "long", hour: "2-digit", minute: "2-digit" })}.\nFatos:\n${fatos.length ? fatos.map(x => `- ${x}`).join("\n") : "- nada pendente"}` },
       ],
     });
-    const frase = texto.replace(/^["“]|["”]$/g, "").replace(/\s+/g, " ").trim();
-    if (!frase || frase.length > 400) { console.warn(`[hoje] frase do modelo descartada (${frase.length} caracteres)`); falhaHumana = { chave, em: Date.now() }; return reserva; }
+    const frase = arrumarFrase(texto);
+    if (!frase) { console.warn(`[hoje] frase do modelo descartada (${texto.trim().length} caracteres)`); falhaHumana = { chave, em: Date.now() }; return reserva; }
     cacheHumano = { chave, frase, em: Date.now() };
     return frase;
-  } catch {
+  } catch (e) {
+    console.warn(`[hoje] nenhum modelo escreveu a frase: ${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`);
     falhaHumana = { chave, em: Date.now() };
     return reserva;
   }

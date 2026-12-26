@@ -1,6 +1,7 @@
 import { isoLocal } from "../hora";
 import { blocoDeInstrucoes, Canal, estiloValido, JEITO_DE_CONVERSAR, regrasDaConversa } from "../estiloResposta";
 import { linhaDoHumor, lerHumor } from "../humor";
+import { DIGA_DE_QUANDO, pedeAtualidade } from "../atualidade";
 import { regraDeFontes } from "./pesquisa";
 import { blocoDoModo, Modo } from "../modos";
 
@@ -80,6 +81,7 @@ export function contextoDoTurno(pedido: string, canal: Canal, d: DadosDaPersona,
   linhas.push(regrasDaConversa(canal, estiloValido(d.estilo)));
   linhas.push(regraDeFontes(canal));
   linhas.push(REGRA_DE_SITE);
+  if (pedeAtualidade(pedido)) linhas.push(`Este pedido fala de algo recente. Se for sobre o mundo (não sobre as coisas dele), pesquise antes de responder, nunca de memória. ${DIGA_DE_QUANDO}`);
   linhas.push(REGRA_DE_PLANOS);
   const humor = linhaDoHumor(lerHumor(pedido));
   if (humor) linhas.push(humor.trim());
