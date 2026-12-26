@@ -1,8 +1,11 @@
 import { app } from "electron";
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { spawn } from "node:child_process";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 
 /**
  * Transcrição local com o Parakeet (13/11, o que deixa o Roamies "instantâneo"): o modelo
@@ -18,6 +21,11 @@ import { spawn } from "node:child_process";
  */
 
 const URL_MODELO = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2";
+/**
+ * O arquivo que o autor publicou (26/12): tamanho e SHA-256 do campo `digest` do GitHub, iguais aos do
+ * `checksum.txt` da mesma release. Se ele trocar o arquivo, estes dois números precisam mudar junto.
+ */
+export const PACOTE = { tamanho: 488_140_948, sha256: "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d" };
 const NOME = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8";
 const ARQUIVOS = ["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"];
 const TAXA = 16_000;
@@ -33,10 +41,39 @@ export function modeloBaixado(pasta = pastaDoModelo()): boolean {
 // ── download (uma vez) ───────────────────────────────────────────────────────────────────
 
 let baixando: Promise<boolean> | null = null;
+/** O arquivo de lá não é o esperado: não baixa 490 MB de novo a cada fala, só na próxima abertura. */
+let recusado = false;
+
+class PacoteTrocadoError extends Error {}
+
+/** Baixa para `destino` e só aceita se o tamanho e o resumo forem os esperados. */
+export async function baixarConferido(url: string, destino: string, esperado: { tamanho: number; sha256: string }): Promise<void> {
+  const r = await fetch(url, { redirect: "follow" });
+  if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+  const anunciado = Number(r.headers.get("content-length"));
+  if (anunciado && anunciado !== esperado.tamanho) {
+    await r.body.cancel().catch(() => {});
+    throw new PacoteTrocadoError(`o arquivo tem ${anunciado} bytes, e o esperado são ${esperado.tamanho}`);
+  }
+  const hash = crypto.createHash("sha256");
+  let recebidos = 0;
+  // `pipeline` porque o erro também vem do disco: cheio, a escrita ficava esperando para sempre.
+  await pipeline(Readable.fromWeb(r.body as never), async function* (pedacos: AsyncIterable<Buffer>) {
+    for await (const b of pedacos) {
+      recebidos += b.length;
+      if (recebidos > esperado.tamanho) throw new PacoteTrocadoError("o arquivo é maior que o publicado pelo autor");
+      hash.update(b);
+      yield b;
+    }
+  }, fs.createWriteStream(destino));
+  if (recebidos < esperado.tamanho) throw new Error(`o download parou em ${recebidos} de ${esperado.tamanho} bytes`);
+  if (hash.digest("hex") !== esperado.sha256) throw new PacoteTrocadoError("o arquivo baixado não é o que o autor publicou");
+}
 
 /** Baixa e abre o modelo, se faltar. `true` = pronto. Uma vez por vez. */
 export function garantirModelo(): Promise<boolean> {
   if (modeloBaixado()) return Promise.resolve(true);
+  if (recusado) return Promise.resolve(false);
   if (baixando) return baixando;
   baixando = (async () => {
     const destino = path.dirname(pastaDoModelo());
@@ -45,16 +82,7 @@ export function garantirModelo(): Promise<boolean> {
       fs.mkdirSync(destino, { recursive: true });
       console.log("[parakeet] baixando o modelo (~490 MB, uma vez só)…");
       const t0 = Date.now();
-      const r = await fetch(URL_MODELO, { redirect: "follow" });
-      if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
-      const arq = fs.createWriteStream(tmp);
-      const leitor = r.body.getReader();
-      for (;;) {
-        const { done, value } = await leitor.read();
-        if (done) break;
-        if (!arq.write(value)) await new Promise<void>((ok) => arq.once("drain", () => ok()));
-      }
-      await new Promise<void>((ok, falha) => arq.end((e?: Error | null) => (e ? falha(e) : ok())));
+      await baixarConferido(URL_MODELO, tmp, PACOTE);
       // O tar do Windows (bsdtar) abre .tar.bz2.
       await new Promise<void>((ok, falha) => {
         const p = spawn(path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), ["-xjf", tmp, "-C", destino], { windowsHide: true });
@@ -65,6 +93,7 @@ export function garantirModelo(): Promise<boolean> {
       console.log(ok ? `[parakeet] modelo pronto em ${Math.round((Date.now() - t0) / 1000)} s` : "[parakeet] o pacote não tinha os arquivos esperados");
       return ok;
     } catch (e) {
+      recusado = e instanceof PacoteTrocadoError;
       console.warn("[parakeet] não baixei o modelo:", e instanceof Error ? e.message : e);
       return false;
     } finally {
