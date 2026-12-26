@@ -69,7 +69,7 @@ function semDeclaracoes(programa: string, nomes: Set<string>): string {
   return blocos.map((b) => b.split(/("(?:[^"\\]|\\.)*")/).map((parte, i) => {
     if (i % 2) return parte;
     for (const n of nomes) {
-      const id = n.replace("$", "\\$");
+      const id = n.replace(/\$/g, "\\$&");
       parte = parte.replace(new RegExp(`([\\[,])\\s*${id}\\s*(?=[,\\]])`, "g"), "$1").replace(/\[\s*,/g, "[").replace(/,(\s*,)+/g, ",").replace(/,\s*\]/g, "]");
     }
     return parte;

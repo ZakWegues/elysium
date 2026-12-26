@@ -59,8 +59,8 @@ export function naoPodeJogar(jogo: NomeDoJogo, j: Pick<Janela, "titulo" | "texto
   }
   const casa = /^https?:\/\/([^/?#]+)(\/[^?#]*)?/.exec(u), site = casa?.[1] ?? "", caminho = casa?.[2] ?? "/";
   // O endereço de uma partida tem o código dela: /duels/6f1c…, /game/live/123, lichess.org/AbCd1234.
-  const disputa = /\/(?:[a-z]+-)?(?:duels?|battle-royale(?:-[a-z]+)?|ranked[a-z-]*)\/(?=[\w-]*\d)[\w-]{6,}/.test(caminho) || (site.endsWith("chess.com") && /^\/(?:game\/(?:live\/)?\d{5,}|live\b|play\/online)/.test(caminho));
-  const partida = site.endsWith("lichess.org") ? /^\/[a-z0-9]{8,12}(\/(white|black))?$/i.test(caminho) : !site || /\/(game|match|play|partida)s?\/(?=[\w-]*\d)[\w-]{6,}/.test(caminho);
+  const disputa = /\/(?:[a-z]+-)?(?:duels?|battle-royale(?:-[a-z]+)?|ranked[a-z-]*)\/(?=[\w-]*\d)[\w-]{6,}/.test(caminho) || (/(^|\.)chess\.com$/.test(site) && /^\/(?:game\/(?:live\/)?\d{5,}|live\b|play\/online)/.test(caminho));
+  const partida = /(^|\.)lichess\.org$/.test(site) ? /^\/[a-z0-9]{8,12}(\/(white|black))?$/i.test(caminho) : !site || /\/(game|match|play|partida)s?\/(?=[\w-]*\d)[\w-]{6,}/.test(caminho);
   const lido = semAcento([j.titulo, ...(j.textos ?? [])].join(" | "));
   if ((disputa || (partida && /\b(ranked (match|game|duel)|valendo (pontos|ranking)|partida ranqueada|rated|classificatoria)\b/.test(lido))) && !/\b(unrated|amistos|sem valer|casual)/.test(t)) return VALE_PONTOS;
   return "";

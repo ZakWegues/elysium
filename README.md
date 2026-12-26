@@ -1,6 +1,8 @@
 # ELYSIUM
 
-[English version](README.en.md)
+Português · [English](README.en.md)
+
+> **In English:** ELYSIUM is an open-source, Portuguese-first personal assistant for Windows, with an [Android companion](https://github.com/ZakWegues/elysium-m). No ELYSIUM server, no account: it runs on your PC with your own AI keys or a local model. [Read more](README.en.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.en.md)
 
 Assistente pessoal para Windows, em português. A Ely conversa por voz e texto, organiza o dia, ajuda no estudo e no treino, e mexe no computador quando você pede. Funciona junto com o [ELYSIUM-M](https://github.com/ZakWegues/elysium-m), o app para Android.
 
@@ -23,6 +25,14 @@ Assistente pessoal para Windows, em português. A Ely conversa por voz e texto, 
 - **Jogos**: seus jogos instalados, tempo jogado, promoções, jogos grátis e partidas com o Lume.
 - **Estudo e Academia**: cartões de revisão, questões, ficha de treino, cronômetro de descanso e histórico.
 - **Celular**: pareamento por QR, controle do PC e boa parte do app funcionando sem internet.
+
+## Por que existe
+
+Quase todo assistente que mexe no computador nasce em inglês, depende da nuvem de uma empresa e tem o código fechado. O ELYSIUM vai por outro caminho:
+
+- **Pensado em português**, da voz aos comandos.
+- **Seu computador é o centro.** Não há servidor do ELYSIUM nem conta. As chaves de IA são suas, e parte do trabalho pode ficar num modelo local.
+- **Cuidado que dá para conferir.** As regras de quando pedir a sua confirmação ficam fora do modelo, em código aberto e testado, inclusive contra páginas que tentam enganar o Lume.
 
 ## Instalar
 

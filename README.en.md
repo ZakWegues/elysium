@@ -24,6 +24,14 @@ ELYSIUM is a personal Windows assistant, built in Portuguese. It supports voice 
 - Study cards, questions, workout plans, rest timers, and history.
 - QR pairing with ELYSIUM-M for PC control and shared features.
 
+## Why it exists
+
+Most assistants that can operate a computer are built in English, depend on one company's cloud and are closed source. ELYSIUM takes another path:
+
+- **Portuguese first**, from speech to commands.
+- **Your computer is the center.** There is no ELYSIUM server and no account. You bring your own AI keys, and part of the work can run on a local model.
+- **Safety you can inspect.** The rules for asking your confirmation live outside the model, in open and tested code, including tests against pages that try to trick Lume.
+
 ## Install
 
 1. Download the latest `ELYSIUM-Setup` installer from [GitHub Releases](https://github.com/ZakWegues/elysium/releases/latest). Windows 10 or 11, 64-bit, is required.
