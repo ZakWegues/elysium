@@ -65,6 +65,7 @@ import { deriveProcessNames } from "../actions/closeApp";
 import { buscarNasConversas } from "./buscaConversas";
 import { listSessions } from "./chatSessionsStore";
 import { semAcento } from "./texto";
+import { ElysiumError } from "./errors";
 import { falhou } from "./promessa";
 
 /**
@@ -1519,6 +1520,7 @@ export async function executarFerramenta(nome: string, args: Record<string, unkn
   try {
     return (await f.executar(normalizarArgs(nome, args ?? {}))).trim() || SEM_CONFIRMACAO;
   } catch (e) {
+    if (e instanceof ElysiumError) return /^não /i.test(e.spoken) ? e.spoken : `Não consegui: ${e.spoken}`;
     return `Não consegui (${nome}): ${e instanceof Error ? e.message : String(e)}`;
   }
 }

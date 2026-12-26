@@ -12,7 +12,7 @@ import { buscarNovidades } from "./novidades";
 import { aprenderDaFala, musicasParecidas, pedeParecidas } from "./musicaConversa";
 import { conversaDe, pedeNotificacoes, pedeResponder, responderConversa, resumirNotificacoes, temNotificacoes } from "./notificacoesDoCelular";
 import { semAcento } from "./texto";
-import { actionSummary, composeChatReply, conversaRecente, decideBrain, noteFastRouted, pedidoAnterior, recordAssistantReply, registrarTurnoUsuario, BrainAction } from "./brain";
+import { actionSummary, composeChatReply, conversaRecente, decideBrain, noteFastRouted, pedidoAnterior, porqueNaoConversou, recordAssistantReply, registrarTurnoUsuario, BrainAction } from "./brain";
 import { blocoDaPesquisa, pedeAtualidade, perguntaParaPesquisa } from "./atualidade";
 import { searchWeb } from "./webSearch";
 import { consultaDaConversa, materialParaConversa } from "./pesquisa";
@@ -504,5 +504,5 @@ export async function resolveAction(
 
   // A composição falhou (rede, cota). Se o roteador tiver mandado algum texto, ele
   // serve melhor que um erro seco.
-  return action.reply?.trim() || "Não consegui responder isso agora.";
+  return action.reply?.trim() || porqueNaoConversou();
 }

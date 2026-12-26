@@ -319,7 +319,7 @@ function falhaNoMeio(prov: Nuvem, modelo: string, erro: { code?: unknown }): Pro
  */
 async function pedirNuvem(p: ChatPedido, prov: Nuvem, segunda = false): Promise<string> {
   const apiKey = chaveDoProvedor(prov);
-  if (!apiKey) throw apiKeyError();
+  if (!apiKey) throw apiKeyError(prov);
   const gemini = prov === "gemini";
 
   let res: Response;
@@ -356,7 +356,7 @@ async function pedirNuvem(p: ChatPedido, prov: Nuvem, segunda = false): Promise<
     const corpo = await corpoCurto(res);
     if (gemini) registrarUsoGemini("texto", modeloUsado, res.status, corpo);
     registrarFalha(prov, modeloUsado, segunda && jsonRecusado(res.status, corpo) ? { torto: true } : falhaHttp(res, corpo));
-    if (res.status === 401) throw apiKeyError();
+    if (res.status === 401) throw apiKeyError(prov);
     // Modelo aposentado: anota para o `getConfig()` seguinte já devolver o padrão, em
     // vez de bater no mesmo id morto em todo comando até alguém editar o código.
     if (prov === "groq" && res.status === 404 && /model_not_found|does not exist/i.test(corpo)) {
@@ -590,7 +590,7 @@ export async function callChatComFerramentas(p: PedidoComFerramentas): Promise<R
 
   if (prov !== "ollama") {
     const apiKey = chaveDoProvedor(prov);
-    if (!apiKey) throw apiKeyError();
+    if (!apiKey) throw apiKeyError(prov);
     let res: Response;
     let modeloUsado = p.model;
     const t0 = Date.now(), prazo = AbortSignal.timeout(p.timeoutMs ?? 30_000);
@@ -612,7 +612,7 @@ export async function callChatComFerramentas(p: PedidoComFerramentas): Promise<R
       const corpo = await corpoCurto(res);
       if (prov === "gemini") registrarUsoGemini("texto", modeloUsado, res.status, corpo);
       registrarFalha(prov, modeloUsado, falhaHttp(res, corpo));
-      if (res.status === 401) throw apiKeyError();
+      if (res.status === 401) throw apiKeyError(prov);
       if (prov === "groq" && res.status === 404 && /model_not_found|does not exist/i.test(corpo)) marcarModeloMorto("groq", p.model);
       if (prov === "groq" && res.status === 429) ultimoLimiteGroq = Date.now();
       throw new ProviderError(prov, `HTTP ${res.status} ${corpo.slice(0, 300)}`, res.status, corpo);

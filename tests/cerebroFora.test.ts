@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { motivoDaFalha } from "../src/services/brain";
+import { falaDaFalha as motivoDaFalha } from "../src/services/errors";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { enderecoLocal } from "../src/services/ollamaVivo";

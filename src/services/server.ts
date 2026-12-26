@@ -103,6 +103,8 @@ export function falaDoErro(e: unknown): string | null {
 }
 
 function mensagemDeErro(e: unknown): string {
+  // O celular mostrava "Falha de rede: STT HTTP 400 {…}" quando o áudio é que não foi lido.
+  if (e instanceof ElysiumError && e.spoken) return e.spoken;
   return e instanceof Error && e.message ? e.message.slice(0, 300) : "erro interno no PC";
 }
 

@@ -91,7 +91,7 @@ import { verificarConexoes } from "../services/conexoes";
 import { ligarSegundoPlano, tarefasDesde } from "../services/segundoPlano";
 import { quemOcupaGpu } from "../services/gpuGuard";
 import { registrarAtividade } from "../services/atividade";
-import { ElysiumError } from "../services/errors";
+import { ElysiumError, falaDoErro } from "../services/errors";
 import { processCommand, processCommandStream, executarComando } from "../services/command";
 import { lerPedido, refDoAlvo } from "../services/destino";
 import { definirAberturaNoCelular } from "../services/tocar";
@@ -1072,14 +1072,18 @@ let abriuSozinho = false;
 /** No Lume um nome trocado vira a tarefa errada: a transcrição do Chat primeiro, a deste PC de reserva (24/12). */
 async function ouvirParaOLume(audio: Uint8Array): Promise<string> {
   const local = textoFinal().catch(() => "");
-  return await transcribe(audio, nomesDoLume()).catch(() => null) ?? await local;
+  let falha: unknown;
+  const texto = await transcribe(audio, nomesDoLume()).catch((e) => { falha = e; return null; }) ?? await local;
+  // Sem internet e sem o texto daqui: é isso que ele precisa ouvir, não "não entendi o áudio".
+  if (!texto && falha) throw falha;
+  return texto;
 }
 
 ipcMain.on("audio-data", async (_event, buffer: Buffer) => {
   // Falou no meio de uma tarefa do Lume: é uma correção (ou a resposta da pergunta dele), não um pedido novo.
   if (estadoDoLume().trabalhando) {
     state.set("processing");
-    const audio = new Uint8Array(buffer), dito = await ouvirParaOLume(audio);
+    const audio = new Uint8Array(buffer), dito = await ouvirParaOLume(audio).catch((e) => { enviarAoDash("voice:error", falaDoErro(e)); return ""; });
     if (dito) enviarAoDash("voice:transcript", dito);
     if (estadoDoLume().confirma && (ehSim(dito) || ehNao(dito))) responderAoLume(ehSim(dito));
     else if (dito) recadoAoLume(dito);
@@ -1202,8 +1206,8 @@ ipcMain.on("audio-data", async (_event, buffer: Buffer) => {
     perguntou = pedeResposta(combined);
   } catch (err) {
     if (turnoAtual() !== meuToken) return;
-    const msg = err instanceof ElysiumError ? err.spoken : "Tive um problema, mas já voltei ao normal.";
-    if (err instanceof ElysiumError) notify("A Ely não conseguiu", err.message);
+    const msg = falaDoErro(err);
+    if (err instanceof ElysiumError) notify("A Ely não conseguiu", msg);
     enviarAoDash("voice:error", msg);
     state.set("speaking");
     try { await speak(msg); } catch { /* ignore */ }
@@ -1363,8 +1367,8 @@ async function enviarTexto(text: string, opcoes?: { refazer?: boolean }): Promis
     await speak(paraFala(textoFinal), lerHumor(text));
   } catch (err) {
     if (turnoAtual() !== meuToken) return;
-    const msg = err instanceof ElysiumError ? err.spoken : "Tive um problema, mas já voltei ao normal.";
-    if (err instanceof ElysiumError) notify("A Ely não conseguiu", err.message);
+    const msg = falaDoErro(err);
+    if (err instanceof ElysiumError) notify("A Ely não conseguiu", msg);
     enviarAoDash("chat:error", msg);
   } finally {
     if (turnoAtual() === meuToken) state.set("idle");
@@ -2372,7 +2376,7 @@ app.on("ready", async () => {
   }
   // 12/11: a cápsula do Lume ao lado do cursor (janela já criada, escondida).
   registrarIpcDoLume({
-    digitar: (texto) => { void atenderPedidoDoLume(texto).catch((e) => { console.error("[lume]", e); enviarAoLume("voice:error", "Tive um problema. Tenta de novo?"); }); },
+    digitar: (texto) => { void atenderPedidoDoLume(texto).catch((e) => { console.error("[lume]", e); enviarAoLume("voice:error", falaDoErro(e)); }); },
     confirmar: (id, sim) => {
       if (id === "tarefa") { responderAoLume(sim); return; }
       // A pergunta de licença do cérebro (Hermes, ferramentas): a pílula responde como se ele falasse.
