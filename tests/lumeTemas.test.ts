@@ -119,16 +119,16 @@ describe("partida inteira em tema estranho", () => {
 
 describe("xadrez: só conta o que o tabuleiro mostra", () => {
   beforeEach(esquecerTemas);
-  /** `trava`: a peça não anda, como com algo na frente dela. `troca`: depois do meu lance, entra outra partida na tela. */
+  /** `trava`: a peça não anda, como com algo na frente dela. `troca`: contado o meu primeiro lance, entra outra partida na tela. */
   const partida = async (o: { trava?: boolean; troca?: boolean }) => {
     const t = TEMAS["bonecos em pedra"], c = { p: deFen(INICIO), de: -1 }; let meus = 0, cliques = 0, area: { l: number; t: number; w: number; h: number } | null = null; const contou: string[] = [];
-    const d = { pedido: "joga xadrez", conversa: [], sinal: new AbortController().signal, pid: 0, cor: "#fff", ms: 0, narrar: async (x: string) => { contou.push(x); }, avisar: () => {}, desenhar: () => {}, liberarPonto: async () => {}, liberarArea: (q: typeof area) => { area = q; }, confirmar: async () => true,
+    const d = { pedido: "joga xadrez", conversa: [], sinal: new AbortController().signal, pid: 0, cor: "#fff", ms: 0, narrar: async (x: string) => { contou.push(x); if (o.troca) c.p = deFen("r2q1rk1/1b2bppp/p1n1pn2/1p6/3P4/1BN2N2/PP3PPP/R1BQR1K1 w - - 0 1"); }, avisar: () => {}, desenhar: () => {}, liberarPonto: async () => {}, liberarArea: (q: typeof area) => { area = q; }, confirmar: async () => true,
       abrirFoto: () => desenhar(t, nomes(c.p), { brancas: true }), ver: async () => { throw new Error("não precisava da IA"); }, motor: async () => null,
       maos: { pedir: async (cmd: string, q: { x: number; y: number }) => {
         if (cmd === "foto") { const f = desenhar(t, nomes(c.p), { brancas: true }); return { jpg: "x", w: f.w, h: f.h, mini: "" }; }
         if (cmd === "clicar") {
           cliques++; const casa = Math.floor((q.y - 90) / t.lado) * 8 + Math.floor((q.x - 37) / t.lado), l = lances(c.p).find((x) => x.de === c.de && x.para === casa);
-          if (l && !o.trava) { c.p = fazer(c.p, l); meus++; if (o.troca) setTimeout(() => { c.p = deFen("r2q1rk1/1b2bppp/p1n1pn2/1p6/3P4/1BN2N2/PP3PPP/R1BQR1K1 w - - 0 1"); }, 900); } else c.de = casa;
+          if (l && !o.trava) { c.p = fazer(c.p, l); meus++; } else c.de = casa;
         }
         return { titulo: "Xadrez", processo: "app", textos: [], elementos: [], url: "" };
       } } };

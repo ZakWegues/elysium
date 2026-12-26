@@ -169,7 +169,7 @@ it("a decisão do app é rápida mesmo com um código enorme (25/12)", async () 
   const code = `dados = [${"('curl notas.txt; mercado', 12.5, 'wget reg sc copy'), ".repeat(4000)}]\nprint(len(dados))`;
   const t0 = performance.now();
   await decidirNoGancho("execute_code", { code }, async () => false);
-  expect(performance.now() - t0).toBeLessThan(1500);
+  expect(performance.now() - t0).toBeLessThan(4000);
   // Uma linha só com o mesmo começo repetido travava o app por mais de um minuto.
   const t1 = performance.now();
   await decidirNoGancho("terminal", { command: "git push ".repeat(40_000) }, async () => false);

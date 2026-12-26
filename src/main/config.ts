@@ -411,7 +411,7 @@ export const DEFAULTS: AppConfig = {
   chatHistoryTurns: 6,
   // 19/10: 30 min — com o Hermes único (memória e compactação dele), 5 min fazia a Ely esquecer no meio.
   chatIdleResetMs: 1800000,
-  serverPort: 4200,
+  serverPort: process.argv.includes("--dev") ? 4300 : 4200, // o app em desenvolvimento não disputa a porta com o instalado
   theme: "dark-elisio",
   temaModo: "auto",
   fundoDash: '{"tipo":"animado"}',
