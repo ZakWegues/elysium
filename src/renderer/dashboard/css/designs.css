@@ -58,7 +58,7 @@
 .energia-bts { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .energia-bts button { min-height: 72px; display: grid; place-content: center; justify-items: center; gap: 7px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; }
 .energia-bts button:hover { background: color-mix(in srgb, var(--text) 11%, transparent); }
-.energia-bts .danger { color: var(--red); background: color-mix(in srgb, var(--red) 11%, transparent); }
+.energia-bts .danger { color: color-mix(in srgb, var(--red) 84%, var(--text)); background: color-mix(in srgb, var(--red) 11%, transparent); }
 .energia-bts .danger:hover { background: color-mix(in srgb, var(--red) 19%, transparent); }
 .energia-hora { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .energia-hora small { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
@@ -97,7 +97,14 @@
 /* No Básico o vidro não tem o que entortar: a opção sairia sem efeito. */
 .theme-basico #aj [data-campo="vidroLiquido"] { display: none; }
 .pers-linha .pers-tam:disabled { opacity: 0.35; }
+.inicio-basico #home-grid .ceu > .jan::after { display: none; }
+.inicio-basico #home-grid .musica[data-span="1"] > .jan::after { background: linear-gradient(transparent 4%, var(--surface) 58%); }
 /* ── Tamanhos baixos: só o que cabe, inteiro ── */
+#home-grid [data-card="dia"][data-tam="p"] .home-card-corpo { overflow: hidden; }
+#home-grid [data-card="dia"][data-tam="p"] .dia-linha { margin-top: 2px; }
+#home-grid [data-card="dia"][data-tam="p"] .dia-linha > em span { display: none; }
+#home-grid [data-card="jogos"][data-tam="p"] .home-card-corpo { overflow: visible; }
+#home-grid [data-card="jogos"][data-tam="p"] :is(.jg-capa, .jg-foto) { width: 64px; margin-top: -22px; }
 #home-grid .ceu:is([data-tam="p"], [data-tam="l"]) .clima-prox { display: none; }
 #home-grid .ceu .clima-prox { min-width: 0; }
 #home-grid [data-card="energia"][data-tam="p"] .energia-hora { display: none; }

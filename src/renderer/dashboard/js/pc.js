@@ -367,10 +367,10 @@ const PAINEIS_PC = {
         </div>
         <div class="gp-secao"><h4>Novo lembrete</h4>
           <form class="gp-form" id="gp-lembrete">
-            <input type="text" name="texto" placeholder="Lembrar de…" autocomplete="off" required>
-            <input type="date" name="data" value="${dataHoje}" required>
-            <input type="time" name="hora" required>
-            <select name="kind"><option value="once">uma vez</option><option value="weekly">toda semana</option></select>
+            <input type="text" name="texto" placeholder="Lembrar de…" aria-label="Lembrar de" autocomplete="off" required>
+            <input type="date" name="data" aria-label="Dia" value="${dataHoje}" required>
+            <input type="time" name="hora" aria-label="Hora" required>
+            <select name="kind" aria-label="Repetir"><option value="once">uma vez</option><option value="weekly">toda semana</option></select>
             <button type="submit">${ico("check", "ico-sm")}Criar</button>
           </form>
           <p class="gp-nota">O PC avisa por voz e notificação na hora; o celular também recebe.</p>

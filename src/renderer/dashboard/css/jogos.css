@@ -5,7 +5,7 @@
 #layout[data-view] > #view-jogos { position: absolute; inset: 0; min-width: 0; }
 #layout[data-view="jogos"] #view-jogos { display: block; opacity: 1; transform: none; }
 @starting-style { #layout[data-view="jogos"] #view-jogos { opacity: 0; transform: translateY(-6px); } }
-#view-jogos { overflow-y: auto; scrollbar-gutter: stable; padding: 18px 24px 28px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+#view-jogos { overflow-y: auto; scrollbar-gutter: stable; padding: 18px 24px 28px; }
 body.barra-nuvio #view-jogos { padding: calc(18px + var(--fb-t)) calc(24px + var(--fb-r)) calc(28px + var(--fb-b)) calc(24px + var(--fb-l)); }
 body.icones-coloridos #viewtabs:has([data-view="jogos"].active) #vtab-thumb { background: var(--cheia-rosa); }
 

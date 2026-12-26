@@ -68,14 +68,11 @@
   border-right: 1px solid var(--border);
   overflow-y: auto; overflow-x: hidden;
   padding: 10px 10px 16px;
-  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
   transform: translateX(-100%);
   transition: transform 0.22s ease;
   box-shadow: 12px 0 32px rgba(0,0,0,0.35);
 }
 #drawer-left.open { transform: translateX(0); }
-#drawer-left::-webkit-scrollbar { width: 4px; }
-#drawer-left::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-4); }
 
 .section-label {
   font-size: 11px; font-weight: 600;
@@ -206,7 +203,7 @@ canvas.spark { width: 100%; height: 44px; display: block; border-radius: var(--r
   transition: color var(--mov-micro) var(--mov-curva);
 }
 .chat-tab-btn:hover { color: var(--text); }
-.chat-tab-btn.active { color: var(--purple-bright); }
+.chat-tab-btn.active { color: var(--letra-acesa); }
 .chat-tab-btn:active { transform: none; }
 /* Recado novo enquanto você está do lado da IA. Pulsa uma vez e fica aceso. */
 .chat-tab-dot {

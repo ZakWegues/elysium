@@ -24,19 +24,19 @@ body.theme-claro #home-palco { box-shadow: 0 1px 2px rgba(50,40,20,0.1), 0 12px 
 .palco-luz { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(in oklab 145deg, var(--c1), var(--c2) 52%, var(--c3)); }
 .palco-luz > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Escurece embaixo e atrás do texto: tudo se lê, e o desenho continua aceso. */
-.palco-luz::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, color-mix(in oklab, var(--c3) 88%, transparent), transparent 38%); }
+.palco-luz::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in oklab, var(--c3) 55%, transparent), transparent 26%), linear-gradient(0deg, color-mix(in oklab, var(--c3) 88%, transparent), transparent 38%); }
 .palco-arte { position: absolute; right: 9%; top: calc(50% - 25px); translate: 0 -50%; width: min(28%, 168px); aspect-ratio: 1; z-index: 1; }
 .palco-arte svg { width: 100%; height: 100%; display: block; }
 .palco-corpo { position: absolute; right: -1%; top: 0; height: 104%; aspect-ratio: 1; object-fit: cover; }
 .palco-topo { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
-.palco-porque { font-size: 14px; font-weight: 600; color: rgba(255,255,255,0.86); }
+.palco-porque { font-size: 14px; font-weight: 600; color: rgba(255,255,255,0.94); }
 .palco-topo button { width: 32px; height: 32px; margin-right: -8px; flex: none; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: rgba(255,255,255,0.85); cursor: pointer; }
 .palco-topo button:hover { background: rgba(255,255,255,0.16); color: #fff; }
 /* Texto e botão são um bloco só, no meio da altura: o botão fica logo abaixo do que ele faz. */
 .palco-txt { margin-top: auto; display: flex; flex-direction: column; max-width: 56%; }
 .palco-txt strong { font-size: clamp(46px, 4.6vw, 66px); line-height: 1; font-weight: 700; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 .palco-txt strong:empty { display: none; }
-.palco-txt h2 { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.palco-txt h2 { margin: 0; padding-bottom: 0.12em; font-size: 21px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .palco-txt strong:empty + h2 { font-size: clamp(26px, 2.5vw, 34px); line-height: 1.12; letter-spacing: -0.02em; -webkit-line-clamp: 3; }
 .palco-txt p:empty { display: none; }
 .palco-txt h2::first-letter { text-transform: uppercase; }
@@ -190,6 +190,9 @@ body.theme-claro #home-grid .home-card.rapida { --mat: var(--mat-c); }
 /* Lá fora: o tempo desenhado, com o céu dele atrás */
 .ceu > .jan svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 #home-grid .ceu .clima-grande { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+/* O céu do Colorido fica aceso, mas fundo o bastante para a letra branca se ler. */
+.ceu > .jan::after { content: ""; position: absolute; inset: 0; background: rgba(0,36,112,0.38); }
+#home-grid .ceu { --muted: rgba(255,255,255,0.94); }
 .clima-arte { position: absolute; right: -8px; top: -30px; width: 104px; height: 104px; }
 .clima-arte svg, .clima-prox svg { width: 100%; height: 100%; display: block; }
 #home-grid .ceu .clima-temp { font-size: 46px; line-height: 1; font-weight: 700; letter-spacing: -0.025em; color: #fff; }
@@ -210,6 +213,8 @@ body.theme-claro #home-grid .home-card.rapida { --mat: var(--mat-c); }
 .mus-fundo { position: absolute; top: 0; left: 0; width: 56%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(90deg, #000 30%, transparent 97%); mask-image: linear-gradient(90deg, #000 30%, transparent 97%); }
 [data-span="1"] .mus-fundo { width: 100%; height: 72%; -webkit-mask-image: linear-gradient(#000 34%, transparent 97%); mask-image: linear-gradient(#000 34%, transparent 97%); }
 /* Sem capa, o disco. */
+/* A capa é de qualquer cor: atrás do texto ela mergulha na cor do cartão. */
+[data-span="1"].musica > .jan::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 4%, color-mix(in oklab, var(--mus-cor) 44%, #000) 58%); opacity: 0.86; }
 .mus-vinil { position: absolute; top: 50%; left: 4%; height: 84%; aspect-ratio: 1; border-radius: 50%; transform: translateY(-50%); box-shadow: 0 8px 22px rgba(0,0,0,0.35);
   background: radial-gradient(circle, #0b0a0e 0 4%, var(--luz) 4.5% 27%, transparent 27.5%), repeating-radial-gradient(circle, transparent 0 5px, rgba(255,255,255,0.07) 5px 6px), conic-gradient(from 20deg, #1b181f, #4b4652 8%, #1b181f 18% 50%, #4b4652 58%, #1b181f 68%); }
 [data-span="1"] .mus-vinil { top: -12%; left: auto; right: -12%; height: auto; width: 68%; transform: none; }

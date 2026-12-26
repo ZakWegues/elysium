@@ -344,7 +344,7 @@ const CARDS = {
     titulo: "Listas", icone: "list", span: 1, precisa: ["listas"], vazio: (d) => !d.listas?.length,
     render: (d) => {
       const listas = d.listas ?? [];
-      const form = (nome) => `<form class="lista-nova" data-lista-nome="${escHtml(nome)}"><input name="texto" placeholder="Pôr em ${escHtml(nome)}…" autocomplete="off" spellcheck="false"><button type="submit">${ico("plus", "ico-sm")}</button></form>`;
+      const form = (nome) => `<form class="lista-nova" data-lista-nome="${escHtml(nome)}"><input name="texto" placeholder="Pôr em ${escHtml(nome)}…" autocomplete="off" spellcheck="false"><button type="submit" aria-label="Pôr em ${escHtml(nome)}">${ico("plus", "ico-sm")}</button></form>`;
       if (!listas.length) return vazio("Nenhuma lista ainda. Diga “põe leite na lista do mercado” ou escreva abaixo.") + form("Compras");
       return listas.slice(0, 2).map(l => {
         const itens = [...l.itens].sort((a, b) => Number(a.feito) - Number(b.feito)).slice(0, 8);

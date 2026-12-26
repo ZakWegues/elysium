@@ -68,10 +68,7 @@
 }
 #paleta-lista {
   max-height: 52vh; overflow-y: auto; padding: 6px;
-  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
 }
-#paleta-lista::-webkit-scrollbar { width: 4px; }
-#paleta-lista::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-4); }
 .paleta-grupo {
   font-size: 11px; font-weight: 600; color: var(--muted);
   padding: 8px 12px 4px;
@@ -121,10 +118,7 @@
 }
 #preset-pop-corpo, .pop-corpo {
   max-height: 56vh; overflow-y: auto;
-  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
 }
-#preset-pop-corpo::-webkit-scrollbar, .pop-corpo::-webkit-scrollbar { width: 4px; }
-#preset-pop-corpo::-webkit-scrollbar-thumb, .pop-corpo::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-4); }
 #preset-pop.aberto, .pop.aberto {
   display: block; opacity: 1; transform: none;
   /* Mola: passa um pouco do alvo e volta. Curta o bastante para não virar espera.
@@ -185,7 +179,7 @@
 }
 .pop-rodar:hover { background: rgba(var(--purple-rgb),0.18); }
 .pop-rodar .ico { color: var(--purple-bright); }
-.pop-nome { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-nome { flex: 1; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .pop-qtd { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .pop-apagar {
   width: 30px; border-radius: var(--radius-7);
