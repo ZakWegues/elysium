@@ -4,12 +4,14 @@
 
 ELYSIUM is a personal Windows assistant, built in Portuguese. It supports voice and text conversations, daily planning, study and workout tools, and computer controls. The Android companion app is [ELYSIUM-M](https://github.com/ZakWegues/elysium-m).
 
-![ELYSIUM dashboard in dark theme with an active workout](docs/inicio-escuro.png)
+![ELYSIUM dashboard in dark theme with the next reminder and the weather](docs/inicio-escuro.png)
+
+![ELYSIUM Games tab with the last played game and the library](docs/jogos.png)
 
 <details>
 <summary>Light theme</summary>
 
-![ELYSIUM dashboard in light theme with the next calendar event](docs/inicio-claro.png)
+![ELYSIUM dashboard in light theme with the next reminder](docs/inicio-claro.png)
 
 </details>
 
@@ -17,7 +19,7 @@ ELYSIUM is a personal Windows assistant, built in Portuguese. It supports voice 
 
 - Voice and text conversations, web search, and saved memories.
 - Desktop actions such as opening apps and websites, managing windows and volume, controlling music, and typing into applications.
-- Lume, an on-screen helper that completes tasks with a visible cursor. It reads the window, clicks and types step by step, and asks before actions that cannot be undone. It can run on a local model through Ollama.
+- Lume, an on-screen helper that completes tasks with a visible cursor. It reads the window, clicks and types step by step, and asks before actions that cannot be undone. It can also watch the screen and tell you when something happens. It can run on a local model through Ollama.
 - A home screen that can show the next event, workout, review cards, weather, and music.
 - Tasks, habits, reminders, and plans.
 - A games page with installed games, play time, deals, free games, and matches with Lume.

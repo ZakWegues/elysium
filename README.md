@@ -6,12 +6,14 @@ Português · [English](README.en.md)
 
 Assistente pessoal para Windows, em português. A Ely conversa por voz e texto, organiza o dia, ajuda no estudo e no treino, e mexe no computador quando você pede. Funciona junto com o [ELYSIUM-M](https://github.com/ZakWegues/elysium-m), o app para Android.
 
-![Início do ELYSIUM no tema escuro, com um treino em andamento](docs/inicio-escuro.png)
+![Início do ELYSIUM no tema escuro, com o próximo lembrete e o tempo](docs/inicio-escuro.png)
+
+![Aba Jogos do ELYSIUM, com o último jogado e a lista](docs/jogos.png)
 
 <details>
 <summary>Ver no tema claro</summary>
 
-![Início do ELYSIUM no tema claro, com o próximo compromisso](docs/inicio-claro.png)
+![Início do ELYSIUM no tema claro, com o próximo lembrete](docs/inicio-claro.png)
 
 </details>
 
@@ -19,7 +21,7 @@ Assistente pessoal para Windows, em português. A Ely conversa por voz e texto, 
 
 - **Conversa**: por voz ou texto, com voz natural. Pesquisa na internet, lembra do que você conta e responde no seu ritmo.
 - **Mexe no PC**: abre programas e pesquisas, controla música, volume e janelas, escreve nos aplicativos.
-- **Lume**: faz tarefas na tela por você, com o cursor à vista. Olha a janela, clica e escreve, passo a passo, e pergunta antes do que não tem volta. Pode usar uma IA local pelo Ollama.
+- **Lume**: faz tarefas na tela por você, com o cursor à vista. Olha a janela, clica e escreve, passo a passo, e pergunta antes do que não tem volta. Também fica de olho na tela e avisa quando algo acontece. Pode usar uma IA local pelo Ollama.
 - **Início que muda com o dia**: o próximo compromisso, o treino da vez, os cartões para rever, o clima e a música.
 - **Hoje**: tarefas, hábitos, lembretes e planos num lugar só.
 - **Jogos**: seus jogos instalados, tempo jogado, promoções, jogos grátis e partidas com o Lume.
