@@ -16,6 +16,7 @@
 import { getInsights } from "./telemetryLog";
 import { apagarNotificacoes, novaChave, respostaFeita, resumirNotificacoes } from "./notificacoesDoCelular";
 import { ajustesComValores, campoRemoto, valorRemotoValido } from "./ajustesRemotos";
+import { temaDoCelular, temaParaOCelular } from "./temaJunto";
 import { apagarTarefa, concluirTarefa, criarTarefa, desvincularLembrete, editarTarefa, editarTarefaProxima, estaAtrasada, listarPorFiltro, listarTarefas, obterTarefa, reabrirTarefa } from "./tarefas";
 import { createReminderAction, criarLembreteComTarefa, proximaDaRepeticao, reagendarTarefa, reavisarTarefa, rotuloDoPrazo } from "../actions/memoryActions";
 import { adiarPara, ehCompromisso, interpretarQuando, interpretarTexto, planejarLembretes, type Adiamento } from "./planoDeLembrete";
@@ -343,6 +344,9 @@ let aplicadorDeConfig: ((patch: Partial<AppConfig>) => Promise<void>) | null = n
 /** 23/12: abre os Ajustes do PC num assunto (só o main tem a janela). */
 let abridorDeAjustes: ((secao: string) => void) | null = null;
 export function definirAbridorDeAjustes(fn: (secao: string) => void): void { abridorDeAjustes = fn; }
+/** 26/12: o visual que o celular trocou aparece na hora no painel aberto. */
+let pintorDoPainel: ((patch: Partial<AppConfig>) => void) | null = null;
+export function definirPintorDoPainel(fn: (patch: Partial<AppConfig>) => void): void { pintorDoPainel = fn; }
 export function definirAplicadorDeConfig(fn: (patch: Partial<AppConfig>) => Promise<void>): void { aplicadorDeConfig = fn; }
 
 
@@ -2136,6 +2140,18 @@ const METHODS: Record<string, MethodDef> = {
       if (aplicadorDeConfig) await aplicadorDeConfig(patch);
       else setOverride(patchDeConfigSeguro(patch));
       return { grupos: ajustesComValores(getConfig()) };
+    },
+  },
+  // 26/12: o mesmo visual nos dois aparelhos; a troca mais nova ganha (temaJunto.ts).
+  "tema.junto": { handler: async () => temaParaOCelular(getConfig()) },
+  "tema.junto.set": {
+    handler: async (params) => {
+      const patch = temaDoCelular(params, getConfig(), Date.now());
+      if (Object.keys(patch).length) {
+        if (aplicadorDeConfig) await aplicadorDeConfig(patch); else setOverride(patchDeConfigSeguro(patch));
+        pintorDoPainel?.(patch);
+      }
+      return temaParaOCelular(getConfig());
     },
   },
   // Fase 21: o cérebro Hermes — estado (chip de Ajustes no PC e no celular) e a escolha.

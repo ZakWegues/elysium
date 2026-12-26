@@ -12,10 +12,7 @@
    o dobro; uma métrica cabe em metade. */
 #view-inicio {
   overflow-y: auto; padding: 18px 20px 28px;
-  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
 }
-#view-inicio::-webkit-scrollbar { width: 4px; }
-#view-inicio::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-4); }
 
 .home-topo { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .home-relance { display: flex; align-items: center; gap: 14px; }
@@ -42,7 +39,11 @@
 .clima-grande .ico-xl { width: 44px; height: 44px; color: var(--purple-bright); flex-shrink: 0; }
 .clima-grande .clima-temp { font-size: 38px; line-height: 1; }
 .clima-detalhes { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.clima-detalhes .clima-desc { font-size: 13px; color: var(--text); text-transform: capitalize; }
+.clima-detalhes .clima-desc { font-size: 13px; color: var(--text); }
+.clima-detalhes .clima-desc::first-letter { text-transform: uppercase; }
+/* Fora da grade da Início o desenho do tempo fica dentro do bloco dele, longe do botão de fechar. */
+.gaveta-clima .clima-grande { position: relative; }
+.gaveta-clima .clima-arte { top: -10px; right: 0; width: 84px; height: 84px; }
 .clima-detalhes .clima-sub { font-size: 11px; color: var(--muted); }
 .clima-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .clima-chips span { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: var(--radius-20); background: rgba(var(--purple-rgb),0.08); border: 1px solid var(--border); font-size: 11px; color: var(--muted); }
@@ -92,7 +93,7 @@
 .timer-dial.rodando .timer-visor { color: var(--purple-bright); }
 .timer-presets { display: flex; gap: 6px; justify-content: center; margin-bottom: 10px; }
 .timer-presets button { padding: 5px 10px; border-radius: var(--radius-20); border: 1px solid var(--border); background: rgba(var(--purple-rgb),0.08); color: var(--text); font-family: inherit; font-size: 11px; cursor: pointer; }
-.timer-presets button.aceso, .timer-presets button:hover { background: rgba(var(--purple-rgb),0.22); color: var(--purple-bright); }
+.timer-presets button.aceso, .timer-presets button:hover { background: rgba(var(--purple-rgb),0.22); color: var(--letra-acesa); }
 
 /* Rede. */
 .rede-linhas { display: flex; flex-direction: column; gap: 5px; }
@@ -101,7 +102,7 @@
 .rede-linhas code { font-family: var(--mono); font-size: 11px; color: var(--cyan-dark, var(--cyan)); }
 .rede-ok { color: var(--green); font-weight: 600; }
 .rede-off { color: var(--muted); }
-.home-ver-tudo { margin-top: 10px; font-size: 11px; color: var(--purple-bright); background: none; border: none; font-family: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+.home-ver-tudo { margin-top: 3px; min-height: 28px; font-size: 11px; color: var(--purple-bright); background: none; border: none; font-family: inherit; font-weight: 600; cursor: pointer; padding: 0; }
 .home-ver-tudo:hover { text-decoration: underline; }
 .home-quick.seis { display: grid; grid-template-columns: repeat(3, 1fr); }
 .home-quick.seis button { justify-content: center; padding: 9px 6px; }
@@ -123,7 +124,7 @@
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-10);
 }
 #home-personalizar.aberto { display: block; animation: mov-entra var(--mov-base) var(--mov-suave) both; }
-.pers-lista { display: flex; flex-direction: column; gap: 3px; }
+.pers-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 4px 24px; }
 .pers-linha {
   display: flex; align-items: center; gap: 6px;
   padding: 5px 7px; border-radius: var(--radius-6);
@@ -132,11 +133,11 @@
 .pers-linha.off .pers-nome { opacity: 0.45; }
 .pers-nome {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
-  font-size: 12px; color: var(--text); cursor: pointer;
+  min-height: 32px; font-size: 13px; color: var(--text); cursor: pointer;
 }
 .pers-nome input { accent-color: var(--purple); cursor: pointer; }
 .pers-linha button {
-  width: 24px; height: 24px; border-radius: var(--radius-6); border: none;
+  width: 30px; height: 30px; border-radius: var(--radius-6); border: none;
   background: none; color: var(--muted); cursor: pointer;
   display: flex; align-items: center; justify-content: center;
 }
@@ -366,6 +367,10 @@ body.redimensionando, body.redimensionando * { user-select: none !important; cur
 }
 .home-acoes button:hover, .home-quick button:hover { background: rgba(var(--purple-rgb),0.21); }
 .home-acoes button:disabled { opacity: 0.4; cursor: default; }
+/* O botão que conclui o formulário é um só, cheio e grande. */
+.home-acoes .principal { min-height: 44px; padding: 0 22px; font-size: 13px; background: var(--purple-bright); color: var(--bg); border-color: transparent; }
+.home-acoes .principal:hover { background: color-mix(in oklab, var(--purple-bright) 88%, var(--text)); }
+.home-acoes:has(.principal) { align-items: center; }
 .home-quick button.danger { background: rgba(224,82,82,0.12); color: var(--red); }
 .home-quick button.danger:hover { background: rgba(224,82,82,0.22); }
 .home-acoes { margin-top: 10px; }
@@ -422,6 +427,7 @@ body.redimensionando, body.redimensionando * { user-select: none !important; cur
 /* ── Saúde do ELYSIUM (fase 12) ─────────────────────────────────────────── */
 .saude-resumo { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
 .saude-resumo.ruim { color: #d99a2b; }
+.theme-claro .saude-resumo.ruim { color: #96600a; }
 .saude-lista { display: flex; flex-direction: column; gap: 6px; }
 .saude-item { display: flex; align-items: center; gap: 10px; font-size: 12px; }
 .saude-ponto { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #3fae6a; }
@@ -441,8 +447,8 @@ body.redimensionando, body.redimensionando * { user-select: none !important; cur
 .foco-min { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--purple-bright); }
 .foco-info { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .foco-lista { font-style: normal; color: var(--text); }
-.foco-fechar { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 10px; cursor: pointer; }
-.foco-editar { background: none; border: none; color: var(--purple-bright); cursor: pointer; font-size: 12px; padding: 0 4px; }
+.foco-fechar { display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: 12px; margin-top: 4px; cursor: pointer; }
+.foco-editar { background: none; border: none; color: var(--purple-bright); cursor: pointer; font-size: 12px; padding: 7px 6px; margin: -7px 0; }
 .foco-form { display: flex; gap: 6px; margin-top: 8px; }
 .foco-form[hidden] { display: none; }
 .foco-form input { flex: 1; min-width: 0; font-size: 12px; }

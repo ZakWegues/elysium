@@ -53,6 +53,7 @@ const PAGINAS_AJUSTES = [
     resumo: (c) => { const t = THEMES[c.theme]; return t ? `${NOME_DO_ESTILO[t.grupo]} · ${t.name}` : "Tema"; },
     blocos: [
       { nos: ["#theme-swatches"] },
+      { campos: ["temaJunto"] },
       { titulo: "Barra de abas", nos: ["#barra-opcoes"] },
       { titulo: "Movimento e bateria", campos: ["movimento", "vidroLiquido", "esferaChat"] },
     ] },
@@ -165,7 +166,7 @@ function partirDica(dica) {
 function linhaDeAjuste(c, v) {
   let controle, larga = false;
   if (c.tipo === "select") {
-    controle = `<select data-cfg="${c.chave}">` + c.opcoes.map(([val, txt]) =>
+    controle = `<select data-cfg="${c.chave}" aria-label="${escHtml(c.rotulo)}">` + c.opcoes.map(([val, txt]) =>
       `<option value="${escHtml(val)}"${val === v ? " selected" : ""}>${escHtml(txt)}</option>`).join("") + `</select>`;
   } else if (c.tipo === "bool") {
     controle = `<input type="checkbox" class="u-liga" data-cfg="${c.chave}"${v ? " checked" : ""} aria-label="${escHtml(c.rotulo)}">`;
@@ -177,7 +178,7 @@ function linhaDeAjuste(c, v) {
       <span class="cfg-faixa-val" data-val-de="${c.chave}">${escHtml(valorLegivel(c, num))}</span></div>`;
   } else if (c.tipo === "lista") {
     larga = true;
-    controle = `<textarea data-cfg="${c.chave}" data-lista="${c.maximo ?? 6}" rows="4" maxlength="${c.maximo ? 4000 : 400}" spellcheck="false">${escHtml(Array.isArray(v) ? v.join("\n") : "")}</textarea>`;
+    controle = `<textarea data-cfg="${c.chave}" data-lista="${c.maximo ?? 6}" aria-label="${escHtml(c.rotulo)}" rows="4" maxlength="${c.maximo ? 4000 : 400}" spellcheck="false">${escHtml(Array.isArray(v) ? v.join("\n") : "")}</textarea>`;
   } else if (c.tipo === "acao") {
     controle = `<button type="button" class="u-btn p" data-acao="${c.acao}">${escHtml(c.botao)}</button>`;
   } else if (c.tipo === "info") {
@@ -185,9 +186,9 @@ function linhaDeAjuste(c, v) {
     controle = `<span class="cfg-info" data-info="${c.chave}">…</span>`;
   } else if (c.tipo === "area") {
     larga = true;
-    controle = `<textarea data-cfg="${c.chave}" rows="4" maxlength="1500" placeholder="Como você quer que ela responda…">${escHtml(String(v ?? ""))}</textarea>`;
+    controle = `<textarea data-cfg="${c.chave}" aria-label="${escHtml(c.rotulo)}" rows="4" maxlength="1500" placeholder="Como você quer que ela responda…">${escHtml(String(v ?? ""))}</textarea>`;
   } else {
-    controle = `<input type="text" data-cfg="${c.chave}" value="${escHtml(String(v ?? ""))}" spellcheck="false">`;
+    controle = `<input type="text" data-cfg="${c.chave}" aria-label="${escHtml(c.rotulo)}" value="${escHtml(String(v ?? ""))}" spellcheck="false">`;
   }
   const [curta, resto] = c.dica ? partirDica(c.dica) : ["", ""];
   return `<div class="cfg-row${larga ? " larga" : ""}" data-campo="${c.chave}">

@@ -96,7 +96,8 @@ import { ElysiumError, falaDoErro } from "../services/errors";
 import { processCommand, processCommandStream, executarComando } from "../services/command";
 import { lerPedido, refDoAlvo } from "../services/destino";
 import { definirAberturaNoCelular } from "../services/tocar";
-import { atenderDaPonte, derrubarAparelho, startServer, setActiveToken, broadcastMailboxEvent, broadcastNotify, broadcastEstadoPc, broadcastModo, broadcastPcTrabalhando, broadcastTarefas, broadcastPomodoro, ligarMcp } from "../services/server";
+import { atenderDaPonte, derrubarAparelho, startServer, setActiveToken, broadcastMailboxEvent, broadcastNotify, broadcastEstadoPc, broadcastModo, broadcastPcTrabalhando, broadcastTarefas, broadcastTema, broadcastPomodoro, ligarMcp } from "../services/server";
+import { DO_VISUAL, temaParaOCelular } from "../services/temaJunto";
 import { criarPcTrabalhando } from "../services/pcTrabalhando";
 import { iniciarPomodoro, pararRelogioPomodoro, pomodoroParaCliente } from "../services/pomodoro";
 import { aoMudarModo, modoParaCliente } from "../services/modos";
@@ -141,7 +142,7 @@ import { desenharRapido, pediuDesenho } from "../services/desenhoRapido";
 import { listarJanelas } from "../actions/janelas";
 import { janelaDaFrente } from "../services/isso";
 import { contextoRecente, recordAssistantReply, registrarJanelaDaFrente, registrarTurnoUsuario } from "../services/brain";
-import { definirAbridorDeAjustes, definirAplicadorDeConfig } from "../services/rpc";
+import { definirAbridorDeAjustes, definirAplicadorDeConfig, definirPintorDoPainel } from "../services/rpc";
 import { comecarEscuta, encerrarVoz, garantirModelo, receberPcm, textoFinal } from "../services/parakeet";
 import { aoMudarEstadoAoVivo, avisarEstadoAoVivo } from "../services/estadoAoVivo";
 import { atalhoDeTela, pediuNaTela, pedirGuia, vksDe, type Acao } from "../services/guiaDeTela";
@@ -1586,6 +1587,7 @@ ipcMain.handle("fundo:escolher", async () => {
 ipcMain.handle("config:set-all", async (_e, patchBruto: Partial<AppConfig>) => aplicarConfig(patchBruto));
 // 12/11: os Ajustes do PC mudados pelo celular passam por aqui também (rpc.ts, `pc.ajustes.set`).
 definirAplicadorDeConfig(aplicarConfig);
+definirPintorDoPainel((patch) => enviarAoDash("dash:visual", patch));
 definirAbridorDeAjustes((secao) => abrirCom("dash:ajustes", secao));
 // 14/11: o celular pede para marcar na tela do PC ("circula o YouTube no PC").
 definirMarcadorNaTela(async (texto) => {
@@ -1605,7 +1607,11 @@ state.on("change", (s) => { if (s === "idle") pcTrabalhando.fim(); });
 async function aplicarConfig(patchBruto: Partial<AppConfig>): Promise<void> {
   const prev = getConfig();
   const patch = patchDeConfigSeguro(patchBruto);
+  // 26/12: o visual vai junto para o celular; trocado aqui, a hora é a de agora.
+  const mudouVisual = DO_VISUAL.some((k) => patch[k] !== undefined && patch[k] !== prev[k]);
+  if (mudouVisual) patch.temaEm ??= Date.now();
   setOverride(patch);
+  if (mudouVisual || (patch.temaJunto && !prev.temaJunto)) { const t = temaParaOCelular(getConfig()); if (t.junto) broadcastTema(t); }
 
   // Trocar a cidade tem que valer AGORA. O cache do clima guarda até uma hora, e guarda
   // inclusive o `null` de quando ainda não havia cidade — sem invalidar aqui, o card

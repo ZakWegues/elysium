@@ -528,6 +528,8 @@ async function carregarHoje() {
   if (pl.result) planosHoje = pl.result.planos;
   if (no.result) notadosHoje = no.result.notados;
   desenharHoje();
+  if (!painelHoje) desenharPlanos();
+  if (!painelHoje && hojeEl()) hojeEl().querySelector("#hoje-tarefas").innerHTML = `<div class="u u-vazio">${uDesenho("prancheta", 76)}Não consegui abrir o seu dia.<button class="u-btn acao" data-hoje-de-novo="1">Tentar de novo</button></div>`;
   // O resto chega por trás, cada um por si.
   window.nx.rpc("escola.status").then(r => { escolaHoje = r.result ?? null; desenharEscolaHoje(); }).catch(() => {});
   window.nx.rpc("weather.now").then(r => { climaHoje = r.result && typeof r.result.temperatura === "number" ? r.result : null; desenharExtrasHoje(); }).catch(() => {});
@@ -543,6 +545,7 @@ async function carregarHoje() {
 
 hojeEl()?.addEventListener("click", async (e) => {
   const alvo = (sel) => e.target.closest(sel);
+  if (alvo("[data-hoje-de-novo]")) { carregarHoje(); return; }
   const marcar = alvo("[data-hoje-marcar]");
   if (marcar) {
     if (e.shiftKey) { formHabito(painelHoje?.habitos.find(h => h.id === marcar.dataset.hojeMarcar) ?? {}); return; }

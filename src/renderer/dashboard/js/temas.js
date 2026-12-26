@@ -214,6 +214,15 @@ function renderThemeSwatches() {
   grade.appendChild(img);
 }
 
+// 26/12: trocado no celular, aparece aqui na hora (Ajustes, Aparência, "Mesmo visual no celular").
+window.nx?.onVisual?.((patch) => {
+  Object.assign(cfgAtual, patch);
+  modoDoTema = cfgAtual.temaModo ?? "auto";
+  aplicarDesigns();
+  applyTheme(cfgAtual.theme);
+  if (layoutEl.dataset.view === "ajustes") desenharHub();
+});
+
 // Os insights do sistema e a faixa de estabilidade de 24 h saíram daqui: os primeiros
 // viraram card da tela Início, a segunda foi removida junto com a gaveta de sistema no
 // bloco 35 — era um gráfico bonito que não levava a lugar nenhum.

@@ -18,10 +18,7 @@
 #rtab-panels {
   flex: 1; overflow-y: auto; overflow-x: hidden;
   padding: 10px 10px 16px;
-  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
 }
-#rtab-panels::-webkit-scrollbar { width: 4px; }
-#rtab-panels::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-4); }
 
 /* Media */
 
@@ -63,10 +60,10 @@
 .conv-item:active { transform: scale(0.985); }
 .conv-item.conv-active { border-color: var(--purple); background: rgba(var(--purple-rgb),0.10); }
 .conv-body  { flex: 1; min-width: 0; }
-.conv-title { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv-title { font-size: 12.5px; font-weight: 600; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .conv-meta  { font-size: 11px; color: var(--dim); margin-top: 2px; }
 .conv-act {
-  background: none; border: none; cursor: pointer; padding: 3px; font-size: 13px;
+  background: none; border: none; cursor: pointer; padding: 0; width: 28px; height: 28px; display: grid; place-items: center; font-size: 13px;
   color: var(--dim); transition: color 0.2s, transform 0.2s cubic-bezier(0.34,1.56,0.64,1);
   line-height: 1;
 }
@@ -211,10 +208,7 @@
 
 .modal-body {
   flex: 1; overflow-y: auto; overflow-x: hidden;
-  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
 }
-.modal-body::-webkit-scrollbar { width: 5px; }
-.modal-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-4); }
 
 .sys-badge {
   display: inline-block; font-size: 11px; padding: 1px 5px; border-radius: var(--radius-3);

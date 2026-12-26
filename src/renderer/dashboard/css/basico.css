@@ -17,12 +17,12 @@ body.theme-basico.theme-claro {
   --tinta: 0,0,0;
   --fosso: 200,197,188;
   --text: #1f1e1d;
-  --muted: #6b6a66;
-  --red: #c93c3c; --green: #2f8f50; --yellow: #a86500;
+  --muted: #605f5b;
+  --red: #c02f2f; --green: #27783f; --yellow: #946000;
   --veu: rgba(0,0,0,0.28); --veu-forte: rgba(0,0,0,0.32);
   --vidro-painel: #ffffff;
   --shadow-float: 0 12px 36px rgba(0,0,0,0.14);
-  --u-ok: #2f8f50; --u-ok-suave: rgba(47,143,80,0.12); --u-erro: #c93c3c; --u-erro-suave: rgba(201,60,60,0.10); --u-aviso: #a86500; --u-aviso-suave: rgba(168,101,0,0.12);
+  --u-ok: #256f3a; --u-ok-suave: rgba(47,143,80,0.12); --u-erro: #b82c2c; --u-erro-suave: rgba(201,60,60,0.10); --u-aviso: #8f5600; --u-aviso-suave: rgba(168,101,0,0.12);
   color-scheme: light;
 }
 body.theme-basico:not(.fundo-proprio) :is(#lg-blob-bg, #bg-aurora, #ely-shafts, #bg-tracos, #bg-poeira) { display: none; }
@@ -47,6 +47,7 @@ body.theme-basico #vtabs-vidro { background: var(--surface); backdrop-filter: no
 body.theme-basico #viewtabs { box-shadow: 0 6px 24px rgba(0,0,0,0.24); }
 body.theme-basico #viewtabs::before { background: var(--border); }
 body.theme-basico .vtab:not(.active) { color: var(--muted); }
+body.theme-basico:not(.icones-coloridos) .vtab.active { color: var(--letra-acesa); }
 body.theme-basico #vtab-thumb { background: rgba(var(--purple-rgb), 0.16); box-shadow: none; }
 body.theme-basico :is(#topbar button, #topbar #status-badge, #conv-btn, .chat-switch, .chat-bolha, .home-chips span, .clima-chips > *, .home-clima-chip, .gp-chips > *, .modo-chip, #preset-btn, .pop-form-acoes button, #home-btn-personalizar, #pc-reler, .hoje-botoes button) {
   background: var(--surface); border: 1px solid var(--border); backdrop-filter: none; box-shadow: none;

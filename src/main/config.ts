@@ -260,6 +260,9 @@ export interface AppConfig {
   theme: string;
   /** 21/12: claro, escuro ou o do Windows. Só o estilo Básico do dashboard tem versão clara. */
   temaModo: "auto" | "claro" | "escuro";
+  /** 26/12: o mesmo visual no celular (services/temaJunto.ts), e quando ele mudou aqui pela última vez. */
+  temaJunto: boolean;
+  temaEm: number;
   /**
    * 30/10: o fundo do dashboard — `{"tipo":"animado"}`, `{"tipo":"papel","id":…}` ou
    * `{"tipo":"imagem","uri":"file:…"}` (cópia na pasta do app, ver `fundo:escolher`). Em JSON.
@@ -415,6 +418,8 @@ export const DEFAULTS: AppConfig = {
   serverPort: process.argv.includes("--dev") ? 4300 : 4200, // o app em desenvolvimento não disputa a porta com o instalado
   theme: "dark-elisio",
   temaModo: "auto",
+  temaJunto: true,
+  temaEm: 0,
   fundoDash: '{"tipo":"animado"}',
   barraLado: "topo",
   barraRecolhida: false,
@@ -766,6 +771,8 @@ export function patchDeConfigSeguro(patch: Partial<AppConfig>): Partial<AppConfi
   if ("lumeCor" in limpo && !/^#[0-9a-f]{6}$/i.test(String(limpo.lumeCor))) delete limpo.lumeCor;
   if ("lumeBloqueados" in limpo) limpo.lumeBloqueados = Array.isArray(limpo.lumeBloqueados) ? [...new Set(limpo.lumeBloqueados.map((x) => String(x).trim().slice(0, 60)).filter((x) => x.length >= 3))].slice(0, 60) : [];
   if ("temaModo" in limpo && !["auto", "claro", "escuro"].includes(String(limpo.temaModo))) delete limpo.temaModo;
+  if ("temaJunto" in limpo) limpo.temaJunto = limpo.temaJunto === true;
+  if ("temaEm" in limpo && !(Number.isFinite(limpo.temaEm) && Number(limpo.temaEm) >= 0)) delete limpo.temaEm;
   if ("barraLado" in limpo && !["topo", "baixo", "esquerda", "direita"].includes(String(limpo.barraLado))) delete limpo.barraLado;
   if ("barraRecolhida" in limpo) limpo.barraRecolhida = limpo.barraRecolhida === true;
   if ("semCensura" in limpo) limpo.semCensura = limpo.semCensura === true;

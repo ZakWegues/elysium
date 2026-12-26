@@ -25,10 +25,10 @@ function basico(name, escuro, claro) {
 const THEMES = {
   // 21/12: o Básico do celular (elysium-m/src/theme/palettes.ts, `basico`): cinzas neutros, chapado,
   // sem vidro nem manchas. É o único com versão clara (`claro`); a cor escolhida é só o destaque.
-  "basico-elisio":     basico("Dourado", "#c9a25b", "#8a671d"),
-  "basico-mare":       basico("Maré", "#7fb0d8", "#2f6f9f"),
-  "basico-crepusculo": basico("Crepúsculo", "#e0a060", "#b0601c"),
-  "basico-neon":       basico("Neon", "#ff6fb5", "#c2307a"),
+  "basico-elisio":     basico("Dourado", "#c9a25b", "#745515"),
+  "basico-mare":       basico("Maré", "#7fb0d8", "#245a83"),
+  "basico-crepusculo": basico("Crepúsculo", "#e0a060", "#8a460e"),
+  "basico-neon":       basico("Neon", "#ff6fb5", "#a3215f"),
 
   "dark-elisio":     { name: "Campos Elísios", grupo: "dark", family: "ely", purple: "#d9b168", purpleBright: "#f2d49b", cyan: "#9fd8cf", cyanDark: "#6fb3a9", bg: "#0a0c14", surface: "#131726", surface2: "#0e1220", glassInk: "16,21,36", blobs: ["#8a6a2e", "#2f5d57", "#4a3f6b"], shaft: "#d9b168" },
   "dark-mare":       { name: "Éter",           grupo: "dark", family: "ely", purple: "#a8c4d8", purpleBright: "#d3e4f0", cyan: "#7fd4c8", cyanDark: "#4fa89c", bg: "#080b12", surface: "#111624", surface2: "#0c101c", glassInk: "15,21,34", blobs: ["#33506b", "#2b5f59", "#3a4560"], shaft: "#a8c4d8" },

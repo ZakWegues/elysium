@@ -243,7 +243,7 @@ function acadHtmlLeve(c) {
 function acadHtmlInicio() {
   const c = acad.copia, a = acad.ativo;
   const menu = `<button class="u-ico" data-ac="menu-topo" aria-label="Opções da Academia" title="Opções">${ico("menu")}</button>`;
-  if (!c) return acadTopo("Academia", "Voltar ao Hoje") + `<div class="u-vazio">Abrindo…</div>`;
+  if (!c) return acadTopo("Academia", "Voltar ao Hoje") + `<div class="u-vazio">${uDesenho("haltere", 76)}Não consegui abrir a academia.<button class="u-btn acao" data-ac="abrir-de-novo">Tentar de novo</button></div>`;
   if (!c.treinos.length) return acadTopo("Academia", "Voltar ao Hoje", menu) + `<div class="u-vazio">${uDesenho("prancheta", 76)}Ainda não há ficha. Mande a foto ou o texto dela.<button class="u-btn acao" data-ac="ficha">Mandar a ficha</button></div>`;
   const vez = c.treinos.find((t) => t.id === c.vez) ?? c.treinos[0];
   const mes = T.resumoDoMes(c, Date.now()), outros = c.treinos.filter((t) => t.id !== vez.id), semana = T.seriesDaSemana(c, Date.now());
@@ -492,6 +492,7 @@ async function acadLerFicha(form) {
 }
 
 const ACAD_ACOES = {
+  "abrir-de-novo": () => carregarAcademia(),
   voltar: acadVoltar,
   comecar: (b) => acadComecar(acad.copia.treinos.find((t) => t.id === b.dataset.id)),
   continuar: () => { acadIr({ t: "treino" }); acadFocarProxima(); },

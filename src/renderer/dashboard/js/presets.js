@@ -81,7 +81,7 @@ function desenharPresetsPop() {
         </div>`).join("") + `</div>`
     : `<div class="home-empty">Nenhum preset ainda.</div>`;
 
-  corpo.innerHTML += `<button class="pop-novo" data-pop="criar">${ico("check", "ico-sm")}<span>Criar com o que está aberto</span></button>`;
+  corpo.innerHTML += `<button class="pop-novo" data-pop="criar">${ico("plus", "ico-sm")}<span>Criar com o que está aberto</span></button>`;
 }
 
 /**

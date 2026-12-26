@@ -80,6 +80,8 @@ async function loadChatConversations() {
 
     const body = document.createElement("div");
     body.className = "conv-body";
+    body.setAttribute("role", "button");
+    body.tabIndex = 0;
 
     const title = document.createElement("div");
     title.className = "conv-title";
@@ -221,6 +223,8 @@ async function loadMailboxSessions() {
 
     const body = document.createElement("div");
     body.className = "conv-body";
+    body.setAttribute("role", "button");
+    body.tabIndex = 0;
 
     const title = document.createElement("div");
     title.className = "conv-title";
