@@ -2,7 +2,8 @@ import { LINHA_DA_MEMORIA_VELHA } from "./atualidade";
 import { provedorDaConversa } from "./cerebroHibrido";
 import { blocoDoModo, modoAtivo, tocarModo } from "./modos";
 import { filtroDeMarcas, guardarRevisoesDoTexto } from "./cartoes";
-import { marcarReserva } from "./contextoComando";
+import { fezAlgo, marcarReserva } from "./contextoComando";
+import { filtroDePromessas, semPromessaVazia } from "./promessa";
 import { getApiKey, getConfig, getGeminiKey, AppConfig, nomeDoUsuario } from "../main/config";
 import { blocoDeInstrucoes, Canal, estiloValido, JEITO_DE_CONVERSAR, lembreteDaFala, maxTokensDaConversa, personaStark, regrasDaConversa } from "./estiloResposta";
 import { apiKeyError } from "./errors";
@@ -594,8 +595,13 @@ export async function composeChatReply(
   pesquisaAgora?: string,
 ): Promise<string | null> {
   // Fase 20: a marca [[REVISAR: …]] do quiz vira cartão e nunca chega à tela nem à voz.
-  const r = await comporResposta(userText, onToken ? filtroDeMarcas(onToken) : undefined, canal, semCensura, pesquisaAgora);
-  return r ? guardarRevisoesDoTexto(r, modoAtivo()?.id === "estudo") || null : r;
+  // A conversa não tem ferramenta: "abri o Spotify" escrito aqui só vale se algo rodou neste pedido.
+  const filtro = onToken ? filtroDePromessas(onToken, userText, fezAlgo) : null;
+  const r = await comporResposta(userText, filtro ? filtroDeMarcas(filtro.empurrar) : undefined, canal, semCensura, pesquisaAgora);
+  if (!r) return r;
+  const limpa = semPromessaVazia(guardarRevisoesDoTexto(r, modoAtivo()?.id === "estudo"), userText, fezAlgo());
+  filtro?.fim(limpa);
+  return limpa || null;
 }
 
 /**

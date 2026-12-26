@@ -63,6 +63,17 @@ function pedidosDe() {
 }
 
 describe("ponte com o Hermes (bloco 213)", () => {
+  it("conta cada ferramenta que começou: é a prova do que a resposta diz", async () => {
+    const url = await falso((_ws, sid, enviar) => {
+      enviar(evento("tool.start", { name: "mcp__elysium__abrir_programa", args: { nome: "chrome" } }, sid));
+      enviar(evento("message.complete", { text: "Abri o Chrome.", status: "complete" }, sid));
+    });
+    const con = await conectar(url), p = pedidosDe(), usou: string[] = [];
+    await rodarTurno(con, "s1", "abre o chrome", { onFerramenta: (n) => usou.push(n), prazoSinalMs: 2000 }, p);
+    expect(usou).toEqual(["mcp__elysium__abrir_programa"]);
+    con.fechar();
+  });
+
   it("um turno: os pedaços chegam e o fim vem do message.complete", async () => {
     const url = await falso((_ws, sid, enviar) => {
       enviar(evento("message.start", {}, sid));

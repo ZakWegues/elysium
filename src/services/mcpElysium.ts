@@ -1,4 +1,5 @@
 import type { DefinicaoDeFerramenta } from "./llm";
+import { falhou } from "./promessa";
 
 /**
  * As ferramentas do ELYSIUM para o Hermes, por MCP (fase 21, bloco 213).
@@ -102,7 +103,7 @@ export async function responderMcp(msg: MensagemRpc, ex: ExecutorMcp): Promise<o
         const texto = r.pergunta
           ? `${r.resultado}\n(Isto precisa da confirmação do dono: repita exatamente a pergunta acima para ele e encerre a resposta. Não chame esta ferramenta de novo.)`
           : r.resultado;
-        return resultado(id, { content: [{ type: "text", text: texto }] });
+        return resultado(id, { content: [{ type: "text", text: texto }], ...(falhou(r.resultado) ? { isError: true } : {}) });
       } catch (e) {
         return resultado(id, { content: [{ type: "text", text: `Falhou: ${e instanceof Error ? e.message : String(e)}` }], isError: true });
       }

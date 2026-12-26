@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { getPreset } from "../services/presetsStore";
 import { routeAction } from "./router";
+import { falhou } from "../services/promessa";
 
 /**
  * A cadeia de presets desta execução. Um preset que roda a si mesmo (ou A → B → A) virava um
@@ -24,7 +25,7 @@ export async function runPreset(presetName: string): Promise<string> {
   await cadeia.run([...emExecucao, chave], async () => {
     for (const action of preset.actions) {
       try {
-        await routeAction(action);
+        if (falhou(await routeAction(action))) falhas++;
         await new Promise<void>((r) => setTimeout(r, 600));
       } catch (e) { falhas++; console.warn(`[presets] "${presetName}": uma parte falhou: ${e instanceof Error ? e.message : e}`); }
     }

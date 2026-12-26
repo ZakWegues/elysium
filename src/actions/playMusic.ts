@@ -15,7 +15,7 @@ export async function playMusic(query: string): Promise<string> {
   const spotifyUrl = `spotify:search:${query}`;
   try {
     await shell.openExternal(spotifyUrl);
-    return `Abri ${query} no Spotify.`;
+    return `Abri a busca de ${query} no Spotify. É só dar play.`;
   } catch {
     // Spotify não instalado.
     await shell.openExternal(YT_MUSIC + encodeURIComponent(query));

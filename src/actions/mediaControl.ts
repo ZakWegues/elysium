@@ -14,15 +14,16 @@ const VK: Record<MediaOperation, number> = {
 };
 
 const REPLY: Record<MediaOperation, string> = {
-  play:        "música tocando.",
-  pause:       "música pausada.",
-  skip:        "próxima faixa.",
-  previous:    "faixa anterior.",
-  volume_up:   "volume aumentado.",
-  volume_down: "volume diminuído.",
+  // A tecla de mídia é liga/desliga e não diz o que aconteceu: a fala conta o que foi feito.
+  play:        "Mandei tocar.",
+  pause:       "Mandei pausar.",
+  skip:        "Mandei para a próxima.",
+  previous:    "Mandei para a anterior.",
+  volume_up:   "Aumentei um pouco.",
+  volume_down: "Diminuí um pouco.",
 };
 
-function pressVirtualKey(vk: number): Promise<void> {
+function pressVirtualKey(vk: number): Promise<boolean> {
   // P/Invoke keybd_event via Add-Type in a fresh PowerShell process.
   // Each spawn is isolated, so the type name collision doesn't apply.
   const vkHex = "0x" + vk.toString(16).toUpperCase();
@@ -40,7 +41,7 @@ Start-Sleep -Milliseconds 30
 `;
   const encoded = Buffer.from(script, "utf16le").toString("base64");
 
-  return new Promise<void>((resolve) => {
+  return new Promise<boolean>((resolve) => {
     const ps = spawn("powershell.exe", [
       "-ExecutionPolicy", "Bypass",
       "-WindowStyle", "Hidden",
@@ -48,9 +49,9 @@ Start-Sleep -Milliseconds 30
       "-EncodedCommand", encoded,
     ], { stdio: "pipe" });
     // 31/10: prazo — um PowerShell travado não pode ficar vivo para sempre.
-    const prazo = setTimeout(() => { try { ps.kill(); } catch { /* já saiu */ } resolve(); }, 8000);
-    ps.on("close", () => { clearTimeout(prazo); resolve(); });
-    ps.on("error", () => { clearTimeout(prazo); resolve(); });
+    const prazo = setTimeout(() => { try { ps.kill(); } catch { /* já saiu */ } resolve(false); }, 8000);
+    ps.on("close", (codigo) => { clearTimeout(prazo); resolve(codigo === 0); });
+    ps.on("error", () => { clearTimeout(prazo); resolve(false); });
   });
 }
 
@@ -63,6 +64,6 @@ export async function mediaControl(operation: MediaOperation): Promise<string> {
   const vk = VK[operation];
   if (vk === undefined) return `Operação de mídia desconhecida: ${operation}.`;
   try { await inputHost.media(NO_HOST[operation]); }
-  catch { await pressVirtualKey(vk); }
-  return `Ok, ${REPLY[operation]}`;
+  catch { if (!(await pressVirtualKey(vk))) return "Não consegui mexer na música agora."; }
+  return REPLY[operation];
 }

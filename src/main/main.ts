@@ -153,6 +153,7 @@ import { acharCaixaNaTela } from "../services/olhos";
 import { teclaDoAtalho } from "../services/teclaDoAtalho";
 import { salvarTela } from "../services/telasSalvas";
 import { registrarForaDoHermes } from "../services/hermes/cerebro";
+import { falhou } from "../services/promessa";
 import { semAcento } from "../services/texto";
 import type { Janela as JanelaDoPc } from "../actions/janelas";
 import { uiaHost, type LeituraUia } from "../services/uiaHost";
@@ -1485,7 +1486,7 @@ ipcMain.on("tts:stop", () => {
 ipcMain.on("media:direct", async (_event, op: string) => {
   try {
     const reply = await mediaControl(op as Parameters<typeof mediaControl>[0]);
-    enviarAoDash("dash:action-log", { icon: "music", text: reply, ok: true });
+    enviarAoDash("dash:action-log", { icon: "music", text: reply, ok: !falhou(reply) });
   } catch { /* ignore */ }
 });
 

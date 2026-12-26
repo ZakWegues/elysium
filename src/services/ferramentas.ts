@@ -65,6 +65,7 @@ import { deriveProcessNames } from "../actions/closeApp";
 import { buscarNasConversas } from "./buscaConversas";
 import { listSessions } from "./chatSessionsStore";
 import { semAcento } from "./texto";
+import { falhou } from "./promessa";
 
 /**
  * As ferramentas do cérebro (bloco 78).
@@ -130,12 +131,15 @@ export function janelaCombina(nome: string, apps: { name?: string; title?: strin
   });
 }
 
+/** A ferramenta terminou calada: não dá para dizer que deu certo. */
+const SEM_CONFIRMACAO = "Não recebi a confirmação de que deu certo; vale conferir.";
+
 /** Executa uma BrainAction pelo executor de sempre e devolve a fala dele. */
 async function acao(a: BrainAction): Promise<string> {
   const r = await routeAction(a);
   // 31/10: a linha do tempo "O que a Ely fez hoje" (agente e Hermes passam por aqui).
-  if (contaComoAtividade(a)) registrarAtividade(actionSummary(a));
-  return r || "Feito.";
+  if (contaComoAtividade(a) && r && !falhou(r)) registrarAtividade(actionSummary(a));
+  return r || SEM_CONFIRMACAO;
 }
 
 export const FERRAMENTAS: Ferramenta[] = [
@@ -1513,7 +1517,7 @@ export async function executarFerramenta(nome: string, args: Record<string, unkn
   // 13/11: o estado ao vivo do Lume ("Abrindo o Chrome…").
   avisarEstadoAoVivo(estadoDaFerramenta(nome, args ?? {}));
   try {
-    return (await f.executar(normalizarArgs(nome, args ?? {}))).trim() || "Feito.";
+    return (await f.executar(normalizarArgs(nome, args ?? {}))).trim() || SEM_CONFIRMACAO;
   } catch (e) {
     return `Não consegui (${nome}): ${e instanceof Error ? e.message : String(e)}`;
   }

@@ -23,6 +23,8 @@ import { abrirTrava, jaLiberado } from "./trava";
 import { limparParaVoz, promptDePesquisa, separarFontes } from "./pesquisa";
 import type { Fonte } from "../contextoComando";
 import { blocoDoAppAgora } from "../conhecerOApp";
+import { LEITURA } from "../agente";
+import { filtroDePromessas, semPromessaVazia } from "../promessa";
 
 /**
  * O Hermes como cérebro da Ely (fase 21, bloco 213): o servidor, a sessão e a ponte com o
@@ -372,6 +374,12 @@ export function blocoForaDoHermes(agora = Date.now()): string {
   return `[O QUE ACONTECEU NA CONVERSA AGORA HÁ POUCO, ANTES DESTE PEDIDO — você não viu, mas faz parte da conversa]\n${recentes.map((t) => `Ele: ${t.ele}\nEly: ${t.ely}`).join("\n")}\n\n`;
 }
 
+/** Ferramenta que só olha não é prova de que algo foi feito. Pura. */
+export function soOlha(nome: string): boolean {
+  const n = nome.replace(/^mcp__elysium__/, "").toLowerCase();
+  return LEITURA.has(n) || /search|buscar|procurar|^ler_|olhar|read|list|fetch|extract|snapshot|think|todo|clarify/.test(n);
+}
+
 /**
  * Um pedido pelo Hermes. `null` = não deu (fora do ar, demorou, erro do modelo): o chamador cai
  * no cérebro de sempre.
@@ -407,14 +415,20 @@ export async function agirViaHermes(texto: string, op: { canal?: Canal; onToken?
   sessao.ultimoUso = Date.now();
   s.pedido = texto;
   const t0 = Date.now();
-  let primeiroToken = 0;
+  let primeiroToken = 0, agiu = false;
+  const filtro = op.onToken ? filtroDePromessas(op.onToken, texto, () => agiu) : null;
   const fim = await rodarTurno(con, sessao.id, corpo, {
-    onToken: (t) => { if (!primeiroToken) primeiroToken = Date.now(); op.onToken?.(t); },
+    onToken: (t) => { if (!primeiroToken) primeiroToken = Date.now(); filtro?.empurrar(t); },
+    onFerramenta: (nome) => { if (!soOlha(nome)) agiu = true; },
     prazoSinalMs: primeiro ? PRAZO_SINAL_FRIO_MS : PRAZO_SINAL_QUENTE_MS,
   }, { aguardar: (fn) => { s.aguardando = fn; } });
   if (primeiroToken) s.ultimaLatenciaMs = primeiroToken - t0;
   sessao.ultimoUso = Date.now();
-  return tratarFim(fim, true);
+  const r = await tratarFim(fim, true);
+  if (!r || r.pergunta) return r;
+  r.reply = semPromessaVazia(r.reply, texto, agiu);
+  filtro?.fim(r.reply);
+  return r;
 }
 
 async function tratarFim(fim: FimDoTurno, noTurno: boolean): Promise<RespostaHermes | null> {

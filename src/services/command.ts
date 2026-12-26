@@ -26,12 +26,13 @@ import { getApiKey, getConfig } from "../main/config";
 import { respostaSemSaber, viaRapida } from "./cerebroHibrido";
 import type { Canal } from "./estiloResposta";
 import { planoDaResposta, type PlanoDaResposta } from "./contextoComando";
-import { abrirNoCelularAtual, aberturaDoPedido, caminhoDoPedido, comContexto, Fonte, fontesDoPedido, marcarCaminho, marcarReserva, modeloDoPedido, motivoDaReserva, musicasDaResposta, MusicasDaResposta, registrarFontes, registrarModelo, registrarMusicas, usouReserva } from "./contextoComando";
+import { abrirNoCelularAtual, aberturaDoPedido, caminhoDoPedido, comContexto, Fonte, fontesDoPedido, marcarCaminho, marcarFeito, marcarReserva, modeloDoPedido, motivoDaReserva, musicasDaResposta, MusicasDaResposta, registrarFontes, registrarModelo, registrarMusicas, usouReserva } from "./contextoComando";
 import { estadoHermes, podeTarefaNoHermes } from "./hermes/cerebro";
 import { agirViaHermes, registrarForaDoHermes, responderEsclarecimentoHermes } from "./hermes/cerebro";
 import { criarFiltroDeFontes, separarFontes } from "./hermes/pesquisa";
 import { ehEntradaDoLive } from "./live";
-import { pedirConfirmacao, responderConfirmacao } from "./confirmacao";
+import { haConfirmacaoPendente, pedirConfirmacao, responderConfirmacao } from "./confirmacao";
+import { falhou } from "./promessa";
 import { responderRevisao, semMarcas } from "./cartoes";
 import { decidirVocativo, dosarTratamento } from "./vocativo";
 import { desfazerUltima, ehPedidoDeDesfazer, ultimoDesfazer } from "./desfazer";
@@ -407,11 +408,14 @@ async function executarNoContexto(
     for (const action of actions) trackUsage(text, action);
   } else {
     for (const action of actions) {
-      replies.push(await resolveAction(action, text, ganchos.onToken, ganchos.canal, pesquisaAgora));
+      const fala = await resolveAction(action, text, ganchos.onToken, ganchos.canal, pesquisaAgora);
+      replies.push(fala);
       trackUsage(text, action);
+      const deuCerto = !falhou(fala) && !haConfirmacaoPendente();
+      if (deuCerto && action.action !== "chat" && action.action !== "unknown") marcarFeito();
       // 31/10: a linha do tempo do Hoje (o agente e o Hermes registram em ferramentas.ts).
       // Com uma ação só, o pedido vai junto: é ele que uma rotina aprendida repete (padroes.ts).
-      if (contaComoAtividade(action)) registrarAtividade(actionSummary(action), Date.now(), actions.length === 1 ? text : undefined);
+      if (deuCerto && contaComoAtividade(action)) registrarAtividade(actionSummary(action), Date.now(), actions.length === 1 ? text : undefined);
     }
   }
 

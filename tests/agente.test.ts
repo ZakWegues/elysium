@@ -39,7 +39,7 @@ vi.mock("../src/main/config", () => ({
   nomeDoUsuario: () => "usuário",
 }));
 
-const { agir, executarComPolitica, pedeMusica } = await import("../src/services/agente");
+const { agir, executarComPolitica, falasDaTarefa, pedeMusica } = await import("../src/services/agente");
 
 beforeEach(() => { respostas.length = 0; executadas.length = 0; chamadasAoModelo.length = 0; });
 
@@ -114,6 +114,21 @@ describe("agente — política do laço", () => {
   it("pedeMusica: pedir para tocar/montar sim; falar de música não", () => {
     for (const t of ["Gera uma playlistzinha aí pra mim", "bota uma música pra eu me concentrar", "abre aqui no meu celular o Spotify", "faz uma playlist de matemática", "toca um lo-fi"]) expect(pedeMusica(t), t).toBe(true);
     for (const t of ["qual o nome dessa música?", "o que você acha do Spotify?", "abre o bloco de notas", "fecha o chrome", "somar 2 com 3"]) expect(pedeMusica(t), t).toBe(false);
+  });
+
+  it("só olhou e prometeu (\"já te mando\"): leva a cutucada e, insistindo, sai o que foi lido", async () => {
+    respostas.push({ content: "", toolCalls: [{ id: "1", name: "programas_abertos", args: {} }] });
+    respostas.push({ content: "Certo, já fecho o Chrome.", toolCalls: [] });
+    respostas.push({ content: "Certo, já fecho o Chrome.", toolCalls: [] });
+    const r = await agir("fecha o navegador");
+    expect(chamadasAoModelo).toHaveLength(3);
+    expect(r?.reply).toBe("Abertos: chrome; CalculatorApp (Calculadora).");
+  });
+
+  it("tarefa de vários passos: o que não deu fica fora do \"Feito\"", () => {
+    const c = (resultado: string) => ({ nome: "x", args: {}, resultado });
+    expect(falasDaTarefa([c("chrome fechado."), c("Não encontrei nenhuma janela aberta do Word.")], true)).toBe("Feito:\n- chrome fechado.\n\nNão deu:\n- Não encontrei nenhuma janela aberta do Word.");
+    expect(falasDaTarefa([c("Não achei a rotina."), c("Não consegui: x")], true)).toMatch(/^Não deu:/);
   });
 
   it("olhar e depois agir: a leitura não entra na fala", async () => {

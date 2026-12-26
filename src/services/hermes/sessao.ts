@@ -33,6 +33,8 @@ export interface OpcoesTurno {
   prazoSilencioMs?: number;
   /** 21/12: tarefa de fundo — a etapa vai para o cartão dela, não para o "Pesquisando…" da conversa. */
   onEtapa?: (texto: string) => void;
+  /** O nome de cada ferramenta que começou: sem nenhuma, "abri o Chrome" não tem prova. */
+  onFerramenta?: (nome: string) => void;
   /** 21/12: "Parar" no cartão. */
   sinal?: AbortSignal;
 }
@@ -113,7 +115,7 @@ export function rodarTurno(
       } else if (e.type === "tool.start") {
         // 13/11: o que o Hermes está fazendo, traduzido ("Pesquisando…"), para o Lume.
         const { nome, args } = nomeNoEventoHermes(e.payload);
-        if (nome) (op.onEtapa ?? avisarEstadoAoVivo)(estadoDaFerramenta(nome, args));
+        if (nome) { op.onFerramenta?.(nome); (op.onEtapa ?? avisarEstadoAoVivo)(estadoDaFerramenta(nome, args)); }
       } else if (e.type === "message.complete") {
         terminar(lerFim(e.payload, acumulado));
       }

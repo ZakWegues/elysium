@@ -67,10 +67,25 @@ export async function closeApp(appName: string): Promise<string> {
   if (!names.length) return `Não reconheci "${appName}" como programa.`;
   const script = [
     "$ErrorActionPreference='SilentlyContinue'",
-    "foreach ($n in ($env:NX_NOMES -split '\|')) { Stop-Process -Name $n -Force }",
+    "$nomes = $env:NX_NOMES -split '\\|'",
+    FECHA_E_CONFERE,
   ].join("\n");
-  const r = await rodarPs(script, { NX_NOMES: names.join("|") }, { timeoutMs: 15_000 });
-  return r.codigo === -1 ? `Não consegui fechar ${appName}.` : `${appName} fechado.`;
+  return falaDoFechar(await rodarPs(script, { NX_NOMES: names.join("|") }, { timeoutMs: 15_000 }), appName);
+}
+
+/** Fecha e olha de novo: antes "X fechado." saía mesmo com X nem aberto, ou sem licença para fechar. */
+const FECHA_E_CONFERE = [
+  "if (-not (Get-Process -Name $nomes)) { 'nada'; exit 0 }",
+  "Stop-Process -Name $nomes -Force",
+  "foreach ($i in 1..10) { if (-not (Get-Process -Name $nomes)) { 'fechou'; exit 0 }; Start-Sleep -Milliseconds 200 }",
+  "'aberto'",
+].join("\n");
+
+/** Pura. */
+export function falaDoFechar(r: { codigo: number | null; saida: string }, nome: string): string {
+  if (/fechou/.test(r.saida)) return `${nome} fechado.`;
+  if (/nada/.test(r.saida)) return `${nome} não está aberto, nada para fechar.`;
+  return `Não consegui fechar ${nome}.`;
 }
 
 /**
@@ -82,8 +97,8 @@ export async function fecharProcesso(processo: string, rotulo = processo): Promi
   if (!nomeDeProcessoValido(nome) || !livre([nome]).length) return `Não fecho "${rotulo}".`;
   const script = [
     "$ErrorActionPreference='SilentlyContinue'",
-    "Stop-Process -Name $env:NX_NOMES -Force",
+    "$nomes = $env:NX_NOMES",
+    FECHA_E_CONFERE,
   ].join("\n");
-  const r = await rodarPs(script, { NX_NOMES: nome }, { timeoutMs: 15_000 });
-  return r.codigo === -1 ? `Não consegui fechar ${rotulo}.` : `${rotulo} fechado.`;
+  return falaDoFechar(await rodarPs(script, { NX_NOMES: nome }, { timeoutMs: 15_000 }), rotulo);
 }
