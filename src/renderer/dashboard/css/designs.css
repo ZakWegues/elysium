@@ -34,7 +34,7 @@
 .inicio-basico #home-grid .home-card.janelada { border-color: var(--border); --text: inherit; --muted: inherit; color: inherit; }
 .inicio-basico #home-grid .home-card.janelada { --luz: var(--purple-bright) !important; --c1: var(--surface) !important; --c2: var(--surface) !important; --c3: var(--surface) !important; }
 .inicio-basico #home-grid :is(.home-card.janelada, .musica) > .jan { background: var(--surface); }
-.inicio-basico .ceu > .jan svg { display: none; }
+.inicio-basico :is(.ceu > .jan svg, .jg-cor) { display: none; }
 .inicio-basico .vivo-bt { color: var(--bg); }
 .inicio-basico .academia > .jan::after { background: linear-gradient(90deg, var(--surface) 40%, transparent 84%); }
 .inicio-basico .acad-semana i { background: color-mix(in srgb, var(--text) 14%, transparent); }

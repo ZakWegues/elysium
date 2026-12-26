@@ -253,3 +253,13 @@ body.theme-claro #home-grid .home-card.rapida { --mat: var(--mat-c); }
 #home-quietos[hidden] { display: none; }
 #home-quietos button { border: 0; background: none; font: 600 13px/1 inherit; font-family: inherit; color: var(--text); cursor: pointer; padding: 6px 4px; }
 #home-quietos button:hover { text-decoration: underline; }
+
+/* Jogos na Início: a cor sai da capa. */
+.jg-cor { position: absolute; inset: 0; background: linear-gradient(in oklab 150deg, var(--c1), var(--c2) 55%, var(--c3)); }
+.jg-cor.espera { visibility: hidden; }
+.jogos-ini-corpo { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; }
+.jogos-ini-corpo > span:first-child { min-width: 0; }
+.jogos-ini-corpo b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 18px; line-height: 1.2; font-weight: 700; color: var(--text); }
+.jogos-ini-corpo small { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
+.jogos-ini-corpo :is(.jg-capa, .jg-foto) { flex: none; width: 72px; border-radius: 10px; }
+.jogos-ini-corpo .jg-sem b { font-size: 11px; }

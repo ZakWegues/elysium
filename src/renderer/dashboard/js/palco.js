@@ -26,6 +26,7 @@ async function palcoCarregar() {
     pega("hoje.painel", (r) => { painelHoje = r; }),
     pega("planos.listar", (r) => { planosHoje = r.planos; }),
     pega("academia.copia", (r) => { acad.copia = r; }),
+    pega("jogos.estado", (r) => { jg.r = r; }),
     acadAcertar(),
     estCarregar().then(() => pega("estudo.copia", (r) => { est.copia = { ...N.COPIA_VAZIA, ...r }; })).catch(() => { /* sem o conteúdo, sem palco */ }),
   ]);
@@ -200,7 +201,7 @@ function palcoMenu(botao) {
 // ── o que cada botão faz ────────────────────────────────────────────────────
 
 const PALCO_ABRIR = {
-  academia: () => switchView("academia"), hoje: () => switchView("hoje"), pc: () => abrirCentral(), musica: () => abrirMusica(),
+  academia: () => switchView("academia"), jogos: () => switchView("jogos"), hoje: () => switchView("hoje"), pc: () => abrirCentral(), musica: () => abrirMusica(),
   estudo: () => switchView("estudo"),
   cartoes: () => { est.pilha = [{ nome: "inicio" }, { nome: "cartoes", i: 0, certos: 0 }]; switchView("estudo"); },
   sessao: () => { est.pilha = [{ nome: "inicio" }, { nome: "quiz", sel: null }]; switchView("estudo"); },
@@ -388,6 +389,27 @@ Object.assign(CARDS, {
       return `<div class="acad-mini" data-pal="abrir:academia" role="button" tabindex="0" aria-label="Abrir a Academia">
           <span><b>${escHtml(a ? a.nome : t.nome)}</b><small>${escHtml(detalhe)}</small></span></div>
         <div class="acad-semana" aria-label="Dias treinados nesta semana">${dias.map((d) => `<i class="${d.treinou ? "foi" : ""}${d.hoje ? " hoje" : ""}"></i>`).join("")}</div>`;
+    },
+  },
+
+  /** 25/12: o último jogo, com um dado, ou o de graça da semana. As capas são as da aba Jogos. */
+  jogos: {
+    titulo: "Jogos", icone: "gamepad", span: 1, precisa: [], classe: "vivo jogos-ini",
+    vazio: () => !!jg.r && !jgNoTopo() && jg.r.destaque?.tipo !== "gratis",
+    janela: () => {
+      const j = jg.r && jgNoTopo();
+      return { estilo: jgCores(["#C93B80", "#6B43D8", "#2F6BDD"]), fundo: j ? `<div class="jg-cor jg-fundo" data-capa="${escHtml(j.id)}" data-cores></div>` : "" };
+    },
+    render: () => {
+      if (!jg.r) return `<div class="home-empty">Vendo os seus jogos…</div>`;
+      const d = jg.r.destaque, g = d?.tipo === "gratis" ? d.jogo : null, j = jgNoTopo();
+      if (!g && !j) return `<p class="dia-livre">Nenhum jogo por aqui ainda.</p>`;
+      const dado = g ? (g.de ? `De graça, custa ${jgReais(g.de)}` : "De graça agora") : d?.tipo === "jogando" ? "Jogando agora"
+        : j.semana ? `${jgTempo(j.semana)} esta semana` : j.ultimaVez ? `Jogado ${jgQuando(j.ultimaVez)}` : "Pronto para jogar";
+      // A capa entra depois de o card estar na tela.
+      queueMicrotask(() => { const c = document.querySelector('[data-card="jogos"]'); if (c) jgVestir(c); });
+      return `<div class="jogos-ini-corpo" data-pal="abrir:jogos" role="button" tabindex="0" aria-label="Abrir os Jogos">
+          <span><b>${escHtml((g ?? j).nome)}</b><small>${escHtml(dado)}</small></span>${g ? jgFoto(g.imagem) : jgCapa(j)}</div>`;
     },
   },
 
