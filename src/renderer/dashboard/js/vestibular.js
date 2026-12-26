@@ -11,6 +11,8 @@ const estGuardar = (k, v) => { try { if (v === null) localStorage.removeItem(`el
 const est = {
   copia: null, pilha: [{ nome: "inicio" }],
   prova: estLer("prova", "fuvest"), sessao: estLer("sessao", null), extras: estLer("extras", []), rascunhos: estLer("rascunhos", {}),
+  // Resultados que o serviço ainda não confirmou: vão de novo na próxima abertura (o id não deixa somar duas vezes).
+  porSalvar: estLer("porSalvar", []),
   mat: { tipos: [], nivel: "1", quantas: "10" }, relogio: null, foto: null,
 };
 let N = null; // NxEstudo, depois de carregar
@@ -50,8 +52,19 @@ async function carregarAbaEstudo() {
   await estReler();
 }
 
+/** Guarda no serviço o que falta e devolve o motivo, se não deu. */
+async function estSalvar() {
+  let erro = null;
+  for (const f of [...est.porSalvar]) {
+    try { await estRpc("estudo.registrar", f); est.porSalvar = est.porSalvar.filter((x) => x.id !== f.id); estGuardar("porSalvar", est.porSalvar); } catch (e) { erro = e; }
+  }
+  return erro;
+}
+
 async function estReler() {
-  try { est.copia = { ...N.COPIA_VAZIA, ...await estRpc("estudo.copia") }; } catch (e) { showToast(`Estudo: ${e.message}`, true); return; }
+  if (est.sessao && est.porSalvar.some((f) => f.id === est.sessao.id)) estDefinirSessao(null);
+  await estSalvar();
+  try { est.copia = est.porSalvar.reduce((c, f) => N.copiaComSessao(c, f), { ...N.COPIA_VAZIA, ...await estRpc("estudo.copia") }); } catch (e) { showToast(`Estudo: ${e.message}`, true); return; }
   // Quem está escrevendo ou respondendo não perde o lugar por causa da releitura.
   const r = estRota();
   if (r.nome === "cartoes" && !r.i && !r.virado) { r.lista = null; estDesenhar(); }
@@ -64,7 +77,12 @@ function estVoltarUma() { if (est.pilha.length > 1) est.pilha.pop(); estDesenhar
 
 /** No meio das questões, voltar pergunta; fora delas, só volta. */
 async function estVoltar() {
-  if (estRota().nome === "quiz" && est.sessao && !await uConfirmar("Parar por aqui?", est.sessao.fimEm ? "As respostas ficam guardadas, mas o relógio do simulado continua correndo." : "As respostas ficam guardadas. Continue quando quiser pelo início do Estudo.", { sim: "Guardar e sair", nao: "Continuar respondendo" })) return;
+  const s = est.sessao;
+  if (estRota().nome === "quiz" && s && !N.parado(s)) {
+    const relogio = N.andando(s);
+    if (!await uConfirmar("Parar por aqui?", `${relogio ? "O relógio para e as" : "As"} respostas ficam guardadas. Continue quando quiser pelo início do Estudo.`, { sim: relogio ? "Pausar e sair" : "Guardar e sair", nao: "Continuar respondendo" })) return;
+    if (est.sessao) estDefinirSessao(N.pausar(est.sessao));
+  }
   estVoltarUma();
 }
 
@@ -90,40 +108,56 @@ const EST_COMECOS = {
 
 function estComecar(pedido, titulo) {
   const questoes = N.montar(pedido, est.copia, est.extras);
-  if (!questoes.length) { showToast(pedido.tipo === "erros" ? "O caderno de erros está vazio." : "Ainda não há questões aqui."); return; }
+  if (!questoes.length) { showToast("Ainda não há questões aqui."); return; }
   void estAbrirSessao(pedido.tipo, titulo, questoes);
 }
 
-async function estAbrirSessao(tipo, titulo, questoes) {
+async function estPodeComecar() {
   const s = est.sessao;
-  if (s && Object.keys(s.resp).length && !await uConfirmar("Descartar as questões de antes?", `"${s.titulo}" está pela metade. Começar outra apaga as respostas dela.`, { sim: "Descartar e começar", perigo: true })) return;
-  const agora = Date.now(), comTempo = tipo === "mini" || tipo === "simulado";
-  estDefinirSessao({ id: `p-${agora.toString(36)}${Math.random().toString(36).slice(2, 6)}`, tipo, titulo, prova: est.prova, questoes, i: 0, resp: {}, inicio: agora, fimEm: comTempo ? agora + questoes.length * 180_000 : null });
+  return !s || !Object.keys(s.resp).length || uConfirmar("Descartar as questões de antes?", `"${s.titulo}" está pela metade. Começar outra apaga as respostas dela.`, { sim: "Descartar e começar", perigo: true });
+}
+const estIdDeSessao = () => `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+async function estAbrirSessao(tipo, titulo, questoes) {
+  if (!await estPodeComecar()) return;
+  estDefinirSessao({ id: estIdDeSessao(), tipo, titulo, prova: est.prova, questoes, i: 0, resp: {}, inicio: Date.now(), fimEm: null });
   estIr({ nome: "quiz", sel: null });
+async function estSimular() {
+  const m = estModelo();
+  if (!await estPodeComecar()) return;
+  estDefinirSessao(N.comecarSimulado(m, estIdDeSessao(), `Simulado ${EST_PROVAS.find(([id]) => id === m.prova)[1]} · ${m.nome}`, est.copia, est.extras));
+  estTrocar({ nome: "quiz", sel: null });
+}
 }
 function estDefinirSessao(s) { est.sessao = s; estGuardar("sessao", s); }
 
-async function estTerminar() {
+async function estTerminar(em) {
   const s = est.sessao;
   if (!s) return;
-  // No simulado, o que ficou em branco conta como erro.
-  if (s.fimEm) s.resp = Object.fromEntries(s.questoes.map((q) => [q.id, s.resp[q.id] ?? null]));
+  const feita = N.corrigir(s, s.resp, em);
+  // O resultado fica guardado antes de a sessão sair: fechar o app bem aqui não perde nada.
+  if (feita.respostas.length) { est.porSalvar = [...est.porSalvar, feita]; estGuardar("porSalvar", est.porSalvar); }
   estDefinirSessao(null);
-  const feita = N.corrigir(s, s.resp);
   if (!feita.respostas.length) { estVoltarUma(); return; }
   est.copia = N.copiaComSessao(est.copia, feita);
   estTrocar({ nome: "resultado", s, feita });
-  try { await estRpc("estudo.registrar", feita); void estReler(); } catch (e) { showToast(`Não salvei o resultado: ${e.message}`, true); }
+  const erro = await estSalvar();
+  if (erro) showToast(`Não salvei o resultado agora, tento de novo depois: ${erro.message}`, true); else void estReler();
+}
+/** Entrega o bloco: o próximo espera com o relógio parado, ou vem o resultado. */
+function estFecharBloco(em = Date.now()) {
+  const { sessao, acabou } = N.fecharBloco(est.sessao, em);
+  estDefinirSessao(sessao);
+  if (acabou) void estTerminar(em); else estDesenhar(true);
 }
 
 async function estEntregar() {
-  const faltam = est.sessao.questoes.filter((q) => est.sessao.resp[q.id] == null).length;
-  if (await uConfirmar("Entregar o simulado?", faltam ? `${faltam === 1 ? "Falta 1 questão" : `Faltam ${faltam} questões`}. Em branco conta como erro.` : "Você respondeu todas.", { sim: "Entregar", nao: "Continuar respondendo" })) void estTerminar();
+  const s = est.sessao, b = N.blocoAtual(s), faltam = s.questoes.slice(b.de, b.de + b.n).filter((q) => s.resp[q.id] == null).length;
+  if (await uConfirmar(N.blocosDe(s).length > 1 ? `Entregar ${b.nome}?` : "Entregar o simulado?", faltam ? `${faltam === 1 ? "Falta 1 questão" : `Faltam ${faltam} questões`}. Em branco conta como erro.` : "Você respondeu todas.", { sim: "Entregar", nao: "Continuar respondendo" }) && est.sessao === s) estFecharBloco();
 }
 
 /** O botão principal das questões (e o Enter). */
 function estSeguir() {
-  const s = est.sessao, q = s.questoes[s.i], r = estRota(), ultima = s.i + 1 >= s.questoes.length;
+  const s = est.sessao, q = s.questoes[s.i], r = estRota(), b = N.blocoAtual(s), ultima = s.i + 1 >= b.de + b.n;
   if (s.fimEm) { if (ultima) void estEntregar(); else estMover(s.i + 1); return; }
   if (q.id in s.resp) { if (ultima) void estTerminar(); else estMover(s.i + 1); return; }
   if (r.sel == null) return;
@@ -132,8 +166,8 @@ function estSeguir() {
   document.querySelector("#est-corpo .u-teclas")?.scrollIntoView({ block: "end", behavior: "smooth" });
 }
 function estMover(i) {
-  const s = est.sessao;
-  if (i < 0 || i >= s.questoes.length) return;
+  const s = est.sessao, b = N.blocoAtual(s);
+  if (i < b.de || i >= b.de + b.n) return;
   s.i = i; estDefinirSessao(s);
   estRota().sel = null;
   estDesenhar(true);
@@ -147,10 +181,12 @@ function estEscolher(j) {
 
 function estRelogio() {
   const s = est.sessao, el = document.getElementById("est-relogio");
-  if (estRota().nome !== "quiz" || !s?.fimEm) { clearInterval(est.relogio); est.relogio = null; return; }
-  const r = Math.max(0, Math.ceil((s.fimEm - Date.now()) / 1000));
-  if (el) { el.textContent = `${r >= 3600 ? `${Math.floor(r / 3600)}:` : ""}${String(Math.floor((r % 3600) / 60)).padStart(2, "0")}:${String(r % 60).padStart(2, "0")}`; el.classList.toggle("pouco", r <= 300); }
-  if (r === 0) { clearInterval(est.relogio); est.relogio = null; showToast("O tempo acabou."); document.querySelector(".u-veu")?.remove(); void estTerminar(); }
+  if (estRota().nome !== "quiz" || !s || !N.andando(s)) { clearInterval(est.relogio); est.relogio = null; return; }
+  const r = N.restaMs(s);
+  if (el) { el.textContent = N.relogio(r); el.classList.toggle("pouco", r <= 300_000); }
+  // Se o app ficou fechado ou o PC dormiu, vale a hora em que o tempo acabou, não a de agora.
+  const em = N.venceuEm(s);
+  if (em !== null) { clearInterval(est.relogio); est.relogio = null; showToast(N.blocosDe(s).length > 1 ? `O tempo de ${N.blocoAtual(s).nome} acabou.` : "O tempo acabou."); document.querySelector(".u-veu")?.remove(); estFecharBloco(em); }
 }
 
 // ── telas ───────────────────────────────────────────────────────────────────
@@ -162,7 +198,7 @@ function estInicioHTML() {
   const cartao = (area, desenho, titulo, detalhe, atrs, selo) => uCartao({ area, desenho, titulo, detalhe, atrs, selo, seloTom: "ok" });
   return estTopo("Estudo", { raiz: true }) + `<div class="est-duas">
     <div class="u-pilha g">
-      ${s ? uCartao({ area: "estudo", icone: "play", destaque: true, titulo: `Continuar: ${s.titulo}`, atrs: `data-est="continuar"`, detalhe: `${Object.keys(s.resp).length} de ${s.questoes.length} respondidas${s.fimEm ? ` · ${s.fimEm > Date.now() ? `faltam ${Math.ceil((s.fimEm - Date.now()) / 60_000)} min` : "tempo esgotado"}` : ""}` }) : ""}
+      ${s ? uCartao({ area: "estudo", icone: "play", destaque: true, titulo: `Continuar: ${s.titulo}`, atrs: `data-est="continuar"`, detalhe: N.ondeParou(s) }) : ""}
       <section class="u-pilha"><h3 class="u-sec">Hoje</h3><div class="est-grade">
         ${cartoes.length ? cartao("ely", "cartas", "Revisar cartões", `${estCom(cartoes.length, "cartão", "cartões")} · ${Math.max(1, Math.round(cartoes.length / 2))} min`, `data-est-ir="cartoes"`) : ""}
         ${cartao("estudo", "livro", tema.nome, `Tema do dia · ${tema.nomeMateria} · 20 min`, `data-est-tema="${tema.id}"`, feito("tema"))}
@@ -171,7 +207,7 @@ function estInicioHTML() {
       </div></section>
       <section class="u-pilha"><h3 class="u-sec">Treinar</h3><div class="est-grade">
         ${cartao("estudo", "pastas", "Por tema", "Escolha a matéria", `data-est-ir="materias"`)}
-        ${cartao("academia", "cronometro", "Simulado", "Com tempo", `data-est="simulado"`)}
+        ${cartao("academia", "cronometro", "Simulado", "Em blocos, com relógio", `data-est-ir="simulado"`)}
         ${cartao("musica", "calculadora", "Contas de matemática", "Tipos e nível", `data-est-ir="matematica"`)}
         ${cartao("ely", "refazer", "Caderno de erros", erros ? `${erros} para hoje` : c.erros.length ? "Voltam amanhã" : "Nenhum ainda", `data-est-ir="erros"`)}
       </div></section>
@@ -192,8 +228,42 @@ function estInicioHTML() {
 const estMateriasHTML = () => estTopo("Matérias") + `<div class="est-grade tres">${N.porMateria(est.copia.temas).map((m) => `<button class="u-cartao est-mat" style="--area:var(--area-estudo)" data-est-materia="${m.id}"><span class="u-area">${ico(EST_ICONE[m.id] ?? "bookmark")}</span><span class="u-cresce"><span class="u-fila"><b class="u-cresce">${escHtml(m.nome)}</b><span class="u-mini u-num">${m.n ? `${N.pct(m.ok, m.n)} · ` : ""}${m.vistos}/${m.total}</span></span>${uTrilho(m.vistos / m.total)}</span></button>`).join("")}</div><p class="u-mini est-pe">A barra mostra quantos temas você já treinou.</p>`;
 
 function estMateriaHTML(id) {
-  const m = N.MATERIAS.find((x) => x.id === id);
-  return estTopo(m.nome, { direita: `<button class="u-btn acao" data-est="dez" data-id="${id}">10 questões da matéria</button>` }) + `<div class="est-temas">${m.temas.map((t) => { const d = est.copia.temas[t.id]; return `<button class="u-linha" data-est-tema="${t.id}"><span class="u-cresce">${escHtml(t.nome)}</span>${d?.n ? `<span class="val">${N.pct(d.ok, d.n)}</span>` : `<span class="val">novo</span>`}<span class="seta">${ico("chevron-right", "ico-sm")}</span></button>`; }).join("")}</div>`;
+  const m = N.mapaDoEstudo(est.copia).find((x) => x.id === id);
+  const grupo = ([s, nome]) => (m.temas[s].length ? `<section class="u-pilha"><h3 class="u-sec">${nome} (${m.temas[s].length})</h3><div class="est-temas">${m.temas[s].map((t) => { const d = est.copia.temas[t.id]; return `<button class="u-linha" data-est-tema="${t.id}"><span class="u-cresce">${escHtml(t.nome)}</span>${d?.n ? `<span class="val">${N.pct(d.ok, d.n)}</span>` : ""}<span class="seta">${ico("chevron-right", "ico-sm")}</span></button>`; }).join("")}</div></section>` : "");
+  return estTopo(m.nome, { sobre: estFaltam(m), direita: `<button class="u-btn" data-est="dez" data-id="${id}">10 questões misturadas</button>` }) + `<div class="u-pilha g">${estPassoHTML(m.passo)}${[["firmar", "Falta firmar"], ["novo", "Falta começar"], ["firme", "Firmes"]].map(grupo).join("")}</div>`;
+}
+
+/** O tamanho escolhido na tela do simulado (o primeiro da prova, se nenhum). */
+const estModelo = () => { const l = N.modelosDe(est.prova); return l.find((m) => m.id === estRota().modelo) ?? l[0]; };
+function estSimuladoHTML() {
+  const m = estModelo(), varios = m.partes.length > 1;
+  return estTopo("Simulado", { direita: uSeg("prova", EST_PROVAS, est.prova) }) + `<div class="est-estreita u-pilha g">
+    <div class="u-grupo" role="radiogroup" aria-label="Tamanho">${N.modelosDe(est.prova).map((x) => `<button class="u-linha est-modelo" role="radio" aria-checked="${x === m}" data-est="modelo" data-id="${x.id}"><span class="u-cresce"><b>${escHtml(x.nome)}</b><small>${N.questoesDo(x)} questões · ${N.duracao(N.minutosDo(x))}</small></span>${x === m ? ico("check") : ""}</button>`).join("")}</div>
+    <button class="u-btn acao g largo" data-est="simular">Começar</button>
+    <section class="u-pilha"><h3 class="u-sec">${varios ? `${m.partes.length} blocos` : "Um bloco só"}</h3><div class="u-grupo">${m.partes.map((p) => uLinha({ titulo: p.nome, valor: `${Object.values(p.qs).reduce((a, b) => a + b, 0)} questões · ${N.duracao(p.min)}` })).join("")}</div>
+      <p class="u-mini">${varios ? "O relógio para entre um bloco e outro, e quando você pausar." : "O relógio para quando você pausar."}${m.prova === "enem" && m.id === "dia1" ? " A redação fica de fora: ela tem a tela dela." : ""}</p></section></div>`;
+}
+
+/** O relógio parado: entre dois blocos ou porque ele pausou. As questões ficam escondidas. */
+function estIntervaloHTML() {
+  const s = est.sessao, b = N.blocoAtual(s), blocos = N.blocosDe(s), k = s.bloco ?? 0, novo = N.blocoNovo(s), feitas = s.questoes.slice(b.de, b.de + b.n).filter((q) => s.resp[q.id] != null).length;
+  return estTopo(novo ? `Agora: ${b.nome}` : "Em pausa", { sobre: s.titulo }) + `<div class="est-estreita u-pilha g">
+    <div class="u-bloco est-parado"><b class="u-num">${N.relogio(N.restaMs(s))}</b><span class="u-leg">${novo ? `${b.n} questões` : `${escHtml(b.nome)} · ${feitas} de ${b.n} respondidas`}</span></div>
+    <button class="u-btn acao g largo" data-est="retomar">${novo ? "Começar o bloco" : "Continuar"}</button>
+    <p class="u-leg est-centro">O relógio está parado. Pode fechar o app e voltar outro dia.</p>
+    ${blocos.length > 1 ? `<div class="u-grupo">${blocos.map((x, i) => uLinha({ titulo: x.nome, valor: i < k ? "Feito" : i === k ? "Agora" : `${x.n} questões` })).join("")}</div>` : ""}
+    <button class="u-btn fantasma largo" data-est="encerrar">Encerrar e ver o resultado</button></div>`;
+}
+
+/** O caderno de erros: quantas são para hoje, um botão, e o que falta para cada uma sair. */
+function estErrosHTML() {
+  const { erros } = est.copia, hoje = N.errosDeHoje(erros), n = Math.min(10, hoje.length), sai = N.ACERTOS_PARA_SAIR;
+  if (!erros.length) return estTopo("Caderno de erros") + `<div class="u-vazio">${uDesenho("feito", 76)}Nada aqui. O que você errar nas questões vem para cá.<button class="u-btn acao" data-est-comecar="misturadas">Fazer 10 questões</button></div>`;
+  return estTopo("Caderno de erros") + `<div class="est-estreita u-pilha g">
+    <div class="u-bloco u-fila" style="gap:16px"><b class="est-dias u-num">${hoje.length}</b><b class="u-cresce">${hoje.length ? "para refazer hoje" : "para hoje. As outras voltam amanhã"}</b></div>
+    ${n ? `<button class="u-btn acao g largo" data-est-comecar="erros">${n === 1 ? "Refazer 1 questão" : `Refazer ${n} questões`}</button>` : ""}
+    <section class="u-pilha"><h3 class="u-sec">No caderno (${erros.length})</h3><div class="u-grupo">${erros.slice().reverse().slice(0, 30).map((q) => { const s = N.situacao(q.r); return uLinha({ titulo: q.e.trim().split("\n").pop().replace(/[*_]/g, ""), detalhe: `${N.temaDe(q.tema)?.nomeMateria ?? ""} · ${s.acertos ? `${s.acertos} de ${sai} acertos` : "nenhum acerto ainda"}${s.hoje ? "" : " · volta amanhã"}` }); }).join("")}</div>
+      <p class="u-mini">Cada questão sai depois de ${sai} acertos, em dias diferentes.</p></section></div>`;
 }
 
 function estTemaHTML(r) {
@@ -228,25 +298,25 @@ function estMatematicaHTML() {
 }
 
 function estQuizHTML(r) {
-  const s = est.sessao, q = s.questoes[s.i], corrige = !s.fimEm, respondida = q.id in s.resp, mostrou = corrige && respondida, marcada = respondida ? s.resp[q.id] : r.sel, ultima = s.i + 1 >= s.questoes.length;
+  const s = est.sessao, q = s.questoes[s.i], b = N.blocoAtual(s), corrige = !s.fimEm, respondida = q.id in s.resp, mostrou = corrige && respondida, marcada = respondida ? s.resp[q.id] : r.sel, ultima = s.i + 1 >= b.de + b.n;
   const alts = q.a.map((a, j) => {
     const cls = mostrou ? (j === q.c ? " certa" : j === marcada ? " errada" : " fora") : j === marcada ? " sel" : "";
     return `<button class="est-alt${cls}" role="radio" aria-checked="${j === marcada}" data-est-alt="${j}" ${mostrou ? "disabled" : ""}><b>${LETRAS[j]}</b><span>${renderMarkdown(a)}</span>${cls === " certa" ? ico("check", "ico-sm") : cls === " errada" ? ico("x", "ico-sm") : ""}</button>`;
   }).join("");
   const pe = corrige
     ? `<button class="u-btn acao g largo" data-est="seguir" ${!mostrou && r.sel == null ? "disabled" : ""}>${mostrou ? (ultima ? "Ver o resultado" : "Próxima") : "Responder"}</button>`
-    : `<div class="u-fila"><button class="u-btn g" data-est="anterior" ${s.i ? "" : "disabled"} aria-label="Questão anterior">${ico("chevron-left", "ico-sm")}</button><button class="u-btn g u-cresce${ultima || respondida ? " acao" : ""}" data-est="seguir">${ultima ? "Entregar" : respondida ? "Próxima" : "Pular"}</button></div>`;
-  return uTopo({ titulo: s.titulo, voltar: `data-est="voltar"`, direita: s.fimEm ? `<b id="est-relogio" class="u-num"></b><button class="u-btn" data-est="entregar">Entregar</button>` : "" })
+    : `<div class="u-fila"><button class="u-btn g" data-est="anterior" ${s.i > b.de ? "" : "disabled"} aria-label="Questão anterior">${ico("chevron-left", "ico-sm")}</button><button class="u-btn g u-cresce${ultima || respondida ? " acao" : ""}" data-est="seguir">${ultima ? "Entregar" : respondida ? "Próxima" : "Pular"}</button></div>`;
+  return uTopo({ titulo: s.titulo, voltar: `data-est="voltar"`, direita: s.fimEm ? `<b id="est-relogio" class="u-num"></b><button class="u-btn" data-est="pausar">${ico("pause", "ico-sm")}Pausar</button><button class="u-btn" data-est="entregar">Entregar</button>` : "" })
     + `<div class="est-quiz${s.fimEm ? " prova" : ""}"><div class="u-pilha">
-      <div class="u-fila"><span class="u-leg u-cresce">${escHtml(N.temaDe(q.tema)?.nomeMateria ?? "")}</span><span class="u-leg u-num">${s.i + 1} de ${s.questoes.length}</span></div>${uTrilho((s.i + (mostrou ? 1 : 0)) / s.questoes.length, "estudo")}
+      <div class="u-fila"><span class="u-leg u-cresce">${escHtml(N.temaDe(q.tema)?.nomeMateria ?? "")}</span><span class="u-leg u-num">${s.i - b.de + 1} de ${b.n}</span></div>${uTrilho((s.i - b.de + (mostrou ? 1 : 0)) / b.n, "estudo")}
       <div class="est-enunciado">${renderMarkdown(q.e)}</div><div class="est-alts" role="radiogroup" aria-label="Alternativas">${alts}</div>
       ${mostrou ? `<div class="u-bloco est-explica" aria-live="polite"><b class="${marcada === q.c ? "ok" : "erro"}">${marcada === q.c ? "Certa" : `Era a ${LETRAS[q.c]}`}</b>${renderMarkdown(q.x)}</div>` : ""}
       ${pe}<p class="u-teclas"><span><kbd>A</kbd>–<kbd>E</kbd> escolhe</span><span><kbd>Enter</kbd> ${s.fimEm ? "segue" : "responde e segue"}</span>${s.fimEm ? `<span><kbd>←</kbd><kbd>→</kbd> anda</span>` : ""}</p></div>
-      ${s.fimEm ? `<nav class="est-mapa u-bloco" aria-label="Questões">${s.questoes.map((x, i) => `<button data-est-q="${i}" class="${s.resp[x.id] != null ? "feita" : ""}${i === s.i ? " atual" : ""}" aria-label="Questão ${i + 1}${s.resp[x.id] != null ? ", respondida" : ""}">${i + 1}</button>`).join("")}</nav>` : ""}</div>`;
+      ${s.fimEm ? `<nav class="est-mapa u-bloco" aria-label="Questões">${s.questoes.slice(b.de, b.de + b.n).map((x, k) => [x, b.de + k]).map(([x, i]) => `<button data-est-q="${i}" class="${s.resp[x.id] != null ? "feita" : ""}${i === s.i ? " atual" : ""}" aria-label="Questão ${i - b.de + 1}${s.resp[x.id] != null ? ", respondida" : ""}">${i - b.de + 1}</button>`).join("")}</nav>` : ""}</div>`;
 }
 
 function estResultadoHTML({ s, feita }) {
-  const n = feita.respostas.length, ok = feita.respostas.filter((r) => r.acertou).length, min = Math.max(1, Math.round((Math.min(feita.em, s.fimEm ?? feita.em) - s.inicio) / 60_000));
+  const n = feita.respostas.length, ok = feita.respostas.filter((r) => r.acertou).length, min = Math.max(1, Math.round((s.fimEm ? N.usadoMs(s, feita.em) : feita.em - s.inicio) / 60_000));
   const erradas = s.questoes.filter((q) => q.id in s.resp && s.resp[q.id] !== q.c);
   const mats = N.MATERIAS.map((m) => { const r = feita.respostas.filter((x) => N.temaDe(x.tema)?.materia === m.id); return { nome: m.nome, n: r.length, ok: r.filter((x) => x.acertou).length }; }).filter((m) => m.n);
   return estTopo(`${ok} de ${n}`, { sobre: s.titulo }) + `<div class="est-estreita u-pilha g">
@@ -353,13 +423,13 @@ function estDesenhar(subir = false) {
   if (!el || !N) return;
   if (r.nome === "quiz" && !est.sessao) { estVoltarUma(); return; }
   const telas = {
-    inicio: estInicioHTML, materias: estMateriasHTML, materia: () => estMateriaHTML(r.id), tema: () => estTemaHTML(r), matematica: estMatematicaHTML, quiz: () => estQuizHTML(r), resultado: () => estResultadoHTML(r),
+    inicio: estInicioHTML, materias: estMateriasHTML, materia: () => estMateriaHTML(r.id), tema: () => estTemaHTML(r), matematica: estMatematicaHTML, simulado: estSimuladoHTML, erros: estErrosHTML, quiz: () => (N.parado(est.sessao) ? estIntervaloHTML() : estQuizHTML(r)), resultado: () => estResultadoHTML(r),
     cartoes: () => estCartoesHTML(r), desempenho: estDesempenhoHTML, leituras: estLeiturasHTML, obra: () => estObraHTML(r.id), provas: () => estProvasHTML(r), redacao: () => estRedacaoHTML(r), escrever: () => estEscreverHTML(r),
     correcao: () => estCorrecaoHTML(r), criterios: () => estTopo(`Como a ${r.prova === "enem" ? "banca do Enem" : "Fuvest"} corrige`) + `<div class="est-estreita u-bloco est-leitura">${estTexto(N.PACOTE.redacao.criterios[r.prova])}</div>`,
   };
   el.innerHTML = telas[r.nome]();
   if (subir) document.getElementById("view-estudo").scrollTop = 0;
-  if (r.nome === "quiz" && est.sessao.fimEm) { estRelogio(); est.relogio ??= setInterval(estRelogio, 1000); }
+  if (r.nome === "quiz" && N.andando(est.sessao)) { estRelogio(); est.relogio ??= setInterval(estRelogio, 1000); }
 }
 
 // ── ações ───────────────────────────────────────────────────────────────────
@@ -397,9 +467,11 @@ async function estCorrigirRedacao(form) {
 const EST_ACOES = {
   voltar: estVoltar,
   continuar: () => estIr({ nome: "quiz", sel: null }),
-  simulado: (b) => uMenu(b, [
-    { rotulo: "15 questões", icone: "clock", detalhe: "45 minutos, todas as matérias", fazer: () => estComecar(...EST_COMECOS.mini) },
-    { rotulo: "45 questões", icone: "clock", detalhe: "2 horas e 15 minutos, todas as matérias", fazer: () => estComecar(...EST_COMECOS.simulado) }], "Simulado"),
+  modelo: (b) => { estRota().modelo = b.dataset.id; estDesenhar(); },
+  simular: () => estSimular(),
+  pausar: () => { estDefinirSessao(N.pausar(est.sessao)); estDesenhar(true); },
+  retomar: () => { estDefinirSessao(N.retomar(est.sessao)); estDesenhar(true); },
+  encerrar: async () => { if (await uConfirmar("Encerrar aqui?", "Conta só o que você já fez. Os blocos que faltam ficam de fora.", { sim: "Encerrar", nao: "Voltar" })) void estTerminar(); },
   dez: (b) => estComecar({ tipo: "materia", materia: b.dataset.id }, N.MATERIAS.find((m) => m.id === b.dataset.id).nome),
   treinar: (b) => estComecar({ tipo: "tema", tema: b.dataset.id }, N.temaDe(b.dataset.id).nome),
   reler: (b) => estTrocar({ nome: "tema", id: b.dataset.id }),
@@ -471,7 +543,9 @@ const EST_ACOES = {
     if (noCampo) return;
     // Enter num botão que não é alternativa é dele (Anterior, Sair...).
     const outroBotao = e.key === "Enter" && e.target.closest?.("button, a") && !e.target.matches(".est-alt");
-    if (r.nome === "quiz") {
+    if (r.nome === "quiz" && N.parado(est.sessao)) {
+      if (e.key === "Enter" && !outroBotao) { e.preventDefault(); EST_ACOES.retomar(); }
+    } else if (r.nome === "quiz") {
       const j = "abcde".indexOf(e.key.toLowerCase()), n = Number(e.key);
       if (e.key.length === 1 && j >= 0) { e.preventDefault(); estEscolher(j); } else if (n >= 1 && n <= 5) { e.preventDefault(); estEscolher(n - 1); } else if (e.key === "Enter" && !outroBotao) { e.preventDefault(); estSeguir(); } else if (est.sessao.fimEm && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); estMover(est.sessao.i + (e.key === "ArrowLeft" ? -1 : 1)); }
     } else if (r.nome === "cartoes" && r.lista?.[r.i]) {
