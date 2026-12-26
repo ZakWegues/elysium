@@ -101,8 +101,7 @@ const estColunas = (lista) => `<div class="est-colunas">${lista.map((x) => `<div
 const EST_COMECOS = {
   misturadas: [{ tipo: "materia" }, "Questões misturadas"],
   conta: [{ tipo: "matematica", tipos: [], nivel: 1, quantidade: 5 }, "Matemática do dia"],
-  mini: [{ tipo: "mini" }, "Mini-simulado"],
-  simulado: [{ tipo: "simulado" }, "Simulado"],
+  rapida: [{ tipo: "rapida" }, "Só 10 minutos"],
   erros: [{ tipo: "erros" }, "Refazer erros"],
 };
 
@@ -121,12 +120,12 @@ async function estAbrirSessao(tipo, titulo, questoes) {
   if (!await estPodeComecar()) return;
   estDefinirSessao({ id: estIdDeSessao(), tipo, titulo, prova: est.prova, questoes, i: 0, resp: {}, inicio: Date.now(), fimEm: null });
   estIr({ nome: "quiz", sel: null });
+}
 async function estSimular() {
   const m = estModelo();
   if (!await estPodeComecar()) return;
   estDefinirSessao(N.comecarSimulado(m, estIdDeSessao(), `Simulado ${EST_PROVAS.find(([id]) => id === m.prova)[1]} · ${m.nome}`, est.copia, est.extras));
   estTrocar({ nome: "quiz", sel: null });
-}
 }
 function estDefinirSessao(s) { est.sessao = s; estGuardar("sessao", s); }
 
@@ -200,6 +199,7 @@ function estInicioHTML() {
     <div class="u-pilha g">
       ${s ? uCartao({ area: "estudo", icone: "play", destaque: true, titulo: `Continuar: ${s.titulo}`, atrs: `data-est="continuar"`, detalhe: N.ondeParou(s) }) : ""}
       <section class="u-pilha"><h3 class="u-sec">Hoje</h3><div class="est-grade">
+        ${cartao("academia", "raio", "Só 10 minutos", "Dia corrido: seus erros e pontos fracos", `data-est-comecar="rapida"`, N.fezOsDezMinutos(c) ? "Feito" : "")}
         ${cartoes.length ? cartao("ely", "cartas", "Revisar cartões", `${estCom(cartoes.length, "cartão", "cartões")} · ${Math.max(1, Math.round(cartoes.length / 2))} min`, `data-est-ir="cartoes"`) : ""}
         ${cartao("estudo", "livro", tema.nome, `Tema do dia · ${tema.nomeMateria} · 20 min`, `data-est-tema="${tema.id}"`, feito("tema"))}
         ${cartao("planos", "caderno", "Questões", "10 misturadas · 15 min", `data-est-comecar="misturadas"`, feito("materia"))}
@@ -480,6 +480,8 @@ const EST_ACOES = {
   encerrar: async () => { if (await uConfirmar("Encerrar aqui?", "Conta só o que você já fez. Os blocos que faltam ficam de fora.", { sim: "Encerrar", nao: "Voltar" })) void estTerminar(); },
   dez: (b) => estComecar({ tipo: "materia", materia: b.dataset.id }, N.MATERIAS.find((m) => m.id === b.dataset.id).nome),
   treinar: (b) => estComecar({ tipo: "tema", tema: b.dataset.id }, N.temaDe(b.dataset.id).nome),
+  "abrir-nota": (b) => { const x = est.copia.redacoes.find((k) => k.em === Number(b.dataset.em)); estIr({ nome: "correcao", prova: x.prova, tema: x.tema ?? "", c: x, antes: N.redacaoAnterior(est.copia.redacoes, x.prova, x.em) }); },
+  reescrever: () => estTrocar(estRota().volta),
   reler: (b) => estTrocar({ nome: "tema", id: b.dataset.id }),
   "obra-questoes": (b) => estComecar({ tipo: "leitura", obra: b.dataset.id }, N.PACOTE.obras.find((o) => o.id === b.dataset.id).titulo),
   contas: () => estComecar({ tipo: "matematica", tipos: est.mat.tipos, nivel: Number(est.mat.nivel), quantidade: Number(est.mat.quantas) }, "Matemática"),
@@ -560,8 +562,6 @@ const EST_ACOES = {
   }, true);
 })();
 
-  "abrir-nota": (b) => { const x = est.copia.redacoes.find((k) => k.em === Number(b.dataset.em)); estIr({ nome: "correcao", prova: x.prova, tema: x.tema ?? "", c: x, antes: N.redacaoAnterior(est.copia.redacoes, x.prova, x.em) }); },
-  reescrever: () => estTrocar(estRota().volta),
 /** Leva o pedido ao Chat, como se ele tivesse digitado. */
 function estPedirAEly(texto) {
   switchView("chat"); switchChatMode("ai");
