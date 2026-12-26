@@ -54,7 +54,7 @@ export function juntarItens(lista: Lista, novos: string[], agora = Date.now()): 
     const chave = semAcentoLocal(texto);
     const existente = itens.find(i => semAcentoLocal(i.texto) === chave);
     if (existente && !existente.feito) { repetidos.push(texto); continue; }
-    if (existente) { existente.feito = false; existente.em = agora; adicionados.push(texto); continue; }
+    if (existente) { existente.feito = false; existente.em = agora; existente.mudouEm = agora; adicionados.push(texto); continue; }
     itens.push({ id: `i-${agora.toString(36)}-${Math.random().toString(36).slice(2, 7)}`, texto, feito: false, em: agora });
     adicionados.push(texto);
   }
@@ -139,9 +139,9 @@ export function obterLista(nome: string, criar = false): Lista | undefined {
   return nova;
 }
 
-export function adicionarNaLista(nome: string, itens: string[]): { lista: Lista; adicionados: string[]; repetidos: string[] } {
+export function adicionarNaLista(nome: string, itens: string[], em = Date.now()): { lista: Lista; adicionados: string[]; repetidos: string[] } {
   const atual = obterLista(nome, true)!;
-  const r = juntarItens(atual, itens);
+  const r = juntarItens(atual, itens, em);
   gravar(store.get("listas", []).map(l => l.id === atual.id ? r.lista : l));
   return r;
 }
@@ -157,10 +157,10 @@ export function marcarItem(nome: string, texto: string, feito = true): ItemLista
 }
 
 /** Pelo id (o card e o celular sabem o id exato). */
-export function alternarItem(listaId: string, itemId: string, feito: boolean): Lista | null {
+export function alternarItem(listaId: string, itemId: string, feito: boolean, em = Date.now()): Lista | null {
   const lista = store.get("listas", []).find(l => l.id === listaId);
   if (!lista) return null;
-  const nova = { ...lista, atualizadaEm: Date.now(), itens: lista.itens.map(i => i.id === itemId ? { ...i, feito, mudouEm: Date.now() } : i) };
+  const nova = { ...lista, atualizadaEm: Date.now(), itens: lista.itens.map(i => i.id === itemId ? { ...i, feito, mudouEm: em } : i) };
   gravar(store.get("listas", []).map(l => l.id === listaId ? nova : l));
   return nova;
 }

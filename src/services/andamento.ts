@@ -1,4 +1,4 @@
-import { adicionarExercicio, adicionarSerie, anteriorDoExercicio, norm, type SerieAtiva, type TreinoAtivo } from "../compartilhado/treinoAtivo";
+import { adicionarExercicio, adicionarSerie, anteriorDoExercicio, juntarAtivos, norm, semSeVer, versaoDe, type SerieAtiva, type TreinoAtivo, type Versao } from "../compartilhado/treinoAtivo";
 import type { CopiaAcademia, SerieFalada, TipoSerie } from "./corpo";
 
 /**
@@ -12,6 +12,12 @@ export interface EstadoAndamento { andamento: TreinoAtivo | null; encerrados: st
 const TIPOS: TipoSerie[] = ["aquecimento", "normal", "falha", "drop"];
 const num = (v: unknown, min: number, max: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null);
 
+/** Quantas mudanças foram de cada aparelho, se veio direito. Pura. */
+export function limparVersao(x: unknown): Versao | undefined {
+  const o = (x ?? {}) as Record<string, unknown>, c = num(o["c"], 0, 1e9), p = num(o["p"], 0, 1e9);
+  return c !== null && p !== null ? { c, p } : undefined;
+}
+
 /** Confere o treino que veio de fora (a tela do PC ou o celular). Pura. */
 export function limparAtivo(x: unknown): TreinoAtivo {
   const o = x as Record<string, unknown> | null;
@@ -19,13 +25,14 @@ export function limparAtivo(x: unknown): TreinoAtivo {
   if (typeof o["id"] !== "string" || !/^[\w-]{4,40}$/.test(o["id"])) throw new Error("id inválido");
   const inicio = num(o["inicio"], 1, 8.64e15);
   if (!inicio) throw new Error("horário inválido");
+  const vc = limparVersao(o["vc"]);
   const lista = Array.isArray(o["exercicios"]) ? o["exercicios"].slice(0, 30) : [];
   return {
     id: o["id"],
     ...(typeof o["treinoId"] === "string" && o["treinoId"] ? { treinoId: o["treinoId"].slice(0, 40) } : {}),
     nome: String(o["nome"] ?? "").trim().slice(0, 80) || "Treino",
     inicio, ultimaSerieEm: num(o["ultimaSerieEm"], 1, 8.64e15), descansoAte: num(o["descansoAte"], 1, 8.64e15), descansoTotal: num(o["descansoTotal"], 0, 3600) ?? 0,
-    rev: num(o["rev"], 0, 1e9) ?? 0,
+    rev: num(o["rev"], 0, 1e9) ?? 0, ...(vc ? { vc } : {}),
     exercicios: lista.map((bruto) => {
       const e = bruto as Record<string, unknown>;
       const nome = String(e?.["nome"] ?? "").trim().slice(0, 80);
@@ -46,7 +53,8 @@ export function limparAtivo(x: unknown): TreinoAtivo {
 const temSerie = (a: TreinoAtivo) => a.exercicios.some((e) => e.series.some((s) => s.feita));
 
 /**
- * Junta o que está guardado com o que o outro lado mandou. Mesmo treino: a versão mais alta. Treino
+ * Junta o que está guardado com o que o outro lado mandou. Mesmo treino: a versão mais alta; se os dois
+ * marcaram sem se ver (celular sem internet), as séries dos dois. Treino
  * diferente: fica o guardado (um por vez), a não ser que ele esteja sem nenhuma série e o novo já
  * tenha. Encerrado não volta. Pura.
  */
@@ -59,6 +67,7 @@ export function juntarAndamento(e: EstadoAndamento, veio: { treino?: TreinoAtivo
   const t = veio.treino;
   if (t && !encerrados.includes(t.id)) {
     if (!andamento) andamento = t;
+    else if (andamento.id === t.id && semSeVer(versaoDe(andamento), versaoDe(t))) andamento = juntarAtivos(andamento, t);
     else if (andamento.id === t.id) { if ((t.rev ?? 0) > (andamento.rev ?? 0)) andamento = t; }
     else if (!temSerie(andamento) && temSerie(t)) andamento = t;
   }

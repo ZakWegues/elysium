@@ -33,6 +33,8 @@ export interface Habito {
   folgasPorSemana?: number;
   /** Dias "congelados" (viagem, doença): não contam como feito nem como falta. */
   pausas?: string[];
+  /** 26/12: quando cada dia foi marcado ou desmarcado (a fila do celular compara; ver `maisRecente.ts`). */
+  mudou?: Record<string, number>;
 }
 
 export interface Meta {
@@ -264,6 +266,7 @@ export function salvarHabito(dados: Partial<Habito> & { nome: string }): Habito 
     criadoEm: existente?.criadoEm ?? Date.now(),
     folgasPorSemana: Number.isInteger(dados.folgasPorSemana) ? Math.max(0, Math.min(2, dados.folgasPorSemana!)) : existente?.folgasPorSemana,
     pausas: existente?.pausas,
+    ...(existente?.mudou ? { mudou: existente.mudou } : {}),
   };
   store.set("habitos", existente ? todos.map(x => x.id === h.id ? h : x) : [...todos, h]);
   return h;
@@ -277,13 +280,14 @@ export function apagarHabito(habitoId: string): boolean {
 }
 
 /** Marca (ou desmarca) um dia. Sem `dia`, hoje. */
-export function marcarHabito(habitoId: string, feito = true, dia = diaDe(new Date())): Habito | null {
+export function marcarHabito(habitoId: string, feito = true, dia = diaDe(new Date()), em = Date.now()): Habito | null {
   const todos = listarHabitos();
   const h = todos.find(x => x.id === habitoId);
   if (!h) return null;
   const marcados = feito ? [...new Set([...h.marcados, dia])].sort() : h.marcados.filter(d => d !== dia);
   // Guarda só o último ano — o mapa e as contas não olham mais longe que isso.
-  const novo = { ...h, marcados: marcados.slice(-400) };
+  const mudou = Object.fromEntries(Object.entries({ ...h.mudou, [dia]: em }).sort(([a], [b]) => a.localeCompare(b)).slice(-60));
+  const novo = { ...h, marcados: marcados.slice(-400), mudou };
   store.set("habitos", todos.map(x => x.id === h.id ? novo : x));
   return novo;
 }

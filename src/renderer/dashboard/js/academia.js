@@ -45,7 +45,7 @@ function acadMudar(f, { desenhar = true, ja = false } = {}) {
   const novo = a && f(a);
   if (!novo) return;
   if (acad.tela.t === "editar") acad.tela.a = novo;
-  else { acad.ativo = { ...novo, rev: (a.rev ?? 0) + 1 }; acadMandar(ja); }
+  else { acad.ativo = T.subirVersao(novo, "p"); acadMandar(ja); }
   if (desenhar) acadDesenhar();
 }
 
@@ -142,7 +142,7 @@ function acadVoltar() {
 
 function acadComecar(treino) {
   if (acad.ativo) { showToast("Já há um treino aberto."); acadIr({ t: "treino" }); return; }
-  acad.ativo = { ...T.montarAtivo(treino, acad.copia, Date.now()), rev: 1 };
+  acad.ativo = T.subirVersao(T.montarAtivo(treino, acad.copia, Date.now()), "p");
   acad.ex = 0;
   acadMandar(true);
   acadIr({ t: "treino" });
@@ -176,9 +176,9 @@ async function acadSalvar() {
   const treino = T.paraEnviar(a, t.inicio, t.inicio + t.min * 60000);
   const ficha = t.ficha && acad.copia ? T.fichaComMudancas(acad.copia.treinos, a) : null;
   try {
-    const r = await acadRpc("academia.salvarTreino", { treino });
+    const r = await acadRpc("academia.salvarTreino", { treino, versao: T.versaoDe(a) });
     acad.copia = r.copia; acad.ativo = null; acad.ex = 0;
-    if (ficha) { await acadRpc("academia.salvarFicha", { treinos: ficha.map((f) => ({ id: f.id, nome: f.nome, exercicios: f.exercicios })) }); acad.copia = await acadRpc("academia.copia"); }
+    if (ficha) { await acadRpc("academia.salvarFicha", { treinos: ficha.map((f) => ({ id: f.id, nome: f.nome, exercicios: f.exercicios })), base: acad.copia.treinos }); acad.copia = await acadRpc("academia.copia"); }
     acadIr({ t: "inicio" });
     const n = r.resumo.recordes.length;
     showToast(`Treino salvo${n ? ` · ${n} recorde${n === 1 ? "" : "s"}` : ""}`);

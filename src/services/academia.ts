@@ -52,10 +52,59 @@ export async function lerFicha(o: { texto?: string; imagem?: { mime: string; bas
   return treinos;
 }
 
-/** Troca a ficha; o treino com o id de antes, ou de mesmo nome, mantém o id (e o histórico ligado a ele). */
-export function salvarFicha(treinos: TreinoDaFicha[]): void {
+type Item = { nome: string } & Record<string, unknown>;
+const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Três listas com nome: o que o celular mudou em relação à `base` entra por cima do que está aqui. Pura. */
+function juntarLista<T extends Item>(base: T[], aqui: T[], veio: T[], chave: (x: T) => string, juntar: (b: T, a: T, v: T) => T): T[] {
+  // O mesmo nome duas vezes no treino são dois: o segundo ganha um número.
+  const de = (xs: T[]) => {
+    const m = new Map<string, T>();
+    for (const x of xs) { let k = chave(x); while (m.has(k)) k += "+"; m.set(k, x); }
+    return m;
+  };
+  const b = de(base), a = de(aqui), v = de(veio);
+  const ordemMudou = !igual([...b.keys()].filter((k) => v.has(k)), [...v.keys()].filter((k) => b.has(k)));
+  const ordem = ordemMudou ? [...v.keys(), ...a.keys()] : [...a.keys(), ...v.keys()];
+  return [...new Set(ordem)].flatMap((k) => {
+    const nb = b.get(k), na = a.get(k), nv = v.get(k);
+    if (na && nv) return [nb ? juntar(nb, na, nv) : nv];
+    // Só um lado tem: é novo, ou o outro tirou. Tirado de um lado e mexido no outro: fica.
+    const sobrou = (na ?? nv)!;
+    return nb && igual(nb, sobrou) ? [] : [sobrou];
+  });
+}
+
+/**
+ * 26/12: a ficha mudou no celular sem internet e aqui também. `base` é a que o celular tinha: só o que
+ * ele mudou entra, exercício por exercício e campo por campo. Pura.
+ */
+export function juntarFicha(base: TreinoDaFicha[], aqui: TreinoDaFicha[], veio: TreinoDaFicha[]): TreinoDaFicha[] {
+  const campos = <T extends object>(b: T, a: T, v: T): T => {
+    const r = { ...a } as Record<string, unknown>, rb = b as Record<string, unknown>, rv = v as Record<string, unknown>;
+    for (const k of new Set([...Object.keys(rb), ...Object.keys(rv)])) if (!igual(rb[k], rv[k])) { if (rv[k] === undefined) delete r[k]; else r[k] = rv[k]; }
+    return r as T;
+  };
+  const doExercicio = (e: Item) => e.nome.toLowerCase();
+  // Treino novo se acha pelo nome: o de cá já ganhou id e o que chegou ainda não tem.
+  const deAntes = new Set(base.map((t) => t.id));
+  const doTreino = (t: Item) => (deAntes.has(t.id as string) && t.id ? String(t.id) : t.nome.toLowerCase());
+  return juntarLista(base as unknown as Item[], aqui as unknown as Item[], veio as unknown as Item[], doTreino, (b, a, v) => {
+    const [bt, at, vt] = [b, a, v] as unknown as TreinoDaFicha[];
+    const exercicios = juntarLista(bt!.exercicios as unknown as Item[], at!.exercicios as unknown as Item[], vt!.exercicios as unknown as Item[], doExercicio, campos);
+    return { ...a, nome: bt!.nome === vt!.nome ? at!.nome : vt!.nome, exercicios };
+  }) as unknown as TreinoDaFicha[];
+}
+
+/**
+ * Troca a ficha; o treino com o id de antes, ou de mesmo nome, mantém o id (e o histórico ligado a ele).
+ * Com `base` (a ficha que quem editou estava vendo), o que mudou aqui enquanto isso fica.
+ */
+export function salvarFicha(treinos: TreinoDaFicha[], base?: TreinoDaFicha[]): void {
   const antigos = listarTreinos();
-  const lista = fichaValida({ treinos });
+  let lista = fichaValida({ treinos });
+  const deAntes = base ? fichaValida({ treinos: base }) : [];
+  if (lista.length && deAntes.length) lista = juntarFicha(deAntes, fichaValida({ treinos: antigos }), lista).filter((t) => t.exercicios.length);
   if (!lista.length) throw new Error("ficha vazia");
   guardarFichaAnterior();
   const usados = new Set(lista.map((t) => t.id).filter(Boolean));

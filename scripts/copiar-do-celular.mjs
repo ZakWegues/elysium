@@ -14,7 +14,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const CELULAR = path.resolve(RAIZ, "..", "elysium-m", "src", "lib");
+// `ELYSIUM_M` diz onde está o repositório do celular quando ele não está ao lado.
+const CASA = process.env.ELYSIUM_M ?? path.resolve(RAIZ, "..", "elysium-m");
+export const CELULAR = path.join(CASA, "src", "lib");
 const AVISO = "// GERADO por scripts/copiar-do-celular.mjs a partir de elysium-m/src/lib. Não editar aqui.\n";
 const PACOTES = { treino: ["NxTreino", ["treinoAtivo", "academiaExtras", "numeros", "partesDoCorpo"]], estudo: ["NxEstudo", ["estudoSessao", "fsrs", "geradorMatematica", "entradaPalco"]], palco: ["NxPalco", ["palco", "palcoArte", "desenhos", "destaques", "layoutInicio", "ceu", "semanaDeTreino", "gradeInicio", "teclas", "../widgets/icones"]], planeta: ["NxPlaneta", ["planetaArte"]] };
 
@@ -33,7 +35,7 @@ export function gerar() {
       stdin: { contents: modulos.map((m) => `export * from './${m}';`).join("\n"), resolveDir: CELULAR, loader: "ts" },
       bundle: true, write: false, format: "iife", globalName: global, target: "es2022", charset: "utf8", legalComments: "none", minifySyntax: true, minifyWhitespace: nome === "estudo",
     });
-    saida[`src/renderer/dashboard/js/gerado/${nome}.js`] = AVISO + r.outputFiles[0].text.replace(/\r\n/g, "\n");
+    saida[`src/renderer/dashboard/js/gerado/${nome}.js`] = AVISO + r.outputFiles[0].text.replace(/\r\n/g, "\n").replaceAll(`../${path.basename(CASA)}/`, "../elysium-m/");
   }
   const areas = buildSync({ entryPoints: [path.join(CELULAR, "..", "theme", "areas.ts")], bundle: true, write: false, format: "iife", globalName: "A" });
   const { AREAS, corDaArea } = new Function(`${areas.outputFiles[0].text}; return A;`)();

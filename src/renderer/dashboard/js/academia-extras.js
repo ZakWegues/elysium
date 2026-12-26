@@ -38,9 +38,9 @@ function acadBiblioteca(titulo, fora) {
 // ── preferências (barra, anilhas, faixas) ───────────────────────────────────
 
 async function acadPreferir(mudar) {
-  const p = T.limparPreferencias(mudar(T.limparPreferencias(acad.copia?.preferencias)));
+  const base = T.limparPreferencias(acad.copia?.preferencias), p = T.limparPreferencias(mudar(base));
   if (acad.copia) acad.copia.preferencias = p;
-  try { await acadRpc("academia.preferencias", { preferencias: p }); } catch (e) { showToast(`Não guardei: ${e.message}`, true); }
+  try { await acadRpc("academia.preferencias", { preferencias: p, base }); } catch (e) { showToast(`Não guardei: ${e.message}`, true); }
 }
 
 // ── séries por músculo ──────────────────────────────────────────────────────
@@ -116,7 +116,7 @@ function acadAnilhas(nome, kg, usar) {
 /** `t` = { t: "editarFicha", treinos, qual, voltas } — nada vale até Salvar; Ctrl+Z desfaz. */
 function acadEditarFicha(id) {
   const treinos = acad.copia.treinos;
-  acadIr({ t: "editarFicha", treinos, qual: id ?? acad.copia.vez ?? treinos[0]?.id, voltas: [] });
+  acadIr({ t: "editarFicha", treinos, base: treinos, qual: id ?? acad.copia.vez ?? treinos[0]?.id, voltas: [] });
 }
 const acadMudouFicha = () => JSON.stringify(acad.tela.treinos) !== JSON.stringify(acad.copia.treinos);
 
@@ -141,7 +141,7 @@ async function acadFichaGuardar() {
   if (problema) { showToast(problema, true); return; }
   if (!acadMudouFicha()) { acadIr({ t: "inicio" }); return; }
   try {
-    await acadRpc("academia.salvarFicha", { treinos: acad.tela.treinos.map(({ id, nome, exercicios }) => ({ id, nome, exercicios })) });
+    await acadRpc("academia.salvarFicha", { treinos: acad.tela.treinos.map(({ id, nome, exercicios }) => ({ id, nome, exercicios })), base: acad.tela.base });
     acad.copia = await acadRpc("academia.copia");
     acadIr({ t: "inicio" });
     showToast("Ficha salva. A de antes ficou guardada.");

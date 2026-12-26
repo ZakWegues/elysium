@@ -48,6 +48,8 @@ var NxTreino = (() => {
     fraseDoQueFalta: () => fraseDoQueFalta,
     guiaDe: () => guiaDe,
     inicioDaSemana: () => inicioDaSemana,
+    juntarAtivos: () => juntarAtivos,
+    juntarFeitos: () => juntarFeitos,
     lerNumero: () => lerNumero,
     limparPreferencias: () => limparPreferencias,
     marcadas: () => marcadas,
@@ -85,19 +87,52 @@ var NxTreino = (() => {
     renomearTreino: () => renomearTreino,
     resumoDoExercicio: () => resumoDoExercicio,
     resumoLocal: () => resumoLocal,
+    semSeVer: () => semSeVer,
     seriesDaFicha: () => seriesDaFicha,
     seriesDaSemana: () => seriesDaSemana,
+    subirVersao: () => subirVersao,
     tirarDaFicha: () => tirarDaFicha,
     totais: () => totais,
     treinoNovo: () => treinoNovo,
     trocarExercicio: () => trocarExercicio,
     trocarNaFicha: () => trocarNaFicha,
     trocarTipo: () => trocarTipo,
-    usaAnilhas: () => usaAnilhas
+    usaAnilhas: () => usaAnilhas,
+    versaoDe: () => versaoDe
   });
 
   // ../elysium-m/src/lib/treinoAtivo.ts
-  var ESQUECIDO_MS = 108e5, ORDEM_TIPO = ["normal", "aquecimento", "falha", "drop"], norm = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(), novoIdTreino = (agora = Date.now()) => `t-${agora.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  var versaoDe = (a) => a?.vc && a.vc.c + a.vc.p === (a.rev ?? 0) ? a.vc : void 0, semSeVer = (a, b) => !!a && !!b && a.c > b.c != a.p > b.p && a.c !== b.c && a.p !== b.p;
+  function subirVersao(a, lado) {
+    let rev = (a.rev ?? 0) + 1, { vc: _v, ...resto } = a, antes = versaoDe(a) ?? (a.rev ? void 0 : { c: 0, p: 0 });
+    return { ...resto, rev, ...antes ? { vc: { ...antes, [lado]: antes[lado] + 1 } } : {} };
+  }
+  function juntarAtivos(a, b) {
+    let [novo, outro] = (b.ultimaSerieEm ?? 0) >= (a.ultimaSerieEm ?? 0) ? [b, a] : [a, b], sobra = [...outro.exercicios], tirar = (nome) => {
+      let i = sobra.findIndex((e) => norm(e.nome) === norm(nome));
+      return i < 0 ? void 0 : sobra.splice(i, 1)[0];
+    }, exercicios = novo.exercicios.map((e) => {
+      let o = tirar(e.nome);
+      if (!o) return e;
+      let series = e.series.map((s, i) => !s.feita && o.series[i]?.feita ? o.series[i] : s);
+      return { ...e, ...e.nota ?? o.nota ? { nota: e.nota ?? o.nota } : {}, series: [...series, ...o.series.slice(series.length).filter((s) => s.feita)] };
+    }), va = versaoDe(a) ?? { c: 0, p: 0 }, vb = versaoDe(b) ?? { c: 0, p: 0 }, vc = { c: Math.max(va.c, vb.c), p: Math.max(va.p, vb.p) };
+    return {
+      ...novo,
+      exercicios: [...exercicios, ...sobra.filter((e) => e.series.some((s) => s.feita))],
+      ultimaSerieEm: Math.max(a.ultimaSerieEm ?? 0, b.ultimaSerieEm ?? 0) || null,
+      rev: vc.c + vc.p,
+      vc
+    };
+  }
+  function juntarFeitos(novo, outro) {
+    let sobra = [...outro.exercicios], exercicios = novo.exercicios.map((e) => {
+      let i = sobra.findIndex((x) => norm(x.nome) === norm(e.nome)), o = i < 0 ? void 0 : sobra.splice(i, 1)[0];
+      return o && o.series.length > e.series.length ? { ...e, series: o.series } : e;
+    });
+    return { ...novo, exercicios: [...exercicios, ...sobra.filter((e) => e.series.length)] };
+  }
+  var ESQUECIDO_MS = 3 * 36e5, ORDEM_TIPO = ["normal", "aquecimento", "falha", "drop"], norm = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(), novoIdTreino = (agora = Date.now()) => `t-${agora.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   function relogio(ms) {
     let s = Math.max(0, Math.floor(ms / 1e3)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
     return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`;
@@ -298,7 +333,7 @@ var NxTreino = (() => {
   }
   function esquecido(a, agora) {
     let ref = a.ultimaSerieEm ?? a.inicio;
-    if (!(agora - ref < 108e5))
+    if (!(agora - ref < ESQUECIDO_MS))
       return { fim: a.ultimaSerieEm };
   }
   function resumoLocal(a, copia) {
