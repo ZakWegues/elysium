@@ -20,6 +20,7 @@ Assistente pessoal para Windows, em português. A Ely conversa por voz e texto, 
 - **Lume**: faz tarefas na tela por você, com o cursor à vista. Olha a janela, clica e escreve, passo a passo, e pergunta antes do que não tem volta. Pode usar uma IA local pelo Ollama.
 - **Início que muda com o dia**: o próximo compromisso, o treino da vez, os cartões para rever, o clima e a música.
 - **Hoje**: tarefas, hábitos, lembretes e planos num lugar só.
+- **Jogos**: seus jogos instalados, tempo jogado, promoções, jogos grátis e partidas com o Lume.
 - **Estudo e Academia**: cartões de revisão, questões, ficha de treino, cronômetro de descanso e histórico.
 - **Celular**: pareamento por QR, controle do PC e boa parte do app funcionando sem internet.
 
@@ -45,16 +46,15 @@ As versões novas chegam sozinhas. Para desligar: **Ajustes → Sistema**.
 Precisa do [Node.js 24](https://nodejs.org).
 
 ```bash
-npm install
-npm run dev      # build + electron
+npm ci
+npm run dev      # compila e abre, com pasta de dados própria
 npm run check    # tsc + vitest (antes de todo commit)
 npm run dist     # instalador em release/ELYSIUM-Setup-<versão>.exe
-npm run release -- --notas-arquivo notas.md   # publica no GitHub (notas com "## Novidades" e "## Para testar")
 ```
 
-O `release` só publica com o CI verde no commit atual. O passo a passo para gerar e sincronizar o contrato RPC com o celular está em [CONTRATO_RPC.md](CONTRATO_RPC.md).
+O passo a passo para gerar e sincronizar o contrato RPC com o celular está em [CONTRATO_RPC.md](CONTRATO_RPC.md).
 
-Mais detalhes: [arquitetura](docs/ARCHITECTURE.md), [desenvolvimento](docs/DEVELOPMENT.md) e [testes](docs/TESTING.md).
+Mais detalhes: [arquitetura](docs/ARCHITECTURE.md), [desenvolvimento](docs/DEVELOPMENT.md), [testes](docs/TESTING.md) e [rumo do projeto](docs/ROADMAP.md).
 
 ## Atalhos
 

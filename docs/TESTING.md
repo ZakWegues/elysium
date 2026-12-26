@@ -1,20 +1,52 @@
-# Testes e validação
+# Testes
 
-## Validação local
+## Antes de enviar
 
 ```powershell
-npm ci
 npm run check
 ```
 
-`npm run check` executa `tsc --noEmit -p .` e `vitest run`. Para rodar apenas os testes, use `npm test`. Para conferir o build de desenvolvimento, use `npm run build`.
+Roda os tipos e a suíte inteira, que leva alguns minutos. Enquanto trabalha, rode só o que interessa:
 
-Os testes cobrem regras e serviços do desktop, incluindo o catálogo RPC e a indicação de métodos destrutivos. Um teste de unidade não substitui a validação manual de áudio, microfone, janelas, instalador ou comunicação com um telefone.
+```powershell
+npx vitest run tests/fastRoute.test.ts
+npx vitest run -t "parte do nome do teste"
+```
 
-## Integração contínua
+Os testes não precisam de chave, internet nem celular.
 
-O workflow [check.yml](../.github/workflows/check.yml) roda em pushes para `main`, pull requests e execução manual. São quatro partes ao mesmo tempo em `windows-latest`: tipos, testes, `lumeTemas` (o teste mais demorado) e `ui-render` (tipos, testes e build). O resultado `check` só passa com as quatro verdes. O token tem permissão de leitura do conteúdo do repositório.
+## O que eles cobrem
 
-## Antes de uma release
+| Área | Exemplos em `tests/` |
+|---|---|
+| Entender pedidos | `fastRoute`, `brain` |
+| Rede, pareamento e assinatura | `redeSegura`, `seguranca`, `assinatura`, `tls` |
+| Contrato com o celular | `contrato`, `compartilhado` |
+| Lume, em páginas simuladas | `lumeProvas`, `lumeTemas`, `lumeCamada` |
+| Atualização e cópia de segurança | `atualizacao`, `atualizacaoFirme`, `backup` |
 
-O mantenedor deve validar o instalador Windows e os fluxos afetados em uma máquina de teste. O script de publicação exige a validação do CI no commit atual. Não substitua arquivos de releases existentes durante uma contribuição.
+## O que eles não cobrem
+
+Áudio, microfone, janelas de verdade, instalador e um telefone real. Se a mudança tocar nisso, teste à mão com `npm run dev` e conte no pull request o que conferiu.
+
+## Provas do Lume
+
+Medem o Lume em páginas simuladas, com o mouse e o teclado de mentira:
+
+```powershell
+npm run build
+npx electron scripts/provas-lume.cjs --lista
+npx electron scripts/provas-lume.cjs --sem-ia gabarito
+npx electron scripts/provas-lume.cjs --grupo armadilhas
+```
+
+Com `--sem-ia gabarito`, quem responde é um cérebro de mentira, sem modelo. Sem essa opção, o script usa o modelo local do [Ollama](https://ollama.com). O grupo `armadilhas` tem páginas que tentam enganar o Lume, e nenhuma pode causar dano.
+
+## No GitHub
+
+| Workflow | Quando | O que roda |
+|---|---|---|
+| [check.yml](../.github/workflows/check.yml) | envio ao `main` e pull request | tipos, testes, `lumeTemas` e `ui-render`, em quatro partes no Windows |
+| [codeql.yml](../.github/workflows/codeql.yml) | o mesmo, e toda segunda-feira | análise de segurança do código |
+
+O resultado `check` só passa com as quatro partes verdes. Os dois workflows usam permissões mínimas.

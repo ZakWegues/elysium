@@ -20,6 +20,7 @@ ELYSIUM is a personal Windows assistant, built in Portuguese. It supports voice 
 - Lume, an on-screen helper that completes tasks with a visible cursor. It reads the window, clicks and types step by step, and asks before actions that cannot be undone. It can run on a local model through Ollama.
 - A home screen that can show the next event, workout, review cards, weather, and music.
 - Tasks, habits, reminders, and plans.
+- A games page with installed games, play time, deals, free games, and matches with Lume.
 - Study cards, questions, workout plans, rest timers, and history.
 - QR pairing with ELYSIUM-M for PC control and shared features.
 
@@ -36,7 +37,7 @@ The installer does not have a Microsoft-recognized publisher certificate, so Win
 - An AI provider key is required for AI conversations. Each provider has its own limits and pricing.
 - This is a personal project. The app is currently in Portuguese and is designed for one person per computer.
 - Spotify and Google account connections are optional and depend on each provider's limits for small apps.
-- See [PRIVACY.md](PRIVACY.md) for information about data handled by external services and [SECURITY.md](SECURITY.md) to report a vulnerability privately.
+- See [PRIVACY.md](PRIVACY.md) for information about data handled by external services and [SECURITY.en.md](SECURITY.en.md) to report a vulnerability privately.
 
 ## Develop
 
@@ -44,16 +45,16 @@ Development requires [Node.js 24](https://nodejs.org) and Windows 10 or 11.
 
 ```bash
 npm ci
-npm run dev      # build and launch Electron
+npm run dev      # build and open, with its own data folder
 npm run check    # TypeScript checks and Vitest
 npm run dist     # build a Windows installer under release/
 ```
 
-See the [architecture](docs/ARCHITECTURE.md), [development guide](docs/DEVELOPMENT.md), and [testing guide](docs/TESTING.md) (in Portuguese). Release publishing is maintainer-only; contributors should not run the release script.
+See the [architecture](docs/ARCHITECTURE.md) and the [roadmap](docs/ROADMAP.md). The [development](docs/DEVELOPMENT.md) and [testing](docs/TESTING.md) guides are in Portuguese. Release publishing is maintainer-only; contributors should not run the release script.
 
 ## Contribute
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Use the [issue forms](https://github.com/ZakWegues/elysium/issues/new/choose) for bugs or feature proposals. For security reports, follow [SECURITY.md](SECURITY.md) and do not open a public issue.
+Read [CONTRIBUTING.en.md](CONTRIBUTING.en.md) before opening a pull request. Use the [issue forms](https://github.com/ZakWegues/elysium/issues/new/choose) for bugs or feature proposals. For security reports, follow [SECURITY.en.md](SECURITY.en.md) and do not open a public issue.
 
 ## License
 

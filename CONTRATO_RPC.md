@@ -16,4 +16,4 @@ Remove-Item Env:ATUALIZAR_CONTRATO
 3. Copie o arquivo gerado em `contracts/rpc-methods.json` para o caminho homônimo no repositório ELYSIUM-M.
 4. Rode `npm run check` nos dois projetos antes de abrir o pull request.
 
-Não altere somente uma das cópias. O teste do desktop compara o catálogo com os métodos implementados e a suite do ELYSIUM-M valida a compatibilidade do cliente. O guia de organização está em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Não altere somente uma das cópias. O teste do desktop compara o catálogo com os métodos implementados e a suite do ELYSIUM-M valida a compatibilidade do cliente. A arquitetura está em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
