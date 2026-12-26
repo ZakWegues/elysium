@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import { app } from "electron";
 import Store from "electron-store";
 import { AppConfig, getOverrides, patchDeConfigSeguro, setOverride } from "../main/config";
+import { encaixar } from "./memoriaEncaixe";
 import { addFact, listFacts, MEMORY_MAX_FACTS } from "./memoryStore";
 import { createReminder, listPending, Reminder } from "./scheduler";
 import { getAllPresets, PresetEntry, PresetsMap, savePreset } from "./presetsStore";
@@ -235,6 +236,8 @@ export function aplicarBackup(b: Backup): ResumoImportacao {
   const vindos = b.memoria.filter(t => !fatos.has(t.trim().toLowerCase())), semLugar = vindos.length - (MEMORY_MAX_FACTS - fatos.size);
   for (const [i, texto] of vindos.entries()) {
     if (i < semLugar) { pulou(); continue; }
+    // A cópia é mais velha que o que está aqui: não passa por cima do que já mudou.
+    if (encaixar(listFacts(), texto).tipo !== "novo") continue;
     try { if (addFact(texto).created) resumo.memoria++; } catch { pulou(); }
   }
 

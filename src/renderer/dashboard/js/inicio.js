@@ -298,7 +298,7 @@ const CARDS = {
   },
 
   memoria: {
-    titulo: "O que a Ely sabe", icone: "bookmark", span: 1, precisa: ["memoria"], vazio: (d) => !d.memoria?.length,
+    titulo: "O que eu sei de você", icone: "bookmark", span: 1, precisa: ["memoria"], vazio: (d) => !d.memoria?.length,
     render: (d) => {
       const l = (d.memoria ?? []).slice(0, 6);
       if (!l.length) return vazio("Nada guardado. Diga \"lembre que…\" no chat.");

@@ -1,6 +1,7 @@
 import Store from "electron-store";
 import { callChat } from "./llm";
 import { listFacts, MEMORY_MAX_TEXT_LENGTH, type MemoryFact } from "./memoryStore";
+import { passarALimpo } from "./memoriaEncaixe";
 import { semAcento } from "./texto";
 
 /**
@@ -23,11 +24,11 @@ export function horaDeArrumar(agora: Date, ociosoMin: number, emJogo: boolean, u
 
 export function promptDeArrumar(fatos: MemoryFact[]): string {
   return [
-    "Estas são lembranças que uma assistente guarda sobre o dono. Ache só as que dizem a MESMA coisa ou que se atualizam (a mais nova vale).",
+    "Estas são lembranças que uma assistente guarda sobre o dono, da mais antiga para a mais nova, com o dia de cada uma. Ache só as que dizem a MESMA coisa ou que se contradizem (vale a mais nova, e o texto junto diz só o que vale hoje).",
     'Responda só JSON: {"juntar":[{"ids":["id1","id2"],"texto":"a lembrança junta, curta, em português"}]}. Nada para juntar: {"juntar":[]}.',
-    "Nunca junte coisas diferentes, nunca invente nada que não esteja nelas, nunca descarte informação que só uma delas tem.",
+    "Nunca junte coisas diferentes, nunca invente nada que não esteja nelas, nunca descarte informação que só uma delas tem e que continua valendo.",
     "",
-    ...fatos.map((f) => `${f.id}: ${f.text}`),
+    ...[...fatos].sort((a, b) => a.createdAt - b.createdAt).map((f) => `${f.id} (${new Date(f.createdAt).toLocaleDateString("pt-BR")}): ${f.text}`),
   ].join("\n");
 }
 
@@ -49,30 +50,33 @@ export function lerJuncoes(texto: string, fatos: MemoryFact[]): Juncao[] {
   return saida;
 }
 
-/** Aplica: cada junção vira um fato no lugar do mais antigo dela (mesma data). Pura. */
+/** Aplica: cada junção vira um fato no lugar do mais antigo dela, com a data do mais novo. Pura. */
 export function aplicarJuncoes(fatos: MemoryFact[], juncoes: Juncao[]): MemoryFact[] {
-  const fora = new Set<string>(), troca = new Map<string, string>();
+  const fora = new Set<string>(), troca = new Map<string, Pick<MemoryFact, "text" | "createdAt">>();
   for (const j of juncoes) {
     const doGrupo = fatos.filter((f) => j.ids.includes(f.id)).sort((a, b) => a.createdAt - b.createdAt);
-    troca.set(doGrupo[0].id, j.texto);
+    troca.set(doGrupo[0].id, { text: j.texto, createdAt: doGrupo[doGrupo.length - 1].createdAt });
     doGrupo.slice(1).forEach((f) => fora.add(f.id));
   }
-  return fatos.filter((f) => !fora.has(f.id)).map((f) => (troca.has(f.id) ? { ...f, text: troca.get(f.id)! } : f));
+  return fatos.filter((f) => !fora.has(f.id)).map((f) => ({ ...f, ...troca.get(f.id) }));
 }
 
-/** Roda a arrumação. Devolve quantas lembranças saíram (0 = nada mudou). */
+/** Roda a arrumação: primeiro o que dá para saber sem modelo, depois o modelo. Devolve quantas lembranças saíram (0 = nada mudou). */
 export async function arrumarMemoria(gravar: (fatos: MemoryFact[]) => void, agora = Date.now()): Promise<number> {
   store.set("ultimaEm", agora);
   const fatos = listFacts();
-  if (fatos.length < 4) return 0;
-  const resposta = await callChat({ provider: "ollama", model: "", fundo: true, json: true, temperature: 0, maxTokens: 1500, messages: [{ role: "user", content: promptDeArrumar(fatos) }] });
-  const juncoes = lerJuncoes(resposta, fatos);
-  if (!juncoes.length) return 0;
-  const novos = aplicarJuncoes(fatos, juncoes);
+  let novos = passarALimpo(fatos);
+  if (novos.length >= 4) {
+    try {
+      const resposta = await callChat({ provider: "ollama", model: "", fundo: true, json: true, temperature: 0, maxTokens: 1500, messages: [{ role: "user", content: promptDeArrumar(novos) }] });
+      novos = aplicarJuncoes(novos, lerJuncoes(resposta, novos));
+    } catch (e) { console.warn("[memoria] arrumei sem o modelo:", e instanceof Error ? e.message : e); }
+  }
   const juntou = fatos.length - novos.length;
+  if (!juntou) return 0;
   store.set("copia", { em: agora, facts: fatos, juntou });
   gravar(novos);
-  console.log(`[memoria] arrumei: ${juntou} lembranças juntadas em ${juncoes.length}`);
+  console.log(`[memoria] arrumei: ${juntou} lembranças juntadas`);
   return juntou;
 }
 
@@ -93,7 +97,7 @@ export function desfazerArrumacao(gravar: (fatos: MemoryFact[]) => void, agora =
   const c = store.get("copia");
   if (!c || agora - c.em > VALIDADE_DESFAZER_MS) return "Não tenho arrumação recente para desfazer.";
   const depois = listFacts().filter((f) => f.createdAt > c.em);
-  gravar([...c.facts, ...depois]);
+  gravar([...c.facts.filter((f) => !depois.some((d) => d.id === f.id)), ...depois]);
   store.set("copia", null);
   return "Pronto, voltei as lembranças como estavam.";
 }

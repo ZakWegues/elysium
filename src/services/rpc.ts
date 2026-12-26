@@ -861,8 +861,8 @@ const METHODS: Record<string, MethodDef> = {
   },
   "memory.add": {
     handler: async (params) => {
-      const { fact, created } = addFact(requireString(params, "text"));
-      return { fact, created };
+      const { fact, created, antes } = addFact(requireString(params, "text"));
+      return { fact, created, antes };
     },
   },
   "memory.edit": {

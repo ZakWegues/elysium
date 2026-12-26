@@ -10,7 +10,7 @@ const PAGINAS_AJUSTES = [
     resumo: (c) => [c.nomeDoUsuario, c.climaCidade].filter(Boolean).join(" · ") || "Nome, cidade e contas",
     blocos: [
       { titulo: "Como a Ely te trata", campos: ["nomeDoUsuario", "tratamento", "instrucoesPessoais"] },
-      { titulo: "O que ela sabe", link: { titulo: "Memória", detalhe: "Fatos e conversas que ela lembra", icone: "bookmark", abrir: () => abrirPainelPc("memoria") } },
+      { titulo: "Memória", link: { titulo: "O que eu sei de você", detalhe: "Ver, corrigir e apagar", icone: "bookmark", abrir: () => abrirPainelPc("memoria") } },
       { id: "clima", titulo: "Clima", nos: ["#sec-clima"] },
       { id: "escola", titulo: "Escola (ETEC)", nos: ["#sec-escola"], aoAbrir: () => desenharEscola() },
       { id: "agenda", titulo: "Google Agenda", nos: ["#sec-agenda"], aoAbrir: () => desenharAgenda() },

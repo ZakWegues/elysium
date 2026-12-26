@@ -399,7 +399,7 @@ const PAINEIS_PC = {
   },
 
   memoria: {
-    titulo: "O que a Ely sabe", icone: "bookmark", resumo: () => "Fatos e conversas que ela lembra",
+    titulo: "O que eu sei de você", icone: "bookmark", resumo: () => "Fatos e conversas que ela lembra",
     async render() {
       let fatos = [], falhou = false;
       try { fatos = (await window.nx.rpc("memory.list")).result.facts; } catch { falhou = true; }
@@ -408,26 +408,31 @@ const PAINEIS_PC = {
       try { eps = (await window.nx.rpc("episodios.list")).result?.episodios ?? []; } catch { /* PC antigo */ }
       try { anonimo = !!(await window.nx.rpc("memoria.anonimo.get")).result?.anonimo; } catch { /* PC antigo */ }
       // Fase 18: busca, data de quando aprendeu e editar (o painel de memória que a pesquisa pediu).
-      const quando = (ms) => new Date(ms).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+      const quando = (ms) => {
+        const d = new Date(ms), dias = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 86400000);
+        return dias <= 0 ? "hoje" : dias === 1 ? "ontem" : d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+      };
+      // O mais novo em cima: é o que vale quando algo muda, e o que ele acabou de guardar ou corrigir.
+      fatos = [...fatos].sort((a, b) => b.createdAt - a.createdAt);
       return `
-        <div class="gp-secao"><h4>Fatos guardados <small>${fatos.length}</small></h4>
+        <div class="gp-secao gp-sei"><h4>Sobre você <small>${fatos.length}</small></h4>
           ${fatos.length > 5 ? `<input type="search" class="gp-busca" id="gp-memoria-busca" placeholder="Buscar na memória" aria-label="Buscar na memória">` : ""}
           <div class="gp-lista">${fatos.map(f => `
-            <div class="gp-linha" data-fato="${escHtml(f.text.toLowerCase())}">${ico("bulb", "ico-sm")}<span class="gp-nome" style="white-space:normal" title="Aprendi em ${quando(f.createdAt)}">${escHtml(f.text)}<small class="gp-quando">${quando(f.createdAt)}</small></span>
-              <button data-editar-fato="${escHtml(f.id)}" data-texto="${escHtml(f.text)}" title="Corrigir">${ico("edit", "ico-sm")}</button>
-              <button data-esquecer="${escHtml(f.id)}" title="Esquecer">${ico("x", "ico-sm")}</button></div>`).join("") || `<div class="home-empty">${falhou ? "Não consegui ler a memória. Abra de novo." : 'Nada guardado. Diga "lembre que…" ou escreva abaixo.'}</div>`}</div>
+            <div class="gp-linha" data-fato="${escHtml(f.text.toLowerCase())}"><span class="gp-nome" style="white-space:normal">${escHtml(f.text)}<small class="gp-quando">${quando(f.createdAt)}</small></span>
+              <button class="ok" data-editar-fato="${escHtml(f.id)}" data-texto="${escHtml(f.text)}" title="Corrigir" aria-label="Corrigir: ${escHtml(f.text)}">${ico("edit")}</button>
+              <button data-esquecer="${escHtml(f.id)}" title="Apagar" aria-label="Apagar: ${escHtml(f.text)}">${ico("trash")}</button></div>`).join("") || `<div class="home-empty">${falhou ? "Não consegui ler a memória. Abra de novo." : 'Nada guardado. Diga "lembre que…" ou escreva abaixo.'}</div>`}</div>
         </div>
-        <div class="gp-secao"><h4>Guardar um fato</h4>
+        <div class="gp-secao gp-sei"><h4>Contar algo novo</h4>
           <form class="gp-form" id="gp-memoria">
             <input type="text" name="texto" placeholder="Ex.: meu carro é um Civic prata" autocomplete="off" required>
-            <button type="submit">${ico("plus", "ico-sm")}Guardar</button>
+            <button type="submit">${ico("plus")}Guardar</button>
           </form>
-          <p class="gp-nota">Entra no prompt de toda conversa. É a mesma lista que o celular mostra.</p>
+          <p class="gp-nota">Se algo mudou, é só contar: o novo fica no lugar do antigo. O celular mostra a mesma lista.</p>
         </div>
-        <div class="gp-secao"><h4>Conversas que a Ely lembra <small>${eps.length}</small></h4>
+        <div class="gp-secao gp-sei"><h4>Conversas que eu lembro <small>${eps.length}</small></h4>
           <div class="gp-lista">${eps.slice(0, 40).map(ep => `
-            <div class="gp-linha">${ico("bookmark", "ico-sm")}<span class="gp-nome" style="white-space:normal">${escHtml(ep.resumo)}${ep.pendencias?.length ? `<small class="gp-quando">ficou de: ${escHtml(ep.pendencias.join("; "))}</small>` : ""}<small class="gp-quando">${quando(ep.em)}</small></span>
-              <button data-esquecer-ep="${escHtml(ep.id)}" title="Apagar" aria-label="Apagar esta conversa da memória">${ico("x", "ico-sm")}</button></div>`).join("") || `<div class="home-empty">Nenhuma ainda. Quando uma conversa termina, ela guarda um resumo curto aqui.</div>`}</div>
+            <div class="gp-linha"><span class="gp-nome" style="white-space:normal">${escHtml(ep.resumo)}${ep.pendencias?.length ? `<small class="gp-quando">ficou de: ${escHtml(ep.pendencias.join("; "))}</small>` : ""}<small class="gp-quando">${quando(ep.em)}</small></span>
+              <button data-esquecer-ep="${escHtml(ep.id)}" title="Apagar" aria-label="Apagar esta conversa da memória">${ico("trash")}</button></div>`).join("") || `<div class="home-empty">Nenhuma ainda. Quando uma conversa termina, ela guarda um resumo curto aqui.</div>`}</div>
           <div class="gp-form">
             <button type="button" data-anonimo="${anonimo ? "0" : "1"}">${anonimo ? "Desligar o modo anônimo" : "Modo anônimo"}</button>
             ${eps.length ? `<button type="button" data-esquecer-eps="1">Apagar todas</button>` : ""}
@@ -479,15 +484,20 @@ const PAINEIS_PC = {
       }
       const b = e.target.closest("[data-esquecer]");
       if (!b) return;
-      try { const r = await window.nx.rpc("memory.remove", { id: b.dataset.esquecer }); if (r.cancelado) return; showToast("Esquecido."); redesenharPainel(); }
-      catch { showToast("Não consegui esquecer.", true); }
+      try { const r = await window.nx.rpc("memory.remove", { id: b.dataset.esquecer }); if (r.cancelado) return; if (r.error) showToast(r.error, true); else showToast("Apagado."); redesenharPainel(); }
+      catch { showToast("Não consegui apagar.", true); }
     },
     async submit(e) {
       if (e.target.id !== "gp-memoria") return;
       e.preventDefault();
       const texto = String(new FormData(e.target).get("texto") || "").trim();
       if (!texto) return;
-      try { await window.nx.rpc("memory.add", { text: texto }); showToast("Guardado."); redesenharPainel(); }
+      try {
+        const r = await window.nx.rpc("memory.add", { text: texto });
+        if (r.error) { showToast(r.error, true); return; }
+        showToast(r.result?.antes ? `Atualizado. Antes: ${r.result.antes.text}` : r.result?.created === false ? "Isso eu já sabia." : "Guardado.");
+        redesenharPainel();
+      }
       catch { showToast("Não consegui guardar.", true); }
     },
   },

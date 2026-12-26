@@ -1,4 +1,4 @@
-import { addFact, listFacts, removeFactById, removeFactByText } from "../services/memoryStore";
+import { addFact, listFacts, removeFactById, removeFactByText, substituirFatos } from "../services/memoryStore";
 import { registrarDesfazer } from "../services/desfazer";
 import {
   cancelReminder, cancelReminderByText, createReminder, listPending, Reminder,
@@ -10,7 +10,11 @@ import { apagarTarefa, criarTarefa, desvincularLembrete, editarTarefa, importarT
 // ── memória ───────────────────────────────────────────────────────────────────
 
 export function remember(fact: string): string {
-  const { fact: saved, created } = addFact(fact);
+  const { fact: saved, created, antes } = addFact(fact);
+  if (antes) {
+    registrarDesfazer(`Atualizei: ${saved.text}`, () => { substituirFatos(listFacts().map(f => f.id === antes.id ? antes : f)); return `Pronto, voltou a ser: ${antes.text}.`; });
+    return `Atualizei: ${saved.text}. Antes eu tinha: ${antes.text}.`;
+  }
   if (created) registrarDesfazer(`Guardei: ${saved.text}`, () => { removeFactById(saved.id); return `Pronto, esqueci: ${saved.text}.`; });
   return created ? `Guardei: ${saved.text}.` : "Isso eu já sabia.";
 }
