@@ -193,7 +193,7 @@ function estRelogio() {
 
 function estInicioHTML() {
   const c = est.copia, s = est.sessao, falta = N.proximaFase(est.prova, c.datas), cartoes = N.cartoesDeHoje(c), tema = N.temaDoDia(c), sem = N.semana(c.historico);
-  const red = c.redacoes[c.redacoes.length - 1], vistos = N.TEMAS_ESTUDO.filter((t) => c.temas[t.id]?.n).length;
+  const red = c.redacoes[c.redacoes.length - 1], erros = N.errosDeHoje(c.erros).length, faltam = N.mapaDoEstudo(c).reduce((n, m) => n + m.faltam, 0);
   const feito = (tipo) => (N.feitoHoje(c, tipo) ? "Feito" : "");
   const cartao = (area, desenho, titulo, detalhe, atrs, selo) => uCartao({ area, desenho, titulo, detalhe, atrs, selo, seloTom: "ok" });
   return estTopo("Estudo", { raiz: true }) + `<div class="est-duas">
@@ -216,7 +216,7 @@ function estInicioHTML() {
       <div class="u-bloco u-pilha">${uSeg("prova", EST_PROVAS, est.prova)}
         ${falta ? `<div class="u-fila" style="gap:16px"><b class="est-dias u-num">${falta.dias}</b><div class="u-cresce"><b>${falta.dias === 1 ? "dia" : "dias"} para a ${escHtml(falta.prova.nome)}</b><div class="u-leg">${escHtml(falta.fase.nome)}</div></div>${falta.fase.previsao ? `<span class="u-selo aviso">previsão</span>` : ""}</div>` : ""}</div>
       <section class="u-pilha"><h3 class="u-sec">Estudar</h3><div class="u-grupo">
-        ${uLinha({ icone: "bookmark", area: "estudo", titulo: "Matérias", valor: `${vistos} de ${N.TEMAS_ESTUDO.length} temas`, atrs: `data-est-ir="materias"` })}
+        ${uLinha({ icone: "bookmark", area: "estudo", titulo: "O que falta", valor: faltam ? estCom(faltam, "tema", "temas") : "tudo firme", atrs: `data-est-ir="materias"` })}
         ${uLinha({ icone: "edit", area: "estudo", titulo: "Redação", valor: red ? `última ${red.nota}/${red.max}` : "propostas e nota", atrs: `data-est-ir="redacao"` })}
         ${uLinha({ icone: "file-text", area: "estudo", titulo: "Leituras da Fuvest", valor: `${c.lidas.length} de ${N.PACOTE.obras.length} lidas`, atrs: `data-est-ir="leituras"` })}
         ${uLinha({ icone: "activity", area: "estudo", titulo: "Desempenho", valor: sem.n ? `${N.pct(sem.ok, sem.n)} na semana` : "sem respostas", atrs: `data-est-ir="desempenho"` })}
@@ -225,7 +225,13 @@ function estInicioHTML() {
     </aside></div>`;
 }
 
-const estMateriasHTML = () => estTopo("Matérias") + `<div class="est-grade tres">${N.porMateria(est.copia.temas).map((m) => `<button class="u-cartao est-mat" style="--area:var(--area-estudo)" data-est-materia="${m.id}"><span class="u-area">${ico(EST_ICONE[m.id] ?? "bookmark")}</span><span class="u-cresce"><span class="u-fila"><b class="u-cresce">${escHtml(m.nome)}</b><span class="u-mini u-num">${m.n ? `${N.pct(m.ok, m.n)} · ` : ""}${m.vistos}/${m.total}</span></span>${uTrilho(m.vistos / m.total)}</span></button>`).join("")}</div><p class="u-mini est-pe">A barra mostra quantos temas você já treinou.</p>`;
+/** O próximo passo num botão: tema novo abre o resumo, tema começado vai direto às questões. */
+const estPassoHTML = (p, comMateria) => `<div class="u-bloco est-passo"><div class="u-cresce"><span class="u-leg">Próximo passo${comMateria ? ` · ${escHtml(p.tema.nomeMateria)}` : ""}</span><h3 class="u-t2">${escHtml(p.tema.nome)}</h3><span class="u-leg">${escHtml(p.porque)}</span></div>
+  ${p.situacao === "novo" ? `<button class="u-btn acao g" data-est-tema="${p.tema.id}">Começar este tema</button>` : `<button class="u-btn acao g" data-est="treinar" data-id="${p.tema.id}">Treinar 8 questões</button>`}</div>`;
+const estFaltam = (m) => (m.faltam ? `${m.faltam === 1 ? "falta" : "faltam"} ${m.faltam} de ${m.total}` : "tudo firme");
+
+const estMateriasHTML = () => estTopo("O que falta") + `<div class="u-pilha g">${estPassoHTML(N.passoDoTema(N.temaDoDia(est.copia), est.copia), true)}
+  <div class="est-grade tres">${N.mapaDoEstudo(est.copia).map((m) => `<button class="u-cartao est-mat" style="--area:var(--area-estudo)" data-est-materia="${m.id}"><span class="u-area">${ico(EST_ICONE[m.id] ?? "bookmark")}</span><span class="u-cresce"><span class="u-fila"><b class="u-cresce">${escHtml(m.nome)}</b><span class="u-mini u-num">${estFaltam(m)}</span></span>${uTrilho(m.firmes / m.total)}</span></button>`).join("")}</div></div><p class="u-mini est-pe">Um tema fica firme com 5 respostas ou mais e 70% de acerto.</p>`;
 
 function estMateriaHTML(id) {
   const m = N.mapaDoEstudo(est.copia).find((x) => x.id === id);
