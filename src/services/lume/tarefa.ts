@@ -13,6 +13,16 @@ const parecidos = (a: string, b: string): boolean => {
 /** O cursor está na página inteira, não num campo: o que se digita ali se perde. Pura. */
 const soPagina = (f: Focado, j: Janela): boolean => f.tipo === "Document" && (!/^(winword|soffice|notepad)/i.test(f.processo) || !f.nome && !j.elementos.some((e) => e.foco)) && (!f.nome || j.titulo.startsWith(f.nome)) && j.elementos.some((e) => e.tipo === "Edit");
 const pausa = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((ok) => { const t = setTimeout(ok, ms); sinal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
+/** Clicou em A, B, A, B, A, B: cada clique desfaz o outro, e a tela "muda" sempre. Pura. */
+export const emVaivem = (c: readonly string[]): boolean => { const u = c.slice(-6); return u.length === 6 && u[0] !== u[1] && u.every((x, i) => x === u[i % 2]); };
+const CALCULADORA = /^(?:calculadora|calculator)$/i;
+/** O Bloco de notas veio com um arquivo dele aberto, e ele não falou do arquivo: o texto novo não é dali. Pura. */
+export function arquivoDele(titulo: string, pedido: string, contexto: string): boolean {
+  const arquivo = /^\*?\s*(.+)\.\w{1,5} [-–] /.exec(titulo)?.[1], p = semAcento(pedido).toLowerCase();
+  if (!arquivo || !/\b(?:bloco de notas?|notepad|notas)\b/.test(`${p} ${semAcento(contexto).toLowerCase()}`)) return false;
+  if (/\b(?:aqui|ali|ness[ea]|nest[ea]|dess[ea]|embaixo|abaixo|em cima|no (?:final|fim|comeco|inicio)|arquivo|linha|continu\w*|complet\w*|substitu\w*|troc\w*|corrig\w*|no lugar|adicion\w*|acrescent\w*|inser\w*)\b/.test(p)) return false;
+  return !semAcento(arquivo).toLowerCase().split(/[^a-z0-9]+/).some((w) => w.length > 2 && p.split(/[^a-z0-9]+/).includes(w));
+}
 const NAO_ESCREVE = ["Button", "ListItem", "TabItem", "Hyperlink", "CheckBox", "RadioButton", "MenuItem", "Slider"];
 
 import { querAbrir } from "../../actions/sites";
@@ -160,6 +170,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
   let atual: Janela = { titulo: "", processo: "", elementos: [] }; // a última leitura
   let pedidoAgora = d.pedido; // com a correção dele na frente, se houve
   let confirmou = { nome: "", vezes: 0 };
+  const cliques: string[] = [];
   const trocas = new Set<string>(); // "de>para": programas que entraram na frente e já foram avisados
   const cliquesNaCena = new Set<string>(); // menu de jogo: o que já foi clicado, pelo nome e pelo lugar
   // O que já mudou a tela uma vez (aqui ou na parte anterior do pedido): repetir igual é não ter percebido.
@@ -439,7 +450,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       }
       passos.push(`apertei nas teclas da tela "${escrito}"`); perguntas = 0; return null;
     }
-    if (p.acao === "escrever" && focado && NAO_ESCREVE.includes(focado.tipo)) { parada++; passos.push(`não escrevi: o foco está em "${focado.nome}", que não é um campo de texto. Clique no campo antes`); p.corta = true; return null; }
+    if (p.acao === "escrever" && focado && NAO_ESCREVE.includes(focado.tipo) && !CALCULADORA.test((focado.titulo ?? "").trim())) { parada++; passos.push(`não escrevi: o foco está em "${focado.nome}", que não é um campo de texto. Clique no campo antes`); p.corta = true; return null; }
     if (p.acao === "escrever" && focado && soPagina(focado, atual)) { passos.push("não escrevi: nenhum campo está com o cursor. Mande o id do campo junto com o texto"); p.corta = true; return null; }
     // Nenhum campo na tela e o foco na página: o texto se perderia. Avisa uma vez; se ele insistir, é um editor que não se deixa ler.
     if (p.acao === "escrever" && focado?.tipo === "Document" && !d.cena && !avisouSemCampo && !/^(winword|soffice|notepad)/i.test(focado.processo) && !atual.elementos.some((e) => ["Edit", "ComboBox"].includes(e.tipo))) {
@@ -469,9 +480,16 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     if (focado && !d.cena && (/^(?:shift\+)?enter$/.test(p.tecla ?? "") || p.acao === "escrever" && !escrito.trim()) && ["Edit", "Document"].includes(focado.tipo) && /^apertei (?:shift\+)?enter → (?:"[^"]*" agora tem|a tela mudou)/.test(ultimo) && !/\b(?:enter|linhas?|vezes)\b/.test(semAcento(d.pedido))) {
       passos.push("não apertei: enter aqui só pula linha, não manda nada. Se o pedido já está feito, conclua; se não, faça outra coisa"); p.corta = true; parada++; return null;
     }
+    // 26/12: "abre o bloco de notas e escreve X" escrevia dentro do arquivo que estava aberto nele.
+    let abaNova = false;
+    if (p.acao === "escrever" && focado && /^notepad/i.test(focado.processo) && !passos.some((x) => /^(?:escrevi |clicar)/.test(x)) && arquivoDele(focado.titulo ?? "", d.pedido, d.contexto ?? "")) {
+      await maos.pedir("tecla", { combo: "ctrl+n" }); await maos.pedir("assentar", { max: 900 });
+      if (arquivoDele((await maos.pedir<Focado>("focado")).titulo ?? "", d.pedido, d.contexto ?? "")) return { fim: "parado", texto: `O Bloco de notas está com "${(focado.titulo ?? "").replace(/^\*\s*| [-–] .*$/g, "")}" aberto, e não consegui abrir uma aba nova. Não escrevi nada nele.` };
+      abaNova = true; passos.push("abri uma aba nova no Bloco de notas, para não mexer no arquivo que estava aberto");
+    }
     // Num bloco de notas com coisa escrita, o texto novo vai na linha de baixo, e não grudado.
     if (p.acao === "escrever" && focado && /^(notepad|winword|wordpad|soffice)/i.test(focado.processo) && !focado.senha) {
-      if (noCampo && !noCampo.endsWith("\n") && !/^\s/.test(escrito) && !/\b(continu|complet|substitu|troc|corrig|no lugar)/.test(semAcento(d.pedido)) && !passos.some((x) => /ctrl\+a|^escrevi /.test(x))) escrito = `\n${escrito}`;
+      if (!abaNova && noCampo && !noCampo.endsWith("\n") && !/^\s/.test(escrito) && !/\b(continu|complet|substitu|troc|corrig|no lugar)/.test(semAcento(d.pedido)) && !passos.some((x) => /ctrl\+a|^escrevi /.test(x))) escrito = `\n${escrito}`;
     }
     let nomeNoPonto = "";
     if (p.x != null && p.y != null) {
@@ -487,6 +505,13 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       if (q.area && !["clicar_direito", "arrastar"].includes(p.acao)) {
         if (!iconeCerto(q.nome.split(" | ")[0], d.pedido, p.fala)) { passos.push(`não cliquei: naquele ponto está "${q.nome || "nada"}", que não é o que foi pedido. Use a ação abrir`); p.corta = true; return null; }
         p.acao = "clicar_duplo"; // na Área de Trabalho um clique só seleciona
+      }
+    }
+    if (p.acao.startsWith("clicar") && !d.cena && p.alvo) {
+      cliques.push(p.alvo);
+      if (emVaivem(cliques)) {
+        passos.push(`não cliquei: você está indo e voltando entre "${cliques.at(-2)}" e "${p.alvo}", e um desfaz o outro. O que o pedido quer vem DEPOIS disso: faça o próximo passo, ou use o teclado`);
+        cliques.length = 0; p.corta = true; parada += 2; return null;
       }
     }
     // Já confirmou duas vezes seguidas o mesmo botão do jogo: insistir não muda nada, e ele diz o que fez.
