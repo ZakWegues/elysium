@@ -77,6 +77,7 @@ contextBridge.exposeInMainWorld("nx", {
   /** Pergunta à Groq se a chave vale, sem guardar. */
   testarChave:     (k: string)                  => ipcRenderer.invoke("config:testar-chave", k),
   onPrimeiraVez:   (cb: () => void)             => { ipcRenderer.on("dash:primeira-vez", () => cb()); },
+  onVisual:        (cb: (patch: object) => void) => { ipcRenderer.on("dash:visual", (_e, p) => cb(p)); },
   onAbrirAjustes:  (cb: (id: string) => void)   => { ipcRenderer.on("dash:ajustes", (_e, id) => cb(id)); },
   versao:          ()                           => ipcRenderer.invoke("app:version"),
 

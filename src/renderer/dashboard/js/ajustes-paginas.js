@@ -53,6 +53,7 @@ const PAGINAS_AJUSTES = [
     resumo: (c) => { const t = THEMES[c.theme]; return t ? `${NOME_DO_ESTILO[t.grupo]} · ${t.name}` : "Tema"; },
     blocos: [
       { nos: ["#theme-swatches"] },
+      { campos: ["temaJunto"] },
       { titulo: "Barra de abas", nos: ["#barra-opcoes"] },
       { titulo: "Movimento e bateria", campos: ["movimento", "vidroLiquido", "esferaChat"] },
     ] },

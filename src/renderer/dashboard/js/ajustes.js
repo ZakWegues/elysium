@@ -83,6 +83,7 @@ const AJUSTES = [
           "\"Efeitos de animação\" lá por causa de jogo ou desempenho, use \"Sempre\" para " +
           "manter o ELYSIUM animado mesmo assim.",
     campos: [
+      { chave: "temaJunto", rotulo: "Mesmo visual no celular", tipo: "bool", dica: "Trocou o tema aqui, troca no celular também, e o contrário. O fundo de tela fica de cada um." },
       { chave: "movimento", rotulo: "Animações", tipo: "select", opcoes: [
         ["auto", "Seguir o Windows"], ["sempre", "Sempre animar"], ["nunca", "Nunca animar"]] },
       // 31/10: a lente nas bordas das barras e painéis (js/liquido.js).

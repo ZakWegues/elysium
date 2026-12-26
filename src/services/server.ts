@@ -273,6 +273,15 @@ export function broadcastModo(modo: object | null): void {
   }
 }
 
+/** 26/12: o visual mudou no PC; com a chave ligada, o celular pinta igual. */
+export function broadcastTema(tema: object): void {
+  if (wsClients.size === 0) return;
+  const frame = buildTextFrame(JSON.stringify({ type: "tema", tema }));
+  for (const c of wsClients) {
+    try { c.socket.write(frame); } catch { wsClients.delete(c); }
+  }
+}
+
 /** Pede ao celular para responder uma notificação. false = nenhum app conectado. */
 export function broadcastResponderNotif(frame: { id: string; chave: string; texto: string }): boolean {
   if (wsClients.size === 0) return false;
