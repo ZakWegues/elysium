@@ -90,5 +90,17 @@ export function resultadoDaBusca(alvo: string, passos: string[]): string {
   return foi(alvo, passos.slice(0, i)) && !foi(certo, passos.slice(i)) ? certo : "";
 }
 
+/** Esse clique já foi repetido, e a repetição não levou a nada. Pura. */
+export const jaRepetiu = (alvo: string, passos: string[]): boolean => passos.some((p) => p.startsWith(`clicar em "${alvo}" → você JÁ`) || p.startsWith(`não cliquei de novo em "${alvo}"`));
+
+/** "Equipa o Thor", o Thor já foi escolhido e ele ia clicar no Thor de novo: falta o botão que confirma. Pura. */
+export function faltaConfirmar(alvo: string, passos: string[], pedido: string): string {
+  const p = semAcento(pedido), t = semAcento(alvo);
+  if (!/\b(?:equip|vest[ei]|coloc|bot[ae]|troc|us[ae]\b|selecion|escolh)/.test(p) || !jaRepetiu(alvo, passos)) return "";
+  const palavras = p.split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(?:skin|traje|item|para|pra|minha|meu|uma|que|equip\w*|vestiario|vestuario|entra|abre)$/.test(w));
+  const i = passos.map((x) => x.startsWith(`clicar em "${alvo}"`)).indexOf(true);
+  return palavras.some((w) => new RegExp(`\\b${w}\\b`).test(t)) && !passos.slice(i).some((x) => / → já confirmado/.test(x)) ? 'o botão de confirmar a escolha, escrito "EQUIPAR", "SALVAR" ou "SELECIONAR"' : "";
+}
+
 /** Gastar moeda do jogo sempre passa por ele. Pura. */
 export const gastaNoJogo = (nome: string): string => (/\b(compr\w*|adquir\w*|v-?bucks|presente(?:ar)?|purchase|buy|gift|desbloquear|unlock)\b/.test(semAcento(nome)) ? `Clicar em "${nome.slice(0, 80)}", que pode gastar moeda do jogo` : "");

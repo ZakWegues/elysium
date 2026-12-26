@@ -112,18 +112,20 @@ export function mensagemNaBusca(pedido: string, escrito: string, campo: string):
 }
 
 /** Marca o erro como resposta ruim do modelo, para o ciclo pedir de novo em vez de desistir. */
-export function lerPassos(bruto: unknown, elementos: Elemento[]): Rodada {
-  try { return conferir(bruto, elementos); } catch (e) { (e as { invalida?: boolean }).invalida = true; throw e; }
+export function lerPassos(bruto: unknown, elementos: Elemento[], jaFoi?: (alvo: string) => boolean): Rodada {
+  try { return conferir(bruto, elementos, jaFoi); } catch (e) { (e as { invalida?: boolean }).invalida = true; throw e; }
 }
 
 /**
  * Confere a resposta do modelo e devolve os passos que dá para fazer sem olhar a tela de novo.
  * Clique sem id fica com `procurar`: o ponto é achado na foto na hora de clicar.
  */
-function conferir(bruto: unknown, elementos: Elemento[]): Rodada {
+function conferir(bruto: unknown, elementos: Elemento[], jaFoi?: (alvo: string) => boolean): Rodada {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const o: any = typeof bruto === "string" ? extrairJson(bruto) : bruto;
-  const lista = Array.isArray(o?.passos) ? o.passos : o?.acao ? [o] : [];
+  let lista = Array.isArray(o?.passos) ? o.passos : o?.acao ? [o] : [];
+  // No menu de um jogo ele recomeça o plano do início: o clique que já foi repetido dá a vez ao seguinte.
+  while (jaFoi && lista.length > 1 && lista[0]?.acao === "clicar" && lista[0].id == null && jaFoi(String(lista[0].alvo ?? "")) && lista[1]?.acao !== "concluir") lista = lista.slice(1);
   if (!lista.length) throw new Error("resposta sem passos");
   const sai: Passo[] = []; let jaEsta = "";
   for (const [i, q] of lista.slice(0, 4).entries()) {

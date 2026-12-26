@@ -16,7 +16,7 @@ const pausa = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((ok
 const NAO_ESCREVE = ["Button", "ListItem", "TabItem", "Hyperlink", "CheckBox", "RadioButton", "MenuItem", "Slider"];
 
 import { querAbrir } from "../../actions/sites";
-import { botaoDeConfirmar, depoisNaCena, resultadoDaBusca } from "./jogoAberto";
+import { botaoDeConfirmar, depoisNaCena, faltaConfirmar, jaRepetiu, resultadoDaBusca } from "./jogoAberto";
 import { esconderDados, pedidosDaFicha, porDados } from "./ficha";
 import { contaDe } from "./conta";
 import { casaDe, enderecoDeDesafio, enderecoDeLogin, esconderDigitado, foraDeCasa, lerLogin, PREENCHIDO } from "./login";
@@ -339,8 +339,8 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       return null;
     }
     if (p.procurar) {
-      const achado = d.cena && p.acao === "clicar" ? resultadoDaBusca(p.procurar, passos) : "";
-      if (achado) Object.assign(p, { procurar: achado, alvo: achado, fala: "Clicando no resultado da busca" });
+      const achado = d.cena && p.acao === "clicar" ? resultadoDaBusca(p.procurar, passos) || faltaConfirmar(p.procurar, passos, d.pedido) : "";
+      if (achado) Object.assign(p, { procurar: achado, alvo: achado, fala: /confirmar/.test(achado) ? "Confirmando a escolha" : "Clicando no resultado da busca" });
       d.avisar("estado", `Procurando na imagem: ${p.procurar}`);
       const onde = await d.localizar(p.procurar, foto.jpg, sinal).catch((e: Error) => { if (e.message === "ponto inválido") return null; throw e; });
       if (!onde) { passos.push(`não achei "${p.procurar}" na foto`); p.corta = true; return null; }
@@ -687,7 +687,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       let r;
       try {
         const dados = { celular: d.celular, contexto: d.contexto, pedido: semSenhaDita(pedidoAgora), conversa: d.conversa, passos, noFim: / já está no fim/.test(passos.at(-1) ?? ""), janela: { ...agora.janela, elementos: agora.janela.elementos.filter((e) => !((semEfeito.get(e.nome) ?? 0) >= 2)) }, jpg: agora.foto.jpg, icones: await lerIcones(), apelidos: [...(agora.janela.elementos.some((e) => ["Edit", "ComboBox", "Document"].includes(e.tipo)) ? Object.keys(d.ficha ?? {}) : []), ...(d.senha && agora.janela.elementos.some((e) => e.senha) ? ["usuario", "senha"] : [])] };
-        r = await d.pensar(dados, sinal, (t) => lerPassos(t, agora.janela.elementos));
+        r = await d.pensar(dados, sinal, (t) => lerPassos(t, agora.janela.elementos, d.cena ? (alvo) => jaRepetiu(alvo, passos) : undefined));
         invalidas = 0;
       } catch (err) {
         const e = err as Erro;
