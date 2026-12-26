@@ -43,7 +43,7 @@ export interface Cartao {
 export const MAX_CARTOES = 2000;
 const MAX_TEXTO = 300;
 
-const store = new Store<{ cartoes: Cartao[]; /** Como estavam nas cinco caixas, antes da conta nova. */ antesDoFsrs?: Cartao[] }>({ name: "cartoes", defaults: { cartoes: [] } });
+const store = new Store<{ cartoes: Cartao[]; /** Como estavam nas cinco caixas, antes da conta nova. */ antesDoFsrs?: Cartao[]; /** As últimas respostas vindas do celular. */ ops?: string[] }>({ name: "cartoes", defaults: { cartoes: [] } });
 
 function somarDias(dia: string, n: number): string {
   const [a, m, d] = dia.split("-").map(Number);
@@ -96,16 +96,19 @@ export const cartoesDeHoje = (hoje = new Date()): Cartao[] => paraHoje(listarCar
 
 /**
  * A resposta: 1 Errei, 2 Difícil, 3 Bom, 4 Fácil (pela voz e no app antigo, só certo ou errado). `dia` é
- * o da resposta no celular, que pode ter subido depois.
+ * o da resposta no celular, que pode ter subido depois. `op`: a mesma resposta mandada de novo não conta outra vez.
  */
-export function responderCartao(id: string, nota: Nota | boolean, hoje = new Date(), dia?: string): Cartao | null {
+export function responderCartao(id: string, nota: Nota | boolean, hoje = new Date(), dia?: string, op?: string): Cartao | null {
   const todos = listarCartoes();
   const c = todos.find(x => x.id === id);
   if (!c) return null;
+  const ops = store.get("ops") ?? [];
+  if (op && ops.includes(op)) return c;
   if (!store.get("antesDoFsrs")) store.set("antesDoFsrs", todos);
   const quando = dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) && dia < diaLocal(hoje) ? dia : diaLocal(hoje);
   const novo = responder(c, typeof nota === "boolean" ? (nota ? 3 : 1) : nota, quando);
   store.set("cartoes", todos.map(x => (x.id === id ? novo : x)));
+  if (op) store.set("ops", [...ops, op].slice(-300));
   return novo;
 }
 
