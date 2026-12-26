@@ -1,6 +1,7 @@
 import type { ACOES } from "./regras";
 import type { Ensinada } from "./ensino";
 import type { Mexido } from "./fazerArquivo";
+import type { Lido } from "./leitura";
 
 /** O Lume dentro do ELYSIUM (24/12): os formatos que o motor, as mãos e as telas dividem. */
 
@@ -8,7 +9,7 @@ export interface Elemento {
   id: number; tipo: string; nome: string; valor?: string; estado?: string; foco?: boolean; senha?: boolean;
   x: number; y: number; l: number; t: number; w: number; h: number; coberto?: boolean;
 }
-export interface Janela { titulo: string; processo: string; elementos: Elemento[]; textos?: string[]; area?: boolean; bloqueada?: boolean; endereco?: string }
+export interface Janela { titulo: string; processo: string; elementos: Elemento[]; textos?: string[]; area?: boolean; bloqueada?: boolean; /** Roda como administrador: o Windows joga fora o clique de um programa comum. */ administrador?: boolean; endereco?: string }
 export interface Foto { jpg: string; mini?: string; w: number; h: number }
 export interface Focado { nome: string; tipo: string; senha?: boolean; processo: string; titulo?: string; bloqueada?: boolean }
 export interface Visto { janela: Janela; foto: Foto }
@@ -59,6 +60,8 @@ export interface OpcoesDaTarefa {
   /** Os programas instalados, para o cérebro escolher quando o nome que ele pensou não existe aqui. */
   programas?(): Promise<string[]>;
   icones(): Promise<string[]>;
+  /** O texto da foto, lido pelo próprio Windows. */
+  lerFoto?(jpg: string): Promise<Lido | null>;
   pensar(dados: DadosParaPensar, sinal: AbortSignal, ler: (texto: string) => Rodada): Promise<Rodada>;
   localizar(oque: string, jpg: string, sinal: AbortSignal): Promise<{ x: number; y: number } | null>;
   ocupado(): Promise<string>;

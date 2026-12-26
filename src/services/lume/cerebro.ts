@@ -4,6 +4,7 @@ import { registrarUsoGemini } from "../cotaGemini";
 import { anotarLimites, falhaHttp, modeloBloqueado, registrarFalha, registrarSucesso } from "../cotaProvedores";
 import { quemOcupaGpu } from "../gpuGuard";
 import { garantirOllama } from "../ollamaVivo";
+import { TIPO_LIDO } from "./leitura";
 import { extrairJson } from "./regras";
 import type { DadosParaPensar, Elemento, Rodada } from "./tipos";
 
@@ -100,6 +101,7 @@ function mensagem({ pedido, conversa, passos, janela, icones, apelidos, contexto
     `Já feito:\n${passos.length ? passos.slice(-14).map((p, i) => `${i + 1}. ${p}`).join("\n") : "nada ainda"}`,
     icones?.length ? `Ícones na Área de Trabalho: ${icones.join(", ")}` : "",
     `Janela da frente: ${janela.processo} — ${janela.titulo}\nControles:\n${janela.elementos.map(linha).join("\n") || "(nenhum lido, use a foto)"}`,
+    janela.elementos.some((e) => e.tipo === TIPO_LIDO) ? `"${TIPO_LIDO}" é o que está escrito na imagem: use o "id" dele para clicar naquele lugar. Campo e ícone sem texto não aparecem na lista.` : "",
     janela.textos?.length ? `Textos na tela (só para ler):\n${janela.textos.join("\n")}` : "",
     apelidos?.length ? `Dados que você pode escrever: ${apelidos.map((a) => `{{${a}}}`).join(", ")}. Escreva o apelido exatamente assim e o programa põe o valor.${
       apelidos.includes("senha") ? " Campo de senha: clique nele e escreva {{senha}}; no de usuário ou login ao lado, {{usuario}}." : ""} Nunca pergunte o que está nesta lista: escreva o apelido. Só pergunte o que não está nela. Não invente.` : "",

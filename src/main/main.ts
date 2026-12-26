@@ -132,7 +132,7 @@ import { marcarAcompanhado, pendentesDeAcompanhamento } from "../services/acompa
 import { lerHumor, type Humor } from "../services/humor";
 import { prepararBeats, registrarTocador, somRecente, tocarBeat, tocou } from "../services/vozStudioStream";
 import { abrirCamada, areaDaCamada, avisarAoVivo, criarCamada, enviarAoLume, ligarLumeAoVivo, lumeAoVivo, fecharCamada, camadaAberta, camadaVisivel, mudarAparencia, registrarIpcDoLume } from "./lumeCamada";
-import { aoMudarLume, apontarNoLume, atenderNoLume, nomesDoLume, podeRetomar, comecarAEnsinar, ehEnsinada, visitaDoCelular, tarefasEnsinadas, estadoDoLume, historicoDoLume, desfazerDoHistorico, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
+import { definirAvisoDaVigia, pararDeVigiar, telaDoPc, tocarNaTela, aoMudarLume, apontarNoLume, atenderNoLume, nomesDoLume, podeRetomar, comecarAEnsinar, ehEnsinada, visitaDoCelular, tarefasEnsinadas, estadoDoLume, historicoDoLume, desfazerDoHistorico, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
 import { abrirJanelaDoLume, ehDaJanela, enviarAJanela, porLumeNaAreaDeTrabalho, quandoFecharAJanela } from "./lumeJanela";
 import { falaDele, ouvirAvisos, seguirTarefa } from "../services/lume/aoVivo";
 import { definirLume, ehTarefaDoLume } from "../services/lume/ponte";
@@ -2426,6 +2426,7 @@ app.on("ready", async () => {
   aoMudarLume(seguirTarefa);
   quandoFecharAJanela(() => { if (!camadaAberta()) ligarLumeAoVivo(false); });
   ipcMain.handle("lume:estado", () => estadoDoLume());
+  ipcMain.handle("lume:vigia", (e, id?: string) => { daqui(e); return pararDeVigiar(id ? String(id) : undefined); });
   // "Meus dados" e senhas: só a tela do PC mexe. A senha entra e não volta: a lista mostra onde e o usuário.
   // Os Ajustes do ELYSIUM e os da janela do Lume são os mesmos; a cápsula não chega aqui.
   const daqui = (e: Electron.IpcMainInvokeEvent) => { if (!ehDaJanela(e.sender) && e.sender !== dashWin?.webContents) throw new Error("Só pelos Ajustes."); };
@@ -2472,7 +2473,10 @@ app.on("ready", async () => {
     atender: (pedido) => atenderNoLume(pedido, { quieto: true, ely: peloLume }), retoma: podeRetomar,
     usar: (pedido, quieto) => pedirAoLume(pedido, quieto ? { quieto: true } : { aoPerguntar: (t) => { void speak(t).catch(() => {}); } }),
     parar: pararLume, estado: estadoDoLume, recado: recadoAoLume, responder: responderAoLume,
+    tela: telaDoPc, tocar: tocarNaTela, pararDeVigiar,
   });
+  // O que ele pediu para vigiar aconteceu: aviso aqui e no celular, onde ele estiver.
+  definirAvisoDaVigia((titulo, corpo) => { notify(`Lume: ${titulo}`, corpo); mandarAoCelular("aviso", titulo, corpo, { push: "reminder" }); if (podeAvisarAlto()) void speak(corpo).catch(() => {}); });
   setTimeout(() => { void programasDoIniciar(); }, 12_000);
   criarCamada();
   definirNossaCamada(camadaVisivel);

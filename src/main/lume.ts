@@ -1,4 +1,4 @@
-import { app, globalShortcut, screen, shell } from "electron";
+import { powerSaveBlocker, app, globalShortcut, screen, shell } from "electron";
 import { getConfig, gravarCofre, lerCofre } from "./config";
 import { estaFalando, falar, interromperTudo } from "./fala";
 import { fichaParaUsar, limparFicha, limparSenhas, senhaPara } from "../services/lume/cofre";
@@ -31,8 +31,10 @@ import { guardar, seguir, SEM_MEMORIA, type Memoria, type Seguida } from "../ser
 import { contaDe, contaNaCalculadora } from "../services/lume/conta";
 import { abrir, atalho, entender, pesquisaDireta, temBusca } from "../services/lume/rapido";
 import { msDoCursor } from "../services/lume/regras";
-import { rodar } from "../services/lume/tarefa";
-import type { Atalho, Elemento, Fim, Mostrado, OpcoesDaTarefa, Passo } from "../services/lume/tipos";
+import { JANELA_DE_ADMINISTRADOR, rodar } from "../services/lume/tarefa";
+import { juntarPalavras, type Lido } from "../services/lume/leitura";
+import { paraDeVigiar, pedeVigia, PERGUNTA_DA_VIGIA, perguntaDaVigia, vigiar, type Vigia } from "../services/lume/vigiar";
+import type { Atalho, Elemento, Fim, Foto, Mostrado, OpcoesDaTarefa, Passo } from "../services/lume/tipos";
 import { abrirCamada, areaDaCamada, enviarAoLume, protegerCamada } from "./lumeCamada";
 import type { Janela } from "../services/lume/tipos";
 import { abrirJanelaDoLume, devolverJanela, recolherJanela } from "./lumeJanela";
@@ -54,7 +56,7 @@ export const SEMPRE_BLOQUEADOS = [
 
 /** `voz`: é para falar no celular, que foi quem pediu. */
 export interface PassoVisto { texto: string; em: number; voz?: true }
-export interface EstadoDoLume { trabalhando: boolean; pedido: string; agora: string; passos: PassoVisto[]; pergunta: string; /** As respostas possíveis, quando dá para listar. */ opcoes?: string[]; confirma: string; fim: Fim | null; gravando?: boolean; /** Espera ele clicar no lugar que o Lume não achou. */ apontar?: boolean; /** Tocou num lugar da prévia, para o próximo pedido. */ mostrou?: boolean; /** A tarefa é nos apps do celular. */ celular?: boolean; /** Num pedido de várias coisas, em qual está. */ parte?: { de: number; total: number; texto: string; /** Todas, com o que já foi. */ lista: ParteDaLista[] } }
+export interface EstadoDoLume { /** O que ele está esperando aparecer na tela, para avisar. */ vigias?: { id: string; condicao: string; em: number }[]; trabalhando: boolean; pedido: string; agora: string; passos: PassoVisto[]; pergunta: string; /** As respostas possíveis, quando dá para listar. */ opcoes?: string[]; confirma: string; fim: Fim | null; gravando?: boolean; /** Espera ele clicar no lugar que o Lume não achou. */ apontar?: boolean; /** Tocou num lugar da prévia, para o próximo pedido. */ mostrou?: boolean; /** A tarefa é nos apps do celular. */ celular?: boolean; /** Num pedido de várias coisas, em qual está. */ parte?: { de: number; total: number; texto: string; /** Todas, com o que já foi. */ lista: ParteDaLista[] } }
 let estado: EstadoDoLume = { trabalhando: false, pedido: "", agora: "", passos: [], pergunta: "", confirma: "", fim: null };
 const ouvintes = new Set<(e: EstadoDoLume) => void>();
 export const estadoDoLume = (): EstadoDoLume => estado;
@@ -302,6 +304,100 @@ export async function desfazerDoHistorico(id: string): Promise<Fim> {
   return fim;
 }
 
+// ── Só olhar: a leitura da foto, o vigiar e os botões da tela no celular (26/12) ──────────
+/** Lê o texto da foto. Na tarefa do celular as mãos são dele, então quem lê é um programa das mãos só para isso. */
+let leitor: MaosDoWindows | null = null, soltarLeitor: NodeJS.Timeout | null = null;
+async function lerFoto(m: MaosDoWindows | null, jpg: string): Promise<Lido | null> {
+  const quem = m ?? (leitor ??= new MaosDoWindows());
+  if (!m) { clearTimeout(soltarLeitor ?? undefined); soltarLeitor = setTimeout(() => { leitor?.fechar(); leitor = null; }, 60_000); soltarLeitor.unref?.(); }
+  return Promise.race([quem.pedir<Lido>("ler", { jpg }), new Promise<null>((ok) => setTimeout(ok, 2500, null))]).catch(() => null);
+}
+/** O que está à vista agora, sem tocar em nada; o que é bloqueado sai coberto. null: outra tarefa está na tela. */
+async function espiar(m: MaosDoWindows): Promise<{ janela: Janela; lidos: Elemento[] } | null> {
+  if (tarefa || gravador) return null;
+  await m.pedir("jogo", { ignorar: process.pid, bloqueados: [...SEMPRE_BLOQUEADOS, ...getConfig().lumeBloqueados] });
+  const janela = await m.pedir<Janela>("janela", { ignorar: process.pid }), ficha = fichaParaUsar(limparFicha(lerCofre("meusDados")));
+  if (janela.bloqueada) return { janela: { ...janela, titulo: "", elementos: [], textos: [] }, lidos: [] };
+  const cobrir = esconderDados(janela.elementos, ficha); for (const e of janela.elementos) if (e.senha) { e.valor = ""; cobrir.push([e.l, e.t, e.w, e.h]); }
+  const f = await m.pedir<Foto>("foto", { largura: 1920, ...(cobrir.length ? { cobrir } : {}) }), l = await lerFoto(m, f.jpg);
+  return { janela, lidos: l ? juntarPalavras(l, f, 1000) : [] };
+}
+const vigias = new Map<string, { condicao: string; em: number; fim: AbortController }>();
+/** Com o PC dormindo não há tela para olhar. */
+let acordado = -1;
+const contarVigias = (): void => {
+  if (vigias.size && acordado < 0) acordado = powerSaveBlocker.start("prevent-display-sleep");
+  if (!vigias.size && acordado >= 0) { powerSaveBlocker.stop(acordado); acordado = -1; }
+  mudar({ vigias: [...vigias].map(([id, v]) => ({ id, condicao: v.condicao, em: v.em })) });
+};
+/** Como o aviso chega nele: quem liga é o main (Windows e celular). */
+let avisarDaVigia: (titulo: string, corpo: string) => void = () => {};
+export const definirAvisoDaVigia = (fn: typeof avisarDaVigia): void => { avisarDaVigia = fn; };
+export function pararDeVigiar(id?: string): boolean {
+  const l = id ? [id] : [...vigias.keys()], tinha = l.some((k) => vigias.has(k));
+  for (const k of l) { vigias.get(k)?.fim.abort(); vigias.delete(k); }
+  if (tinha) contarVigias(); return tinha;
+}
+function cuidarDaVigia(pedido: string, o: OpcoesDoPedido): Fim | null {
+  if (tarefa || process.platform !== "win32") return null;
+  if (vigias.size && paraDeVigiar(pedido)) { pararDeVigiar(); return dizerNaHora(pedido, { fim: "feito", texto: "Certo, parei de vigiar." }); }
+  const v = pedeVigia(pedido); if (!v) return null;
+  if (o.celular) return { fim: "erro", texto: "Eu consigo vigiar a tela do PC, e a do celular ainda não. Peça na parte do PC." };
+  if (vigias.size >= 3) return dizerNaHora(pedido, { fim: "erro", texto: "Já estou de olho em três coisas. Cancele uma primeiro." });
+  comecarAVigiar(v, o);
+  return dizerNaHora(pedido, { fim: "feito", texto: `De olho. ${v.depois ? `Quando acontecer, eu faço: ${v.depois}.` : "Aviso aqui e no celular."} Deixe à vista na tela.` });
+}
+const dizerNaHora = (pedido: string, fim: Fim): Fim => { lembrar(pedido, fim.texto); mudar({ trabalhando: false, pedido, agora: "", passos: [], pergunta: "", confirma: "", fim, celular: false, parte: undefined }); return fim; };
+function comecarAVigiar(v: Vigia, o: OpcoesDoPedido): void {
+  const id = `v${Date.now().toString(36)}`, fim = new AbortController(), m = new MaosDoWindows();
+  vigias.set(id, { condicao: v.condicao, em: Date.now(), fim }); m.ligar();
+  void vigiar({ vigia: v, sinal: fim.signal,
+    olhar: async () => { const e = await espiar(m); return e && [e.janela.titulo, ...e.janela.elementos.map((x) => [x.nome, x.valor, x.estado].filter(Boolean).join(" ")), ...(e.janela.textos ?? []), ...e.lidos.map((x) => x.nome)].filter(Boolean).join("\n"); },
+    perguntar: (antes, agora) => ver(`${PERGUNTA_DA_VIGIA}\n\n${perguntaDaVigia(v.condicao, antes, agora)}`, { type: "object", properties: { aconteceu: { type: "boolean" }, prova: { type: "string" } }, required: ["aconteceu", "prova"] }, "", AbortSignal.any([fim.signal, AbortSignal.timeout(60_000)])),
+    dormir: (ms) => new Promise((ok) => { const t = setTimeout(ok, ms); fim.signal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); }),
+  }).catch(() => ({ fim: "cansou" as const, prova: "" })).then(async (r) => {
+    m.fechar(); if (!vigias.delete(id)) return;
+    contarVigias(); console.log(`[lume] vigia: ${r.fim}`);
+    if (r.fim === "parou") return;
+    if (r.fim === "cansou") { avisarDaVigia("Parei de vigiar", `Olhei por muito tempo e não vi: ${v.condicao}.`); return; }
+    avisarDaVigia("Aconteceu", `${v.condicao[0].toUpperCase()}${v.condicao.slice(1)}${r.prova ? `. Na tela: "${r.prova.slice(0, 80)}"` : ""}`);
+    if (!v.depois) return;
+    for (let i = 0; tarefa && i < 60; i++) await new Promise((ok) => setTimeout(ok, 1000));
+    if (!tarefa) await pedirAoLume(v.depois.replace(/\b(?:nele|nela|nisso)\b/i, () => `em "${r.prova || v.condicao}"`), o);
+  }).catch((e) => console.warn("[lume] vigia:", (e as Error).message));
+  contarVigias();
+}
+
+export interface BotaoDaTela { nome: string; tipo: "botao" | "campo" | "texto"; x: number; y: number }
+export interface TelaDoPc { titulo: string; botoes: BotaoDaTela[]; texto: string; ocupado?: boolean; bloqueada?: boolean; administrador?: boolean }
+const CLICAVEL = /^(?:Button|MenuItem|TabItem|ListItem|Hyperlink|CheckBox|RadioButton|ComboBox|TreeItem|SplitButton)$/;
+/** Os botões e o texto da tela, para o celular tocar pelo nome (e copiar). Não usa IA. */
+export async function telaDoPc(): Promise<TelaDoPc> {
+  const m = new MaosDoWindows(); m.ligar();
+  try {
+    const e = await espiar(m); if (!e) return { titulo: "", botoes: [], texto: "", ocupado: true };
+    const vistos = new Set<string>(), botoes: BotaoDaTela[] = [], por = (l: Elemento[], tipo: BotaoDaTela["tipo"]): void => { for (const x of l) { const nome = x.nome.split(" | ")[0].trim().slice(0, 60), k = semAcento(nome).toLowerCase(); if (nome.length < 2 || vistos.has(k) || x.coberto || x.senha) continue; vistos.add(k); botoes.push({ nome, tipo, x: x.x, y: x.y }); } };
+    por(e.janela.elementos.filter((x) => CLICAVEL.test(x.tipo)), "botao"); por(e.janela.elementos.filter((x) => x.tipo === "Edit"), "campo"); por(e.lidos.filter((x) => x.nome.length <= 40), "texto");
+    return { titulo: e.janela.titulo.slice(0, 120), botoes: botoes.slice(0, 120), texto: e.lidos.map((x) => x.nome).join("\n").slice(0, 6000), ...(e.janela.bloqueada ? { bloqueada: true } : {}), ...(e.janela.administrador ? { administrador: true } : {}) };
+  } finally { m.fechar(); }
+}
+/** Toca num botão da lista. Olha de novo antes: se ele saiu do lugar, vai no lugar novo; se sumiu, não clica. */
+export async function tocarNaTela(nome: string, x: number, y: number): Promise<Fim> {
+  if (tarefa || gravador) return { fim: "erro", texto: "Estou no meio de outra tarefa." };
+  const m = new MaosDoWindows(); m.ligar();
+  try {
+    const e = await espiar(m); if (!e) return { fim: "erro", texto: "Estou no meio de outra tarefa." };
+    if (e.janela.bloqueada) return { fim: "erro", texto: "Esse programa está na sua lista de bloqueados." };
+    if (e.janela.administrador) return { fim: "erro", texto: JANELA_DE_ADMINISTRADOR };
+    const k = semAcento(nome).toLowerCase(), iguais = [...e.janela.elementos, ...e.lidos].filter((q) => !q.coberto && semAcento(q.nome.split(" | ")[0].trim().slice(0, 60)).toLowerCase() === k).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    if (!iguais.length) return { fim: "erro", texto: `"${nome}" não está mais na tela. Atualize a lista.` };
+    await m.pedir("comecar", { cor: getConfig().lumeCor, bloqueados: [...SEMPRE_BLOQUEADOS, ...getConfig().lumeBloqueados], quieto: 1 });
+    await m.pedir("clicar", { x: iguais[0].x, y: iguais[0].y, ms: 250 }); await m.pedir("assentar", { max: 900 }); await m.pedir("terminar");
+    return { fim: "feito", texto: `Cliquei em "${nome}".` };
+  } catch (e) { return { fim: "erro", texto: (e as { parado?: string }).parado ? "Você mexeu no mouse, então parei." : `Não consegui: ${(e as Error).message}` }; }
+  finally { m.fechar(); }
+}
+
 const lembrar = (pedido: string, texto: string): void => { conversa.push({ de: "Usuário", texto: pedido }, { de: "Lume", texto }); conversa.splice(0, Math.max(0, conversa.length - 12)); };
 
 /** Existe no Windows e dentro de quase todo programa: depois de abrir um, "abre as configurações" é a dele. */
@@ -379,6 +475,7 @@ async function janelasAbertas(): Promise<string[]> {
 /** Faz o pedido na tela. Se já há uma tarefa, o texto vira um recado para ela. */
 export const pedirAoLume = (pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> => saidas.com(() => pedir(pedido, o));
 async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
+  const daVigia = cuidarDaVigia(pedido, o); if (daVigia) return daVigia;
   if (recadoAoLume(pedido)) return { fim: "feito", texto: "Certo, anotei e continuo." };
   const volta = dizContinua(pedido), retomada = volta && !volta[1] ? ultimo! : null, feitos = retomada?.passos ?? undefined;
   if (process.platform !== "win32") return { fim: "erro", texto: "O Lume só funciona no Windows." };
@@ -482,6 +579,7 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
       atalho: async (janela, inteiro) => { if (noJogo) return null; const pedido = inteiro.replace(/, mas (?:n[aã]o|sem) .*$/i, ""); if (cel) { const s = gestoNoCelular(pedido), feito = s && await fazerNoCelular(cel, s, dormir); if (feito) return feito; const antes = minhaFila[feitas.length - 1] ?? "", q = soAbrir(pedido), b = pesquisaDireta(pedido, antes); return q ? abrirNoCelular(cel, q) : respostaDaConta(pedido) ?? (b && (antes || b.disse || !temBusca(janela)) ? pesquisarNoCelular(cel, b) : null); } const g = await direto(pedido); if (g) return g; const c = contaNaCalculadora(pedido, janela) ?? respostaDaConta(pedido); if (c) return c; if (feitas.length && NOME_COMUM.test(semAcento(pedido))) return null; const b = pesquisaDireta(pedido); if (b && (b.disse || !temBusca(janela))) return irPara(m, b.url, `Pesquisei "${b.busca}".`); const q = entender(pedido); if (q?.ir) return (/^entr/.test(semAcento(pedido)) ? await atalho(pedido, janela, lerArea, []) ?? await programa(q.alvo) : await programa(q.alvo) ?? await atalho(pedido, janela, lerArea, [])) ?? (ehSite(pedido, q.alvo) ? abrirSite(m, q.alvo) : null); return await atalho(pedido, janela, lerArea, []) ?? (q?.abrir && !q.area ? await programa(q.alvo) ?? (NAO_E_SITE.test(semAcento(pedido)) ? null : abrirSite(m, q.alvo)) : null); },
       abrir: async (nome) => (noJogo ? null : cel ? abrirNoCelular(cel, nome, (l) => { noAparelho = l; }) : await abrir(nome, lerArea, []) ?? await programa(nome) ?? abrirSite(m, nome)),
       programas: noJogo ? async () => [] : cel ? async () => noAparelho : async () => (await programasDoIniciar()).filter((n) => n.length < 30),
+      lerFoto: (jpg) => lerFoto(cel ? null : m as MaosDoWindows, jpg),
       icones: async () => cel || noJogo ? [] : (await m.pedir<{ elementos: Elemento[] }>("area")).elementos.map((e) => e.nome),
       ocupado: async () => { const q = await quemOcupaGpu(); return q ? `${q} está usando a placa de vídeo.` : ""; },
       pensar: (dados, sinal, ler) => pensar(dados, sinal, (t) => { conta.respostas++; try { return ler(t); } catch (e) { conta.invalidas++; throw e; } }),
@@ -620,6 +718,7 @@ function temParteDaTela(pedido: string, cel = false): boolean {
  */
 export const atenderNoLume = (pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> => saidas.com(() => atender(pedido, o));
 async function atender(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
+  const daVigia = cuidarDaVigia(pedido, o); if (daVigia) return daVigia;
   const inteiro = completo(pedido, false);
   if (!("pedido" in inteiro)) return pedirAoLume(pedido, o);
   pedido = inteiro.pedido;

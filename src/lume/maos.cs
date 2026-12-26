@@ -161,6 +161,22 @@ static class Maos
         }
         return false;
     }
+    // O Windows joga fora, sem avisar, o clique de um programa comum numa janela de administrador.
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr p, uint acesso, out IntPtr ficha);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr ficha, int qual, out int valor, int tam, out int voltou);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint acesso, bool herda, int pid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    static bool Elevado(int pid, bool semAcesso)
+    {
+        IntPtr p = OpenProcess(0x1000, false, pid), ficha; if (p == IntPtr.Zero) return false;
+        try
+        {
+            if (!OpenProcessToken(p, 8, out ficha)) return semAcesso && Marshal.GetLastWin32Error() == 5;
+            try { int v, n; return GetTokenInformation(ficha, 20, out v, 4, out n) && v != 0; } finally { CloseHandle(ficha); }
+        }
+        finally { CloseHandle(p); }
+    }
+    static bool DeAdministrador(uint pid) { try { return !Elevado(System.Diagnostics.Process.GetCurrentProcess().Id, false) && Elevado((int)pid, true); } catch { return false; } }
     static bool Bloqueada(IntPtr h)
     {
         if (bloqueados.Length == 0 || h == IntPtr.Zero) return false;
@@ -177,6 +193,7 @@ static class Maos
             case "comecar": parar = false; ultima = null; if (c.ContainsKey("bloqueados")) bloqueados = Lista(c, "bloqueados"); if (!simular && I(c, "quieto", 0) == 0) Vestir(S(c, "cor")); break;
             case "terminar": ultima = null; Despir(); break;
             case "foto": return Foto(I(c, "largura", 1280), c.ContainsKey("cobrir") ? c["cobrir"] as System.Collections.ArrayList : null);
+            case "ler": return Leitor.Ler(Convert.FromBase64String(S(c, "jpg")));
             case "janela": return Janela(I(c, "ignorar", 0), I(c, "max", 140));
             case "ativar": return Ativar(I(c, "ignorar", 0));
             case "area": return Area();
@@ -433,6 +450,7 @@ static class Maos
         }
         if (Bloqueada(h)) { r["bloqueada"] = true; r["processo"] = Processo(Pid(h)); return r; }
         r["titulo"] = Titulo(h); r["processo"] = Processo(Pid(h));
+        if (DeAdministrador(Pid(h))) r["administrador"] = true;
         // Alguns programas demoram ou travam ao responder; depois de 4 s segue só com a imagem.
         var achados = new List<object>();
         var t = new Thread(delegate()

@@ -67,6 +67,7 @@ export function maosDe(pagina: Pagina, foto: () => Promise<Foto>, bloqueado: boo
 
 export interface OpcoesDaProva {
   cabeca: Cabeca;
+  lerFoto?: OpcoesDaTarefa["lerFoto"];
   celular?: boolean;
   prazo?: number;
   /** Sem o caminho rápido nem o que foi ensinado: tudo passa pelo cérebro. */
@@ -112,6 +113,7 @@ export async function rodarNaTela(p: Prova, tela: Tela, o: OpcoesDaProva): Promi
     avisar: (ev, d) => { if (ev !== "passo") return; x.primeiro ||= Date.now() - t; x.passos.push(String((d as { texto?: string }).texto ?? "")); if (x.passos.length === e.parar) fim.abort(); },
     desenhar: (p) => { if (e.mostrar && p) void imitar(p); }, mostrar: e.mostrar, ensinada: e.ensinada && !o.soCerebro ? { id: "t", nome: String(pedido), em: 0, passos: e.ensinada } : null,
     atalho: async (j, q) => { if (e.cheia || e.celular || o.soCerebro) return null; const c = contaNaCalculadora(q, j); if (c) return c; const a = await atalho(q, j, async () => ({ elementos: [], coberto: false }), []); if (a) return a; const n = entender(q); return n?.abrir || n?.ir ? d.abrir(n.alvo) : null; }, icones: async () => (await maos.pedir<{ elementos: { nome: string }[] }>("area")).elementos?.map((e) => e.nome) ?? [], ocupado: async () => "",
+    lerFoto: o.lerFoto,
     programas: async () => (mesa ? NA_MESA : []),
     abrir: async (n) => { const k = await maos.js(`typeof abrirApp === "function" && abrirApp(${JSON.stringify(n)})`); return k ? { passos: [], fim: `Abri ${k}.`, feito: `abri ${k}` } : null; },
     pensar: async (dados, s, ler) => {

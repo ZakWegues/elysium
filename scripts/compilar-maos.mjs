@@ -14,6 +14,9 @@ mkdirSync("dist/lume", { recursive: true });
 execFileSync(csc, [
   "/nologo", "/optimize", "/target:exe", "/out:dist\\lume\\maos.exe", "/r:System.Drawing.dll", "/r:System.Web.Extensions.dll",
   ...["UIAutomationClient", "UIAutomationTypes", "WindowsBase"].map((d) => `/r:${path.join(NET, "WPF", d + ".dll")}`),
-  "src\\lume\\maos.cs",
+  // O leitor de texto do próprio Windows (leitor.cs) fala pelo WinRT.
+  ...["Media", "Foundation", "Graphics", "Storage", "Globalization"].map((d) => `/r:${path.join(process.env.WINDIR ?? "C:\\Windows", "System32\\WinMetadata", `Windows.${d}.winmd`)}`),
+  ...["System.Runtime", "System.Runtime.WindowsRuntime"].map((d) => `/r:${path.join(NET, d + ".dll")}`),
+  "src\\lume\\maos.cs", "src\\lume\\leitor.cs",
 ], { stdio: "inherit" });
 console.log("Mãos do Lume prontas em dist/lume/maos.exe");

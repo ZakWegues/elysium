@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld("ely", {
     fala: (dele: boolean, texto: string) => ipcRenderer.send("lume:aovivo-fala", dele === true, String(texto ?? "")),
   },
   estado: () => ipcRenderer.invoke("lume:estado"),
+  pararVigia: (id: string) => ipcRenderer.invoke("lume:vigia", String(id)),
   // Só a janela do Lume é atendida nestes três: os ajustes dela, os dados e as senhas.
   ajustes: (novo?: unknown) => ipcRenderer.invoke("lume:ajustes", novo),
   dados: (novo?: unknown) => ipcRenderer.invoke("lume:dados", novo),

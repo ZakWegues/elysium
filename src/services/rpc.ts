@@ -1298,6 +1298,17 @@ const METHODS: Record<string, MethodDef> = {
     },
   },
   "lume.estado": { handler: async () => lume().estado() },
+  // 26/12: os botões da tela do PC na mão dele, sem IA; e parar o que está sendo vigiado.
+  "lume.tela": { handler: async () => lume().tela() },
+  "lume.tocar": {
+    destructive: true,
+    handler: async (p) => {
+      const o = (p ?? {}) as { nome?: unknown; x?: unknown; y?: unknown };
+      if (typeof o.nome !== "string" || !o.nome.trim() || typeof o.x !== "number" || typeof o.y !== "number") throw new RpcError(400, "Faltou dizer qual botão.");
+      return lume().tocar(o.nome.slice(0, 90), o.x, o.y);
+    },
+  },
+  "lume.vigia": { handler: async (p) => { const id = (p as { parar?: unknown } | undefined)?.parar; return { ok: lume().pararDeVigiar(typeof id === "string" && id ? id : undefined) }; } },
   "lume.parar": { handler: async (p) => { lume().parar((p ?? {}) as { id?: unknown; motivo?: unknown }); return { ok: true }; } },
   "lume.recado": { destructive: true, handler: async (p) => ({ ok: lume().recado(String((p as { texto?: unknown })?.texto ?? "").trim().slice(0, 1000)) }) },
   "lume.responder": { destructive: true, handler: async (p) => ({ ok: lume().responder((p as { sim?: unknown })?.sim === true) }) },
