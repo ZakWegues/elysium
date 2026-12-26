@@ -36,7 +36,7 @@ import { JANELA_DE_ADMINISTRADOR, rodar } from "../services/lume/tarefa";
 import { juntarPalavras, type Lido } from "../services/lume/leitura";
 import { paraDeVigiar, pedeVigia, PERGUNTA_DA_VIGIA, perguntaDaVigia, vigiar, type Vigia } from "../services/lume/vigiar";
 import type { Atalho, Elemento, Fim, Foto, Mostrado, OpcoesDaTarefa, Passo } from "../services/lume/tipos";
-import { abrirCamada, areaDaCamada, enviarAoLume, protegerCamada } from "./lumeCamada";
+import { abrirCamada, areaDaCamada, camadaVisivel, enviarAoLume, fecharCamada, lumeAoVivo, protegerCamada } from "./lumeCamada";
 import type { Janela } from "../services/lume/tipos";
 import { abrirJanelaDoLume, devolverJanela, recolherJanela } from "./lumeJanela";
 
@@ -314,13 +314,17 @@ async function lerFoto(m: MaosDoWindows | null, jpg: string): Promise<Lido | nul
   return Promise.race([quem.pedir<Lido>("ler", { jpg }), new Promise<null>((ok) => setTimeout(ok, 2500, null))]).catch(() => null);
 }
 /** O que está à vista agora, sem tocar em nada; o que é bloqueado sai coberto. null: outra tarefa está na tela. */
-async function espiar(m: MaosDoWindows): Promise<{ janela: Janela; lidos: Elemento[] } | null> {
+async function espiar(m: MaosDoWindows, nome = ""): Promise<{ janela: Janela; lidos: Elemento[] } | null> {
   if (tarefa || gravador) return null;
   await m.pedir("jogo", { ignorar: process.pid, bloqueados: [...SEMPRE_BLOQUEADOS, ...getConfig().lumeBloqueados] });
   const janela = await m.pedir<Janela>("janela", { ignorar: process.pid }), ficha = fichaParaUsar(limparFicha(lerCofre("meusDados")));
   if (janela.bloqueada) return { janela: { ...janela, titulo: "", elementos: [], textos: [] }, lidos: [] };
+  // Tocar em algo que o próprio programa diz onde está: não precisa ler a foto.
+  if (nome && janela.elementos.some((e) => !e.coberto && nomeDoBotao(e.nome) === nome)) return { janela, lidos: [] };
   const cobrir = esconderDados(janela.elementos, ficha); for (const e of janela.elementos) if (e.senha) { e.valor = ""; cobrir.push([e.l, e.t, e.w, e.h]); }
-  const f = await m.pedir<Foto>("foto", { largura: 1920, ...(cobrir.length ? { cobrir } : {}) }), l = await lerFoto(m, f.jpg);
+  // A cápsula fica fora da foto: o que o próprio Lume escreveu não é a tela dele.
+  protegerCamada(true); if (camadaVisivel()) await new Promise((ok) => setTimeout(ok, 60));
+  const f = await m.pedir<Foto>("foto", { largura: 1920, ...(cobrir.length ? { cobrir } : {}) }).finally(() => { if (!tarefa) protegerCamada(false); }), l = await lerFoto(m, f.jpg);
   return { janela, lidos: l ? juntarPalavras(l, f, 1000) : [] };
 }
 const vigias = new Map<string, { condicao: string; em: number; fim: AbortController }>();
@@ -373,31 +377,39 @@ function comecarAVigiar(v: Vigia, o: OpcoesDoPedido): void {
 export interface BotaoDaTela { nome: string; tipo: "botao" | "campo" | "texto"; x: number; y: number }
 export interface TelaDoPc { titulo: string; botoes: BotaoDaTela[]; texto: string; ocupado?: boolean; bloqueada?: boolean; administrador?: boolean }
 const CLICAVEL = /^(?:Button|MenuItem|TabItem|ListItem|Hyperlink|CheckBox|RadioButton|ComboBox|TreeItem|SplitButton)$/;
+const nomeDoBotao = (t: string): string => semAcento(t.split(" | ")[0].trim().slice(0, 60)).toLowerCase();
+/** As mãos do toque pelo celular ficam prontas por um minuto: abrir um programa novo a cada toque atrasava. */
+let doToque: MaosDoWindows | null = null, soltarToque: NodeJS.Timeout | null = null;
+function maosDoToque(): MaosDoWindows {
+  clearTimeout(soltarToque ?? undefined); soltarToque = setTimeout(() => { doToque?.fechar(); doToque = null; }, 60_000); soltarToque.unref?.();
+  return (doToque ??= new MaosDoWindows());
+}
 /** Os botões e o texto da tela, para o celular tocar pelo nome (e copiar). Não usa IA. */
 export async function telaDoPc(): Promise<TelaDoPc> {
-  const m = new MaosDoWindows(); m.ligar();
-  try {
-    const e = await espiar(m); if (!e) return { titulo: "", botoes: [], texto: "", ocupado: true };
+    const m = maosDoToque(), e = await espiar(m); if (!e) return { titulo: "", botoes: [], texto: "", ocupado: true };
+    // Só a janela da frente: o texto das que estão atrás confundiria a lista.
+    const c = await m.pedir<{ l: number; t: number; w: number; h: number }>("caixa", { ignorar: process.pid }).catch(() => null);
+    if (c && c.w > 0) e.lidos = e.lidos.filter((x) => x.x >= c.l && x.x <= c.l + c.w && x.y >= c.t && x.y <= c.t + c.h);
     const vistos = new Set<string>(), botoes: BotaoDaTela[] = [], por = (l: Elemento[], tipo: BotaoDaTela["tipo"]): void => { for (const x of l) { const nome = x.nome.split(" | ")[0].trim().slice(0, 60), k = semAcento(nome).toLowerCase(); if (nome.length < 2 || vistos.has(k) || x.coberto || x.senha) continue; vistos.add(k); botoes.push({ nome, tipo, x: x.x, y: x.y }); } };
     por(e.janela.elementos.filter((x) => CLICAVEL.test(x.tipo)), "botao"); por(e.janela.elementos.filter((x) => x.tipo === "Edit"), "campo"); por(e.lidos.filter((x) => x.nome.length <= 40), "texto");
     return { titulo: e.janela.titulo.slice(0, 120), botoes: botoes.slice(0, 120), texto: e.lidos.map((x) => x.nome).join("\n").slice(0, 6000), ...(e.janela.bloqueada ? { bloqueada: true } : {}), ...(e.janela.administrador ? { administrador: true } : {}) };
-  } finally { m.fechar(); }
 }
 /** Toca num botão da lista. Olha de novo antes: se ele saiu do lugar, vai no lugar novo; se sumiu, não clica. */
 export async function tocarNaTela(nome: string, x: number, y: number): Promise<Fim> {
   if (tarefa || gravador) return { fim: "erro", texto: "Estou no meio de outra tarefa." };
-  const m = new MaosDoWindows(); m.ligar();
+  const m = maosDoToque(), k = nomeDoBotao(nome);
   try {
-    const e = await espiar(m); if (!e) return { fim: "erro", texto: "Estou no meio de outra tarefa." };
+    const e = await espiar(m, k); if (!e) return { fim: "erro", texto: "Estou no meio de outra tarefa." };
     if (e.janela.bloqueada) return { fim: "erro", texto: "Esse programa está na sua lista de bloqueados." };
     if (e.janela.administrador) return { fim: "erro", texto: JANELA_DE_ADMINISTRADOR };
-    const k = semAcento(nome).toLowerCase(), iguais = [...e.janela.elementos, ...e.lidos].filter((q) => !q.coberto && semAcento(q.nome.split(" | ")[0].trim().slice(0, 60)).toLowerCase() === k).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    const iguais = [...e.janela.elementos, ...e.lidos].filter((q) => !q.coberto && nomeDoBotao(q.nome) === k).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
     if (!iguais.length) return { fim: "erro", texto: `"${nome}" não está mais na tela. Atualize a lista.` };
+    // A cápsula aberta por cima do botão levaria o clique.
+    if (camadaVisivel()) { const p = screen.screenToDipPoint({ x: iguais[0].x, y: iguais[0].y }), a = areaDaCamada() ?? { x: 0, y: 0 }; enviarAoLume("lume:liberar", { x: p.x - a.x, y: p.y - a.y }); await new Promise((ok) => setTimeout(ok, 320)); }
     await m.pedir("comecar", { cor: getConfig().lumeCor, bloqueados: [...SEMPRE_BLOQUEADOS, ...getConfig().lumeBloqueados], quieto: 1 });
-    await m.pedir("clicar", { x: iguais[0].x, y: iguais[0].y, ms: 250 }); await m.pedir("assentar", { max: 900 }); await m.pedir("terminar");
+    await m.pedir("clicar", { x: iguais[0].x, y: iguais[0].y, ms: 180 }); await m.pedir("assentar", { max: 500 }); await m.pedir("terminar");
     return { fim: "feito", texto: `Cliquei em "${nome}".` };
   } catch (e) { return { fim: "erro", texto: (e as { parado?: string }).parado ? "Você mexeu no mouse, então parei." : `Não consegui: ${(e as Error).message}` }; }
-  finally { m.fechar(); }
 }
 
 const lembrar = (pedido: string, texto: string): void => { conversa.push({ de: "Usuário", texto: pedido }, { de: "Lume", texto }); conversa.splice(0, Math.max(0, conversa.length - 12)); };
@@ -718,7 +730,11 @@ function temParteDaTela(pedido: string, cel = false): boolean {
  * Ele falou com o próprio Lume (janela, cápsula ou celular). Pedido claro vai direto para a tela; o
  * resto o Lume entende primeiro: conversa ele responde, música e lembrete a Ely faz por trás.
  */
-export const atenderNoLume = (pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> => saidas.com(() => atender(pedido, o));
+/** Pedido do celular com o PC sozinho: a cápsula que abriu para ele sai da tela depois da resposta. */
+export const atenderNoLume = (pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> => {
+  const recolhe = !!o.quieto && !o.celular && !camadaVisivel();
+  return saidas.com(() => atender(pedido, o)).finally(() => { if (recolhe) setTimeout(() => { if (!tarefa && !gravador && !lumeAoVivo()) fecharCamada(); }, 7000); });
+};
 async function atender(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
   const daVigia = cuidarDaVigia(pedido, o); if (daVigia) return daVigia;
   const inteiro = completo(pedido, false);

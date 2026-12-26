@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confereAqui, paraDeVigiar, pedeVigia, provou, valePerguntar, vigiar } from "../src/services/lume/vigiar";
+import { confereAqui, paraDeVigiar, pedeVigia, perguntaDaVigia, provou, valePerguntar, vigiar } from "../src/services/lume/vigiar";
 
 describe("Lume: vigiar a tela", () => {
   it.each([
@@ -42,5 +42,17 @@ describe("Lume: vigiar a tela", () => {
     expect(await vigiar(o)).toEqual({ fim: "aconteceu", prova: "Download concluído" }); expect(perguntas).toBe(1);
     expect((await vigiar({ ...o, olhar: async () => "igual" })).fim).toBe("cansou");
     c.abort(); expect((await vigiar(o)).fim).toBe("parou");
+  });
+});
+
+describe("vigia com a IA da nuvem", () => {
+  it("a pergunta diz o formato da resposta: a nuvem não recebe o esquema", () => {
+    expect(perguntaDaVigia("o download terminar", "a", "b")).toMatch(/JSON.*\{"aconteceu":.*"prova":/);
+  });
+  it("a prova vale com outra pontuação e com a linha quebrada", () => {
+    const agora = "Baixador\nDownload\nconcluído\npacote-exemplo.zip está na pasta\nDownloads";
+    expect(provou({ aconteceu: true, prova: "\"Download concluído.\"" }, "Baixando pacote-exemplo.zip", agora)).not.toBe("");
+    expect(provou({ aconteceu: true, prova: "Download cancelado" }, "", agora)).toBe("");
+    expect(provou({ aconteceu: true, prova: "..." }, "", agora)).toBe("");
   });
 });
