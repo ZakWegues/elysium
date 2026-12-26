@@ -1,6 +1,8 @@
 import Store from "electron-store";
 import crypto from "node:crypto";
 import { getApiKey, getConfig } from "../main/config";
+import { errosDeHoje, noCaderno, situacao, somarResposta, type RespostaNoCaderno } from "../compartilhado/cadernoDeErros";
+import { correcaoValida, jsonDaResposta, pedidoDeCorrecao, type Correcao, type RedacaoCorrigida } from "../compartilhado/redacaoNota";
 import { criarCartao, type Cartao } from "./cartoes";
 import { MATERIAS, TEMAS, materiaPorId, nomeDaProva, temaPorId, type ProvaId } from "./edital";
 import { diaLocal } from "./hora";
@@ -50,7 +52,7 @@ interface Dados {
   apostilas: Record<string, { texto: string; em: number }>;
   videos: Record<string, { videos: Video[]; em: number }>;
   feitos: { dia: string; blocos: string[] };
-  redacoes: Redacao[];
+  redacoes: RedacaoCorrigida[];
   leituras: Leituras | null;
   lidas: string[];
   datas: Datas | null;
@@ -110,7 +112,7 @@ export interface EntradaDoPlano {
   temas: Record<string, Desempenho>;
   erros: number;
   historico: Registro[];
-  redacoes: Redacao[];
+  redacoes: RedacaoCorrigida[];
   leituraPendente?: string;
   feitos: { dia: string; blocos: string[] };
   cartoesVencidos: number;
@@ -235,14 +237,7 @@ export function diasAte(datas: Datas | null, hoje = new Date()): { dias: number;
   return p ? { dias: Math.round((p.t - dia0) / DIA_MS), prova: p.prova, fase: p.fase, ...(p.previsao ? { previsao: true } : {}) } : null;
 }
 
-/** Tira o JSON da resposta do modelo (com ou sem cerca de código, com texto em volta). */
-export function jsonDaResposta(texto: string): unknown {
-  const limpo = texto.replace(/```(?:json)?/g, "").trim();
-  try { return JSON.parse(limpo); } catch { /* procura o objeto */ }
-  const i = limpo.indexOf("{"), j = limpo.lastIndexOf("}");
-  if (i >= 0 && j > i) { try { return JSON.parse(limpo.slice(i, j + 1)); } catch { /* sem jeito */ } }
-  return null;
-}
+export { correcaoValida, jsonDaResposta };
 
 // ---------- modelo ----------
 
@@ -513,51 +508,39 @@ export function buscaNoYoutube(temaId: string): string {
 
 // ---------- redação ----------
 
-export interface Correcao { nota: number; max: number; criterios: { nome: string; nota: number; max: number; comentario: string }[]; melhorar: string[]; resumo: string }
-
-const CRITERIOS: Record<"fuvest" | "enem", { nome: string; max: number }[]> = {
-  enem: [
-    { nome: "Norma culta", max: 200 }, { nome: "Compreensão da proposta", max: 200 }, { nome: "Seleção e organização dos argumentos", max: 200 },
-    { nome: "Coesão", max: 200 }, { nome: "Proposta de intervenção", max: 200 },
-  ],
-  fuvest: [
-    { nome: "Tema e tipo de texto", max: 20 }, { nome: "Coerência e argumentação", max: 15 }, { nome: "Coesão e norma culta", max: 15 },
-  ],
-};
-
-/** Confere a correção do modelo contra os critérios (notas dentro do máximo, soma recalculada). */
-export function correcaoValida(bruto: unknown, prova: "fuvest" | "enem"): Correcao | null {
-  const j = bruto as { criterios?: { nome?: string; nota?: number; comentario?: string }[]; melhorar?: unknown[]; resumo?: string } | null;
-  if (!j || !Array.isArray(j.criterios)) return null;
-  const crit = CRITERIOS[prova].map((c, i) => {
-    const v = j.criterios![i] ?? {};
-    let nota = Math.max(0, Math.min(c.max, Math.round(Number(v.nota) || 0)));
-    if (prova === "enem") nota = Math.round(nota / 40) * 40; // o Enem dá 0, 40, 80, 120, 160 ou 200
-    return { nome: c.nome, nota, max: c.max, comentario: String(v.comentario ?? "").trim().slice(0, 600) };
-  });
-  return {
-    nota: crit.reduce((s, c) => s + c.nota, 0), max: crit.reduce((s, c) => s + c.max, 0), criterios: crit,
-    melhorar: (Array.isArray(j.melhorar) ? j.melhorar : []).map((m) => String(m).trim()).filter(Boolean).slice(0, 5),
-    resumo: String(j.resumo ?? "").trim().slice(0, 400),
-  };
+/** O histórico na ordem da hora, uma vez cada. */
+function guardarRedacao(r: RedacaoCorrigida): void {
+  store.set("redacoes", [...ler("redacoes"), r].sort((a, b) => a.em - b.em).slice(-30));
+  if (diaLocal(new Date(r.em)) === diaLocal()) marcarBloco("redacao", true);
 }
 
-export async function corrigirRedacao(p: { texto?: string; imagem?: { mime: string; base64: string }; prova: "fuvest" | "enem"; tema?: string }): Promise<Correcao> {
+/**
+ * Nota por competência, trechos a melhorar e o que fazer na próxima. `id`: o mesmo pedido mandado de novo
+ * devolve a correção que já existe. `pronta`: a que o celular fez sem o PC, só para guardar.
+ */
+export async function corrigirRedacao(p: { texto?: string; imagem?: { mime: string; base64: string }; prova: "fuvest" | "enem"; tema?: string; id?: string; pronta?: unknown; em?: number }, agora = Date.now()): Promise<Correcao & { id: string; em: number }> {
+  const id = p.id?.slice(0, 60) || crypto.randomBytes(5).toString("hex");
+  const guardada = () => { const r = ler("redacoes").find((x) => x.id === id); return r?.criterios ? { nota: r.nota, max: r.max, resumo: r.resumo, criterios: r.criterios, trechos: r.trechos ?? [], melhorar: r.melhorar ?? [], id, em: r.em } : null; };
+  const ja = guardada();
+  if (ja) return ja;
   const texto = (p.texto ?? "").trim();
-  if (!texto && !p.imagem) throw new Error("mande o texto ou a foto da redação");
-  if (texto && texto.length < 300) throw new Error("a redação está curta demais para corrigir");
-  const crit = CRITERIOS[p.prova].map((c) => `- ${c.nome} (0 a ${c.max})`).join("\n");
-  const sistema = `Você corrige redações de vestibular como um corretor experiente da ${p.prova === "enem" ? "banca do Enem" : "Fuvest"}, com rigor e de forma construtiva, em português do Brasil. É uma estimativa, não a nota oficial.
-Critérios:
-${crit}
-${p.imagem ? "A redação vem em foto de folha manuscrita: leia com cuidado; palavra ilegível não conta como erro." : ""}
-Responda só JSON: {"criterios":[{"nome":"...","nota":0,"comentario":"o que está bom e o que falta, citando trechos"}],"melhorar":["ação concreta 1","ação 2","ação 3"],"resumo":"uma frase"} — os critérios na ordem acima.`;
-  const { texto: bruto } = await pedirModelo(sistema, `${p.tema ? `Tema proposto: ${p.tema}\n\n` : ""}${texto || "(redação na foto)"}`, { imagem: p.imagem, json: true, maxTokens: 3000 });
-  const c = correcaoValida(jsonDaResposta(bruto), p.prova);
-  if (!c) throw new Error("não consegui ler a correção; tente de novo");
-  store.set("redacoes", [...ler("redacoes"), { em: Date.now(), prova: p.prova, nota: c.nota, max: c.max, resumo: c.resumo }].slice(-30));
-  marcarBloco("redacao", true);
-  return c;
+  let c: Correcao | null;
+  if (p.pronta) {
+    c = correcaoValida(p.pronta, p.prova, texto);
+    if (!c) throw new Error("correção inválida");
+  } else {
+    if (!texto && !p.imagem) throw new Error("mande o texto ou a foto da redação");
+    if (texto && texto.length < 300) throw new Error("a redação está curta demais para corrigir");
+    const { texto: bruto } = await pedirModelo(pedidoDeCorrecao(p.prova, !!p.imagem), `${p.tema ? `Tema proposto: ${p.tema}\n\n` : ""}${texto || "(redação na foto)"}`, { imagem: p.imagem, json: true, maxTokens: 3000 });
+    c = correcaoValida(jsonDaResposta(bruto), p.prova, texto);
+    if (!c) throw new Error("não consegui ler a correção; tente de novo");
+  }
+  // O celular pode ter mandado a dele enquanto a IA daqui escrevia.
+  const chegou = guardada();
+  if (chegou) return chegou;
+  const em = p.pronta ? Math.min(Number(p.em) || agora, agora) : Date.now();
+  guardarRedacao({ ...c, id, em, prova: p.prova, ...(p.tema ? { tema: p.tema.slice(0, 300) } : {}) });
+  return { ...c, id, em };
 }
 
 // ---------- pesquisa: leituras e datas ----------

@@ -317,7 +317,7 @@ function estRedacaoHTML(r) {
         ${propostas.filter((p) => p.prova === prova).map((p) => uCartao({ area: "estudo", icone: "edit", titulo: p.titulo, selo: selo(p.id), detalhe: "Proposta com textos de apoio", atrs: abrir(p.id, p.titulo, p.id) })).join("")}
         ${uCartao({ area: "planos", desenho: "camera", titulo: "Corrigir uma redação minha", selo: selo(`livre-${prova}`), detalhe: "Cole o texto ou mande a foto da folha", atrs: abrir(`livre-${prova}`, "") })}
         <div class="u-grupo">${uLinha({ icone: "check", area: "estudo", titulo: `Como a ${prova === "enem" ? "banca do Enem" : "Fuvest"} corrige`, atrs: `data-est="criterios" data-prova="${prova}"` })}</div></section>
-      ${notas.length ? `<section class="u-pilha"><h3 class="u-sec">Suas notas</h3><div class="u-bloco u-pilha">${notas.length > 1 ? estColunas(notas.map((x) => ({ v: x.nota / x.max, topo: String(x.nota), pe: estDia(x.em), dica: `${x.nota} de ${x.max}` }))) : ""}${notas.slice().reverse().map((x) => `<div><b class="u-num">${x.nota} de ${x.max}</b> <span class="u-leg">· ${estDia(x.em)}</span>${x.resumo ? `<div class="u-leg">${escHtml(x.resumo)}</div>` : ""}</div>`).join("")}</div></section>` : ""}
+      ${notas.length ? `<section class="u-pilha"><h3 class="u-sec">Suas notas</h3>${notas.length > 1 ? `<div class="u-bloco">${estColunas(notas.map((x) => ({ v: x.nota / x.max, topo: String(x.nota), pe: estDia(x.em), dica: `${x.nota} de ${x.max}` })))}</div>` : ""}<div class="u-grupo">${notas.slice().reverse().map((x) => uLinha({ titulo: `${x.nota} de ${x.max}`, detalhe: x.tema || x.resumo, valor: estDia(x.em), atrs: x.criterios ? `data-est="abrir-nota" data-em="${x.em}"` : "" })).join("")}</div><p class="u-mini">Notas estimadas pela Ely, não oficiais.</p></section>` : ""}
     </div><aside class="u-pilha"><h3 class="u-sec">Temas que já caíram</h3><div class="u-grupo">${temas.filter((t) => t.prova === prova).map((t) => { const id = `${t.prova}-${t.ano}`; return uLinha({ titulo: `${t.ano}${est.rascunhos[id] ? " · rascunho" : ""}`, detalhe: t.tema, atrs: abrir(id, t.tema) }); }).join("")}</div></aside></div>`;
 }
 
@@ -334,13 +334,19 @@ function estEscreverHTML(r) {
       <span class="u-mini" data-est-ajuda>${estAjuda(n)}</span>
       <label class="u-campo">Ou a foto da folha<input type="file" name="foto" accept="image/*"></label>
       <button class="u-btn acao g largo" data-est-corrigir ${r.enviando || (n < 50 && !est.foto) ? "disabled" : ""}>${r.enviando ? "Corrigindo… leva até um minuto" : "Corrigir"}</button>
-      <span class="u-mini">A Ely corrige pelos critérios da prova. A nota é uma estimativa.</span></form></div>`;
+      <span class="u-mini">A Ely corrige pelos critérios da prova. A nota é uma estimativa, não a oficial.</span></form></div>`;
 }
 
-const estCorrecaoHTML = ({ c, prova }) => estTopo(`${c.nota} de ${c.max}`, { sobre: `${prova === "enem" ? "Enem" : "Fuvest"} · estimativa` }) + `<div class="est-estreita u-pilha g">${c.resumo ? `<p style="margin:0">${escHtml(c.resumo)}</p>` : ""}
-  <div class="u-grupo est-lista">${c.criterios.map((k) => `<div class="est-acerto"><div class="u-fila"><b class="u-cresce">${escHtml(k.nome)}</b><span class="u-num">${k.nota}/${k.max}</span></div>${uTrilho(k.nota / k.max, "estudo")}<span class="u-leg">${escHtml(k.comentario)}</span></div>`).join("")}</div>
-  ${c.melhorar.length ? `<section class="u-pilha"><h3 class="u-sec">Para a próxima</h3><ol class="u-bloco est-dicas">${c.melhorar.map((m) => `<li>${escHtml(m)}</li>`).join("")}</ol></section>` : ""}
-  <button class="u-btn acao g largo" data-est="voltar">Concluir</button></div>`;
+const estMudou = (n, depois = "") => (n ? `<b class="u-num ${n > 0 ? "ok" : "erro"}">${n > 0 ? "+" : "−"}${Math.abs(n)}${depois}</b>` : "");
+function estCorrecaoHTML({ c, prova, tema, antes, volta }) {
+  const mudou = N.compararRedacoes(c, antes), trechos = c.trechos ?? [];
+  return estTopo(`${c.nota} de ${c.max}`, { sobre: [prova === "enem" ? "Enem" : "Fuvest", tema].filter(Boolean).join(" · ") }) + `<div class="est-estreita u-pilha g">
+    <div>${antes ? `<p style="margin:0 0 4px">${mudou.total ? estMudou(mudou.total, ` pontos desde ${estDia(antes.em)}`) : `<b>Igual à anterior</b>`}</p>` : ""}<span class="u-leg">Nota estimada pela Ely. A da banca pode ser diferente.</span>${c.resumo ? `<p style="margin:12px 0 0">${escHtml(c.resumo)}</p>` : ""}</div>
+    ${trechos.length ? `<section class="u-pilha"><h3 class="u-sec">${trechos.length > 1 ? "Trechos a melhorar" : "Trecho a melhorar"}</h3>${trechos.map((t) => `<div class="u-bloco est-trecho"><i>“${escHtml(t.trecho)}”</i><span class="u-leg">${escHtml(t.problema)}</span>${t.sugestao ? `<div><small class="ok">Ficaria melhor</small>${escHtml(t.sugestao)}</div>` : ""}</div>`).join("")}</section>` : ""}
+    <section class="u-pilha"><h3 class="u-sec">Por competência</h3><div class="u-grupo est-lista">${c.criterios.map((k, i) => `<div class="est-acerto"><div class="u-fila"><b class="u-cresce">${escHtml(k.nome)}</b>${estMudou(mudou.criterios[i])}<span class="u-num">${k.nota}/${k.max}</span></div>${uTrilho(k.nota / k.max, "estudo")}<span class="u-leg">${escHtml(k.comentario)}</span></div>`).join("")}</div></section>
+    ${c.melhorar?.length ? `<section class="u-pilha"><h3 class="u-sec">Para a próxima</h3><ol class="u-bloco est-dicas">${c.melhorar.map((m) => `<li>${escHtml(m)}</li>`).join("")}</ol></section>` : ""}
+    <div class="u-fila">${volta ? `<button class="u-btn acao g u-cresce" data-est="reescrever">Reescrever</button><button class="u-btn g u-cresce" data-est="voltar">Concluir</button>` : `<button class="u-btn acao g u-cresce" data-est="voltar">Concluir</button>`}</div></div>`;
+}
 
 function estDesenhar(subir = false) {
   const el = estEl(), r = estRota();
@@ -380,9 +386,10 @@ async function estCorrigirRedacao(form) {
   r.temaDigitado = tema;
   await estPedir(r, "enviando", true, async () => {
     const imagem = foto ? { mime: foto.type || "image/jpeg", base64: await new Promise((ok, falha) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = () => falha(new Error("não li a foto")); fr.readAsDataURL(foto); }) } : undefined;
-    const c = await estRpc("estudo.redacao", { prova: r.prova, texto: texto || undefined, tema: tema || undefined, imagem });
+    // A anterior sai daqui antes de corrigir: depois, a nova já está na lista.
+    const antes = N.redacaoAnterior(est.copia.redacoes, r.prova), c = await estRpc("estudo.redacao", { prova: r.prova, texto: texto || undefined, tema: tema || undefined, imagem });
     est.foto = null;
-    if (estRota() === r) estTrocar({ nome: "correcao", prova: r.prova, c });
+    if (estRota() === r) estTrocar({ nome: "correcao", prova: r.prova, tema, c, antes, volta: r });
     void estReler();
   });
 }
@@ -473,6 +480,8 @@ const EST_ACOES = {
   }, true);
 })();
 
+  "abrir-nota": (b) => { const x = est.copia.redacoes.find((k) => k.em === Number(b.dataset.em)); estIr({ nome: "correcao", prova: x.prova, tema: x.tema ?? "", c: x, antes: N.redacaoAnterior(est.copia.redacoes, x.prova, x.em) }); },
+  reescrever: () => estTrocar(estRota().volta),
 /** Leva o pedido ao Chat, como se ele tivesse digitado. */
 function estPedirAEly(texto) {
   switchView("chat"); switchChatMode("ai");
