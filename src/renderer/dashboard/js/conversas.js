@@ -345,10 +345,3 @@ async function startNewMailboxSession() {
 
 // O mini-player do Spotify saiu da gaveta: virou o card "Tocando" da tela Início, que
 // fala com os mesmos canais `nx.spotify*`. Manter os dois seria manter duas telas em par.
-
-// Conversa e item da Início são linhas, não botões: no teclado, Enter e Espaço abrem do mesmo jeito.
-document.addEventListener("keydown", (e) => {
-  if ((e.key !== "Enter" && e.key !== " ") || !(e.target instanceof Element) || !e.target.matches(".conv-body, .home-item.clicavel")) return;
-  e.preventDefault();
-  e.target.click();
-});
