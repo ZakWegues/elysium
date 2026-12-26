@@ -96,7 +96,7 @@ button.u-linha:hover { background: var(--u-s2); }
 .u-vazio { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 36px 20px; text-align: center; color: var(--muted); }
 .u-campo { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
 .u-campo input, .u-campo textarea, .u-campo select {
-  font: inherit; font-size: 14px; color: var(--text); background: color-mix(in srgb, var(--text) 7%, var(--surface)); border: 1px solid var(--u-divisor); border-radius: 12px; padding: 0 13px; height: 42px; outline: 0; width: 100%; color-scheme: dark;
+  font: inherit; font-size: 14px; color: var(--text); background: color-mix(in srgb, var(--text) 7%, var(--surface)); border: 1px solid var(--u-divisor); border-radius: 12px; padding: 0 13px; height: 42px; outline: 0; width: 100%;
 }
 .u-campo textarea { height: auto; padding: 12px 13px; resize: vertical; line-height: 1.6; }
 .u-campo :is(input, textarea, select):focus { border-color: var(--u-acao); outline: 0; }

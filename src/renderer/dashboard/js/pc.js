@@ -254,7 +254,7 @@ const PAINEIS_PC = {
             <span class="gp-num">${Math.min(100, Math.round(p.cpu ?? 0))}% CPU</span>
             <button data-matar="${p.pid}" data-nome="${escHtml(semSufixo(p.name))}" title="Encerrar à força">${ico("x", "ico-sm")}</button>
           </div>`).join("") || `<div class="home-empty">Sem leitura de processos.</div>`}</div>
-        <p class="gp-nota">Top 15 por uso. Encerrar à força passa pela confirmação do PC.</p>`;
+        <p class="gp-nota">Os 15 que mais usam o PC. Fechar à força pede confirmação.</p>`;
     },
     async clique(e) {
       const ord = e.target.closest("[data-ordem]");
@@ -292,7 +292,7 @@ const PAINEIS_PC = {
         </div>
         <div class="gp-secao" style="margin-top:18px"><h4>Desligar daqui a</h4>
           <div class="gp-chips">${[15, 30, 60, 120].map(m => `<button data-agendar="${m}">${m >= 60 ? `${m / 60} h` : `${m} min`}</button>`).join("")}</div>
-          <p class="gp-nota">O Windows agenda pelo <code>shutdown /t</code>; "Cancelar desligamento" desfaz. O celular faz o mesmo pelo painel Energia.</p>
+          <p class="gp-nota">"Cancelar desligamento" desfaz. O celular faz o mesmo no painel Energia.</p>
         </div>`;
     },
     async clique(e) {
@@ -373,7 +373,7 @@ const PAINEIS_PC = {
             <select name="kind" aria-label="Repetir"><option value="once">uma vez</option><option value="weekly">toda semana</option></select>
             <button type="submit">${ico("check", "ico-sm")}Criar</button>
           </form>
-          <p class="gp-nota">O PC avisa por voz e notificação na hora; o celular também recebe.</p>
+          <p class="gp-nota">O PC fala e mostra o aviso na hora. O celular também recebe.</p>
         </div>`;
     },
     async clique(e) {
@@ -422,7 +422,7 @@ const PAINEIS_PC = {
             <input type="text" name="texto" placeholder="Ex.: meu carro é um Civic prata" autocomplete="off" required>
             <button type="submit">${ico("plus", "ico-sm")}Guardar</button>
           </form>
-          <p class="gp-nota">Entra no prompt de toda conversa. É a mesma lista que o celular mostra.</p>
+          <p class="gp-nota">A Ely lembra disto em toda conversa. É a mesma lista do celular.</p>
         </div>
         <div class="gp-secao"><h4>Conversas que a Ely lembra <small>${eps.length}</small></h4>
           <div class="gp-lista">${eps.slice(0, 40).map(ep => `
@@ -505,7 +505,7 @@ const PAINEIS_PC = {
             <button class="ok" data-rodar="${escHtml(p.name)}" title="Rodar">${ico("play", "ico-sm")}</button>
             <button data-apagar="${escHtml(p.name)}" title="Apagar">${ico("trash", "ico-sm")}</button>
           </div>`).join("") || `<div class="home-empty">Nenhum preset. Diga "cria um preset chamado…" no chat.</div>`}</div>
-        <p class="gp-nota">Criar preset continua sendo pelo chat ("cria um preset modo trabalho que abre o VS Code e o Spotify"): é o cérebro que traduz a frase em ações.</p>`;
+        <p class="gp-nota">Para criar outro, peça no chat: "cria um preset modo trabalho que abre o VS Code e o Spotify".</p>`;
     },
     async clique(e) {
       const r = e.target.closest("[data-rodar]");

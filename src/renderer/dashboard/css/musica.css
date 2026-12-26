@@ -9,12 +9,12 @@
 .mg-cab b { font-size: 12px; font-weight: 600; color: var(--text); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mg-momentos { display: flex; gap: 2px; }
 .mg-momentos button, .mg-estilos button, .mg-abas button {
-  padding: 4px 9px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 11px; white-space: nowrap;
+  min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 11.5px; white-space: nowrap;
   transition: color 160ms, background 160ms;
 }
 .mg-momentos button:hover, .mg-estilos button:hover, .mg-abas button:hover { color: var(--text); }
 .mg-momentos button.aceso, .mg-estilos button.aceso, .mg-abas button.aceso { background: rgba(var(--purple-rgb), 0.18); color: var(--letra-acesa); }
-.mg-ico { width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; }
+.mg-ico { width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; }
 .mg-ico:hover { background: rgba(var(--purple-rgb), 0.16); color: var(--text); }
 .mg-ico.girando svg { animation: mg-gira 900ms linear infinite; }
 @keyframes mg-gira { to { transform: rotate(360deg); } }
