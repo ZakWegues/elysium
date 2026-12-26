@@ -123,7 +123,7 @@ const TIPO = ["a tela não abriu", "tela em branco", "erro no console", "texto q
 function relatorio({ app: nome, pasta, origem, comando }) {
   const partes = fs.readdirSync(path.join(pasta, "partes")).map((f) => JSON.parse(fs.readFileSync(path.join(pasta, "partes", f), "utf8"))), juntos = new Map();
   for (const d of partes.flatMap((p) => p.defeitos)) {
-    const o = origem(d), k = [d.tipo, o.chave].join("|");
+    const o = origem(d); if (!o) continue; const k = [d.tipo, o.chave].join("|");
     const g = juntos.get(k) ?? { tipo: d.tipo, gravidade: d.gravidade, onde: o.chave, arquivo: o.arquivo, texto: d.texto, detalhe: d.detalhe, foto: d.foto, caixa: d.caixa, valor: d.valor ?? 99, telas: new Set(), peles: new Set(), tamanhos: new Set(), vezes: 0 };
     if (PESO[d.gravidade] < PESO[g.gravidade] || (d.valor ?? 99) < g.valor) Object.assign(g, { gravidade: PESO[d.gravidade] < PESO[g.gravidade] ? d.gravidade : g.gravidade, detalhe: d.detalhe, texto: d.texto, foto: d.foto, caixa: d.caixa, valor: d.valor ?? 99 });
     g.telas.add(d.tela); g.peles.add(`${d.pele} ${d.modo}`); g.tamanhos.add(d.tam); g.vezes++; juntos.set(k, g);

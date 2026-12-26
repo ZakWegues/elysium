@@ -50,6 +50,12 @@ const LUME = { trabalhando: false, pedido: "", agora: "", passos: [], pergunta: 
 const TAREFAS_LUME = [{ id: "e1", nome: "Abrir o boletim da escola", passos: [{ texto: "Abrir o navegador" }, { texto: "Entrar no site da escola" }, { texto: "Clicar em Notas" }] }];
 
 /** O que o PC de verdade responderia olhando para fora (Windows, internet, contas): [cheio, vazio]. */
+/** A tela do PC, desenhada: nunca a de verdade. */
+const TELA_FALSA = (() => {
+  const w = 480, h = 270, b = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const janela = x > 70 && x < 410 && y > 40 && y < 215, c = y > 250 ? [40, 32, 30] : janela ? (y < 58 ? [210, 205, 200] : [250, 250, 250]) : [150 - (y >> 2), 90 + (x >> 4), 50]; b.set([...c, 255], (y * w + x) * 4); }
+  return { base64: require("electron").nativeImage.createFromBitmap(b, { width: w, height: h }).toJPEG(80).toString("base64"), width: w, height: h, capturedAt: 0, sourceId: "1", sourceName: "Tela 1" };
+})();
 const FIXO = {
   "system.telemetry": [TELE], "system.disks": [{ disks: DISCOS }], "system.processes": [{ processes: PROCESSOS }],
   "system.saude": [{ itens: [{ id: "a", titulo: "Voz", nivel: "ok", detalhe: "respondeu em 0,4 s" }, { id: "b", titulo: "Disco C:", nivel: "aviso", detalhe: "91% cheio, sobraram 41 GB", conserto: { rotulo: "Ver o que ocupa", tipo: "painel", valor: "armazenamento" } }] }, { itens: [] }],
@@ -60,6 +66,7 @@ const FIXO = {
   "mesa.estado": [MESA, { estado: { midia: null, som: { volume: 40, mudo: false, micMudo: false } } }], "volume.get": [{ nivel: 40, mudo: false }],
   "saida.listar": [{ saidas: [{ id: "1", nome: "Fone de ouvido (USB Audio Device)", padrao: true }, { id: "2", nome: "Caixa de som", padrao: false }] }],
   "window.list": [{ janelas: PROCESSOS.slice(0, 5).map((p, i) => ({ hwnd: String(i), pid: p.pid, processo: p.name, titulo: i ? p.app : "Trabalho de história, Revolução Industrial e as cidades - Google Chrome", minimizada: i === 3, maximizada: !i, emFoco: !i })) }, { janelas: [] }],
+  "apps.list": [{ apps: ["Bloco de notas", "Calculadora", "Google Chrome"].map((key) => ({ key, command: key })), instalados: ["Calculadora", "Discord", "Google Chrome", "Paint", "Spotify", "Visual Studio Code"].map((nome) => ({ nome, appId: nome })) }, { apps: [], instalados: [] }],
   "apps.running": [{ apps: PROCESSOS.map((p) => ({ name: p.name, pid: p.pid, title: p.app })) }, { apps: [] }], "clipboard.get": [{ text: "https://exemplo.com/receita-de-pao-de-queijo" }, { text: "" }],
   "gostos.sugestoes": [{ pronto: true, momento: "geral", itens: SUGERIDAS }], "gostos.musicas": [{ musicas: SUGERIDAS }], "gostos.artistas": [{ artistas: ["Banda de Exemplo", "Outra Banda", "Cantora de Teste"].map((nome) => ({ nome, foto: null })) }],
   "musica.playlists": [{ conectado: true, playlists: ["Para estudar", "Treino pesado de segunda", "Viagem"].map((nome, i) => ({ nome, uri: "x" + i, total: 20 + i * 13, capa: null })) }],
@@ -69,9 +76,12 @@ const FIXO = {
   "hermes.status": [{ estado: "pronto", erro: null, modelo: "gemini-flash", perfil: "tarefas", latenciaMs: 900, ligado: true }], "ponte.info": [{ ponte: null }], "tls.info": [{ tls: null }],
   "lume.estado": [LUME], "lume.ajustes": [{ lumeVelocidade: 50, lumeFalaNoJogo: true, lumeCor: "#f0b955", lumeBloqueados: ["WhatsApp"] }], "lume.tarefas": [TAREFAS_LUME, []],
   "lume.dados": [{ ficha: { conferida: true, campos: { nome: "Beto Exemplo", cidade: "Santos" }, outros: [{ nome: "Número do uniforme", valor: "7" }] }, campos: CAMPOS, sugestoes: {} }, { ficha: { conferida: false, campos: {}, outros: [] }, campos: CAMPOS, sugestoes: { nome: "Beto Exemplo" } }],
-  "aoVivo.instrucoes": [{ instrucoes: "" }], "screen.list": [{ screens: [{ id: "1", name: "Tela 1", width: 1920, height: 1080, isPrimary: true }] }], "suggestions.list": [null, { suggestions: [] }], "resumo.dia": [{ texto: "Hoje tem prova de física às 16:00 e treino às 18:30. Leve guarda-chuva." }],
+  "aoVivo.instrucoes": [{ instrucoes: "" }], "screen.capture": [TELA_FALSA, TELA_FALSA], "screen.list": [{ screens: [{ id: "1", name: "Tela 1", width: 1920, height: 1080, isPrimary: true }] }], "suggestions.list": [null, { suggestions: [] }], "resumo.dia": [{ texto: "Hoje tem prova de física às 16:00 e treino às 18:30. Leve guarda-chuva." }],
 };
 const LEITURA = /\.(list|listar|get|getPrefs|status|estado|painel|revisao|ideia|agora|copia|andamento|preferencias|edital|atalhos|sugestoes|dica|ajustes|starters|history|pending|resumo|fundo)$/;
+
+/** O que olha ou mexe no computador de verdade só responde se tiver resposta pronta. */
+const MEXE_NO_PC = /^(screen|clipboard|window|apps|power|input|mouse|media|audio|system|files|shell|voice|mesa|lume|storage|network)\./;
 
 let rpc, vazio = {};
 const dist = (m) => require(path.join(RAIZ, "dist", m + ".js"));
@@ -104,7 +114,7 @@ async function semear() {
   // Conversas, recados e memória.
   const fala = (id, from, text, ts) => ({ id, from, text, ts });
   const SESSOES = [["c1", "Dúvida de física", ["Como calculo a força resultante?", "Some as forças que puxam para o mesmo lado e subtraia as do lado contrário.\n\n**F = m · a**\n\n- F em newtons\n- m em quilos\n- a em m/s²\n\n| Massa | Aceleração | Força |\n|---|---|---|\n| 2 kg | 3 m/s² | 6 N |\n| 5 kg | 2 m/s² | 10 N |", "E com atrito?", "Tire o atrito da conta: ele puxa contra o movimento. Quer um exercício para treinar?"]], ["c2", "Receita de pão de queijo para um lanche com a turma toda", ["Me passa uma receita", "Claro! Meio quilo de polvilho, dois ovos, um copo de leite e queijo ralado."]], ["c3", "Ideias para o trabalho", ["Me dá três ideias", "1. Uma linha do tempo\n2. Um mapa\n3. Uma entrevista"]]];
-  for (const [i, [id, title, falas]] of SESSOES.entries()) await tenta("chat.save", { session: { id, title, createdAt: agora() - (i + 1) * 5 * H, updatedAt: agora() - (i * 20 + 1) * H, favorite: i === 1, messages: falas.map((t, k) => fala(id + k, k % 2 ? "elysium" : "user", t, agora() - (i * 20 + 1) * H + k * 60e3)) } });
+  for (const [i, [id, title, falas]] of SESSOES.entries()) await tenta("chat.save", { session: { id, title, createdAt: agora() - (i + 1) * 5 * H, updatedAt: agora() - (i * 20 + 1) * H, favorite: i === 1, messages: falas.map((t, k) => fala(id + k, k % 2 ? "reply" : "me", t, agora() - (i * 20 + 1) * H + k * 60e3)) } });
   const M = dist("services/mailboxStore");
   M.addMessage("mobile", { kind: "note", text: "Print da aula de hoje, a parte do quadro que faltou copiar" }); M.addMessage("pc", { kind: "link", text: "https://exemplo.com/artigo-sobre-cidades" });
   M.addMessage("mobile", { kind: "file", text: null, attachment: { name: "relatorio-da-aula-pratica-de-redes.txt", mimeType: "text/plain", base64: Buffer.from("exemplo").toString("base64") } });
@@ -128,6 +138,7 @@ async function responder(metodo, params, estado = "cheio", troca = {}) {
   if (f && f[i] !== null && f[0] !== null) return f[Math.min(i, f.length - 1)];
   if (f && i) return f[1];
   if (estado === "vazio" && metodo in vazio) return vazio[metodo];
+  if (MEXE_NO_PC.test(metodo) && !LEITURA.test(metodo)) throw new Error("fora do mundo de mentira");
   const r = await real(metodo, params);
   if (metodo === "hoje.painel") Object.assign(r, { clima: CLIMA, amanha: r.amanha, alertas: [{ titulo: "Disco C:", detalhe: "91% cheio, sobraram 41 GB", nivel: "aviso" }], novidades: [{ tema: "Cinema", topicos: ["Um filme de exemplo estreia na quinta", "Outra estreia fica para janeiro"] }] });
   return r;
@@ -172,19 +183,23 @@ const ESTADOS = ["cheio", "vazio", "carregando", "erro"];
 const trocas = {};
 function ligarHttp(porta) {
   const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*", "Content-Type": "application/json" };
-  const M = dist("services/mailboxStore");
+  const M = dist("services/mailboxStore"), fio = new (require("ws").WebSocketServer)({ noServer: true });
   for (const [i, estado] of ESTADOS.entries()) http.createServer((q, s) => {
     const manda = (c, x) => { s.writeHead(c, cors); s.end(JSON.stringify(x)); };
     if (q.method === "OPTIONS") { s.writeHead(204, cors); return s.end(); }
     let corpo = ""; q.on("data", (x) => (corpo += x)).on("end", async () => {
       try {
         if (q.url.startsWith("/api/health")) return manda(200, { ok: true, version: VERSAO, versao: VERSAO, hostname: "PC-TESTE" });
-        if (q.url.startsWith("/api/rpc")) { const { method, params } = JSON.parse(corpo); return manda(200, { result: await responder(method, params, estado, trocas[params?.aparelho] ?? trocas.todos) }); }
+        if (q.url.startsWith("/api/rpc")) { const { method, params } = JSON.parse(corpo); if (method === "academia.andamento") delete params?.treino; /* o treino aberto numa foto não segue para a próxima */ return manda(200, { result: await responder(method, params, estado, trocas[params?.aparelho] ?? trocas.todos) }); }
+        if (q.url.startsWith("/api/mailbox") && q.method === "POST") return manda(200, { ok: true });
         if (q.url.startsWith("/api/mailbox/messages") && q.method === "GET") return manda(200, { items: estado === "cheio" ? M.listMessages(null) : [] });
         manda(404, { error: "não tem isso aqui" });
       } catch (e) { manda(e.status ?? 500, { error: e.message }); }
     });
-  }).listen(porta + i, "127.0.0.1");
+  }).listen(porta + i, "127.0.0.1").on("upgrade", (q, soquete, comeco) => {
+    if (estado !== "cheio" && estado !== "vazio") return soquete.destroy();
+    fio.handleUpgrade(q, soquete, comeco, (w) => { const manda = () => w.send(JSON.stringify({ type: "telemetry", ...TELE })); manda(); const t = setInterval(manda, 3000); w.on("close", () => clearInterval(t)); });
+  });
 }
 
 module.exports = { RAIZ, RELOGIO, ESTADOS, TELE, janelas, trocas, ligar, ligarIpc, ligarHttp, responder, real };

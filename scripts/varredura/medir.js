@@ -72,7 +72,14 @@
   }
 
   /** Nada por cima, em ponto nenhum: só assim a cor medida na foto é a do fundo dele. */
-  const livre = (e, r) => [[0.02, 0.5], [0.25, 0.5], [0.5, 0.1], [0.5, 0.9], [0.75, 0.5], [0.98, 0.5]].every(([fx, fy]) => { const h = document.elementFromPoint(r.x + r.width * fx, r.y + r.height * fy); return !h || e.contains(h) || h.contains(e) || !opaco(h, e); });
+  const livre = (e, r) => [[0.02, 0.5], [0.25, 0.5], [0.5, 0.1], [0.5, 0.9], [0.75, 0.5], [0.98, 0.5]].every(([fx, fy]) => {
+    for (const h of document.elementsFromPoint(r.x + r.width * fx, r.y + r.height * fy)) { if (h === e || e.contains(h) || h.contains(e)) return true; if (opaco(h, e)) return false; }
+    return true;
+  });
+  // O que não recebe o toque também tapa a letra; sem isto o navegador nem conta que ele está ali.
+  const tudoToca = document.createElement("style"); tudoToca.textContent = "*{pointer-events:auto!important}";
+  /** O mesmo texto desenhado duas vezes no mesmo lugar (a barra que troca a cor da letra ao deslizar). */
+  const gemeos = new Map(), chaveDoGemeo = (t, r) => `${t}|${Math.round((r.x + r.width / 2) / 3)}|${Math.round((r.y + r.height / 2) / 3)}`;
 
   // ── textos ──
   const textos = [], tudo = [...raiz.querySelectorAll("*")].filter((e) => !/^(SCRIPT|STYLE|TEMPLATE|OPTION)$/.test(e.tagName) && !(e.closest("svg") && e.tagName !== "svg"));
@@ -81,11 +88,12 @@
     if (!nos.length || !ve(e)) continue;
     const faixa = document.createRange(); faixa.setStart(nos[0], 0); faixa.setEnd(nos.at(-1), nos.at(-1).length);
     const s = css(e), f = parseFloat(s.fontSize), t = limpo(nos.map((n) => n.data).join(" "));
-    const caixa = e.getBoundingClientRect(), corta = s.webkitLineClamp !== "none" || s.textOverflow === "ellipsis";
+    const caixa = e.getBoundingClientRect(), chave = chaveDoGemeo(t, caixa), corta = s.webkitLineClamp !== "none" || s.textOverflow === "ellipsis";
     // A caixa da letra tem folga em cima e embaixo; o miolo é o que se vê. O que as reticências esconderam não conta.
     const linhas = [...faixa.getClientRects()].filter((r) => r.width > 1).map((r) => new DOMRect(r.x, r.y + r.height / 2 - f * 0.4, r.width, f * 0.8))
       .filter((r) => !corta || (r.bottom <= caixa.bottom + 2 && r.x < caixa.right)).map((r) => (corta && r.right > caixa.right ? new DOMRect(r.x, r.y, caixa.right - r.x, r.height) : r));
     if (!linhas.length || f < 2) continue;
+    gemeos.set(chave, (gemeos.get(chave) ?? 0) + 1);
     if (/\b(undefined|NaN|Invalid Date)\b|\[object |^null$/.test(t)) anotar("texto quebrado", "grave", e, `mostra "${t.slice(0, 40)}"`);
     if (caixa.width <= 2 || caixa.height <= 2 || /inset\(50%|rect\(0/.test(s.clipPath + s.clip)) continue; // só para o leitor de tela
     const sit = situacao(e, linhas[0]);
@@ -105,14 +113,14 @@
       }
       if (p === raiz || q.position === "fixed") break;
     }
-    if (cortou) anotar("texto cortado", /cabem [2-9]/.test(cortou) && !numero ? "leve" : peso, e, cortou, caixa, { texto: t.slice(0, 60) });
+    if (cortou) anotar("texto cortado", /cabem [2-9]/.test(cortou) && !numero ? "leve" : peso, e, cortou, caixa, { texto: t.slice(0, 60), chave });
     if (sit instanceof Element) { anotar("coberto", "grave", e, `embaixo de ${seletor(sit) || nomeDe(sit).slice(0, 30)}`, linhas[0], { texto: t.slice(0, 60) }); continue; }
     let opacidade = 1; for (let p = e; p; p = p.parentElement) opacidade *= Number(css(p).opacity);
     if (sit === "sim") {
       textos.push({ e, t, linhas, opacidade });
       const preenche = s.webkitTextFillColor || s.color, apagado = e.closest(":disabled,[aria-disabled=true]");
-      const l = linhas.filter((x) => x.y >= 0 && x.bottom <= A && x.x >= 0 && x.right <= W && livre(e, x)).sort((a, b) => b.width - a.width)[0];
-      if (l && !apagado && /[\p{L}\p{N}]/u.test(t) && s.backgroundClip !== "text" && s.webkitBackgroundClip !== "text") contraste.push({ cor: preenche, opacidade, grande: f >= 24 || (f >= 18.6 && Number(s.fontWeight) >= 700), caixa: [l.x, l.y, l.width, l.height], seletor: seletor(e), componentes: componentes(e), texto: t.slice(0, 60) });
+      const inteiras = linhas.filter((x) => x.y >= 0 && x.bottom <= A && x.x >= 0 && x.right <= W).sort((a, b) => b.width - a.width);
+      if (inteiras.length && !apagado && /[\p{L}\p{N}]/u.test(t) && s.backgroundClip !== "text" && s.webkitBackgroundClip !== "text") contraste.push({ cor: preenche, opacidade, grande: f >= 24 || (f >= 18.6 && Number(s.fontWeight) >= 700), e, inteiras, chave, seletor: seletor(e), componentes: componentes(e), texto: t.slice(0, 60) });
     }
   }
   // Campo de texto com a dica cortada.
@@ -191,5 +199,10 @@
   // Quanto ainda dá para rolar na tela da frente (o motor fotografa o resto).
   let maior = null; for (const e of [document.scrollingElement, ...tudo]) if (e && ve(e) && /auto|scroll/.test(css(e).overflowY) && e.scrollHeight > e.clientHeight + 40 && e.clientWidth > W * 0.4 && e.clientHeight > A * 0.35 && (!maior || e.clientHeight * e.clientWidth > maior.clientHeight * maior.clientWidth)) maior = e;
   window.__rola = maior;
-  return { achados, contraste, falta: maior ? Math.round(maior.scrollHeight - maior.clientHeight - maior.scrollTop) : 0, cheio: daTela || [...textos.map((x) => x.e), ...raiz.querySelectorAll("canvas,img,input,textarea")].some((e) => { const c = e.getBoundingClientRect(), y = (c.top + c.bottom) / 2 / innerHeight; return c.width && y > 0.17 && y < 0.9; }) };
+  /** Rolou, e o topo está passando por baixo da barra flutuante: a cor ali é a do esfumado. */
+  const rolado = (e) => [...pais(e)].some((p) => p.scrollTop > 4);
+  document.head.append(tudoToca);
+  const naFoto = contraste.filter((c) => gemeos.get(c.chave) === 1).flatMap(({ e, inteiras, chave, ...c }) => { const l = inteiras.find((x) => livre(e, x) && !(rolado(e) && x.y < A * 0.1)); return l ? [{ ...c, caixa: [l.x, l.y, l.width, l.height] }] : []; });
+  tudoToca.remove();
+  return { achados: achados.filter((a) => !a.chave || gemeos.get(a.chave) === 1), contraste: naFoto, falta: maior ? Math.round(maior.scrollHeight - maior.clientHeight - maior.scrollTop) : 0, cheio: daTela || [...textos.map((x) => x.e), ...raiz.querySelectorAll("canvas,img,input,textarea")].some((e) => { const c = e.getBoundingClientRect(), y = (c.top + c.bottom) / 2 / innerHeight; return c.width && y > 0.17 && y < 0.9; }) };
 }
