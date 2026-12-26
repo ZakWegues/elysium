@@ -1096,6 +1096,12 @@ export const FERRAMENTAS: Ferramenta[] = [
     },
   },
   {
+    name: "meus_jogos",
+    description: "Os jogos dele neste PC: o que está aberto, quanto jogou na semana, o último, os instalados, os de graça agora e a lista de desejos ('o que eu joguei essa semana?', 'tem jogo grátis?', 'há quanto tempo estou jogando?'). Para abrir um, use abrir_programa.",
+    parameters: obj({}),
+    executar: async () => { const e = await import("./biblioteca/estado"), o = await import("./biblioteca/ofertas"); await Promise.race([o.ofertas().catch(() => null), new Promise((ok) => setTimeout(ok, 5000))]); return e.resumoParaEly(await e.retratoDosJogos()); },
+  },
+  {
     name: "ver_acompanhamentos",
     description: "Lista o que a Ely está vigiando para avisar ('o que você está acompanhando?', 'quais avisos estão ligados?').",
     parameters: obj({}),

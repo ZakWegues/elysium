@@ -27,7 +27,7 @@ const INTERNAS = new Set([
   "calcular", "entrar_no_nsa", "estudo_desempenho", "estudo_questoes", "plano_de_estudo", "pomodoro", "guardar_cartao", "nota_necessaria", "hora_em",
   "criar_timer", "ver_timers", "cancelar_timer", "tirar_print", "criar_documento",
   "criar_lembrete", "cancelar_lembrete", "lembrar_fato", "esquecer_fato", "rodar_preset",
-  "criar_rotina", "apagar_rotina", "pausar_rotina", "rodar_rotina", "acompanhar", "ver_acompanhamentos", "cancelar_acompanhamento",
+  "meus_jogos", "criar_rotina", "apagar_rotina", "pausar_rotina", "rodar_rotina", "acompanhar", "ver_acompanhamentos", "cancelar_acompanhamento",
   "criar_plano", "ver_planos", "marcar_no_plano", "adicionar_ao_plano", "remover_do_plano", "ajustar_item_do_plano", "mudar_modelo_do_plano", "lembrete_do_plano",
   "mandar_para_o_celular", "mandar_arquivo_para_o_celular", "escrever_texto", "digitar_no_pc", "criar_arquivo",
 ]);

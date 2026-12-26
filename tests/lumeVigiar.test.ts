@@ -31,6 +31,11 @@ describe("Lume: vigiar a tela", () => {
     expect(provou({ aconteceu: true, prova: "Baixando" }, "Baixando", "Baixando 20%")).toBe("");
     expect(provou({ aconteceu: "sim", prova: "x1" }, "", "x1")).toBe("");
   });
+  it("a IA caiu bem na hora: pergunta de novo, mesmo com a tela parada", async () => {
+    let t = 0, i = 0, perguntas = 0;
+    const r = await vigiar({ vigia: { condicao: "o download terminar" }, sinal: new AbortController().signal, olhar: async () => (i++ ? "Download concluído" : "Baixando 10%"), perguntar: async () => { if (++perguntas === 1) throw new Error("sem rede"); return { aconteceu: true, prova: "Download concluído" }; }, dormir: async (ms) => { t += ms; }, agora: () => t });
+    expect(r.fim).toBe("aconteceu"); expect(perguntas).toBe(2);
+  });
   it("roda até acontecer, pula quando não dá para olhar e para quando mandam", async () => {
     const telas = ["Baixando 10%", null, "Baixando 40%", "Baixando 80%", "Download concluído"]; let t = 0, i = 0, perguntas = 0; const c = new AbortController();
     const o = { vigia: { condicao: "o download terminar" }, sinal: c.signal, olhar: async () => telas[Math.min(i++, telas.length - 1)], perguntar: async () => { perguntas++; return { aconteceu: true, prova: "Download concluído" }; }, dormir: async (ms: number) => { t += ms; }, agora: () => t };

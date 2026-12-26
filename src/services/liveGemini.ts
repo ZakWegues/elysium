@@ -19,7 +19,7 @@ import { falaDele, FERRAMENTAS_DO_LUME, ferramentaDoLume, INSTRUCOES_DO_LUME } f
 export const FERRAMENTAS_DO_AO_VIVO = [
   "abrir_programa", "fechar_programa", "abrir_site", "janela", "volume", "midia", "tocar_musica", "tocando_agora",
   "adicionar_na_lista", "ver_lista", "criar_lembrete", "lembretes", "criar_timer", "ver_tarefas", "concluir_tarefa",
-  "digitar_no_pc", "usar_o_pc", "treino_de_hoje", "marcar_treino", "clima", "painel_do_dia", "hora_em", "buscar_na_web", "criar_documento",
+  "digitar_no_pc", "usar_o_pc", "treino_de_hoje", "marcar_treino", "clima", "painel_do_dia", "hora_em", "buscar_na_web", "criar_documento", "meus_jogos",
 ];
 
 /** O esquema no formato que o Gemini aceita (ele recusa campos de JSON Schema que não conhece). Pura. */

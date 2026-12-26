@@ -64,7 +64,7 @@
   let ultimaPergunta = "", gravava = false;
   function tarefa(e) {
     if (!e) return;
-    $("vigias").replaceChildren(...(e.vigias ?? []).map((v) => { const b = document.createElement("button"); b.type = "button"; b.textContent = `De olho: ${v.condicao}  ✕`; b.title = "Parar de vigiar"; b.setAttribute("aria-label", `Parar de vigiar: ${v.condicao}`); b.addEventListener("click", () => window.ely.pararVigia(v.id)); return b; }));
+    $("vigias").replaceChildren(...(e.vigias ?? []).map((v) => { const b = document.createElement("button"); b.type = "button"; b.textContent = `Aviso quando ${v.condicao}  ✕`; b.title = "Parar de vigiar"; b.setAttribute("aria-label", `Parar de vigiar: ${v.condicao}`); b.addEventListener("click", () => window.ely.pararVigia(v.id)); return b; }));
     document.body.classList.toggle("trabalhando", !!e.trabalhando);
     if (e.trabalhando && document.body.classList.contains("ajustando")) ajustar(false);
     $("agora").textContent = e.trabalhando ? (e.parte && e.agora ? `${e.parte.de} de ${e.parte.total}: ` : "") + e.agora : "";

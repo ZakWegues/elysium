@@ -118,6 +118,8 @@
     {"texto": "todo dia às 7 da manhã manda o clima no meu celular", "esperado": ["criar_rotina(hora=07, celular=true)"]},
     {"texto": "me avisa quando a placa de vídeo baixar de 2000 reais", "esperado": ["acompanhar(o_que=placa)"]},
     {"texto": "fica de olho se saiu o trailer novo do filme", "esperado": ["acompanhar(o_que=trailer)"]},
+    {"texto": "quanto eu joguei essa semana?", "esperado": ["meus_jogos"]},
+    {"texto": "tem algum jogo de graça hoje?", "esperado": ["meus_jogos"]},
     {"texto": "o que você tá acompanhando pra me avisar?", "esperado": ["ver_acompanhamentos"]},
     {"texto": "para de acompanhar a placa de vídeo", "esperado": ["cancelar_acompanhamento(qual=placa)"]},
     {"texto": "quero ver a trilogia do Senhor dos Anéis, bota no hoje", "esperado": ["criar_plano(tipo=filmes)"]},

@@ -98,9 +98,9 @@ export function textoDaQueda(l: Desejo[]): { titulo: string; corpo: string } {
     : { titulo: `${l.length} jogos da sua lista baixaram`, corpo: `${l.slice(0, 3).map(um).join("; ")}${l.length > 3 ? ` e mais ${l.length - 3}` : ""}.` };
 }
 
-interface Guardado { gratis: { em: number; itens: JogoGratis[] } | null; promocoes: { em: number; itens: JogoDaLoja[] } | null; desejos: Desejo[]; ultimoAviso: string }
+interface Guardado { gratis: { em: number; itens: JogoGratis[] } | null; promocoes: { em: number; itens: JogoDaLoja[] } | null; desejos: Desejo[]; ultimoAviso: string; /** Os de graça que já foram avisados. */ gratisVistos: string[] }
 let store: Store<Guardado> | null = null;
-const loja = (): Store<Guardado> => (store ??= new Store<Guardado>({ name: "jogos-ofertas", defaults: { gratis: null, promocoes: null, desejos: [], ultimoAviso: "" } }));
+const loja = (): Store<Guardado> => (store ??= new Store<Guardado>({ name: "jogos-ofertas", defaults: { gratis: null, promocoes: null, desejos: [], ultimoAviso: "", gratisVistos: [] } }));
 
 export const desejos = (): Desejo[] => loja().get("desejos");
 const MAX_DESEJOS = 100;
@@ -155,6 +155,22 @@ export async function conferirDesejos(agora = new Date()): Promise<{ titulo: str
   if (!avisa) return null;
   loja().set("ultimoAviso", hoje);
   return textoDaQueda(r.cairam);
+}
+
+/** Jogo de graça que ele ainda não sabe: um aviso só, com todos juntos. Pura. */
+export function avisoDeGratis(gratis: readonly JogoGratis[], vistos: readonly string[], agora: number): { titulo: string; corpo: string; nomes: string[] } | null {
+  const novos = gratis.filter((g) => !g.surpresa && g.inicio <= agora && g.fim > agora && !vistos.includes(g.nome));
+  if (!novos.length) return null;
+  const nomes = novos.map((g) => g.nome), ate = new Date(Math.min(...novos.map((g) => g.fim))).toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+  return { titulo: nomes.length > 1 ? "Jogos de graça na Epic" : "Jogo de graça na Epic", corpo: `${nomes.join(" e ")}. Dá para pegar até ${ate}, na aba Jogos.`, nomes };
+}
+/** No máximo um por dia, contando o aviso de preço. */
+export async function conferirGratis(agora = new Date()): Promise<{ titulo: string; corpo: string } | null> {
+  const hoje = diaLocal(agora); if (loja().get("ultimoAviso") === hoje) return null;
+  const a = avisoDeGratis((await ofertas(false, agora.getTime())).gratis, loja().get("gratisVistos"), agora.getTime());
+  if (!a) return null;
+  loja().set("ultimoAviso", hoje); loja().set("gratisVistos", [...loja().get("gratisVistos"), ...a.nomes].slice(-60));
+  return { titulo: a.titulo, corpo: a.corpo };
 }
 
 // ── as ofertas do dia ───────────────────────────────────────────────────────────────

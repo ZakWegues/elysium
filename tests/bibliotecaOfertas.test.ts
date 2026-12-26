@@ -144,3 +144,10 @@ describe("lista de desejos", () => {
     expect(await conferirDesejos(new Date(2027, 1, 1))).toBe(null);
   });
 });
+
+it("de graça: avisa uma vez só, junto, e nunca o surpresa nem o que ainda não abriu", async () => {
+  const { avisoDeGratis } = await import("../src/services/biblioteca/ofertas"), g = (nome: string, x = {}) => ({ nome, de: null, inicio: T0 - H, fim: T0 + 48 * H, imagem: null, url: "https://store.epicgames.com", surpresa: false, ...x }) as never;
+  const l = [g("A"), g("B"), g("Surpresa", { surpresa: true }), g("Amanhã", { inicio: T0 + H }), g("Venceu", { fim: T0 - 1 })];
+  expect(avisoDeGratis(l, [], T0)).toMatchObject({ titulo: "Jogos de graça na Epic", nomes: ["A", "B"] });
+  expect(avisoDeGratis(l, ["A"], T0)?.nomes).toEqual(["B"]); expect(avisoDeGratis(l, ["A", "B"], T0)).toBeNull();
+});

@@ -3,6 +3,7 @@ import { getConfig, gravarCofre, lerCofre } from "./config";
 import { estaFalando, falar, interromperTudo } from "./fala";
 import { fichaParaUsar, limparFicha, limparSenhas, senhaPara } from "../services/lume/cofre";
 import { quemOcupaGpu } from "../services/gpuGuard";
+import { emJogo } from "../services/modoJogo";
 import { dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, partesNoJogo, pedeOutraCoisa, type JanelaCheia } from "../services/lume/jogoAberto";
 import { acharValor, localizar, pensar, triar, ver } from "../services/lume/cerebro";
 import { jogar, type OpcoesDoJogo } from "../services/lume/jogos/jogar";
@@ -353,7 +354,8 @@ function comecarAVigiar(v: Vigia, o: OpcoesDoPedido): void {
   vigias.set(id, { condicao: v.condicao, em: Date.now(), fim }); m.ligar();
   void vigiar({ vigia: v, sinal: fim.signal,
     olhar: async () => { const e = await espiar(m); return e && [e.janela.titulo, ...e.janela.elementos.map((x) => [x.nome, x.valor, x.estado].filter(Boolean).join(" ")), ...(e.janela.textos ?? []), ...e.lidos.map((x) => x.nome)].filter(Boolean).join("\n"); },
-    perguntar: (antes, agora) => ver(`${PERGUNTA_DA_VIGIA}\n\n${perguntaDaVigia(v.condicao, antes, agora)}`, { type: "object", properties: { aconteceu: { type: "boolean" }, prova: { type: "string" } }, required: ["aconteceu", "prova"] }, "", AbortSignal.any([fim.signal, AbortSignal.timeout(60_000)])),
+    // Com jogo aberto, só a nuvem: a IA do PC usa a placa de vídeo, e o jogo travaria.
+    perguntar: async (antes, agora) => ver(`${PERGUNTA_DA_VIGIA}\n\n${perguntaDaVigia(v.condicao, antes, agora)}`, { type: "object", properties: { aconteceu: { type: "boolean" }, prova: { type: "string" } }, required: ["aconteceu", "prova"] }, "", AbortSignal.any([fim.signal, AbortSignal.timeout(60_000)]), false, await emJogo() ? { local: null } : {}),
     dormir: (ms) => new Promise((ok) => { const t = setTimeout(ok, ms); fim.signal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); }),
   }).catch(() => ({ fim: "cansou" as const, prova: "" })).then(async (r) => {
     m.fechar(); if (!vigias.delete(id)) return;

@@ -83,7 +83,8 @@ export async function vigiar(o: OpcoesDaVigia): Promise<FimDaVigia> {
       if (aqui) return { fim: "aconteceu", prova: "" };
       if (aqui == null && valePerguntar(perguntado, texto, hora() - quando)) {
         perguntas++; perguntado = texto; quando = hora();
-        const prova = provou(await o.perguntar(antes, texto).catch(() => ({})), antes, texto);
+        // Sem resposta (a IA caiu): o mesmo texto vale outra pergunta daqui a meio minuto.
+        const prova = provou(await o.perguntar(antes, texto).catch(() => { perguntado = antes!; quando = hora() + 25_000; return {}; }), antes, texto);
         if (o.sinal.aborted) break;
         if (prova) return { fim: "aconteceu", prova };
       }

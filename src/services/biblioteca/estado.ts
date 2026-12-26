@@ -71,6 +71,21 @@ export async function retratoDosJogos(): Promise<RetratoJogos> {
   return montarRetrato({ instalados: m.jogos, achados: m.achados, escolhas: escolhas(), tempos: tempos(), aberto: jogandoAgora(), desejos: desejos(), ofertas: ofertasGuardadas(), agora: Date.now() });
 }
 
+const horas = (ms: number): string => { const m = Math.round(ms / 60_000), h = Math.floor(m / 60); return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`; };
+/** O que a Ely lê para responder sobre os jogos dele. Pura. */
+export function resumoParaEly(r: RetratoJogos): string {
+  const l = r.jogos.filter((j) => !j.escondido), semana = l.filter((j) => j.semana >= 60_000).sort((a, b) => b.semana - a.semana), ultimo = l.filter((j) => j.ultimaVez).sort((a, b) => b.ultimaVez! - a.ultimaVez!)[0];
+  return [
+    r.jogando ? `Jogando agora: ${r.jogando.nome}, há ${horas(r.jogando.ms)}.` : "Nenhum jogo aberto agora.",
+    semana.length ? `Nos últimos 7 dias: ${horas(semana.reduce((s, j) => s + j.semana, 0))} no total (${semana.slice(0, 6).map((j) => `${j.nome} ${horas(j.semana)}`).join(", ")}).` : "Nenhum tempo de jogo contado nos últimos 7 dias.",
+    r.contaDesde ? `O tempo é contado desde ${new Date(r.contaDesde).toLocaleDateString("pt-BR")}, com o ELYSIUM aberto.` : "",
+    ultimo ? `Último jogado: ${ultimo.nome}, em ${new Date(ultimo.ultimaVez!).toLocaleDateString("pt-BR")}.` : "",
+    l.length ? `Instalados: ${l.slice(0, 30).map((j) => j.nome).join(", ")}.` : "Nenhum jogo encontrado no PC.",
+    r.ofertas.gratis.length ? `De graça agora na Epic: ${r.ofertas.gratis.map((g) => `${g.nome} (até ${new Date(g.fim).toLocaleDateString("pt-BR")})`).join(", ")}.` : "Nenhum jogo de graça conhecido agora.",
+    r.desejos.length ? `Lista de desejos: ${r.desejos.map((d) => d.nome).join(", ")}.` : "",
+  ].filter(Boolean).join("\n");
+}
+
 /** O nome do último que ele jogou (null = nenhum ainda). */
 export async function ultimoJogo(): Promise<string | null> {
   const t = tempos(), agora = Date.now(), fora = escolhas().escondidos;

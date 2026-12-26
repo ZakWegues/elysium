@@ -2182,11 +2182,11 @@ app.on("ready", async () => {
       for (const a of avisos) { notify(a.titulo, a.corpo); mandarAoCelular("aviso", a.titulo, a.corpo, { push: "reminder" }); registrarFalaDaEly(`${a.titulo}: ${a.corpo}`); }
     }).catch(() => {});
   });
-  // 25/12: aba Jogos. O tempo de cada jogo, e o aviso de preço da lista de desejos (um por dia, de dia).
+  // 25/12: aba Jogos. O tempo de cada jogo, e o aviso de preço da lista de desejos ou de jogo de graça (um por dia, de dia).
   aCada(60_000, "jogos-tempo", async () => (await import("../services/biblioteca/estado")).contarTempo());
   const olharDesejos = async (): Promise<void> => {
     if (new Date().getHours() < 9) return;
-    const a = await (await import("../services/biblioteca/ofertas")).conferirDesejos();
+    const o = await import("../services/biblioteca/ofertas"), a = await o.conferirDesejos() ?? await o.conferirGratis();
     if (a) { notify(a.titulo, a.corpo); mandarAoCelular("aviso", a.titulo, a.corpo, { push: "reminder" }); registrarFalaDaEly(`${a.titulo}: ${a.corpo}`); }
   };
   aCada(2 * 3_600_000, "jogos-desejos", olharDesejos);

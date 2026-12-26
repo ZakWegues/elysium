@@ -51,6 +51,7 @@ const GRUPOS: { re: RegExp; nomes: string[] }[] = [
   { re: /celular|telefone|smartphone|manda (pra|para) mim|manda (o|a|esse|essa) (arquivo|foto|video|pdf)|caixa do app/, nomes: ["mandar_para_o_celular", "mandar_arquivo_para_o_celular"] },
   { re: /\bpc\b|computador|disco|espaco|ram|cpu|processo|pesad|lento|travad|temperatura do|bateria|ligado ha|versao/, nomes: ["estado_do_pc", "programas_abertos", "espaco_em_disco", "processos_pesados", "versao_do_elysium"] },
   { re: /https?:|www\.|\.com|\.br|link|site|pagina/, nomes: ["resumir_link"] },
+  { re: /\bjog(o|os|uei|ando|amos|ei)\b|\bgames?\b|\bepic\b|\bsteam\b|de graca/, nomes: ["meus_jogos"] },
   { re: /me avisa quando|fica de olho|acompanh|monitor|vigia|quando (baixar|cair|subir|chegar|voltar|sair)|manda (um )?resumo|me manda amanha/, nomes: ["acompanhar", "ver_acompanhamentos", "cancelar_acompanhamento"] },
 ];
 
