@@ -789,6 +789,11 @@ export function getApiKey(): string {
   return env && env.trim() ? env.trim() : "";
 }
 
+/** O que a tela pode saber de uma chave guardada. Chave curta demais não mostra nem o fim. Pura. */
+export function resumoDaChave(chave: string): { existe: boolean; final: string } {
+  return { existe: chave.length > 0, final: chave.length >= 20 ? chave.slice(-4) : "" };
+}
+
 export function setApiKey(key: string): void {
   gravarSegredo("apiKey", key);
 }

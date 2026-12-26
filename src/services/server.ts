@@ -734,14 +734,8 @@ function makeHandler(
       try { parsed = JSON.parse(body) as { method?: unknown; params?: unknown }; }
       catch { sendJson(res, 400, { error: "Body inválido: JSON esperado" }); return; }
 
-      // Aceita o header antigo junto com o novo porque desktop e celular NÃO atualizam
-      // ao mesmo tempo: o desktop é build local, o celular é APK/OTA. Se o servidor só
-      // aceitasse o nome novo, existiria uma janela em que todo método destrutivo
-      // devolveria 403 para um app ainda não atualizado — e o sintoma no celular seria
-      // "falhou", sem pista da causa. O nome antigo sai depois que o APK novo estiver
-      // instalado e confirmado.
-      const confirmed =
-        req.headers["x-elysium-confirm"] === "1" || req.headers["x-neuroaxis-confirm"] === "1";
+      // 26/12: o cabeçalho com o nome antigo do app saiu. Todo APK publicado (desde o 1.4.0) manda este.
+      const confirmed = req.headers["x-elysium-confirm"] === "1";
 
       try {
         const result = await handleRpc(parsed.method, parsed.params, { confirmed, ...(quemPediu.has(req) ? { aparelho: quemPediu.get(req) } : {}) });

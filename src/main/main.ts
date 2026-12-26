@@ -36,7 +36,7 @@ import { esquecerAparelhos, listarAparelhos } from "../services/aparelhos";
 import { avisarQuandoMudar, esquecerPareados, idDoQr, listarPareados, revogar, tokenDoAparelho, tokensVivos } from "../services/aparelhosTokens";
 import { estadoDaPonte, iniciarPonte, ligarPonte, permitidosMudaram } from "../services/ponte";
 import * as QRCode from "qrcode";
-import { gravarCofre, lerCofre, getConfig, getApiKey, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, setOpenRouterKey, getTavilyKey, setTavilyKey } from "./config";
+import { gravarCofre, lerCofre, getConfig, getApiKey, resumoDaChave, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, setOpenRouterKey, getTavilyKey, setTavilyKey } from "./config";
 import { agendarMedicao, conferirChave, medirProvedores } from "../services/medirProvedores";
 import { ligarCotasNoDisco, resumoDosProvedores } from "../services/cotaProvedores";
 import { limparCacheClima } from "../services/clima";
@@ -1492,7 +1492,8 @@ ipcMain.on("media:direct", async (_event, op: string) => {
 
 // ── config IPC ────────────────────────────────────────────────────────────────
 
-ipcMain.handle("config:get-api-key", () => getApiKey());
+// 26/12: a chave da Groq também não volta para a tela: só se existe e como termina.
+ipcMain.handle("config:chave-groq", () => resumoDaChave(getApiKey()));
 // 24/10: a chave do Gemini (Google AI Studio). Nunca volta para a tela: só o status e o modelo.
 ipcMain.handle("config:set-gemini-key", (_e, chave: unknown) => {
   if (typeof chave !== "string" || chave.length > 200) return { ok: false };

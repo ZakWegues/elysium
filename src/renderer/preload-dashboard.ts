@@ -52,7 +52,7 @@ contextBridge.exposeInMainWorld("nx", {
   minimizar:       ()                           => ipcRenderer.send("window:minimize"),
 
   // ── Config ─────────────────────────────────────────────────────────────────
-  getApiKey:       ()                           => ipcRenderer.invoke("config:get-api-key"),
+  chaveGroq:       ()                           => ipcRenderer.invoke("config:chave-groq"),
   lumeAjustes:     (novo?: unknown)             => ipcRenderer.invoke("lume:ajustes", novo),
   lumeDados:       (novo?: unknown)             => ipcRenderer.invoke("lume:dados", novo),
   lumeSenhas:      (op?: unknown)               => ipcRenderer.invoke("lume:senhas", op),
