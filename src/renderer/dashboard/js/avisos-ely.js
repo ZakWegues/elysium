@@ -28,6 +28,7 @@ function pintarAvisosEly() {
       <h4 class="ave-tit">Assuntos que não quero</h4>
       <div class="ave-assuntos">${c.semAssuntos.map(a => `<span class="ave-ficha">${escHtml(a)}<button type="button" data-ave-tirar="${escHtml(a)}" title="Liberar ${escHtml(a)}">${ico("x", "ico-sm")}</button></span>`).join("")}
         <form data-ave-form><input name="assunto" maxlength="40" autocomplete="off" placeholder="${c.semAssuntos.length ? "Mais um…" : "Ex.: futebol"}" aria-label="Assunto que não quero"></form></div>
+      ${c.aprendi?.length ? `<h4 class="ave-tit">O que aprendi com você</h4><div class="ave-assuntos">${c.aprendi.map(a => `<span class="ave-ficha">${escHtml(a)}</span>`).join("")}<button type="button" class="gosto-bloquear" data-ave-esquecer>Esquecer isso</button></div>` : ""}
       ${c.recentes.length ? `<h4 class="ave-tit">O que ela falou</h4>${c.recentes.map(r => `<div class="ave-dita"><div><span>${escHtml(r.texto)}</span><em>${escHtml(quando(r.em))}</em></div>${botoesDeGosto(r.id, r.op)}</div>`).join("")}` : ""}
     </div>`;
 }
@@ -47,7 +48,8 @@ async function salvarAvisosEly(mudanca) {
 
 document.getElementById("avisos-ely-corpo")?.addEventListener("click", (e) => {
   const dia = e.target.closest("[data-ave-dia]"), tirar = e.target.closest("[data-ave-tirar]");
-  if (dia) void salvarAvisosEly({ porDia: Number(dia.dataset.aveDia) });
+  if (e.target.closest("[data-ave-esquecer]")) void salvarAvisosEly({ esquecerAprendido: true });
+  else if (dia) void salvarAvisosEly({ porDia: Number(dia.dataset.aveDia) });
   else if (tirar) void salvarAvisosEly({ semAssuntos: controleAvisos.semAssuntos.filter(a => a !== tirar.dataset.aveTirar) });
 });
 document.getElementById("avisos-ely-corpo")?.addEventListener("change", (e) => {

@@ -82,7 +82,7 @@ import { aoMudarFala, calar, estaFalando, falaAtual, falar as speak, interromper
 import { habitosParaLembrar } from "../services/habitos";
 import { podeAvisarAlto } from "../services/avisos";
 import { quandoChegarImportante } from "../services/notificacoesDoCelular";
-import { olharIniciativa } from "../services/iniciativa";
+import { olharIniciativa, opinar } from "../services/iniciativa";
 import { conferirVigias } from "../services/vigias";
 import { garantirDespertador } from "../services/despertadorApp";
 import { definirNossaCamada, emJogo } from "../services/modoJogo";
@@ -583,7 +583,7 @@ async function puxarConversa(): Promise<void> {
       mandarAoCelular("aviso", "Ely", i.texto, { ...(i.tipo === "mensagem" ? {} : { push: "pc" as const }), ref: `ely:i:${i.id}`, dados: { ref: `ely:i:${i.id}`, fala: i.texto } });
       return;
     }
-    notify("Ely", i.texto);
+    notify("Ely", i.texto, { rotulos: ["Gostei", "Não gostei"], aoTocar: (n) => { opinar(n === 0 ? "gostou" : "nao", Date.now(), i.id); } });
     enviarAoDash("chat:reply", `${i.texto}\n\n_${i.porque}_`);
     enviarAoDash("chat:extras", { rapidas: { pergunta: true, sim: false, nao: false, opcoes: [...(i.passo ? [i.passo.pedido] : []), "Agora não"], prontas: [] }, iniciativa: { id: i.id, ...(i.assunto ? { assunto: i.assunto } : {}) } });
     if (!ehNoite()) speak(i.texto).catch(() => { /* best-effort */ });

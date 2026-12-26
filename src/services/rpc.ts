@@ -1414,7 +1414,8 @@ const METHODS: Record<string, MethodDef> = {
   "iniciativas.get": { handler: async () => ({ controle: (await import("./iniciativa")).controleDosAvisos() }) },
   "iniciativas.salvar": {
     handler: async (params) => {
-      const { controleDosAvisos, ligarTipo, limparAssuntos, MAX_POR_DIA } = await import("./iniciativa");
+      const { controleDosAvisos, esquecerAprendido, ligarTipo, limparAssuntos, MAX_POR_DIA } = await import("./iniciativa");
+      if (params["esquecerAprendido"] === true) esquecerAprendido();
       const patch: Partial<AppConfig> = {};
       if (params["porDia"] !== undefined) {
         const n = Number(params["porDia"]);

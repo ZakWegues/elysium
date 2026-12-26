@@ -82,7 +82,13 @@ export interface EstadoDaIniciativa {
   ditas: { id: string; tipo: TipoDeIniciativa; em: number; texto?: string; assunto?: string; op?: "gostou" | "nao" }[];
   /** Quanto ele gosta de cada tipo: começa em 1; 👎 corta pela metade, 👍 sobe um pouco. */
   gosto: Partial<Record<TipoDeIniciativa, number>>;
+  /** O mesmo peso por assunto ("futebol", sem acento) e por parte do dia: "não gostei" às 9h ensina a hora também. */
+  gostoAssunto?: Record<string, number>;
+  gostoHora?: Partial<Record<Faixa, number>>;
 }
+
+export type Faixa = "manha" | "tarde" | "noite";
+export const faixaDe = (d: Date): Faixa => (d.getHours() < 12 ? "manha" : d.getHours() < 18 ? "tarde" : "noite");
 
 export const GOSTO_MINIMO = 0.3;
 const INTERVALO_MS = 90 * MIN;
@@ -95,21 +101,45 @@ export function escolher(cands: Iniciativa[], e: EstadoDaIniciativa, o: { agora:
   if (hoje.length >= o.porDia) return null;
   const ultima = Math.max(0, ...e.ditas.map((d) => d.em));
   const jaDitas = new Set(e.ditas.map((d) => d.id));
-  const validas = cands.filter((c) => !jaDitas.has(c.id) && !falaDeAssunto(c, o.semAssuntos ?? []) && (e.gosto[c.tipo] ?? 1) >= GOSTO_MINIMO
+  const doAssunto = (c: Iniciativa) => (c.assunto ? e.gostoAssunto?.[semAcento(c.assunto)] ?? 1 : 1);
+  // Compromisso tem a hora dele: o que se aprende do horário não vale para ele.
+  const daHora = (c: Iniciativa) => (c.tipo === "compromisso" ? 1 : e.gostoHora?.[faixaDe(o.agora)] ?? 1);
+  const validas = cands.filter((c) => !jaDitas.has(c.id) && !falaDeAssunto(c, o.semAssuntos ?? [])
+    && (e.gosto[c.tipo] ?? 1) >= GOSTO_MINIMO && doAssunto(c) >= GOSTO_MINIMO && daHora(c) >= GOSTO_MINIMO
     // Novidade: uma por dia; o resto vai no briefing.
     && !(c.tipo === "novidade" && hoje.some((d) => d.tipo === "novidade")))
-    .map((c) => ({ c, p: c.peso * (e.gosto[c.tipo] ?? 1) })).sort((a, b) => b.p - a.p);
+    .map((c) => ({ c, p: c.peso * (e.gosto[c.tipo] ?? 1) * doAssunto(c) })).sort((a, b) => b.p - a.p);
   const melhor = validas[0];
   if (!melhor) return null;
-  // Compromisso não espera o intervalo; o resto sim.
-  if (melhor.c.tipo !== "compromisso" && t - ultima < INTERVALO_MS) return null;
+  // Compromisso não espera o intervalo; o resto sim, e mais ainda na parte do dia de que ele não gosta.
+  if (melhor.c.tipo !== "compromisso" && t - ultima < INTERVALO_MS / Math.min(1, daHora(melhor.c))) return null;
   return melhor.c;
 }
 
-/** 👍/👎 de um tipo. Pura. */
-export function novoGosto(atual: number | undefined, gostou: boolean): number {
+/** 👍/👎 de um tipo. `corte` = quanto sobra num 👎. Pura. */
+export function novoGosto(atual: number | undefined, gostou: boolean, corte = 0.5): number {
   const v = atual ?? 1;
-  return Math.max(0.05, Math.min(1.6, gostou ? v + 0.15 : v * 0.5));
+  return Math.max(0.05, Math.min(1.6, gostou ? v + 0.15 : v * corte));
+}
+
+/**
+ * O que um 👍/👎 ensina. Com assunto, a culpa é do assunto e o tipo quase não mexe (não gostar de uma
+ * notícia de futebol não cala todas as novidades); a parte do dia aprende devagar. Pura.
+ */
+export function aprender(e: EstadoDaIniciativa, d: { tipo: TipoDeIniciativa; em: number; assunto?: string }, gostou: boolean): void {
+  e.gosto[d.tipo] = novoGosto(e.gosto[d.tipo], gostou, d.assunto ? 0.85 : 0.5);
+  if (d.assunto) { const a = semAcento(d.assunto); e.gostoAssunto = { ...e.gostoAssunto, [a]: novoGosto(e.gostoAssunto?.[a], gostou) }; }
+  if (d.tipo !== "compromisso") { const f = faixaDe(new Date(d.em)); e.gostoHora = { ...e.gostoHora, [f]: novoGosto(e.gostoHora?.[f], gostou, 0.8) }; }
+}
+
+const NA_FAIXA: Record<Faixa, string> = { manha: "de manhã", tarde: "à tarde", noite: "à noite" };
+/** O que ela aprendeu, em frases curtas, para ele ver e poder desfazer. Pura. */
+export function oQueAprendi(e: EstadoDaIniciativa): string[] {
+  const diz = (v: number, sobre: string) => (v < GOSTO_MINIMO ? [`Não falo mais ${sobre}`] : v < 0.75 ? [`Falo menos ${sobre}`] : v > 1.25 ? [`Falo mais ${sobre}`] : []);
+  return [
+    ...Object.entries(e.gostoAssunto ?? {}).flatMap(([a, v]) => diz(v, `de ${a}`)),
+    ...(Object.keys(NA_FAIXA) as Faixa[]).flatMap((f) => diz(e.gostoHora?.[f] ?? 1, NA_FAIXA[f])),
+  ].slice(0, 8);
 }
 
 /** "Para de me avisar disso", "não quero esse tipo de aviso", "adorei você ter falado". Pura. */
@@ -126,7 +156,7 @@ export function opiniaoSobreIniciativa(texto: string): "gostou" | "nao" | null {
 const store = new Store<{ estado: EstadoDaIniciativa }>({ name: "iniciativa", defaults: { estado: { ditas: [], gosto: {} } } });
 function estado(): EstadoDaIniciativa {
   const e = store.get("estado");
-  return { ditas: Array.isArray(e?.ditas) ? e.ditas : [], gosto: { ...e?.gosto } };
+  return { ditas: Array.isArray(e?.ditas) ? e.ditas : [], gosto: { ...e?.gosto }, gostoAssunto: { ...e?.gostoAssunto }, gostoHora: { ...e?.gostoHora } };
 }
 
 let ultima: { i: Iniciativa; em: number } | null = null;
@@ -174,9 +204,10 @@ export function opinar(op: "gostou" | "nao", agora = Date.now(), id?: string): s
   // Tocou duas vezes, ou mudou de ideia: conta só a última.
   if (i.op === op) return op === "gostou" ? "Boa, vou continuar avisando." : "Anotado, vou falar menos disso.";
   i.op = op;
-  e.gosto[i.tipo] = novoGosto(e.gosto[i.tipo], op === "gostou");
+  aprender(e, i, op === "gostou");
   store.set("estado", e);
-  return op === "gostou" ? "Boa, vou continuar avisando." : (e.gosto[i.tipo] as number) < GOSTO_MINIMO ? "Certo, não falo mais disso por conta própria." : "Anotado, vou falar menos disso.";
+  const chegou = (i.assunto ? e.gostoAssunto![semAcento(i.assunto)] : e.gosto[i.tipo]!) < GOSTO_MINIMO;
+  return op === "gostou" ? "Boa, vou continuar avisando." : chegou ? `Certo, não falo mais ${i.assunto ? `de ${i.assunto}` : "disso"} por conta própria.` : `Anotado, vou falar menos ${i.assunto ? `de ${i.assunto}` : "disso"}.`;
 }
 
 // ── o controle dele (21/12) ─────────────────────────────────────────────────────────────────
@@ -193,7 +224,12 @@ export interface ControleDosAvisos {
   semAssuntos: string[];
   tipos: { tipo: TipoDeIniciativa; rotulo: string; ligado: boolean }[];
   recentes: { id: string; texto: string; em: number; assunto?: string; op?: "gostou" | "nao" }[];
+  /** O que os "gostei" e "não gostei" já ensinaram sobre assunto e horário. */
+  aprendi: string[];
 }
+
+/** Volta ao começo o que ela aprendeu de assunto e de horário (os tipos têm a chave deles). */
+export function esquecerAprendido(): void { store.set("estado", { ...estado(), gostoAssunto: {}, gostoHora: {} }); }
 
 export function controleDosAvisos(agora = new Date()): ControleDosAvisos {
   const e = estado();
@@ -203,6 +239,7 @@ export function controleDosAvisos(agora = new Date()): ControleDosAvisos {
     semAssuntos: getConfig().iniciativasSemAssuntos ?? [],
     tipos: (Object.keys(ROTULOS) as TipoDeIniciativa[]).map((tipo) => ({ tipo, rotulo: ROTULOS[tipo], ligado: (e.gosto[tipo] ?? 1) >= GOSTO_MINIMO })),
     recentes: e.ditas.filter((d) => d.texto).slice(-5).reverse().map((d) => ({ id: d.id, texto: d.texto!, em: d.em, ...(d.assunto ? { assunto: d.assunto } : {}), ...(d.op ? { op: d.op } : {}) })),
+    aprendi: oQueAprendi(e),
   };
 }
 
