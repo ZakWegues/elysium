@@ -24,6 +24,7 @@ var NxTreino = (() => {
     PARTES: () => PARTES,
     PLACAS: () => PLACAS,
     PREFERENCIAS_PADRAO: () => PREFERENCIAS_PADRAO,
+    SEMANA_LEVE_MS: () => SEMANA_LEVE_MS,
     VISUAL_DA_ANILHA: () => VISUAL_DA_ANILHA,
     acharNaBiblioteca: () => acharNaBiblioteca,
     adicionarExercicio: () => adicionarExercicio,
@@ -35,16 +36,24 @@ var NxTreino = (() => {
     andamentoDoPalco: () => andamentoDoPalco,
     anteriorDe: () => anteriorDe,
     anteriorDoExercicio: () => anteriorDoExercicio,
+    antesNoHistorico: () => antesNoHistorico,
     apagarDaFicha: () => apagarDaFicha,
     ativoDoHistorico: () => ativoDoHistorico,
     barraDe: () => barraDe,
+    comecarSemanaLeve: () => comecarSemanaLeve,
+    compararComAntes: () => compararComAntes,
     copiaComTreino: () => copiaComTreino,
     copiarAnterior: () => copiarAnterior,
+    daParaDesfazerLeve: () => daParaDesfazerLeve,
     duplicarTreino: () => duplicarTreino,
     editarSerie: () => editarSerie,
     ehComposto: () => ehComposto,
     esquecido: () => esquecido,
+    exerciciosParados: () => exerciciosParados,
+    feitasDoExercicio: () => feitasDoExercicio,
     fichaComMudancas: () => fichaComMudancas,
+    fraseDaSemanaLeve: () => fraseDaSemanaLeve,
+    fraseDoMes: () => fraseDoMes,
     fraseDoQueFalta: () => fraseDoQueFalta,
     guiaDe: () => guiaDe,
     inicioDaSemana: () => inicioDaSemana,
@@ -62,16 +71,20 @@ var NxTreino = (() => {
     moverNaFicha: () => moverNaFicha,
     moverNaLista: () => moverNaLista,
     mudarDescansoDoExercicio: () => mudarDescansoDoExercicio,
+    mudarDupla: () => mudarDupla,
     mudarNaFicha: () => mudarNaFicha,
     mudarNota: () => mudarNota,
     mudouAFicha: () => mudouAFicha,
     musculoCurto: () => musculoCurto,
+    musculoDe: () => musculoDe,
     musculosDaBiblioteca: () => musculosDaBiblioteca,
+    naSemanaLeve: () => naSemanaLeve,
     naoMarcadas: () => naoMarcadas,
     norm: () => norm,
     novoIdTreino: () => novoIdTreino,
     opcoesDeExercicio: () => opcoesDeExercicio,
     painelDoTreino: () => painelDoTreino,
+    parDe: () => parDe,
     paraEnviar: () => paraEnviar,
     parteDoExercicio: () => parteDoExercicio,
     parteDoTexto: () => parteDoTexto,
@@ -86,11 +99,13 @@ var NxTreino = (() => {
     removerSerie: () => removerSerie,
     renomearTreino: () => renomearTreino,
     resumoDoExercicio: () => resumoDoExercicio,
+    resumoDoMes: () => resumoDoMes,
     resumoLocal: () => resumoLocal,
     semSeVer: () => semSeVer,
     seriesDaFicha: () => seriesDaFicha,
     seriesDaSemana: () => seriesDaSemana,
     subirVersao: () => subirVersao,
+    sugerirSemanaLeve: () => sugerirSemanaLeve,
     tirarDaFicha: () => tirarDaFicha,
     totais: () => totais,
     treinoNovo: () => treinoNovo,
@@ -98,6 +113,7 @@ var NxTreino = (() => {
     trocarNaFicha: () => trocarNaFicha,
     trocarTipo: () => trocarTipo,
     usaAnilhas: () => usaAnilhas,
+    valorDaVez: () => valorDaVez,
     versaoDe: () => versaoDe
   });
 
@@ -132,6 +148,31 @@ var NxTreino = (() => {
     });
     return { ...novo, exercicios: [...exercicios, ...sobra.filter((e) => e.series.length)] };
   }
+  var SEMANA_LEVE_MS = 7 * 864e5, naSemanaLeve = (p, quando) => !!p?.leve && quando >= p.leve && quando < p.leve + SEMANA_LEVE_MS, leve = (kg) => Math.max(2.5, Math.round(kg * 0.6 / 2.5) * 2.5);
+  function parDe(a, ex) {
+    let xs = a.exercicios;
+    return xs[ex]?.dupla && xs[ex + 1] ? ex + 1 : xs[ex - 1]?.dupla && xs[ex] ? ex - 1 : -1;
+  }
+  var soltar = (xs, ex) => xs.map((e, k) => {
+    if (!e.dupla || k !== ex && k !== ex - 1) return e;
+    let { dupla: _d, ...n } = e;
+    return n;
+  });
+  function mudarDupla(a, ex, ligar) {
+    let exercicios = soltar(soltar(a.exercicios, ex), ex + (ligar ? 1 : 0));
+    return { ...a, exercicios: ligar && exercicios[ex + 1] ? exercicios.map((e, k) => k === ex ? { ...e, dupla: !0 } : e) : exercicios };
+  }
+  var AQUECE = { 1: [[0.5, 10]], 2: [[0.5, 10], [0.7, 6]], 3: [[0.4, 10], [0.6, 6], [0.8, 3]] };
+  function valorDaVez(a, copia, ex, i) {
+    let e = a.exercicios[ex], s = e?.series[i];
+    if (!e || !s) return null;
+    let ant = anteriorDe(copia, e.nome, i), eLeve = naSemanaLeve(copia?.preferencias, a.inicio);
+    if (s.tipo !== "aquecimento") return ant?.kg && eLeve ? { ...ant, kg: leve(ant.kg) } : ant;
+    let antes = Math.max(0, ...anteriorDoExercicio(copia, e.nome).filter((x) => x.tipo !== "aquecimento").map((x) => x.kg ?? 0)), carga = e.series.find((x) => x.tipo !== "aquecimento" && x.kg)?.kg ?? (eLeve && antes ? leve(antes) : antes);
+    if (!carga) return ant;
+    let n = e.series.filter((x) => x.tipo === "aquecimento").length, k = e.series.slice(0, i).filter((x) => x.tipo === "aquecimento").length, [parte, reps] = AQUECE[Math.min(3, n)][Math.min(2, k)];
+    return { tipo: "aquecimento", kg: Math.min(carga, Math.max(copia?.preferencias?.barras[e.nome] ?? 0, Math.round(carga * parte / 2.5) * 2.5)), reps };
+  }
   var ESQUECIDO_MS = 3 * 36e5, ORDEM_TIPO = ["normal", "aquecimento", "falha", "drop"], norm = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(), novoIdTreino = (agora = Date.now()) => `t-${agora.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   function relogio(ms) {
     let s = Math.max(0, Math.floor(ms / 1e3)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
@@ -150,6 +191,7 @@ var NxTreino = (() => {
       exercicios: treino.exercicios.map((e) => ({
         nome: e.nome,
         descansoS: copia?.exercicios[e.nome]?.descansoS ?? e.descanso ?? descansoPadrao(e),
+        ...e.dupla ? { dupla: !0 } : {},
         series: [
           ...Array.from({ length: Math.min(e.aquecimento, 5) }, () => serieVazia("aquecimento")),
           ...Array.from({ length: Math.max(1, Math.min(e.series, 10)) }, () => serieVazia("normal"))
@@ -164,6 +206,7 @@ var NxTreino = (() => {
     if (direto?.length) return direto;
     let n = norm(nome);
     for (let t of copia.historico) {
+      if (naSemanaLeve(copia.preferencias, t.inicio)) continue;
       let e = t.exercicios.find((x) => norm(x.nome) === n);
       if (e?.series.length) return e.series;
     }
@@ -172,10 +215,12 @@ var NxTreino = (() => {
   function anteriorDe(copia, nome, i) {
     return anteriorDoExercicio(copia, nome)[i] ?? null;
   }
-  var mudarEx = (a, ex, f) => ({ ...a, exercicios: a.exercicios.map((e, k) => k === ex ? f(e) : e) }), mudarSerie = (a, ex, i, f) => mudarEx(a, ex, (e) => ({ ...e, series: e.series.map((s, k) => k === i ? f(s) : s) }));
-  function proximaSerie(a) {
-    for (let ex = 0; ex < a.exercicios.length; ex++) {
-      let i = a.exercicios[ex].series.findIndex((s) => !s.feita);
+  var mudarEx = (a, ex, f) => ({ ...a, exercicios: a.exercicios.map((e, k) => k === ex ? f(e) : e) }), mudarSerie = (a, ex, i, f) => mudarEx(a, ex, (e) => ({ ...e, series: e.series.map((s, k) => k === i ? f(s) : s) })), feitasDe = (e) => e.series.filter((s) => s.feita).length;
+  function proximaSerie(a, de = 0) {
+    let n = a.exercicios.length, par = parDe(a, de), inicio = par >= 0 && par < de ? par : de, falta = (ex) => a.exercicios[ex].series.findIndex((s) => !s.feita);
+    for (let k = 0; k < n; k++) {
+      let ex = (inicio + k) % n, i = falta(ex), p = parDe(a, ex);
+      if (p > ex && falta(p) >= 0 && (i < 0 || feitasDe(a.exercicios[p]) < feitasDe(a.exercicios[ex]))) return { ex: p, i: falta(p) };
       if (i >= 0) return { ex, i };
     }
     return null;
@@ -193,7 +238,7 @@ var NxTreino = (() => {
   function painelDoTreino(a, copia, ex) {
     if (!a.exercicios.length) return null;
     let k = Math.min(a.exercicios.length - 1, Math.max(0, ex ?? proximaSerie(a)?.ex ?? a.exercicios.length - 1)), e = a.exercicios[k], vez = e.series.findIndex((s) => !s.feita), i = vez < 0 ? null : vez, series = e.series.map((s, j) => {
-      let ant = s.feita ? null : anteriorDe(copia, e.nome, j) ?? e.series.slice(0, j).reverse().find((x) => x.feita && x.tipo !== "aquecimento");
+      let ant = s.feita ? null : valorDaVez(a, copia, k, j) ?? e.series.slice(0, j).reverse().find((x) => x.feita && x.tipo !== "aquecimento");
       return { tipo: s.tipo, kg: s.kg ?? ant?.kg ?? null, reps: s.reps ?? ant?.reps ?? null, feita: s.feita, atual: j === i };
     }), depois = a.exercicios.find((x, j) => j > k && x.series.some((s) => !s.feita));
     return {
@@ -225,8 +270,8 @@ var NxTreino = (() => {
     if (s.feita) return mudarSerie(a, ex, i, (x) => ({ ...x, feita: !1 }));
     let reps = s.reps ?? ant?.reps ?? null;
     if (!reps) return null;
-    let kg = s.kg ?? ant?.kg ?? null, marcado = mudarSerie(a, ex, i, (x) => ({ ...x, reps, kg, feita: !0 }));
-    if (s.tipo === "drop") return { ...marcado, ultimaSerieEm: agora };
+    let kg = s.kg ?? ant?.kg ?? null, marcado = mudarSerie(a, ex, i, (x) => ({ ...x, reps, kg, feita: !0 })), par = marcado.exercicios[parDe(marcado, ex)];
+    if (s.tipo === "drop" || par && feitasDe(par) < feitasDe(marcado.exercicios[ex]) && par.series.some((x) => !x.feita)) return { ...marcado, ultimaSerieEm: agora };
     let desc = s.tipo === "aquecimento" ? Math.min(60, a.exercicios[ex].descansoS) : a.exercicios[ex].descansoS;
     return { ...marcado, ultimaSerieEm: agora, descansoAte: agora + desc * 1e3, descansoTotal: desc };
   }
@@ -252,7 +297,7 @@ var NxTreino = (() => {
     return { ...a, exercicios: [...a.exercicios, { nome: daFicha?.nome ?? n, descansoS, series }].slice(0, 30) };
   }
   function removerExercicio(a, ex) {
-    return { ...a, exercicios: a.exercicios.filter((_, k) => k !== ex) };
+    return { ...a, exercicios: soltar(a.exercicios, ex).filter((_, k) => k !== ex) };
   }
   function trocarExercicio(a, ex, nome, copia) {
     let n = nome.trim().slice(0, 80);
@@ -263,7 +308,7 @@ var NxTreino = (() => {
   function moverExercicio(a, ex, dir) {
     let j = ex + dir;
     if (j < 0 || j >= a.exercicios.length) return a;
-    let xs = [...a.exercicios];
+    let xs = soltar(soltar(a.exercicios, ex), j);
     return [xs[ex], xs[j]] = [xs[j], xs[ex]], { ...a, exercicios: xs };
   }
   function mudarNota(a, ex, nota) {
@@ -290,11 +335,11 @@ var NxTreino = (() => {
   function marcarTodas(a, copia) {
     return {
       ...a,
-      exercicios: a.exercicios.map((e) => ({
+      exercicios: a.exercicios.map((e, ex) => ({
         ...e,
         series: e.series.map((s, i) => {
           if (s.feita) return s;
-          let ant = anteriorDe(copia, e.nome, i), reps = s.reps ?? ant?.reps ?? null;
+          let ant = valorDaVez(a, copia, ex, i), reps = s.reps ?? ant?.reps ?? null;
           return reps ? { ...s, reps, kg: s.kg ?? ant?.kg ?? null, feita: !0 } : s;
         })
       }))
@@ -348,17 +393,27 @@ var NxTreino = (() => {
     }
     return { melhores, recordes };
   }
+  function compararComAntes(hoje, antes) {
+    let valem = (xs) => xs.filter((s) => s.tipo !== "aquecimento" && s.reps), a = valem(hoje), b = valem(antes), n = Math.min(a.length, b.length);
+    if (!n) return null;
+    let peso = (xs) => Math.max(0, ...xs.slice(0, n).map((s) => s.kg ?? 0)), reps = (xs) => xs.slice(0, n).reduce((s, x) => s + x.reps, 0), kg = Math.round((peso(a) - peso(b)) * 100) / 100, r = reps(a) - reps(b), d = kg || r;
+    return d ? { texto: `${kg ? `${String(Math.abs(kg)).replace(".", ",")} kg` : `${Math.abs(r)} ${Math.abs(r) === 1 ? "repetição" : "repetições"}`} a ${d > 0 ? "mais" : "menos"} que da última vez`, sinal: d > 0 ? 1 : -1 } : { texto: "Igual à última vez", sinal: 0 };
+  }
+  var feitasDoExercicio = (e) => e.series.filter((s) => s.feita && s.reps).map((s) => ({ tipo: s.tipo, reps: s.reps, ...s.kg !== null ? { kg: s.kg } : {} }));
+  function antesNoHistorico(copia, inicio, nome) {
+    return (copia?.historico ?? []).filter((h) => h.inicio < inicio && !naSemanaLeve(copia?.preferencias, h.inicio)).sort((x, y) => y.inicio - x.inicio).find((h) => h.exercicios.some((e) => norm(e.nome) === norm(nome)))?.exercicios.find((e) => norm(e.nome) === norm(nome))?.series ?? [];
+  }
   function mudouAFicha(a, treino) {
     if (!treino) return !1;
-    let assin = (xs) => xs.map((x) => `${norm(x.nome)}:${x.n}`).join("|");
-    return assin(a.exercicios.map((e) => ({ nome: e.nome, n: e.series.filter((s) => s.tipo !== "aquecimento").length }))) !== assin(treino.exercicios.map((e) => ({ nome: e.nome, n: e.series })));
+    let assin = (xs) => xs.map((x) => `${norm(x.nome)}:${x.n}${x.dupla ? "+" : ""}`).join("|");
+    return assin(a.exercicios.map((e) => ({ nome: e.nome, n: e.series.filter((s) => s.tipo !== "aquecimento").length, dupla: e.dupla }))) !== assin(treino.exercicios.map((e) => ({ nome: e.nome, n: e.series, dupla: e.dupla })));
   }
   function fichaComMudancas(treinos, a) {
     return treinos.map((t) => t.id !== a.treinoId ? t : {
       ...t,
       exercicios: a.exercicios.map((e) => {
-        let ja = t.exercicios.find((x) => norm(x.nome) === norm(e.nome)), series = Math.max(1, e.series.filter((s) => s.tipo !== "aquecimento").length), aquecimento = e.series.filter((s) => s.tipo === "aquecimento").length;
-        return ja ? { ...ja, series, aquecimento, descanso: e.descansoS } : { nome: e.nome, tipo: ehComposto(e.nome) ? "composto" : "isolador", aquecimento, series, reps: ehComposto(e.nome) ? "8–10" : "10–12", descanso: e.descansoS };
+        let ja = t.exercicios.find((x) => norm(x.nome) === norm(e.nome)), series = Math.max(1, e.series.filter((s) => s.tipo !== "aquecimento").length), aquecimento = e.series.filter((s) => s.tipo === "aquecimento").length, { dupla: _d, ...antes } = ja ?? {}, dupla = e.dupla ? { dupla: !0 } : {};
+        return ja ? { ...antes, series, aquecimento, descanso: e.descansoS, ...dupla } : { ...dupla, nome: e.nome, tipo: ehComposto(e.nome) ? "composto" : "isolador", aquecimento, series, reps: ehComposto(e.nome) ? "8–10" : "10–12", descanso: e.descansoS };
       })
     });
   }
@@ -367,7 +422,7 @@ var NxTreino = (() => {
     let { series, volume } = totais({ exercicios: t.exercicios.map((e) => ({ nome: e.nome, descansoS: 0, series: e.series.map((s) => ({ tipo: s.tipo ?? "normal", kg: s.kg ?? null, reps: s.reps, feita: !0 })) })) }), exercicios = { ...c.exercicios };
     for (let e of t.exercicios) {
       let ja = exercicios[e.nome];
-      if (!ja || c.historico.some((h) => h.id !== t.id && h.inicio > t.inicio && h.exercicios.some((x) => norm(x.nome) === norm(e.nome)))) continue;
+      if (!ja || naSemanaLeve(c.preferencias, t.inicio) || c.historico.some((h) => h.id !== t.id && h.inicio > t.inicio && h.exercicios.some((x) => norm(x.nome) === norm(e.nome)))) continue;
       let kgs = e.series.filter((s) => s.tipo !== "aquecimento" && s.kg !== void 0).map((s) => s.kg);
       exercicios[e.nome] = { ...ja, anterior: e.series, recorde: kgs.length ? Math.max(ja.recorde ?? 0, ...kgs) : ja.recorde };
     }
@@ -385,7 +440,8 @@ var NxTreino = (() => {
       let [a, b] = Array.isArray(v) ? v.map((n) => Math.round(Number(n))) : [];
       a >= 0 && b <= 40 && a <= b && b > 0 && (alvos[m.slice(0, 40)] = [a, b]);
     }
-    return { placas: placas.length ? placas : PREFERENCIAS_PADRAO.placas, barras, alvos };
+    let ms = (k) => typeof o[k] == "number" && o[k] > 0 && o[k] < 864e13 ? { [k]: o[k] } : {};
+    return { placas: placas.length ? placas : PREFERENCIAS_PADRAO.placas, barras, alvos, ...ms("leve"), ...ms("leveNao") };
   }
   function acharNaBiblioteca(lista, nome) {
     let palavras = new Set(norm(nome).split(" ")), melhor = null;
@@ -406,7 +462,10 @@ var NxTreino = (() => {
     let apelidos = new Map((copia?.biblioteca ?? []).map((e) => [e.id, e.apelidos.join(" ")])), ps = norm(texto).split(" ").filter(Boolean), tirar = new Set(fora.map(norm)), principal = (o) => o.guia?.primarios[0] ?? "";
     return lista.filter((o) => !tirar.has(norm(o.nome)) && (!musculo || musculoCurto(principal(o)) === musculo) && ps.every((p) => norm([o.nome, apelidos.get(o.guia?.id ?? "") ?? "", ...o.guia?.primarios ?? []].join(" ")).includes(p))).sort((a, b) => Number(b.meu) - Number(a.meu) || ordemDo(principal(a)) - ordemDo(principal(b)) || a.nome.localeCompare(b.nome));
   }
-  var musculosDaBiblioteca = (copia) => [...new Set((copia?.biblioteca ?? []).map((e) => musculoCurto(e.primarios[0] ?? "")))].filter(Boolean).sort((a, b) => ordemDo(a) - ordemDo(b)), novoIdDaFicha = () => Array.from({ length: 10 }, () => Math.floor(Math.random() * 16).toString(16)).join(""), FAIXAS_DE_REPS = ["4–6", "6–8", "8–10", "8–12", "10–12", "12–15", "15–20"], DESCANSOS = [45, 60, 90, 120, 150, 180, 240];
+  var musculosDaBiblioteca = (copia) => [...new Set((copia?.biblioteca ?? []).map((e) => musculoCurto(e.primarios[0] ?? "")))].filter(Boolean).sort((a, b) => ordemDo(a) - ordemDo(b)), musculoDe = (copia, nome) => {
+    let m = musculoCurto(guiaDe(copia, nome)?.primarios[0] ?? "");
+    return musculosDaBiblioteca(copia).includes(m) ? m : "";
+  }, novoIdDaFicha = () => Array.from({ length: 10 }, () => Math.floor(Math.random() * 16).toString(16)).join(""), FAIXAS_DE_REPS = ["4–6", "6–8", "8–10", "8–12", "10–12", "12–15", "15–20"], DESCANSOS = [45, 60, 90, 120, 150, 180, 240];
   function moverNaLista(xs, de, para) {
     let r = [...xs], [x] = r.splice(de, 1);
     return x !== void 0 && r.splice(Math.max(0, Math.min(r.length, para)), 0, x), r;
@@ -503,6 +562,38 @@ var NxTreino = (() => {
     if (f.length > 3) return `Faltam séries em ${f.length} músculos`;
     let t = f.map((x) => `${String(x.falta).replace(".", ",")} de ${x.musculo}`);
     return `${f[0].falta === 1 && f.length === 1 ? "Falta" : "Faltam"} ${t.length > 1 ? `${t.slice(0, -1).join(", ")} e ${t.at(-1)}` : t[0]}`;
+  }
+  var forca = (e) => Math.max(0, ...e.series.filter((s) => s.tipo !== "aquecimento" && s.kg).map((s) => s.kg * (1 + s.reps / 30)));
+  function exerciciosParados(copia, agora) {
+    let de = Math.max(agora - 48384e5, (copia.preferencias?.leve ?? -SEMANA_LEVE_MS) + SEMANA_LEVE_MS), treinos = copia.historico.filter((h) => h.inicio >= de && h.inicio <= agora).sort((a, b) => b.inicio - a.inicio);
+    return [...new Map(copia.treinos.flatMap((t) => t.exercicios).map((e) => [norm(e.nome), e.nome])).values()].filter((nome) => {
+      let f = treinos.flatMap((h) => h.exercicios.filter((e) => norm(e.nome) === norm(nome)).slice(0, 1)).map(forca).filter(Boolean);
+      return f.length >= 4 && Math.max(...f.slice(0, 3)) <= f[3];
+    });
+  }
+  function sugerirSemanaLeve(copia, agora) {
+    if (!copia || naSemanaLeve(copia.preferencias, agora) || agora - (copia.preferencias?.leveNao ?? 0) < 14 * 864e5) return null;
+    let p = exerciciosParados(copia, agora);
+    return p.length < 2 ? null : `${p.length === 2 ? `${p[0]} e ${p[1]}` : `${p.length} exercícios`} não sobem há 3 treinos: uma semana com 60% do peso ajuda a voltar a subir.`;
+  }
+  function comecarSemanaLeve(copia, agora) {
+    let d = new Date(agora);
+    return d.setHours(0, 0, 0, 0), copia.historico.some((h) => h.inicio >= d.getTime()) ? d.setDate(d.getDate() + 1) : d.getTime();
+  }
+  var daParaDesfazerLeve = (copia) => !copia.historico.some((h) => naSemanaLeve(copia.preferencias, h.inicio));
+  function fraseDaSemanaLeve(p, agora) {
+    return !p?.leve || agora >= p.leve + SEMANA_LEVE_MS ? null : agora < p.leve ? "A semana leve começa amanhã, com 60% do peso." : `Semana leve até ${new Date(p.leve + SEMANA_LEVE_MS - 1).toLocaleDateString("pt-BR", { weekday: "long" }).replace("-feira", "")}. Os pesos já vêm com 60%.`;
+  }
+  function resumoDoMes(copia, agora) {
+    let d = new Date(agora), de = new Date(d.getFullYear(), d.getMonth(), 1).getTime(), passado = new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime(), h = copia?.historico ?? [], meus = h.filter((t) => t.inicio >= de && t.inicio <= agora);
+    if (!copia || !meus.length) return null;
+    let soma = (xs) => xs.reduce((s, t) => s + t.volume, 0), maior = (xs, n) => Math.max(0, ...xs.flatMap((t) => t.exercicios.filter((e) => norm(e.nome) === n)).flatMap((e) => e.series.filter((s) => s.tipo !== "aquecimento").map((s) => s.kg ?? 0))), ate = Math.min(de, passado + (agora - de)), doPassado = h.filter((t) => t.inicio >= passado && t.inicio < ate), velhos = h.filter((t) => t.inicio < de), recordes = [...new Map(meus.flatMap((t) => t.exercicios).map((e) => [norm(e.nome), e.nome]))].map(([n, exercicio]) => ({ exercicio, kg: maior(meus, n), antes: maior(velhos, n) })).filter((r) => r.antes > 0 && r.kg > r.antes && r.kg >= (copia.exercicios[r.exercicio]?.recorde ?? 0)).sort((a, b) => b.kg / b.antes - a.kg / a.antes), chega = h.some((t) => t.inicio < passado + 5 * 864e5), mes = d.toLocaleDateString("pt-BR", { month: "long" });
+    return { mes: mes[0].toUpperCase() + mes.slice(1), treinos: meus.length, volume: soma(meus), antes: chega && doPassado.length ? soma(doPassado) : null, recordes };
+  }
+  function fraseDoMes(r) {
+    if (!r.antes) return null;
+    let p = Math.round((r.volume / r.antes - 1) * 100);
+    return p ? `${Math.abs(p)}% a ${p > 0 ? "mais" : "menos"} que no mês passado até aqui` : "Igual ao mês passado até aqui";
   }
   var VISUAL_DA_ANILHA = {
     25: ["#C94A45", 104],

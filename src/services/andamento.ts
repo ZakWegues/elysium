@@ -39,7 +39,7 @@ export function limparAtivo(x: unknown): TreinoAtivo {
       if (!nome) throw new Error("exercício sem nome");
       const nota = typeof e["nota"] === "string" ? e["nota"].trim().slice(0, 200) : "";
       return {
-        nome, ...(nota ? { nota } : {}), descansoS: num(e["descansoS"], 15, 600) ?? 90,
+        nome, ...(nota ? { nota } : {}), descansoS: num(e["descansoS"], 15, 600) ?? 90, ...(e["dupla"] === true ? { dupla: true } : {}),
         series: (Array.isArray(e["series"]) ? e["series"].slice(0, 20) : []).map((sb): SerieAtiva => {
           const s = sb as Record<string, unknown>;
           const reps = num(s?.["reps"], 0, 100);

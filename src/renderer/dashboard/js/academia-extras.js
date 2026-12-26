@@ -5,9 +5,9 @@
 // ── biblioteca ──────────────────────────────────────────────────────────────
 
 /** Escolher um exercício por imagem, nome ou músculo. Devolve o nome, ou null se desistiu. */
-function acadBiblioteca(titulo, fora) {
+function acadBiblioteca(titulo, fora, inicial = "") {
   return new Promise((resolver) => {
-    let resposta = null, musculo = "";
+    let resposta = null, musculo = inicial; // trocar um exercício já abre no músculo dele
     const cartoes = (texto) => {
       const xs = T.opcoesDeExercicio(acad.copia, texto, musculo, fora), livre = texto.trim();
       return xs.map((o) => `<button class="acad-op" data-nome="${escHtml(o.nome)}">${acadFig(o.nome, o.guia)}<span class="u-cresce"><b>${escHtml(o.nome)}</b><small>${escHtml(o.guia?.primarios.join(", ") ?? "")}${o.meu ? `${o.guia ? " · " : ""}você já faz` : ""}</small></span></button>`).join("")
@@ -17,7 +17,7 @@ function acadBiblioteca(titulo, fora) {
     uFolha({
       titulo, larga: true, aoFechar: () => resolver(resposta),
       html: `<div class="u-campo"><input type="search" maxlength="80" placeholder="Nome ou músculo" autocomplete="off" aria-label="Procurar exercício"></div>
-        <div class="u-fila acad-chips">${T.musculosDaBiblioteca(acad.copia).map((m) => `<button class="u-chip" data-m="${escHtml(m)}" aria-pressed="false">${escHtml(m)}</button>`).join("")}</div>
+        <div class="u-fila acad-chips">${T.musculosDaBiblioteca(acad.copia).map((m) => `<button class="u-chip" data-m="${escHtml(m)}" aria-pressed="${m === inicial}">${escHtml(m)}</button>`).join("")}</div>
         <div class="acad-ops">${cartoes("")}</div>`,
       aoAbrir: (el, fechar) => {
         const campo = el.querySelector("input"), lista = el.querySelector(".acad-ops");
@@ -219,14 +219,14 @@ Object.assign(ACAD_ACOES, {
   ], t.nome); },
   "ficha-add": async () => { const t = acadFichaTreino(), n = await acadBiblioteca("Adicionar exercício", t.exercicios.map((e) => e.nome)); if (!n) return; acadFichaMudar(T.porNaFicha(acad.tela.treinos, t.id, n)); acadEl().querySelector(`[data-foco="f-${t.exercicios.length}-series"]`)?.focus(); },
   "ficha-menu-ex": (b) => { const t = acadFichaTreino(), i = Number(b.dataset.i), e = t.exercicios[i]; uMenu(b, [
-    { rotulo: "Trocar exercício", icone: "repeat", fazer: async () => { const n = await acadBiblioteca("Trocar por", t.exercicios.map((x) => x.nome)); if (n) acadFichaMudar(T.trocarNaFicha(acad.tela.treinos, t.id, i, n)); } },
+    { rotulo: "Trocar exercício", icone: "repeat", fazer: async () => { const n = await acadBiblioteca("Trocar por", t.exercicios.map((x) => x.nome), T.musculoDe(acad.copia, e.nome)); if (n) acadFichaMudar(T.trocarNaFicha(acad.tela.treinos, t.id, i, n)); } },
     { rotulo: "Tirar da ficha", icone: "trash", perigo: true, fazer: () => acadFichaMudar(T.tirarDaFicha(acad.tela.treinos, t.id, i)) },
   ], e.nome); },
   "ficha-passo": (b) => { const i = Number(b.dataset.i), c = b.dataset.campo, v = acadFichaTreino().exercicios[i][c] + Number(b.dataset.d); acadFichaMudar(T.mudarNaFicha(acad.tela.treinos, acad.tela.qual, i, { [c]: v }), { desenhar: false }); acadEl().querySelector(`[data-foco="f-${i}-${c}"]`).value = acadFichaTreino().exercicios[i][c]; },
   faixa: (b) => acadFaixa(b.dataset.m),
   anilhas: () => {
     const ex = acad.ex, e = acadAtual().exercicios[ex], falta = e.series.findIndex((s) => !s.feita), i = acad.serie?.ex === ex && e.series[acad.serie.i] ? acad.serie.i : Math.max(0, falta);
-    acadAnilhas(e.nome, e.series[i]?.kg ?? T.anteriorDe(acad.copia, e.nome, i)?.kg ?? 0, (kg) => { acadMudar((a) => T.editarSerie(a, ex, i, "kg", kg)); const c = acadEl().querySelector(`[data-foco="${ex}-${i}-reps"]`); c?.focus(); c?.select(); });
+    acadAnilhas(e.nome, e.series[i]?.kg ?? T.valorDaVez(acadAtual(), acad.copia, ex, i)?.kg ?? 0, (kg) => { acadMudar((a) => T.editarSerie(a, ex, i, "kg", kg)); const c = acadEl().querySelector(`[data-foco="${ex}-${i}-reps"]`); c?.focus(); c?.select(); });
   },
 });
 

@@ -6,7 +6,7 @@ import { CATALOGO, exercicioDoCatalogo, type ExercicioDoCatalogo } from "./catal
 import { mapaDosMusculos, NOME_DO_MUSCULO } from "./desenhoExercicio";
 import { juntarAndamento, marcarFalado, type EstadoAndamento } from "./andamento";
 import { limparPreferencias, type ExercicioDaBiblioteca, type PreferenciasAcademia } from "../compartilhado/academiaExtras";
-import { ajustarDescanso as ajustarDescansoDo, ESQUECIDO_MS, juntarFeitos, marcadas, montarAtivo, paraEnviar, semSeVer, subirVersao, versaoDe, type TreinoAtivo, type Versao } from "../compartilhado/treinoAtivo";
+import { ajustarDescanso as ajustarDescansoDo, ESQUECIDO_MS, juntarFeitos, marcadas, montarAtivo, naSemanaLeve, paraEnviar, semSeVer, subirVersao, versaoDe, type TreinoAtivo, type Versao } from "../compartilhado/treinoAtivo";
 import { mudouDepois } from "./maisRecente";
 
 /**
@@ -43,6 +43,8 @@ export interface Exercicio {
   obs?: string;
   /** 20/12: o descanso entre séries, em segundos (o timer da sessão usa). */
   descanso?: number;
+  /** 26/12: em dupla com o exercício seguinte (uma série de cada). */
+  dupla?: boolean;
 }
 
 export interface Treino {
@@ -703,7 +705,7 @@ function limparExercicio(e: Partial<Exercicio> & { nome?: unknown }): Exercicio 
   const int = (v: unknown, ate: number) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= ate ? v : undefined);
   const txt = (v: unknown, ate: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, ate) : undefined);
   const descanso = int(e.descanso, 600);
-  return exercicioDe(nome, { tipo, aquecimento: int(e.aquecimento, 5), series: int(e.series, 10), reps: txt(e.reps, 12), carga: txt(e.carga, 20), obs: txt(e.obs, 120), descanso: descanso && descanso >= 15 ? descanso : undefined });
+  return exercicioDe(nome, { tipo, aquecimento: int(e.aquecimento, 5), series: int(e.series, 10), reps: txt(e.reps, 12), carga: txt(e.carga, 20), obs: txt(e.obs, 120), descanso: descanso && descanso >= 15 ? descanso : undefined, dupla: e.dupla === true || undefined });
 }
 
 export function salvarTreino(t: { id?: string; nome: string; exercicios: unknown[]; ordem?: number }): Treino {
@@ -1094,13 +1096,16 @@ export function copiaAcademia(agora = new Date()): CopiaAcademia {
   const feitos = store.get("feitos", []);
   const historico = historicoDeTreinos(40);
   const registros = store.get("registros", []);
+  // O que ele fez na semana leve não vira "a última vez" nem puxa a sugestão para baixo.
+  const preferencias = limparPreferencias(store.get("preferencias", null));
+  const deVerdade = registros.filter((r) => !naSemanaLeve(preferencias, new Date(`${r.data}T23:59`).getTime()));
   const exercicios: CopiaAcademia["exercicios"] = {};
   for (const e of treinos.flatMap((t) => t.exercicios)) {
     if (exercicios[e.nome]) continue;
     exercicios[e.nome] = {
-      anterior: anteriorPorSerie(registros, e.nome, agora.getTime() + 1),
+      anterior: anteriorPorSerie(deVerdade, e.nome, agora.getTime() + 1),
       recorde: recordeDe(registros, e.nome)?.kg ?? null,
-      sugestao: sugestaoDeCarga(e, ultimaVezDoExercicio(registros, e.nome, hoje)),
+      sugestao: sugestaoDeCarga(e, ultimaVezDoExercicio(deVerdade, e.nome, hoje)),
       descansoS: descansoDe(e),
       guia: guiaDoExercicio(e.nome),
     };
@@ -1111,7 +1116,7 @@ export function copiaAcademia(agora = new Date()): CopiaAcademia {
     temFichaAnterior: !!store.get("fichaAnterior", null)?.length,
     exercicios, historico, em: agora.getTime(),
     biblioteca: CATALOGO.map((c) => ({ ...guiaDo(c), apelidos: c.apelidos })),
-    preferencias: limparPreferencias(store.get("preferencias", null)),
+    preferencias,
   };
 }
 
@@ -1126,7 +1131,8 @@ export function salvarPreferencias(x: unknown, base?: unknown): PreferenciasAcad
       for (const k of new Set([...Object.keys(d), ...Object.keys(v)])) if (!igual(d[k], v[k])) { if (k in v) r[k] = v[k]; else delete r[k]; }
       return r;
     };
-    p = { placas: igual(p.placas, b.placas) ? aqui.placas : p.placas, barras: juntar(b.barras, p.barras, aqui.barras), alvos: juntar(b.alvos, p.alvos, aqui.alvos) };
+    const { leve, leveNao } = Object.fromEntries((["leve", "leveNao"] as const).map((k) => [k, p[k] === b[k] ? aqui[k] : p[k]])) as Pick<PreferenciasAcademia, "leve" | "leveNao">;
+    p = { ...(leve ? { leve } : {}), ...(leveNao ? { leveNao } : {}), placas: igual(p.placas, b.placas) ? aqui.placas : p.placas, barras: juntar(b.barras, p.barras, aqui.barras), alvos: juntar(b.alvos, p.alvos, aqui.alvos) };
   }
   store.set("preferencias", p);
   return p;
