@@ -7,6 +7,7 @@ import * as net from "node:net";
 import * as path from "node:path";
 import { PORTA_DESPERTADOR, tokensQueValem, urlDoDespertador } from "./regras";
 import { criarServidor } from "./servidor";
+import { conferirDados } from "../main/jsonFirme";
 
 /**
  * O despertador (29/11): `ELYSIUM.exe --despertador`, sem janela e sem o resto do app (~50 MB).
@@ -21,6 +22,8 @@ import { criarServidor } from "./servidor";
  * Um só por vez: quem não consegue a porta 4199 sai.
  */
 
+// Antes do primeiro `new Store()`: ele sobe com o Windows, às vezes antes do app.
+try { conferirDados(app.getPath("userData")); } catch { /* segue com o que houver */ }
 app.disableHardwareAcceleration();
 // 01/12: sem janela nenhuma — nem processo de GPU nem rasterizador de reserva.
 app.commandLine.appendSwitch("disable-gpu");

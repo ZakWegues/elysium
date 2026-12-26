@@ -28,6 +28,7 @@ process.on("uncaughtException", (e) => { console.error("[main] erro não tratado
 process.on("unhandledRejection", (motivo) => { console.error("[main] promessa rejeitada sem tratamento:", motivo); });
 import * as os from "node:os";
 import { sincronizarInicioAutomatico, removerEntradaLegada } from "./autoLaunch";
+import { avisoDosEstragados } from "./jsonFirme";
 import { abrirSessao, fecharSessao, gravarLogAgora, iniciarLogEmArquivo, pastaDeLogs } from "./logArquivo";
 import { aplicarBackup, gravarBackup, lerBackup, montarBackup } from "../services/backup";
 import { montarDiagnostico } from "../services/diagnostico";
@@ -86,7 +87,7 @@ import { olharIniciativa } from "../services/iniciativa";
 import { conferirVigias } from "../services/vigias";
 import { garantirDespertador } from "../services/despertadorApp";
 import { definirNossaCamada, emJogo } from "../services/modoJogo";
-import { problemasParaAvisar, textoDoAviso, verificarSaude } from "../services/saude";
+import { definirDadosEstragados, problemasParaAvisar, textoDoAviso, verificarSaude } from "../services/saude";
 import { verificarConexoes } from "../services/conexoes";
 import { ligarSegundoPlano, tarefasDesde } from "../services/segundoPlano";
 import { quemOcupaGpu } from "../services/gpuGuard";
@@ -2078,6 +2079,9 @@ app.on("ready", async () => {
     refreshTray(s);
     enviarAoDash("voice:state", s);
   });
+
+  const estragados = avisoDosEstragados(app.getPath("userData"));
+  if (estragados) { definirDadosEstragados(estragados.corpo); notify(estragados.titulo, estragados.corpo); }
 
   recorderWin = createRecorderWindow();
   // 13/11: o modelo da transcrição local (Parakeet, ~490 MB) baixa sozinho uma vez, sem pressa.

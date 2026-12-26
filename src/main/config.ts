@@ -3,6 +3,7 @@ import Store from "electron-store";
 import { enderecoPermitido } from "../services/redeSegura";
 import { limparLugares, type Lugar } from "../compartilhado/tempo";
 import { limparProntas, RESPOSTAS_PRONTAS_PADRAO } from "../services/respostasRapidas";
+import { renovarCopia } from "./jsonFirme";
 import { perfilValido } from "../services/voiceStudio";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
@@ -941,6 +942,8 @@ export function getOrCreateServerToken(): string {
 export function regenerateServerToken(): string {
   const token = crypto.randomBytes(32).toString("hex");
   store.set("serverToken", token);
+  // Senão o token antigo voltaria pela cópia boa se o arquivo estragasse.
+  try { renovarCopia(path.dirname(store.path), "elysium-config.json"); } catch { /* na próxima abertura */ }
   return token;
 }
 
