@@ -5,6 +5,7 @@
 //   src/renderer/dashboard/js/gerado/estudo.js   conteúdo, sessões e gerador de contas (NxEstudo)
 //   src/renderer/dashboard/js/gerado/palco.js    o palco da Início: escolha, desenhos, céu e arranjo (NxPalco)
 //   src/renderer/dashboard/js/gerado/planeta.js  o planeta do ícone, em camadas (NxPlaneta)
+//   src/renderer/dashboard/js/gerado/dia.js      a semana, o dia montado e o fechar do dia (NxDia)
 //   src/renderer/dashboard/css/gerado/areas.css  a cor de cada área (academia, estudo, música…)
 // Mudou uma regra? Muda no celular e roda `node scripts/copiar-do-celular.mjs`. O teste
 // compartilhado.test.ts acusa cópia velha quando o repo do celular está ao lado.
@@ -18,7 +19,7 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CASA = process.env.ELYSIUM_M ?? path.resolve(RAIZ, "..", "elysium-m");
 export const CELULAR = path.join(CASA, "src", "lib");
 const AVISO = "// GERADO por scripts/copiar-do-celular.mjs a partir de elysium-m/src/lib. Não editar aqui.\n";
-const PACOTES = { treino: ["NxTreino", ["treinoAtivo", "academiaExtras", "numeros", "partesDoCorpo"]], estudo: ["NxEstudo", ["estudoSessao", "fsrs", "geradorMatematica", "entradaPalco"]], palco: ["NxPalco", ["palco", "palcoArte", "desenhos", "destaques", "layoutInicio", "ceu", "semanaDeTreino", "gradeInicio", "teclas", "../widgets/icones"]], planeta: ["NxPlaneta", ["planetaArte"]] };
+const PACOTES = { treino: ["NxTreino", ["treinoAtivo", "academiaExtras", "numeros", "partesDoCorpo"]], estudo: ["NxEstudo", ["estudoSessao", "fsrs", "geradorMatematica", "entradaPalco"]], palco: ["NxPalco", ["palco", "palcoArte", "desenhos", "destaques", "layoutInicio", "ceu", "semanaDeTreino", "gradeInicio", "teclas", "../widgets/icones"]], planeta: ["NxPlaneta", ["planetaArte"]], dia: ["NxDia", ["meuDia"]] };
 
 /** 22/12: as imagens das partes do corpo, as mesmas nos dois. */
 export const CORPO = { de: path.resolve(CELULAR, "..", "..", "assets", "corpo"), para: path.join(RAIZ, "src", "renderer", "dashboard", "img", "corpo") };

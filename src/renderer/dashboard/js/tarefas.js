@@ -52,13 +52,43 @@ function tcVisiveis() {
   const sem = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const q = sem(tcBusca.trim());
   return tcTodas
-    .filter(t => tcFiltro === "todas" || (tcFiltro === "feitas" ? t.feita : !t.feita))
+    .filter(t => tcFiltro === "todas" || tcFiltro === "semana" || (tcFiltro === "feitas" ? t.feita : !t.feita))
     .filter(t => !q || sem(`${t.texto} ${t.ressalva ?? ""}`).includes(q));
+}
+
+/** 26/12: a semana à vista: um dia por coluna; arrastar o cartão (ou o botão dele) muda o dia. */
+function tcHtmlSemana() {
+  const abertas = tcVisiveis().filter(t => !t.feita), soltas = abertas.filter(t => t.prazo === undefined);
+  const cartao = (t) => `
+    <div class="tc-cartao${tcAtrasada(t) ? " atrasada" : ""}" data-tc-id="${escHtml(t.id)}" draggable="true">
+      <button class="tc-texto" data-tc-editar="1" title="Editar"><span>${t.prioridade === "alta" ? "★ " : ""}${escHtml(t.texto)}</span>${t.prazo !== undefined && !t.semHora ? `<small>${tcAtrasada(t) ? tcQuando(t.prazo) : tcQuando(t.prazo).split(" ").pop()}</small>` : ""}</button>
+      <button class="tc-mover" data-tc-adiar="1" title="Mudar de dia" aria-label="Mudar ${escHtml(t.texto)} de dia">${ico("calendar", "ico-sm")}</button>
+    </div>`;
+  return `<div class="tc-semana">${NxDia.semanaDe(abertas).map(d => `
+    <section class="tc-dia" data-tc-dia="${d.dia}"><h4>${d.nome}<b>${d.numero}</b></h4>${d.tarefas.map(cartao).join("")}</section>`).join("")}</div>
+    ${soltas.length ? `<section class="tc-dia tc-soltas" data-tc-dia=""><h4>Sem data</h4><div>${soltas.map(cartao).join("")}</div></section>` : ""}`;
+}
+
+async function tcMudarDia(t, dia) {
+  const editar = (quando, semHora) => window.nx.rpc("tarefas.editar", { id: t.id, quando, semHora });
+  const { quando, semHora } = dia ? NxDia.noDia(t, dia) : { quando: null, semHora: false };
+  const r = await editar(quando, semHora);
+  if (r.error) { showToast(r.error, true); return; }
+  const era = t.prazo === undefined ? null : `${new Date(t.prazo).toLocaleDateString("sv-SE")}${t.semHora ? "" : `T${new Date(t.prazo).toTimeString().slice(0, 5)}`}`;
+  // Voltar para uma hora que já passou não dá: aí só avisa.
+  if (tcAtrasada(t)) showToast(`${t.texto}: ${tcQuando(r.result.tarefa.prazo, r.result.tarefa.semHora)}`);
+  else tcMostrarDesfazer(`${t.texto}: ${r.result.tarefa.prazo === undefined ? "sem data" : tcQuando(r.result.tarefa.prazo, r.result.tarefa.semHora)}`, async () => { await editar(era, !!t.semHora); tcAposMudar(); });
+  tcAposMudar();
 }
 
 function tcDesenhar() {
   const el = tcEl();
   if (!el) return;
+  if (tcFiltro === "semana") {
+    el.querySelectorAll("[data-tc-filtro]").forEach(b => b.classList.toggle("on", b.dataset.tcFiltro === "semana"));
+    el.querySelector("#tc-lista").innerHTML = tcHtmlSemana();
+    return;
+  }
   const grupos = tcAgrupar(tcVisiveis());
   const lista = el.querySelector("#tc-lista");
   el.querySelectorAll("[data-tc-filtro]").forEach(b => b.classList.toggle("on", b.dataset.tcFiltro === tcFiltro));
@@ -139,12 +169,15 @@ function tcMenuAdiar(t, ancora) {
   const menu = document.createElement("div");
   menu.className = "tc-menu";
   menu.setAttribute("role", "menu");
-  menu.innerHTML = [["1h", "Daqui a 1 hora"], ["hoje16", "Hoje às 16h"], ["amanha", "Amanhã"], ["semana", "Semana que vem"]]
+  const dias = NxDia.semanaDe([]).slice(2).map(d => [d.dia, `${d.nome.charAt(0).toUpperCase()}${d.nome.slice(1)}, dia ${d.numero}`]);
+  menu.innerHTML = [["1h", "Daqui a 1 hora"], ["hoje16", "Hoje às 16h"], ["amanha", "Amanhã"], ...dias, ["semana", "Semana que vem"]]
     .map(([k, txt]) => `<button role="menuitem" data-para="${k}">${txt}</button>`).join("");
   const r = ancora.getBoundingClientRect();
   menu.style.top = `${r.bottom + 4}px`;
   menu.style.left = `${Math.max(8, r.right - 180)}px`;
   document.body.appendChild(menu);
+  // Perto do fim da tela, abre para cima.
+  if (r.bottom + 4 + menu.offsetHeight > innerHeight) menu.style.top = `${Math.max(8, r.top - 4 - menu.offsetHeight)}px`;
   menu.querySelector("button").focus();
   const fechar = () => { menu.remove(); document.removeEventListener("mousedown", fora, true); };
   const fora = (e) => { if (!menu.contains(e.target)) fechar(); };
@@ -154,6 +187,7 @@ function tcMenuAdiar(t, ancora) {
     const b = e.target.closest("[data-para]");
     if (!b) return;
     fechar();
+    if (/^\d/.test(b.dataset.para) && b.dataset.para !== "1h") { tcMudarDia(t, b.dataset.para); return; }
     const res = await window.nx.rpc("tarefas.adiar", { id: t.id, para: b.dataset.para });
     if (res.error) { showToast(res.error, true); return; }
     showToast(res.result.mensagem ?? "Adiada.");
@@ -264,6 +298,31 @@ tcEl()?.addEventListener("click", async (e) => {
     tcAposMudar();
   }
 });
+
+// Arrastar entre os dias da semana.
+let tcArrastando = null;
+tcEl()?.addEventListener("dragstart", (e) => {
+  const c = e.target.closest?.(".tc-cartao");
+  if (!c) return;
+  tcArrastando = c.dataset.tcId;
+  e.dataTransfer.effectAllowed = "move";
+  c.classList.add("indo");
+});
+tcEl()?.addEventListener("dragover", (e) => {
+  const dia = e.target.closest?.("[data-tc-dia]");
+  tcEl().querySelectorAll(".tc-dia.alvo").forEach(x => { if (x !== dia) x.classList.remove("alvo"); });
+  if (!dia || !tcArrastando) return;
+  e.preventDefault();
+  dia.classList.add("alvo");
+});
+tcEl()?.addEventListener("drop", (e) => {
+  const dia = e.target.closest?.("[data-tc-dia]"), t = tcAchar(tcArrastando);
+  if (!dia || !t) return;
+  e.preventDefault();
+  const era = t.prazo === undefined ? "" : new Date(t.prazo).toLocaleDateString("sv-SE");
+  if (era !== dia.dataset.tcDia) tcMudarDia(t, dia.dataset.tcDia);
+});
+tcEl()?.addEventListener("dragend", () => { tcArrastando = null; tcEl().querySelectorAll(".indo, .alvo").forEach(x => x.classList.remove("indo", "alvo")); });
 
 /** Para quando vão as atrasadas: uma gaveta curta com três escolhas. */
 function tcPerguntarReagendar() {

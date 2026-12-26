@@ -77,6 +77,7 @@ import { geradorDeTelas } from "./geradorDeTelas";
 import { modelosDaGroq } from "./catalogoGroq";
 import { adicionarNaLista, alternarItem, apagarLista, limparFeitos, listarListas, removerItem, separarItens } from "./listas";
 import { campoMudouDepois, horaDaMudanca, mudouDepois } from "./maisRecente";
+import { guardarMeuDia } from "./meuDia";
 import { anotarNascido, idDoNascido } from "./nascidosNaRua";
 import { apagarHabito, apagarMeta, avancarMeta, listarHabitos, listarMetas, marcarHabito, pausarHabito, resumirHabito, salvarHabito, salvarMeta } from "./habitos";
 import { fatosDoDia, montarPainelHoje } from "./hoje";
@@ -1778,6 +1779,14 @@ const METHODS: Record<string, MethodDef> = {
   "metas.delete": { destructive: true, handler: async (params) => ({ ok: apagarMeta(requireString(params, "id")) }) },
   // Central "Hoje" (fase 16): o briefing inteiro numa chamada.
   "hoje.painel": { handler: async () => montarPainelHoje() },
+  // 26/12: o dia montado em um toque (`blocos` vazio = desmontar). A tela monta; aqui guarda o de hoje.
+  "hoje.guardarDia": {
+    handler: async (params) => {
+      const dia = requireString(params, "dia");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) throw new RpcError(400, "dia inválido");
+      return { meuDia: guardarMeuDia(dia, params["blocos"], horaDaMudanca(params["em"]), params["em"]) };
+    },
+  },
   // Bloco 191: "A Ely quer saber". Abrir = a pergunta entra na conversa como fala dela (a
   // resposta dele chega com contexto); dispensar = não pergunta mais.
   "acompanhamento.abrir": {

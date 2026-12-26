@@ -21,6 +21,8 @@ import { obterPlano, type ItemPlano } from "./planos";
 import { planoDeHoje } from "./estudo";
 import { cartoesDeHoje } from "./cartoes";
 import { estadoAcademia } from "./corpo";
+import { ultimoJogo } from "./biblioteca/estado";
+import { meuDia, type MeuDia } from "./meuDia";
 
 /**
  * Central "Hoje" (fase 16, 07/10): o briefing de manhã do Jarvis, numa tela. Junta o que
@@ -72,7 +74,11 @@ export interface PainelHoje {
     estudo: { id: string; titulo: string; detalhe: string; feito: boolean }[];
     /** 20/12 (Fase 4): o treino da vez na rotação (só com ficha cadastrada). */
     treino?: { id: string; nome: string; exercicios: number; feito: boolean; sessao?: { inicio: number; descansoAte?: number; descansoDe?: string } | null } | null;
+    /** 26/12: o último jogo, para o fim do dia montado. */
+    jogo?: string | null;
   };
+  /** 26/12: o dia montado em um toque; null = ainda não montou hoje. */
+  meuDia?: MeuDia | null;
   geradoEm: number;
 }
 
@@ -273,7 +279,7 @@ export async function montarPainelHoje(agora = new Date()): Promise<PainelHoje> 
     seguro(() => ideiaDoDia(fatos, false, agora), null),
     cardElysium(),
   ]);
-  return { ...base, frase, ideia, elysium, novidades: novidadesEmCache(agora), amanha: meuAmanha(tarefas, clima, agora), ocultos: cfg.hojeOcultos ?? [], acompanhamentos: pendentesDeAcompanhamento(agora.getTime()), paraHoje: await seguro(() => montarParaHoje(agora), undefined), atividade: await seguro(() => atividadeDeHoje(agora), [] as ItemDeAtividade[]), geradoEm: Date.now() };
+  return { ...base, frase, ideia, elysium, novidades: novidadesEmCache(agora), amanha: meuAmanha(tarefas, clima, agora), ocultos: cfg.hojeOcultos ?? [], acompanhamentos: pendentesDeAcompanhamento(agora.getTime()), paraHoje: await seguro(async () => ({ ...montarParaHoje(agora), jogo: await noPrazo(ultimoJogo(), 1500, null) }), undefined), meuDia: await seguro(() => meuDia(), null), atividade: await seguro(() => atividadeDeHoje(agora), [] as ItemDeAtividade[]), geradoEm: Date.now() };
 }
 
 /**

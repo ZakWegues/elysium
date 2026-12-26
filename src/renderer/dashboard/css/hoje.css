@@ -130,6 +130,14 @@
 .hoje-tarefa-texto { font-size: 13.5px; color: var(--text); }
 .hoje-tarefa.feita .hoje-tarefa-texto { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(var(--purple-rgb), 0.5); }
 .hoje-tarefa.feita .hoje-check { background: var(--purple-bright); color: var(--bg); border-color: var(--purple-bright); }
+/* 26/12: o dia montado (hora, círculo, nome, de onde vem) e o botão grande dele. */
+.hoje-bloco-do-dia { grid-template-columns: 44px 34px minmax(0, 1fr) 20px; }
+.hoje-bloco-do-dia > .ico { color: var(--muted); }
+.hoje-dia-botao { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; margin-top: 14px; border: 0; border-radius: var(--radius-10); background: var(--purple-bright); color: var(--bg); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.hoje-dia-botao[hidden] { display: none; }
+.hoje-dia-botao:disabled { opacity: 0.6; }
+.hoje-dia-botao span { text-align: left; }
+.hoje-dia-botao small { display: block; font-size: 12px; font-weight: 400; opacity: 0.85; }
 .hoje-ir-estudo { all: unset; cursor: pointer; min-width: 0; }
 .hoje-ir-estudo:has(.acad-fig) { display: flex; align-items: center; gap: 12px; }
 .hoje-ir-estudo:hover .hoje-tarefa-texto, .hoje-ir-estudo:focus-visible .hoje-tarefa-texto { color: var(--purple-bright); }
@@ -213,6 +221,23 @@
 .tc-menu { position: fixed; z-index: 1000; min-width: 180px; padding: 6px; border-radius: var(--radius-8); background: var(--surface, #1a1a2e); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0,0,0,0.4); display: flex; flex-direction: column; }
 .tc-menu button { text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font-family: inherit; font-size: 13px; cursor: pointer; }
 .tc-menu button:hover, .tc-menu button:focus-visible { background: rgba(var(--purple-rgb), 0.14); outline: none; }
+/* 26/12: a semana à vista. */
+.tc-semana { display: grid; grid-template-columns: repeat(7, minmax(112px, 1fr)); gap: 8px; overflow-x: auto; }
+.tc-dia { display: flex; flex-direction: column; gap: 6px; min-height: 180px; padding: 8px; border-radius: var(--radius-8); background: rgba(var(--purple-rgb), 0.05); outline: 2px solid transparent; outline-offset: -2px; }
+.tc-dia h4 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 2px 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.tc-dia h4 b { font-size: 18px; color: var(--text); }
+.tc-dia:first-child:not(.tc-soltas) { background: rgba(var(--purple-rgb), 0.13); }
+.tc-dia:first-child:not(.tc-soltas) h4, .tc-dia:first-child:not(.tc-soltas) h4 b { color: var(--text); }
+.tc-dia.alvo { outline-color: var(--purple-bright); }
+.tc-soltas { min-height: 0; margin-top: 8px; }
+.tc-soltas > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.tc-soltas .tc-cartao { flex: 0 1 200px; }
+.tc-cartao { display: flex; align-items: flex-start; gap: 2px; padding: 4px 2px 4px 9px; border-radius: 10px; background: var(--surface, #1a1a2e); cursor: grab; }
+.tc-cartao.indo { opacity: 0.4; }
+.tc-cartao .tc-texto { flex: 1; min-height: 28px; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+.tc-cartao.atrasada small { color: var(--red, #e05252); }
+.tc-mover { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.tc-mover:hover { color: var(--text); background: rgba(var(--purple-rgb), 0.12); }
 .tc-check { display: flex !important; flex-direction: row !important; gap: 8px; align-items: center; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
