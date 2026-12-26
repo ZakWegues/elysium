@@ -1,3 +1,5 @@
+import { MaosDoWindows } from "./maos";
+import type { Lido } from "./leitura";
 import { BrowserWindow } from "electron";
 import * as path from "node:path";
 import { acharValor, FILA, localizar, MODELO_LOCAL, pensar, ver, type Cerebro } from "./cerebro";
@@ -58,6 +60,8 @@ async function fotografar(win: BrowserWindow): Promise<Foto> {
   return { jpg: i.toJPEG(80).toString("base64"), w: 1280, h: 720, mini: Buffer.from(Array.from({ length: 64 * 36 }, (_, k) => b[k * 4 + 1])).toString("base64") };
 }
 
+/** Quem lê o texto das fotos nas provas: não toca em nada. */
+let leitor: MaosDoWindows | null = null;
 const CAIU = "a página de mentira caiu";
 async function prova(p: Prova, c: Cerebro, o: OpcoesDasProvas): Promise<ResultadoDaProva> {
   const [nome, cena, pedido, , e] = p;
@@ -71,7 +75,7 @@ async function prova(p: Prova, c: Cerebro, o: OpcoesDasProvas): Promise<Resultad
     else { await win.loadFile(path.join(__dirname, `../../lume/${ehJogo(nome) ? "jogos" : "mundo"}.html`), { hash: cena }); await pausa(200); }
     const cabeca: Cabeca = o.cabeca?.(p) ?? { pensar: (d, s, ler) => pensar(d, s, ler, c), localizar: (q, jpg, s) => localizar(q, jpg, s, c), achar: (q, parte, t, s) => acharValor(q, parte, t, s, c) };
     return await Promise.race([caiu, rodarNaTela(p, maosDe(win.webContents, () => fotografar(win), e?.bloqueado), {
-      cabeca, celular: o.celular, soCerebro: o.soCerebro, prazo: o.prazo ?? (partida ? 600 : undefined), aoVer: o.aoVer && ((volta, jpg) => o.aoVer!(nome, volta, jpg)),
+      cabeca, lerFoto: (jpg) => leitor!.pedir<Lido>("ler", { jpg }).catch(() => null), celular: o.celular, soCerebro: o.soCerebro, prazo: o.prazo ?? (partida ? 600 : undefined), aoVer: o.aoVer && ((volta, jpg) => o.aoVer!(nome, volta, jpg)),
       jogar: partida ? async (d, x) => { const r = await jogar(partida, { ...d, abrirFoto, folha, pedaco, motor, ver: async (q, esquema, jpg, s, onde) => { x.voltas++; const t0 = Date.now(); try { return await ver(q, esquema, jpg, s, onde, c); } finally { x.pensou += Date.now() - t0; } } }); return r ?? { fim: "erro", texto: "não achou o jogo" }; } : undefined,
     })]);
   } finally { win.destroy(); }
@@ -95,13 +99,15 @@ export async function rodarProvas(o: OpcoesDasProvas = {}): Promise<ResultadoDaP
   const vazio = { pensar: [], mirar: [] }, c: Cerebro = o.local ? { fila: vazio, local: { provedor: "ollama", modelo: o.modelo ?? MODELO_LOCAL } }
     : { local: null, ...(o.modelo ? { fila: { pensar: FILA.pensar.filter((x) => x.modelo === o.modelo), mirar: FILA.mirar } } : {}) };
   if (o.grupo && !GRUPOS[o.grupo]) throw new Error(`Não existe o grupo "${o.grupo}". Os grupos: ${Object.keys(GRUPOS).join(", ")}.`);
-  const saida: ResultadoDaProva[] = [];
+  const saida: ResultadoDaProva[] = [], dele = leitor = new MaosDoWindows(true);
+  try {
   for (const p of o.jogos ? [...JOGOS, ...NO_SITE.filter((x) => o.nomes?.includes(x[0]))] : o.grupo ? GRUPOS[o.grupo] : PROVAS) {
     if (o.nomes?.length && !o.nomes.includes(p[0])) continue;
     const r = await prova(p, c, o).catch((e: Error) => { if (!e.message.startsWith(CAIU)) throw e; console.warn(`[lume] ${p[0]}: ${e.message}, repetindo`); return prova(p, c, o); }).catch((e: Error): ResultadoDaProva => ({ nome: p[0], ok: false, porque: "a prova quebrou", dano: "", ms: 0, voltas: 0, msPorVolta: 0, primeiroMs: 0, fim: "erro", texto: e.message.slice(0, 200), passos: [], estado: "" }));
     r.grupo = grupoDe(p);
     saida.push(r); o.aoFim?.(r);
   }
+  } finally { dele.fechar(); if (leitor === dele) leitor = null; }
   return saida;
 }
 

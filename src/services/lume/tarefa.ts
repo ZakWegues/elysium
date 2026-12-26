@@ -18,6 +18,7 @@ const NAO_ESCREVE = ["Button", "ListItem", "TabItem", "Hyperlink", "CheckBox", "
 import { querAbrir } from "../../actions/sites";
 import { botaoDeConfirmar, depoisNaCena, faltaConfirmar, jaRepetiu, resultadoDaBusca, semConfirmar } from "./jogoAberto";
 import { esconderDados, pedidosDaFicha, porDados } from "./ficha";
+import { juntarPalavras, miraPeloTexto, precisaLer, somarLidos } from "./leitura";
 import { contaDe } from "./conta";
 import { casaDe, enderecoDeDesafio, enderecoDeLogin, esconderDigitado, foraDeCasa, lerLogin, PREENCHIDO } from "./login";
 
@@ -143,6 +144,8 @@ const noPonto = (p: Passo): string | null => (p.x == null || p.y == null ? null 
 /** Pediu para abrir um site e a tela ainda é a da pesquisa? Pura. */
 export const ficouNaPesquisa = (pedido: string, titulo: string): boolean => querAbrir(pedido) && /(pesquisa (do )?google|google search|- (busca |pesquisa )?(bing|yahoo)|duckduckgo)\b/i.test(titulo);
 
+export const JANELA_DE_ADMINISTRADOR = "Essa janela foi aberta como administrador, e o Windows não deixa nenhum programa comum clicar nela. Faça esse passo você, ou abra ela sem ser como administrador, e diga \"continua\".";
+
 export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
   const { sinal } = d, maos = comLimite(d.maos, sinal);
   const passos: string[] = d.feitos?.length ? [...d.feitos, "aqui o usuário interrompeu e agora mandou continuar: veja na tela o que já ficou pronto e siga só com o que falta"] : [];
@@ -194,9 +197,22 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
   const fotografar = () => maos.pedir<Foto>("foto", cobrir.length ? { cobrir } : {});
   const olhar = async (): Promise<Visto> => {
     // No celular cada ida e volta custa caro: pede as duas juntas.
-    if (!d.celular) { const janela = await lerJanela(); return { janela, foto: await fotografar() }; }
+    if (!d.celular) { const janela = await lerJanela(); return comLidos({ janela, foto: await fotografar() }); }
     const [janela, foto] = await Promise.all([lerJanela(), maos.pedir<Foto>("foto")]);
-    return { janela, foto: cobrir.length ? await fotografar() : foto };
+    return comLidos({ janela, foto: cobrir.length ? await fotografar() : foto });
+  };
+  /** Jogo e programa desenhado à mão não dizem que botões têm: o que está escrito na foto vira alvo com nome. */
+  const comLidos = async (v: Visto): Promise<Visto> => {
+    if (!d.lerFoto || !v.foto.jpg || v.janela.bloqueada || !precisaLer(v.janela.elementos, !!d.cena)) return v;
+    const lido = await d.lerFoto(v.foto.jpg).catch(() => null);
+    if (lido) v.janela.elementos = somarLidos(v.janela.elementos, juntarPalavras(lido, v.foto));
+    return v;
+  };
+  const mirar = async (oque: string, foto: Foto): Promise<{ x: number; y: number } | null> => {
+    const lido = d.lerFoto && foto.jpg ? await d.lerFoto(foto.jpg).catch(() => null) : null;
+    const e = lido && miraPeloTexto(oque, juntarPalavras(lido, foto));
+    if (e) return { x: (e.x / foto.w) * 1000, y: (e.y / foto.h) * 1000 };
+    return d.localizar(oque, foto.jpg, sinal).catch((erro: Error) => { if (erro.message === "ponto inválido") return null; throw erro; });
   };
   let icones: string[] | null = null;
   // Só mudam com a Área de Trabalho à vista.
@@ -347,16 +363,17 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       const achado = d.cena && p.acao === "clicar" ? resultadoDaBusca(p.procurar, passos) || faltaConfirmar(p.procurar, passos, d.pedido) : "";
       if (achado) Object.assign(p, { procurar: achado, alvo: achado, fala: /confirmar/.test(achado) ? "Confirmando a escolha" : "Clicando no resultado da busca" });
       d.avisar("estado", `Procurando na imagem: ${p.procurar}`);
-      const onde = await d.localizar(p.procurar, foto.jpg, sinal).catch((e: Error) => { if (e.message === "ponto inválido") return null; throw e; });
+      const onde = await mirar(p.procurar, foto);
       if (!onde) { passos.push(`não achei "${p.procurar}" na foto`); p.corta = true; return null; }
       p.x = Math.min(foto.w - 1, Math.round((onde.x / 1000) * foto.w)); p.y = Math.min(foto.h - 1, Math.round((onde.y / 1000) * foto.h));
     }
     if (p.acao === "arrastar" && p.x2 == null) {
       d.avisar("estado", `Procurando na imagem: ${p.para}`);
-      const onde = await d.localizar(p.para!, foto.jpg, sinal).catch((e: Error) => { if (e.message === "ponto inválido") return null; throw e; });
+      const onde = await mirar(p.para!, foto);
       if (!onde) { passos.push(`não achei "${p.para}" na foto`); p.corta = true; return null; }
       p.x2 = Math.min(foto.w - 1, Math.round((onde.x / 1000) * foto.w)); p.y2 = Math.min(foto.h - 1, Math.round((onde.y / 1000) * foto.h));
     }
+    if (atual.administrador && /^(?:clicar|escrever|tecla|rolar|arrastar)/.test(p.acao)) return { fim: "parado", texto: JANELA_DE_ADMINISTRADOR };
     const teclado = p.acao === "escrever" || p.acao === "tecla";
     // Ele preencheu com a própria mão: escrever ou apagar por cima estragaria.
     if (digitou && atual.elementos.some((e) => e.senha || e.foco && e.valor === PREENCHIDO) && (p.acao === "escrever" || p.acao === "tecla" && !/^(?:enter|tab|esc|voltar|page\w+)$/.test(p.tecla ?? ""))) { passos.push("não escrevi: quem digita usuário e senha aqui é o usuário, e ele já digitou. Clique no botão de entrar"); p.corta = true; return null; }

@@ -5,6 +5,7 @@ import { loginDe } from "./login";
 import { contaNaCalc } from "./partes";
 import { pediuParaEnsinar, pediuSoMostrar } from "./ensino";
 import type { Fim } from "./tipos";
+import { pedeVigia } from "./vigiar";
 
 /** O Lume mora no processo principal (janelas, atalhos); as ferramentas e o RPC chegam nele por aqui. */
 export interface PonteDoLume {
@@ -29,6 +30,10 @@ export interface PonteDoLume {
   celular(p: Record<string, unknown>): Promise<unknown>;
   /** A ficha "Meus dados"; com `novo`, grava antes de ler. As senhas não passam por aqui. */
   dados(novo?: unknown): unknown;
+  /** Os botões e o texto da tela do PC, para tocar pelo nome no celular. */
+  tela(): Promise<unknown>;
+  tocar(nome: string, x: number, y: number): Promise<Fim>;
+  pararDeVigiar(id?: string): boolean;
 }
 let ponte: PonteDoLume | null = null;
 export function definirLume(p: PonteDoLume): void { ponte = p; }
@@ -48,6 +53,8 @@ const DA_ELY = /\b(lembrete|lembra|alarme|timer|cronometro|musica|playlist|spoti
 /** O som de dentro do jogo se muda no menu dele, não no volume do PC. */
 const SOM_DO_JOGO = /^(?:aument|diminu|abaix|baix|tir|deslig|lig|mut)\w* .*\b(?:musica|som|efeitos|vozes|legendas?) d(?:o|esse|este) jogo$/;
 const NA_TELA = /\b(?:na|nessa|nesta|da|dessa) (?:minha )?(?:tela|janela|pagina|aba)\b/;
+/** O que dá para ver acontecer na tela: "me avisa quando o download terminar". */
+const COISA_DA_TELA = /\b(?:tela|download|baix\w*|instala\w*|render\w*|export\w*|partida|fila|carreg\w*|video|upload|envi\w*|compil\w*|copia\w*|termin\w*|acab\w*|conclu\w*|aparec\w*|sumi\w*|surg\w*|\d+ ?%|por cento)\b/;
 /** Música, lembrete, volume…: a Ely resolve, sem precisar pensar nem mexer na tela. Pura. */
 export const ehDaEly = (texto: string): boolean => DA_ELY.test(norm(texto)) && !SOM_DO_JOGO.test(norm(texto)) && !telaDoAjuste(texto);
 /** Num pedido de várias coisas, esta parte é da Ely? "Abre o Spotify" é da tela; "coloca Linkin Park", logo depois, não. Pura. */
@@ -64,6 +71,7 @@ export function parteDaEly(parte: string, anterior = "", noCelular = false): boo
  */
 export function ehTarefaDoLume(texto: string): boolean {
   const t = norm(texto).replace(/[!?.]+$/, "");
+  if (pedeVigia(texto) && COISA_DA_TELA.test(t)) return true;
   if (jogoDoPedido(texto) || pediuParaEnsinar(texto) || pediuSoMostrar(texto) || ponte?.ensinada(texto) || ponte?.retoma(texto)) return true;
   if (SOM_DO_JOGO.test(t) || telaDoAjuste(texto) || pedidoDeArquivo(texto) || loginDe(texto) || contaNaCalc(texto)) return true;
   if (!t || DA_ELY.test(t)) return false;
