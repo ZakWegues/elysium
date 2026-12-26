@@ -22,6 +22,10 @@ describe("saúde do ELYSIUM (fase 12)", () => {
     expect(avaliarSaude(base()).every(i => i.nivel === "ok")).toBe(true);
   });
 
+  it("dados estragados na abertura aparecem como aviso, com o que foi feito (26/12)", () => {
+    expect(avaliarSaude({ ...base(), dados: "Voltou da última cópia boa: tarefas." }).find(i => i.id === "dados")).toMatchObject({ nivel: "aviso", detalhe: "Voltou da última cópia boa: tarefas." });
+  });
+
   it("a noite de 29/09: Ollama parado, Groq no limite, boot na cópia velha, disco cheio", () => {
     const f = base();
     f.ollama = { ok: false, detalhe: "o Ollama não está rodando (inicie o serviço)" };

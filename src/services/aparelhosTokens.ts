@@ -1,5 +1,7 @@
 import Store from "electron-store";
 import * as crypto from "node:crypto";
+import * as path from "node:path";
+import { renovarCopia } from "../main/jsonFirme";
 
 /**
  * Um token por aparelho (25/11, com a ponte). Antes todos os celulares usavam o mesmo: tirar um era
@@ -30,8 +32,13 @@ export function tokenDoAparelho(mestre: string, id: string): string {
   return crypto.createHmac("sha256", mestre).update(`aparelho:${id}`).digest("hex");
 }
 
-let aoMudar: () => void = () => {};
-export function avisarQuandoMudar(f: () => void): void { aoMudar = f; }
+let avisar: () => void = () => {};
+export function avisarQuandoMudar(f: () => void): void { avisar = f; }
+function aoMudar(): void {
+  // A cópia boa acompanha na hora: com a velha, um celular já tirado voltaria se o arquivo estragasse.
+  try { renovarCopia(path.dirname(store.path), "aparelhos-tokens.json"); } catch { /* na próxima abertura */ }
+  avisar();
+}
 
 const novoId = (): string => crypto.randomBytes(8).toString("hex");
 const nomeLimpo = (n: string): string => n.replace(/[\x00-\x1f<>&"]/g, "").trim().slice(0, 40) || "Celular";

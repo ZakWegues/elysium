@@ -78,17 +78,19 @@ const apikeySave  = document.getElementById("apikey-save");
 
 async function loadApiKey() {
   try {
-    const k = await window.nx.getApiKey();
-    if (k) apikeyInput.value = apikeyInput.defaultValue = k.slice(0, 8) + "…";
+    const { existe, final } = await window.nx.chaveGroq();
+    if (!existe) return;
+    apikeyInput.value = "";
+    apikeyInput.placeholder = final ? `Chave salva, termina em ${final}` : "Chave salva";
   } catch { /* ignore */ }
 }
 
 apikeySave.addEventListener("click", async () => {
   const k = apikeyInput.value.trim();
-  if (!k || k.endsWith("…")) return;
+  if (!k) return;
   try {
     await window.nx.setApiKey(k);
-    apikeyInput.value = apikeyInput.defaultValue = k.slice(0, 8) + "…";
+    await loadApiKey();
     addBubble("system", "API key salva.");
   } catch { addBubble("error", "Falha ao salvar API key."); }
 });

@@ -28,6 +28,7 @@ process.on("uncaughtException", (e) => { console.error("[main] erro não tratado
 process.on("unhandledRejection", (motivo) => { console.error("[main] promessa rejeitada sem tratamento:", motivo); });
 import * as os from "node:os";
 import { sincronizarInicioAutomatico, removerEntradaLegada } from "./autoLaunch";
+import { avisoDosEstragados } from "./jsonFirme";
 import { abrirSessao, fecharSessao, gravarLogAgora, iniciarLogEmArquivo, pastaDeLogs } from "./logArquivo";
 import { aplicarBackup, gravarBackup, lerBackup, montarBackup } from "../services/backup";
 import { montarDiagnostico } from "../services/diagnostico";
@@ -35,7 +36,7 @@ import { esquecerAparelhos, listarAparelhos } from "../services/aparelhos";
 import { avisarQuandoMudar, esquecerPareados, idDoQr, listarPareados, revogar, tokenDoAparelho, tokensVivos } from "../services/aparelhosTokens";
 import { estadoDaPonte, iniciarPonte, ligarPonte, permitidosMudaram } from "../services/ponte";
 import * as QRCode from "qrcode";
-import { gravarCofre, lerCofre, getConfig, getApiKey, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, setOpenRouterKey, getTavilyKey, setTavilyKey } from "./config";
+import { gravarCofre, lerCofre, getConfig, getApiKey, resumoDaChave, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, setOpenRouterKey, getTavilyKey, setTavilyKey } from "./config";
 import { agendarMedicao, conferirChave, medirProvedores } from "../services/medirProvedores";
 import { ligarCotasNoDisco, resumoDosProvedores } from "../services/cotaProvedores";
 import { limparCacheClima } from "../services/clima";
@@ -86,7 +87,7 @@ import { olharIniciativa } from "../services/iniciativa";
 import { conferirVigias } from "../services/vigias";
 import { garantirDespertador } from "../services/despertadorApp";
 import { definirNossaCamada, emJogo } from "../services/modoJogo";
-import { problemasParaAvisar, textoDoAviso, verificarSaude } from "../services/saude";
+import { definirDadosEstragados, problemasParaAvisar, textoDoAviso, verificarSaude } from "../services/saude";
 import { verificarConexoes } from "../services/conexoes";
 import { ligarSegundoPlano, tarefasDesde } from "../services/segundoPlano";
 import { quemOcupaGpu } from "../services/gpuGuard";
@@ -1491,7 +1492,8 @@ ipcMain.on("media:direct", async (_event, op: string) => {
 
 // ── config IPC ────────────────────────────────────────────────────────────────
 
-ipcMain.handle("config:get-api-key", () => getApiKey());
+// 26/12: a chave da Groq também não volta para a tela: só se existe e como termina.
+ipcMain.handle("config:chave-groq", () => resumoDaChave(getApiKey()));
 // 24/10: a chave do Gemini (Google AI Studio). Nunca volta para a tela: só o status e o modelo.
 ipcMain.handle("config:set-gemini-key", (_e, chave: unknown) => {
   if (typeof chave !== "string" || chave.length > 200) return { ok: false };
@@ -2078,6 +2080,9 @@ app.on("ready", async () => {
     refreshTray(s);
     enviarAoDash("voice:state", s);
   });
+
+  const estragados = avisoDosEstragados(app.getPath("userData"));
+  if (estragados) { console.warn(`[dados] aviso: ${estragados.corpo}`); definirDadosEstragados(estragados.corpo); notify(estragados.titulo, estragados.corpo); }
 
   recorderWin = createRecorderWindow();
   // 13/11: o modelo da transcrição local (Parakeet, ~490 MB) baixa sozinho uma vez, sem pressa.

@@ -56,6 +56,8 @@ export interface FatosSaude {
   tailscale?: EstadoTailscale;
   /** Bloco 127. Ausente = teste antigo; o servidor é tratado como de pé. */
   servidor?: { ouvindo: boolean; erro: string | null };
+  /** 26/12: dados que estavam estragados na abertura e o que foi feito. Ausente = tudo inteiro. */
+  dados?: string;
   /** Fase 19: para onde vai o som (a voz da Ely). Ausente = não deu para ler. */
   som?: SaidaDeSom | null;
   /** 27/11: o cérebro Hermes. Ausente = desligado em Ajustes ou teste antigo. */
@@ -138,6 +140,8 @@ export function avaliarSaude(f: FatosSaude): ItemSaude[] {
     itens.push({ id: "servidor", titulo: "Conexão com o celular", nivel: "erro", detalhe: `${f.servidor.erro ?? "o servidor não subiu"} — o celular não alcança este PC. Feche o outro programa (ou um ELYSIUM de desenvolvimento aberto); tento de novo a cada 30 s` });
   }
 
+  if (f.dados) itens.push({ id: "dados", titulo: "Seus dados", nivel: "aviso", detalhe: f.dados });
+
   // Celular
   if (f.celularConectado) itens.push({ id: "celular", titulo: "Celular", nivel: "ok", detalhe: "conectado agora" });
   else if (f.celularVistoEm === null) itens.push({ id: "celular", titulo: "Celular", nivel: "aviso", detalhe: "nunca falou com este PC — pareie pelo QR (orbe da Início)" });
@@ -178,6 +182,10 @@ export function avaliarSaude(f: FatosSaude): ItemSaude[] {
 
   return itens;
 }
+
+let dadosEstragados: string | undefined;
+/** O recado do conserto na abertura (jsonFirme.ts): fica no card até o app fechar. */
+export function definirDadosEstragados(corpo: string): void { dadosEstragados = corpo; }
 
 function lerBackupChaves(): number | null {
   try {
@@ -273,6 +281,7 @@ export async function verificarSaude(): Promise<ItemSaude[]> {
     backupChavesEm: lerBackupChaves(),
     tailscale,
     servidor: estadoDoServidor(),
+    dados: dadosEstragados,
     som,
     hermes: h.ligado ? { estado: h.estado, erro: h.erro, modelo: cfg.geminiModelo || h.modelo, semCota: hermesSemCota(cfg.geminiModelo) } : undefined,
     gemini: chaveGemini ? { semCotaEmTodos } : undefined,

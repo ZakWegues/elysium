@@ -6,6 +6,8 @@ O ELYSIUM não tem servidor próprio, conta, anúncio nem coleta de uso. Quem o 
 
 Conversas, memórias, tarefas, planos, treinos, estudos e ajustes ficam na pasta de dados do aplicativo, na sua conta do Windows. As chaves dos serviços são cifradas com a proteção do próprio Windows (DPAPI), quando ela está disponível.
 
+A cada abertura, o ELYSIUM guarda ali mesmo uma cópia desses arquivos (pasta `copias-boas`), para o caso de um deles estragar. O que você apaga some da cópia na próxima abertura. Um arquivo estragado fica guardado na pasta `estragados`.
+
 ## O que sai do computador
 
 Só o necessário para o que você usa, direto para cada empresa e com a sua chave ou conta:

@@ -27,6 +27,7 @@ Nenhum arquivo de ambiente é necessário. Para conversar com a Ely, cole a chav
 |---|---|
 | `npm run check` | tipos e testes; rode antes de todo pull request |
 | `npm test` | só os testes |
+| `npm run abrir` | compila e abre o app inteiro fora da tela, sem dados e com os arquivos de dados estragados; não mexe no ELYSIUM instalado |
 | `npm run build` | compila para `dist/` |
 | `npm run dist` | gera o instalador em `release/`, sem assinatura |
 
