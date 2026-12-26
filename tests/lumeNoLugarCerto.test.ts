@@ -37,7 +37,7 @@ describe("escrever no lugar certo", () => {
   });
   it("Calculadora com o cursor num botão: digita a conta do mesmo jeito", async () => {
     const m = mesa("Calculadora", "ApplicationFrameHost", { nome: "Igual a", tipo: "Button" });
-    const r = await m.rodar("faz 12 vezes 8", []);
+    const r = await m.rodar("faz 12 vezes 8", [], { confirmar: async (t: string) => { m.ordens.push(`perguntou ${t}`); return false; } });
     expect(m.ordens).toEqual(["esc", 'escreveu "12*8"', "enter"]); expect(r.texto).toBe("12 × 8 = 96.");
   });
   it("indo e voltando entre dois botões: para em vez de insistir até acabar o tempo", async () => {

@@ -231,7 +231,7 @@ export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focad
       const quer = semAcento(ctx.pedido);
       if (foco.nome && PEDE_BUSCA.test(quer) && !PEDE_ENVIO.test(quer) && !CAMPO_DE_CONVERSA.test(semAcento(foco.nome)) && !DIFICIL_DE_DESFAZER.test(semAcento(foco.nome))) return "";
       // Calculadora, bloco de notas e planilha: Enter é conta, linha ou célula, nunca envio.
-      if (NAO_MANDA.test(foco.processo ?? "") || /^a exibicao e /.test(semAcento(foco.nome))) return "";
+      if (NAO_MANDA.test(foco.processo ?? "") || /^(?:calculadora|calculator)$/i.test((foco.titulo ?? "").trim()) || /^a exibicao e /.test(semAcento(foco.nome))) return "";
       // Dar nome a uma pasta ou arquivo e entrar com a senha não enviam nada a ninguém.
       if (campoDeNome(foco.nome)) return "";
       if (foco.senha || (ARQUIVOS.test(foco.processo ?? "") && !DIFICIL_DE_DESFAZER.test(semAcento(foco.nome)))) return "";

@@ -132,7 +132,7 @@ function relatorio({ app: nome, pasta, origem, comando }) {
     .sort((a, b) => PESO[a.gravidade] - PESO[b.gravidade] || TIPO.indexOf(a.tipo) - TIPO.indexOf(b.tipo) || b.telas.length - a.telas.length || b.vezes - a.vezes);
   const soma = (k) => partes.reduce((s, p) => s + p[k], 0), telas = new Set(partes.flatMap((p) => p.telas));
   fs.writeFileSync(path.join(pasta, "relatorio.json"), JSON.stringify({ app: nome, partes: partes.map(({ defeitos, telas: _t, ...p }) => ({ ...p, achados: defeitos.length })), defeitos: lista }, null, 1));
-  const cel = (t) => String(t).replace(/\|/g, "\\|").replace(/\n/g, " "), curto = (l, n = 3) => l.slice(0, n).join(", ") + (l.length > n ? ` e mais ${l.length - n}` : "");
+  const cel = (t) => String(t).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " "), curto = (l, n = 3) => l.slice(0, n).join(", ") + (l.length > n ? ` e mais ${l.length - n}` : "");
   const contagem = TIPO.map((t) => [t, ...Object.keys(PESO).map((g) => lista.filter((d) => d.tipo === t && d.gravidade === g).length)]).filter((l) => l[1] + l[2] + l[3]);
   const md = [`# Varredura visual: ${nome}`, "", `${telas.size} telas, ${soma("fotos")} fotos, ${lista.length} defeitos diferentes, ${Math.round(soma("segundos") / 60)} min. Comando: \`${comando}\``, "", "| Tipo | Grave | Médio | Leve |", "|---|---|---|---|", ...contagem.map((l) => `| ${l.join(" | ")} |`), ""];
   for (const g of Object.keys(PESO)) {
