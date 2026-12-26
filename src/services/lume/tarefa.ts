@@ -16,7 +16,7 @@ const pausa = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((ok
 const NAO_ESCREVE = ["Button", "ListItem", "TabItem", "Hyperlink", "CheckBox", "RadioButton", "MenuItem", "Slider"];
 
 import { querAbrir } from "../../actions/sites";
-import { botaoDeConfirmar, depoisNaCena } from "./jogoAberto";
+import { botaoDeConfirmar, depoisNaCena, resultadoDaBusca } from "./jogoAberto";
 import { esconderDados, pedidosDaFicha, porDados } from "./ficha";
 import { contaDe } from "./conta";
 import { casaDe, enderecoDeDesafio, enderecoDeLogin, esconderDigitado, foraDeCasa, lerLogin, PREENCHIDO } from "./login";
@@ -339,6 +339,8 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       return null;
     }
     if (p.procurar) {
+      const achado = d.cena && p.acao === "clicar" ? resultadoDaBusca(p.procurar, passos) : "";
+      if (achado) Object.assign(p, { procurar: achado, alvo: achado, fala: "Clicando no resultado da busca" });
       d.avisar("estado", `Procurando na imagem: ${p.procurar}`);
       const onde = await d.localizar(p.procurar, foto.jpg, sinal).catch((e: Error) => { if (e.message === "ponto inválido") return null; throw e; });
       if (!onde) { passos.push(`não achei "${p.procurar}" na foto`); p.corta = true; return null; }

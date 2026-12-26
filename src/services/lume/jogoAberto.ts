@@ -79,5 +79,16 @@ export function depoisNaCena(alvo: string, escreveu: boolean, ja: boolean): stri
   return ja ? ` → você JÁ tinha clicado em "${alvo}" antes, então isso já está aberto. O próximo passo é OUTRO: o item que o pedido quer, na lista, ou o botão de confirmar` : " → confira na foto se funcionou";
 }
 
+/**
+ * Buscou "Thor" e ia clicar de novo no que já tinha clicado: o que falta é o resultado da busca.
+ * Devolve o alvo certo, ou "" se o clique é novo, se não houve busca ou se o resultado já foi clicado. Pura.
+ */
+export function resultadoDaBusca(alvo: string, passos: string[]): string {
+  const i = passos.map((p) => /^escrevi ".*" → escrito\./.test(p)).lastIndexOf(true), buscou = /^escrevi "(.+?)" →/.exec(passos[i] ?? "")?.[1];
+  if (!buscou || !/ → a busca está pronta/.test(passos[i - 1] ?? "")) return "";
+  const certo = `o quadro escrito "${buscou}" na lista de resultados, não o campo de busca`, foi = (t: string, onde: string[]) => onde.some((p) => p.includes(`"${t}"`));
+  return foi(alvo, passos.slice(0, i)) && !foi(certo, passos.slice(i)) ? certo : "";
+}
+
 /** Gastar moeda do jogo sempre passa por ele. Pura. */
 export const gastaNoJogo = (nome: string): string => (/\b(compr\w*|adquir\w*|v-?bucks|presente(?:ar)?|purchase|buy|gift|desbloquear|unlock)\b/.test(semAcento(nome)) ? `Clicar em "${nome.slice(0, 80)}", que pode gastar moeda do jogo` : "");

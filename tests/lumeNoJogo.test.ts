@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { rodar } from "../src/services/lume/tarefa";
 import { ehDaEly, ehTarefaDoLume } from "../src/services/lume/ponte";
 import { semPromessa } from "../src/services/lume/regras";
-import { botaoDeConfirmar, depoisNaCena, dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, pedeOutraCoisa, type JanelaCheia } from "../src/services/lume/jogoAberto";
+import { botaoDeConfirmar, depoisNaCena, dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, pedeOutraCoisa, resultadoDaBusca, type JanelaCheia } from "../src/services/lume/jogoAberto";
 
 const fort: JanelaCheia = { cobre: true, processo: "FortniteClient-Win64-Shipping", titulo: "Fortnite  ", preso: false };
 const nomes = ["Fortnite", "Spotify", "WhatsApp", "Calculadora", "Discord", "Google Chrome"];
@@ -53,6 +53,14 @@ describe("o ciclo dentro do jogo", () => {
     expect((await rodar(d)).fim).toBe("feito");
     expect(vistos[1].at(-1)).toMatch(/confira na foto/); expect(vistos[1].join()).not.toMatch(/Funcionou/);
     expect(pedidos).toContain("escrever");
+  });
+  it("buscou e ia clicar no mesmo quadro de novo: vai no resultado da busca", async () => {
+    const traje = { acao: "clicar", id: null, alvo: "botão 'TRAJE: Recruta'" }, miras: string[] = [];
+    const { d } = cena([traje, { acao: "clicar", id: null, alvo: "botão BUSCAR" }, { acao: "escrever", texto: "Thor" }, traje, traje]);
+    (d as unknown as { localizar: (q: string) => Promise<unknown> }).localizar = async (q) => { miras.push(q); return { x: 500, y: 100 * miras.length }; };
+    await rodar(d);
+    expect(miras[2]).toMatch(/quadro escrito "Thor"/); expect(miras[3]).toBe(traje.alvo);
+    expect(resultadoDaBusca("botão EQUIPAR", ['clicar em "botão BUSCAR" → a busca está pronta, mesmo', 'escrevi "Thor" → escrito. NÃO'])).toBe("");
   });
   it("não insiste para sempre no mesmo lugar", async () => {
     const { pedidos, d } = cena(Array(40).fill({ acao: "clicar", id: null, alvo: "aba VESTIÁRIO" })); await rodar(d);
