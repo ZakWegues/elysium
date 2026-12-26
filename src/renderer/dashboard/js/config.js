@@ -79,7 +79,7 @@ const apikeySave  = document.getElementById("apikey-save");
 async function loadApiKey() {
   try {
     const k = await window.nx.getApiKey();
-    if (k) apikeyInput.value = k.slice(0, 8) + "…";
+    if (k) apikeyInput.value = apikeyInput.defaultValue = k.slice(0, 8) + "…";
   } catch { /* ignore */ }
 }
 
@@ -88,7 +88,7 @@ apikeySave.addEventListener("click", async () => {
   if (!k || k.endsWith("…")) return;
   try {
     await window.nx.setApiKey(k);
-    apikeyInput.value = k.slice(0, 8) + "…";
+    apikeyInput.value = apikeyInput.defaultValue = k.slice(0, 8) + "…";
     addBubble("system", "API key salva.");
   } catch { addBubble("error", "Falha ao salvar API key."); }
 });

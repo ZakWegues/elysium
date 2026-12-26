@@ -19,6 +19,7 @@ import { acharHermes, encerrarArvore, garantirBuscaDoHermes, garantirMcp, garant
 import { contextoDoTurno } from "./persona";
 import { FimDoTurno, PRAZO_SINAL_FRIO_MS, PRAZO_SINAL_QUENTE_MS, rodarTurno } from "./sessao";
 import { aprovacaoPerigosa, descricaoDaAprovacao, falaDoEsclarecimento, respostaDeRecusa, respostasDoEsclarecimento, tipoDaPergunta } from "./aprovacoes";
+import { abrirTrava, jaLiberado } from "./trava";
 import { limparParaVoz, promptDePesquisa, separarFontes } from "./pesquisa";
 import type { Fonte } from "../contextoComando";
 import { blocoDoAppAgora } from "../conhecerOApp";
@@ -318,7 +319,21 @@ export function novaSessaoHermes(): void {
   if (hermesPronto()) void abrirSessao().catch(() => {});
 }
 
+/**
+ * 25/12: a trava dos comandos (ver `trava.ts`). Fica de pé com o app, não com o Hermes. A pergunta entra
+ * pelo mesmo caminho da licença que o Hermes pede; sem conversa nem tarefa em andamento, ninguém responde.
+ */
+export async function ligarTravaDoHermes(): Promise<void> {
+  if (!acharHermes()) return;
+  try {
+    await abrirTrava(path.join(app.getPath("userData"), "trava-hermes.json"), async (params) =>
+      s.aguardando ? (await tratarPedido("approval", params) as { choice?: string }).choice === "once" : null);
+  } catch (e) { console.warn("[hermes] a trava dos comandos não abriu:", e instanceof Error ? e.message : e); }
+}
+
 async function tratarPedido(metodo: string, params: Record<string, unknown>): Promise<unknown> {
+  // Ele já disse sim a este comando na trava: o Hermes não pergunta outra vez.
+  if (metodo === "approval" && jaLiberado(params.command)) return { choice: "once" };
   // Pesquisa não pede aprovação de nada: pergunta do servidor fora de um turno da conversa é recusada.
   if (s.pesquisando > 0 && !s.pedido) return respostaDeRecusa(metodo);
   const fn = s.aguardando;
@@ -421,24 +436,24 @@ async function tratarFim(fim: FimDoTurno, noTurno: boolean): Promise<RespostaHer
     return tratarFim(await fim.resto, noTurno);
   }
   if (tipo === "aprovacao") {
-    // 19/10: "pode tudo" vale 15 min — a tarefa segue sem perguntar de novo. E o "sim" vale para a
-    // sessão (`session`): o mesmo tipo de comando não volta a pedir licença na mesma conversa. O
-    // Hermes já roda no modo "smart" (o de baixo risco nem chega aqui) e os bloqueios fixos dele
-    // valem em qualquer resposta.
+    // 19/10: "pode tudo" vale 15 min — a tarefa segue sem perguntar de novo. 25/12: a resposta
+    // vale para UM comando (`once`). Com `session` o Hermes liberava o tipo inteiro ("rodar script")
+    // e o resto da conversa nem passava mais por aqui. O Hermes já roda no modo "smart" (o de baixo
+    // risco nem chega aqui) e os bloqueios fixos dele valem em qualquer resposta.
     // 14/11: só pergunta o que é sério de verdade (apagar, desinstalar, desligar, pagar…).
     if (liberacaoAtiva() || !aprovacaoPerigosa(fim.params)) {
-      fim.responder({ choice: "session" });
+      fim.responder({ choice: "once" });
       return tratarFim(await fim.resto, noTurno);
     }
     const pergunta = pedirConfirmacao(
       `${descricaoDaAprovacao(fim.params)} (Se for uma tarefa longa, diga "pode tudo" e eu não pergunto de novo.)`,
       async () => {
-        fim.responder({ choice: "session" });
+        fim.responder({ choice: "once" });
         const r = await tratarFim(await fim.resto, false);
         return r?.reply ?? "Feito.";
       },
       Date.now(),
-      () => fim.responder({ choice: "deny" }),
+      () => { fim.responder({ choice: "deny" }); void recusarOResto(fim.resto); },
     );
     return { reply: antes + pergunta, pergunta: true };
   }
@@ -448,6 +463,11 @@ async function tratarFim(fim: FimDoTurno, noTurno: boolean): Promise<RespostaHer
   const meu = s.esclarecimento;
   setTimeout(() => { if (s.esclarecimento === meu) { meu.responder({}); s.esclarecimento = null; } }, 91_000).unref?.();
   return { reply: antes + falaDoEsclarecimento(fim.params), pergunta: true };
+}
+
+/** Ele disse não, ou não respondeu: o que o agente ainda pedir neste turno também é não, em vez de ficar esperando. */
+async function recusarOResto(resto: Promise<FimDoTurno>): Promise<void> {
+  for (let f = await resto; f.tipo === "pergunta"; f = await f.resto) f.responder(respostaDeRecusa(f.metodo));
 }
 
 /**

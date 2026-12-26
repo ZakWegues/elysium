@@ -3,6 +3,7 @@ import { getConfig, getGeminiKey } from "../main/config";
 import { buildMemoryBlock } from "./memoryStore";
 import type { DefinicaoDeFerramenta } from "./llm";
 import { vozGeminiValida } from "./vozGemini";
+import { FONTES_EXTERNAS } from "./politicaFerramentas";
 import { falaDele, FERRAMENTAS_DO_LUME, ferramentaDoLume, INSTRUCOES_DO_LUME } from "./lume/aoVivo";
 
 /**
@@ -59,7 +60,7 @@ export async function ferramentaDoAoVivo(nome: string, args: Record<string, unkn
     const feito = executarComPolitica(nome, args ?? {}, leuDeFora, ouvido);
     // A conversa espera a ferramenta: o Lume passou de 6 s, ela segue falando e a cápsula mostra o fim.
     const r = nome === "usar_o_pc" ? await comPressa(feito, 6_000) : await feito;
-    if (nome === "buscar_na_web" || nome === "usar_o_pc") leuDeFora = true;
+    if (FONTES_EXTERNAS.has(nome)) leuDeFora = true;
     return { resultado: r.resultado.slice(0, 3000), pergunta: r.pergunta };
   } catch (e) { return { resultado: `Não consegui: ${e instanceof Error ? e.message : String(e)}` }; }
 }

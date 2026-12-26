@@ -11,7 +11,7 @@ import { definicoesDeFerramentas, executarFerramenta, ferramenta, normalizarArgs
 import { contextoRecente, falasRecentes, provedorDoRoteador, BrainAction } from "./brain";
 import { LINHA_DA_MEMORIA_VELHA } from "./atualidade";
 import { Corrida, elosLivres, naCadeia, cabeNoLimite, estimarTokens } from "./cadeia";
-import { marcarReserva } from "./contextoComando";
+import { comFontesDoPedido, enderecosAchados, marcarReserva } from "./contextoComando";
 import { ferramentasDoPedido } from "./ferramentasDoPedido";
 import { blocoDoAppAgora } from "./conhecerOApp";
 
@@ -415,11 +415,15 @@ export async function agir(
  * Ely LEU (e não pelo pedido dele) é barrada; ação sem volta vira pergunta ("Confirma? Diga
  * sim.") e só roda no "sim" do próximo pedido (`confirmacao.ts`).
  */
-export async function executarComPolitica(nome: string, args: Record<string, unknown>, contaminado: boolean, pedido: string): Promise<{ resultado: string; pergunta?: boolean }> {
+export function executarComPolitica(nome: string, args: Record<string, unknown>, contaminado: boolean, pedido: string): Promise<{ resultado: string; pergunta?: boolean }> {
+  return comFontesDoPedido(pedido, () => executarNaPolitica(nome, args, contaminado, pedido));
+}
+
+async function executarNaPolitica(nome: string, args: Record<string, unknown>, contaminado: boolean, pedido: string): Promise<{ resultado: string; pergunta?: boolean }> {
   // 29/11: "sim" a um plano que a Ely propôs vale pelo pedido de antes (ver pedidoParaPolitica).
   const anterior = [...falasRecentes()].reverse().find((f) => f.role === "user")?.content;
   const efetivo = pedidoParaPolitica(pedido, anterior);
-  const decisao = decidirChamada(nome, contaminado, efetivo.pedido, args, efetivo.confirmou);
+  const decisao = decidirChamada(nome, contaminado, efetivo.pedido, args, efetivo.confirmou, enderecosAchados());
   if (decisao.tipo === "bloquear") {
     console.warn(`[agente] ${nome} barrada: veio depois de ler conteúdo de fora e o pedido não pedia isso.`);
     return { resultado: decisao.mensagem };

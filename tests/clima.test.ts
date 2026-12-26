@@ -34,6 +34,11 @@ async function carregar() {
   vi.resetModules();
   return await import("../src/services/clima");
 }
+/** Anda o relógio de mentira enquanto espera (a segunda tentativa vem 1,5 s depois). */
+async function passando<T>(p: Promise<T>, ms = 2000): Promise<T> {
+  await vi.advanceTimersByTimeAsync(ms);
+  return p;
+}
 
 describe("clima — parse", () => {
   it("lê o agora, as próximas 6 horas a partir da hora cheia atual e o amanhã", async () => {
@@ -104,7 +109,7 @@ describe("clima — a frase falada (ação weather)", () => {
     expect(await (await carregar()).climaFalado()).toMatch(/defina em Ajustes/);
     config.climaCidade = "Recife";
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
-    expect(await (await carregar()).climaFalado()).toMatch(/sem internet/);
+    expect(await passando((await carregar()).climaFalado())).toMatch(/sem internet/);
   });
 });
 
@@ -116,8 +121,11 @@ describe("22/12: consulta que falha não some com o clima", () => {
       if (++n === 1) throw new Error("aborted");
       return { ok: true, json: async () => resposta };
     }));
-    const c = await (await carregar()).climaAgora();
-    expect(c).toMatchObject({ temperatura: 21.6, lat: -8.05, lon: -34.88, em: Date.now() });
+    const p = (await carregar()).climaAgora();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(n).toBe(1); // a segunda não sai colada na primeira
+    const c = await passando(p);
+    expect(c).toMatchObject({ temperatura: 21.6, lat: -8.05, lon: -34.88 });
     expect(n).toBe(2);
   });
 
@@ -126,18 +134,56 @@ describe("22/12: consulta que falha não some com o clima", () => {
     await m.climaAgora();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
     vi.setSystemTime(new Date(2026, 8, 18, 15, 10, 0));
-    const c = await m.climaAgora();
+    const c = await passando(m.climaAgora());
     expect(Math.round(c!.temperatura)).toBe(22);
     expect(c!.horas![0].hora).toBe(16);
+    // A hora em que foi lido vai junto, e a fala diz.
+    expect(new Date(c!.em!).getHours()).toBe(13);
+    expect(await m.climaFalado()).toMatch(/^Pela leitura das 13:20, em Recife, 22 graus/);
     expect(m.motivoDaFalha()).toBeNull();
     // Um minuto depois tenta de novo, em vez de esperar os 15.
     const antes = vi.mocked(fetch).mock.calls.length;
     vi.setSystemTime(new Date(2026, 8, 18, 15, 12, 0));
-    await m.climaAgora();
+    await passando(m.climaAgora());
     expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(antes);
     vi.setSystemTime(new Date(2026, 8, 18, 17, 0, 0));
-    expect(await m.climaAgora()).toBeNull();
+    expect(await passando(m.climaAgora())).toBeNull();
     expect(m.motivoDaFalha()).toBe("sem-rede");
+  });
+
+  it("25/12: rede lenta não segura a tela, e três telas juntas fazem uma consulta só", async () => {
+    const m = await carregar();
+    await m.climaAgora();
+    let soltar: (v: unknown) => void = () => {};
+    let previsoes = 0;
+    vi.stubGlobal("fetch", vi.fn((u: string) => {
+      if (u.includes("metar")) return Promise.resolve({ ok: true, status: 204 });
+      previsoes++;
+      return new Promise((ok) => { soltar = ok; });
+    }));
+    vi.setSystemTime(new Date(2026, 8, 18, 14, 0, 0));
+    const antigas = await passando(Promise.all([m.climaAgora(), m.climaAgora(), m.climaAgora()]), 3000);
+    expect(antigas.map((c) => new Date(c!.em!).getHours())).toEqual([13, 13, 13]);
+    expect(previsoes).toBe(1);
+    // A resposta chega depois: a próxima pergunta já vem com a leitura nova.
+    soltar({ ok: true, json: async () => resposta });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(new Date((await m.climaAgora())!.em!).getHours()).toBe(14);
+    expect(previsoes).toBe(1);
+  });
+
+  it("25/12: trocar de lugar no meio da consulta não prende nem mostra o lugar antigo", async () => {
+    const m = await carregar();
+    const saidas: ((v: unknown) => void)[] = [];
+    vi.stubGlobal("fetch", vi.fn((u: string) => (u.includes("metar") ? Promise.resolve({ ok: true, status: 204 }) : new Promise((ok) => { saidas.push(ok); }))));
+    const p = m.climaAgora();
+    Object.assign(config, { climaCidade: "Olinda", climaLat: -8.01, climaLon: -34.85 });
+    m.limparCacheClima();
+    saidas[0]({ ok: true, json: async () => resposta });
+    await vi.advanceTimersByTimeAsync(0);
+    saidas[1]({ ok: true, json: async () => resposta });
+    expect((await p)!.cidade).toBe("Olinda");
+    Object.assign(config, { climaCidade: "Recife", climaLat: -8.05, climaLon: -34.88 });
   });
 
   it("lugares salvos: trocar guarda os dois, tirar some, e o celular não apaga o que não conhece", async () => {

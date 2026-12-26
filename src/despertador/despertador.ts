@@ -3,11 +3,10 @@ import Store from "electron-store";
 import WebSocket from "ws";
 import { spawn } from "node:child_process";
 import * as fs from "node:fs";
-import * as http from "node:http";
 import * as net from "node:net";
 import * as path from "node:path";
-import { NoncesVistos, verificarAssinatura } from "../services/assinatura";
 import { PORTA_DESPERTADOR, tokensQueValem, urlDoDespertador } from "./regras";
+import { criarServidor } from "./servidor";
 
 /**
  * O despertador (29/11): `ELYSIUM.exe --despertador`, sem janela e sem o resto do app (~50 MB).
@@ -26,6 +25,9 @@ app.disableHardwareAcceleration();
 // 01/12: sem janela nenhuma — nem processo de GPU nem rasterizador de reserva.
 app.commandLine.appendSwitch("disable-gpu");
 app.commandLine.appendSwitch("disable-software-rasterizer");
+// 25/12: mesmo assim o Electron abria um processo de vídeo e um de rede (~100 MB). Aqui a rede é a do Node.
+app.commandLine.appendSwitch("in-process-gpu");
+app.commandLine.appendSwitch("enable-features", "NetworkServiceInProcess2");
 
 const dados = app.getPath("userData");
 const arquivoDeLog = path.join(dados, "logs", "despertador.log");
@@ -103,21 +105,10 @@ function ligarPonte(): void {
 
 const config = new Store<{ serverToken: string }>({ name: "elysium-config", defaults: { serverToken: "" } });
 const aparelhos = new Store<{ lista: { id: string }[]; pendente: string; mestreAte: number }>({ name: "aparelhos-tokens", defaults: { lista: [], pendente: "", mestreAte: 0 } });
-const vistos = new NoncesVistos();
 
-function assinado(cabecalho: string | undefined): boolean {
-  const agora = Date.now();
-  const tokens = tokensQueValem(config.get("serverToken"), { lista: aparelhos.get("lista"), pendente: aparelhos.get("pendente"), mestreAte: aparelhos.get("mestreAte") }, agora);
-  return tokens.some((t) => verificarAssinatura(cabecalho, "POST", "/acordar", t, Math.floor(agora / 1000), vistos).ok);
-}
-
-const servidor = http.createServer((req, res) => {
-  const responder = (status: number, corpo: object) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(corpo)); };
-  if (req.method === "GET" && req.url === "/") return responder(200, { despertador: true });
-  if (req.method !== "POST" || req.url !== "/acordar") return responder(404, { erro: "não existe" });
-  const cab = req.headers["x-elysium-assinatura"];
-  if (!assinado(Array.isArray(cab) ? cab[0] : cab)) return responder(401, { erro: "assinatura" });
-  void abrirApp("pedido do celular pela rede de casa").then((r) => responder(200, { ok: true, estado: r }));
+const servidor = criarServidor({
+  tokens: () => tokensQueValem(config.get("serverToken"), { lista: aparelhos.get("lista"), pendente: aparelhos.get("pendente"), mestreAte: aparelhos.get("mestreAte") }, Date.now()),
+  abrir: () => abrirApp("pedido do celular pela rede de casa"),
 });
 servidor.on("error", (e: NodeJS.ErrnoException) => {
   // Outro despertador já está de pé: este sai.

@@ -51,6 +51,5 @@ timeline.addEventListener("click", async (e) => {
   else if (acao === "celular") showToast(r.result.message);
 });
 
+// Os cartões de antes de o painel abrir vêm do boot.js, depois da conversa.
 window.nx.onTarefasDeFundo?.(desenharTrabalhos);
-// O dashboard recarregou no meio de um trabalho: o cartão volta.
-window.nx.rpc("tarefas.fundo").then((r) => desenharTrabalhos((r?.result?.tarefas ?? []).filter((t) => !t.fimEm))).catch(() => {});

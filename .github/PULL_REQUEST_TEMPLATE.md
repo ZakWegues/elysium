@@ -25,4 +25,5 @@
 ## Checklist
 
 - [ ] A mudança não inclui chaves, tokens, dados pessoais ou arquivos locais.
+- [ ] Serviço externo novo entrou na tabela de `PRIVACY.md`.
 - [ ] Não publiquei nem substituí releases ou instaladores.

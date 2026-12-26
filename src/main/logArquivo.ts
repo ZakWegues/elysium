@@ -1,5 +1,6 @@
 import { app } from "electron";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 
 /**
@@ -31,6 +32,12 @@ const OUTRAS_CHAVES: [RegExp, string][] = [
   [/AIza[0-9A-Za-z_-]{30,}/g, "AIza***"],
   [/ya29\.[0-9A-Za-z._-]{20,}/g, "ya29.***"],
   [/\b1\/\/[0-9A-Za-z_-]{20,}/g, "1//***"],
+  [/\bsk-[A-Za-z0-9_-]{20,}/g, "sk-[oculto]"],
+  [/\btvly-[A-Za-z0-9_-]{16,}/g, "tvly-[oculto]"],
+  [/\bfc-[a-f0-9]{24,}/g, "fc-[oculto]"],
+  // O registro é feito para ser colado numa conversa ou issue: sem e-mail nem o nome da conta do Windows.
+  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g, "[e-mail]"],
+  [/([A-Za-z]:[\\/]+Users[\\/]+)[^\\/\r\n":*?<>|]+/gi, "$1[você]"],
   [/v1:\d{9,11}:[A-Za-z0-9_-]{8,64}:[0-9a-f]{64}/g, "v1:***"],
 ];
 
@@ -72,10 +79,40 @@ function descarregar(): void {
   fs.appendFile(hoje, bloco, () => { /* disco cheio ou sem permissão: o app segue */ });
 }
 
+/**
+ * 25/12: em 7 dias, um terço dos avisos era o mesmo aviso outra vez (a ponte sem internet, a voz sem
+ * cota). O primeiro sai na hora, como sempre; os iguais dos 10 min seguintes viram UMA linha, com
+ * quantos foram e a hora do último. Só avisos e erros: a ordem dos INFO conta a história.
+ */
+const JUNTAR_MS = 10 * 60_000;
+/** Aviso com número ou hora no meio nunca repete: sem teto, a lista cresceria o dia todo. */
+const MAX_JUNTANDO = 300;
+const repetidos = new Map<string, { vezes: number; ultima: string; timer: NodeJS.Timeout }>();
+const horaDe = (d = new Date()) => d.toTimeString().slice(0, 8);
+const contagem = (linha: string, r: { vezes: number; ultima: string }) => `${horaDe()} ${linha.split("\n")[0]} (mais ${r.vezes} ${r.vezes > 1 ? "vezes" : "vez"}, a última às ${r.ultima})\n`;
+
+function fecharRepetido(linha: string): void {
+  const r = repetidos.get(linha);
+  if (!r) return;
+  clearTimeout(r.timer);
+  repetidos.delete(linha);
+  if (r.vezes) enfileirar(contagem(linha, r));
+}
+
 function registrar(nivel: string, args: unknown[]): void {
-  const agora = new Date();
-  const hora = agora.toTimeString().slice(0, 8);
-  fila.push(`${hora} ${nivel} ${mascarar(formatar(args))}\n`);
+  const linha = `${nivel} ${mascarar(formatar(args))}`;
+  const r = repetidos.get(linha);
+  if (r) { r.vezes++; r.ultima = horaDe(); return; }
+  if (nivel !== "INFO" && repetidos.size < MAX_JUNTANDO) {
+    const timer = setTimeout(() => fecharRepetido(linha), JUNTAR_MS);
+    timer.unref();
+    repetidos.set(linha, { vezes: 0, ultima: "", timer });
+  }
+  enfileirar(`${horaDe()} ${linha}\n`);
+}
+
+function enfileirar(texto: string): void {
+  fila.push(texto);
   if (fila.length > 500) fila.splice(0, fila.length - 500);
   if (!agendado) { agendado = true; setTimeout(descarregar, 250); }
 }
@@ -103,6 +140,7 @@ export function iniciarLogEmArquivo(): void {
 
 /** Escreve já o que está na fila (o `app.exit` não espera o lote de 250 ms). */
 export function gravarLogAgora(): void {
+  for (const linha of [...repetidos.keys()]) fecharRepetido(linha);
   if (!fila.length || !pasta) return;
   const bloco = fila.join("");
   fila = [];
@@ -115,33 +153,43 @@ export function gravarLogAgora(): void {
 // `sessao.json` marca a sessão aberta e, a cada minuto, até quando ela estava viva; o
 // encerramento normal apaga o arquivo. Se ao abrir ele ainda está lá, a anterior foi morta
 // (travou, foi fechada à força, o PC desligou) — e o log diz quando.
+// 25/12: das 6 marcas perdidas em 7 dias, nenhuma era queda do app (2 vezes o Windows desligando,
+// 4 vezes o PC apagando). Se o PC ligou depois da última batida, o mais provável é que foi o PC, mas o
+// app pode ter caído antes: a frase diz só que o PC foi ligado de novo.
 
 export interface MarcaDeSessao { versao: string; inicio: number; vivoEm: number }
 
 const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
 
-/** A frase do aviso de sessão que não fechou. Pura. */
-export function fraseDaSessaoPerdida(s: MarcaDeSessao): string {
-  return `[sessao] a anterior (${s.versao}, aberta às ${hhmm(s.inicio)}) terminou sem fechar; viva pela última vez às ${hhmm(s.vivoEm)}`;
+/** A frase do aviso de sessão que não fechou. `ligadoEm`: quando o Windows subiu. Pura. */
+export function fraseDaSessaoPerdida(s: MarcaDeSessao, ligadoEm = 0): string {
+  const depois = ligadoEm > s.vivoEm ? `; o PC foi ligado de novo às ${hhmm(ligadoEm)}` : "";
+  return `[sessao] a anterior (${s.versao}, aberta às ${hhmm(s.inicio)}) terminou sem fechar; viva pela última vez às ${hhmm(s.vivoEm)}${depois}`;
 }
 
 function arquivoDaSessao(): string { return path.join(pasta, "sessao.json"); }
+let batida: NodeJS.Timeout | null = null;
 
 /** Só na instância principal (uma segunda cópia que fecha na trava não pode mexer na marca). */
-export function abrirSessao(): void {
+export function abrirSessao(ligadoEm = Date.now() - os.uptime() * 1000): void {
   if (!pasta) return;
   try {
     const antes = JSON.parse(fs.readFileSync(arquivoDaSessao(), "utf8")) as MarcaDeSessao;
-    if (typeof antes.inicio === "number" && typeof antes.vivoEm === "number") console.warn(fraseDaSessaoPerdida(antes));
-  } catch { /* não havia: a anterior fechou direito */ }
+    if (typeof antes.inicio === "number" && typeof antes.vivoEm === "number") console.warn(fraseDaSessaoPerdida(antes, ligadoEm));
+  } catch (e) {
+    // Não havia: a anterior fechou direito. Havia e não dá para ler: parou no meio da gravação.
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.warn("[sessao] a anterior terminou sem fechar; marca ilegível");
+  }
   const marca: MarcaDeSessao = { versao: app.getVersion(), inicio: Date.now(), vivoEm: Date.now() };
   const gravar = () => { marca.vivoEm = Date.now(); try { fs.writeFileSync(arquivoDaSessao(), JSON.stringify(marca)); } catch { /* sem disco */ } };
   gravar();
-  setInterval(gravar, 60_000).unref();
+  batida = setInterval(gravar, 60_000);
+  batida.unref();
 }
 
 /** Encerramento normal: a sessão fechou direito. */
 export function fecharSessao(motivo: string): void {
+  if (batida) { clearInterval(batida); batida = null; } // o Windows demora a desligar: a marca não pode voltar
   console.log(`[sessao] fechando (${motivo})`);
   gravarLogAgora();
   try { fs.unlinkSync(arquivoDaSessao()); } catch { /* já não existia */ }
@@ -155,5 +203,6 @@ export function ultimasLinhas(n = 60): string[] {
   for (const a of arquivos) {
     try { linhas.push(...fs.readFileSync(a, "utf8").split(/\r?\n/).filter(Boolean)); } catch { /* não existe */ }
   }
-  return [...linhas, ...fila.join("").split("\n").filter(Boolean)].slice(-n);
+  const contando = [...repetidos].filter(([, r]) => r.vezes).map(([linha, r]) => contagem(linha, r));
+  return [...linhas, ...[...fila, ...contando].join("").split("\n").filter(Boolean)].slice(-n);
 }

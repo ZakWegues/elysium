@@ -29,9 +29,10 @@ function recordMessage(from, text) {
 
 async function persistSession() {
   if (chatMessages.length === 0) return;
+  // O id nasce aqui, antes de gravar: pergunta e resposta coladas viravam duas conversas.
+  chatSessionId ??= `session-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
   try {
-    const saved = await window.nx.chatSessionsSave(chatSessionId, chatMessages);
-    if (saved) chatSessionId = saved.id;
+    await window.nx.chatSessionsSave(chatSessionId, chatMessages);
     // A lista virou popover: só vale redesenhar se ele estiver aberto na hora.
     if (convPop?.classList.contains("aberto")) loadConversations();
   } catch (e) {
@@ -138,7 +139,17 @@ async function loadChatConversations() {
 async function openConversation(id, continuar = false) {
   const session = await window.nx.chatSessionsGet(id);
   if (!session) return;
+  desenharConversa(session);
 
+  // O cérebro tem o próprio contexto volátil, que não corresponde ao que acabou de ser
+  // carregado. Limpar evita ele responder com base numa conversa que não está à vista.
+  window.nx.chatClear();
+  loadConversations();
+  showToast("Conversa carregada");
+}
+
+/** Põe a conversa na tela, sem mexer no que a Ely lembra. */
+function desenharConversa(session) {
   chatSessionId = session.id;
   chatMessages  = session.messages.slice();
 
@@ -156,18 +167,14 @@ async function openConversation(id, continuar = false) {
     }
   }
   scrollToBottom();
-
-  // O cérebro tem o próprio contexto volátil, que não corresponde ao que acabou de ser
-  // carregado. Limpar evita ele responder com base numa conversa que não está à vista.
-  window.nx.chatClear();
-  loadConversations();
-  showToast("Conversa carregada");
+  window.nx.chatSessionsAberta(chatSessionId);
 }
 
 function startNewConversation() {
   chatSessionId = null;
   chatMessages  = [];
   timeline.replaceChildren();
+  window.nx.chatSessionsAberta(null);
   window.nx.chatClear();
   loadConversations();
 }

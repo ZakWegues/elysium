@@ -4,6 +4,7 @@
 //   maos.exe             funciona de verdade
 //   maos.exe --simular   não mexe no mouse, no teclado nem no cursor; só diz o que faria
 //   maos.exe --restaurar só devolve o cursor original
+//   maos.exe --jogo      só diz o que está na frente (modoJogo.ts) e sai
 using System;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
@@ -72,6 +73,7 @@ static class Maos
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITOR i);
     [StructLayout(LayoutKind.Sequential)] struct CURSOR { public int Tam, F; public IntPtr Icone; public POINT Onde; }
     [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CURSOR c);
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
 
     static readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
     static readonly BlockingCollection<Dictionary<string, object>> fila = new BlockingCollection<Dictionary<string, object>>();
@@ -84,6 +86,13 @@ static class Maos
     static void Main(string[] args)
     {
         SetProcessDpiAwarenessContext(new IntPtr(-4));
+        if (Array.IndexOf(args, "--jogo") >= 0) Console.WriteLine(NaFrente());
+        else Rodar(args);
+    }
+
+    // Fora do Main: assim o --jogo, que roda com a partida aberta, não carrega o que é só das mãos.
+    static void Rodar(string[] args)
+    {
         if (Array.IndexOf(args, "--restaurar") >= 0) { Despir(); return; }
         simular = Array.IndexOf(args, "--simular") >= 0;
         Console.OutputEncoding = new UTF8Encoding(false);
@@ -380,10 +389,24 @@ static class Maos
     // A janela da frente cobre o monitor, sem barra de título? E o cursor está escondido (partida em andamento)?
     static Dictionary<string, object> Cheia(int ignorar)
     {
-        var h = Alvo(ignorar); RECT r; var m = new MONITOR { Tam = Marshal.SizeOf(typeof(MONITOR)) }; var c = new CURSOR { Tam = Marshal.SizeOf(typeof(CURSOR)) };
-        bool cobre = h != IntPtr.Zero && GetWindowRect(h, out r) && GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Tudo.L && r.T <= m.Tudo.T && r.R >= m.Tudo.R && r.B >= m.Tudo.B
+        var h = Alvo(ignorar); var c = new CURSOR { Tam = Marshal.SizeOf(typeof(CURSOR)) };
+        return new Dictionary<string, object> { { "cobre", Cobre(h) }, { "processo", Processo(Pid(h)) }, { "titulo", Bloqueada(h) ? "" : Titulo(h) }, { "preso", GetCursorInfo(ref c) && (c.F & 1) == 0 } };
+    }
+
+    static bool Cobre(IntPtr h)
+    {
+        RECT r; var m = new MONITOR { Tam = Marshal.SizeOf(typeof(MONITOR)) };
+        return h != IntPtr.Zero && GetWindowRect(h, out r) && GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Tudo.L && r.T <= m.Tudo.T && r.R >= m.Tudo.R && r.B >= m.Tudo.B
             && (GetWindowLong(h, -16) & 0x00C00000) != 0x00C00000 && !IsZoomed(h);
-        return new Dictionary<string, object> { { "cobre", cobre }, { "processo", Processo(Pid(h)) }, { "titulo", Bloqueada(h) ? "" : Titulo(h) }, { "preso", GetCursorInfo(ref c) && (c.F & 1) == 0 } };
+    }
+
+    // Para o modo jogo: estado do Windows, cobre o monitor?, programa e desde quando está aberto.
+    static string NaFrente()
+    {
+        int s; if (SHQueryUserNotificationState(out s) != 0) s = 0;
+        var h = GetForegroundWindow(); string nome = ""; long ini = 0;
+        try { var p = Process.GetProcessById((int)Pid(h)); nome = p.ProcessName; ini = (long)(p.StartTime.ToUniversalTime() - new DateTime(1970, 1, 1)).TotalMilliseconds; } catch { }
+        return s + "\t" + Cobre(h) + "\t" + nome + "\t" + ini;
     }
 
     static readonly System.Collections.Concurrent.ConcurrentDictionary<IntPtr, int> contados = new System.Collections.Concurrent.ConcurrentDictionary<IntPtr, int>();

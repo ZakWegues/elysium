@@ -17,10 +17,14 @@ Só o necessário para o que você usa, direto para cada empresa e com a sua cha
 | Pede para olhar a tela ou uma imagem | O serviço de IA escolhido | A imagem |
 | Ouve a resposta | Serviço de voz do Microsoft Edge ou do Google | O texto falado |
 | Pede uma pesquisa | Buscadores, Tavily, Exa ou Firecrawl, e os sites lidos | O texto da busca |
+| Abre uma tela com foto ou rota | Wikipédia, Wikimedia Commons e OSRM | O nome do lugar ou assunto, e os pontos da rota |
+| Vê sugestões de música | Deezer | O nome do artista ou da música |
+| Vê ofertas de jogos | Steam | Só o pedido da lista de ofertas |
 | Vê o clima | Open-Meteo e Aviation Weather | A cidade ou a posição do lugar escolhido |
 | Conecta Spotify, Google ou escola | A própria empresa ou instituição | O que a função precisa; você autoriza antes |
 | Recebe aviso no celular | Expo e Firebase, do Google | O título e o texto do aviso |
-| Recebe uma versão nova | GitHub | O pedido de download |
+| Recebe uma versão nova | GitHub | O pedido de download. Se você colou um token ou usa o `gh` com login, ele acompanha o pedido |
+| Abre o app instalado pela primeira vez | GitHub do projeto sherpa-onnx | O pedido de download do modelo de transcrição local, de cerca de 490 MB, uma vez só |
 
 Alguns serviços podem ser trocados por modelos que rodam no próprio computador (Ollama e transcrição local). Cada empresa guarda e usa os dados conforme a política dela; vale ler a do serviço que você escolher.
 

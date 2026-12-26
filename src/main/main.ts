@@ -29,7 +29,7 @@ process.on("unhandledRejection", (motivo) => { console.error("[main] promessa re
 import * as os from "node:os";
 import { sincronizarInicioAutomatico, removerEntradaLegada } from "./autoLaunch";
 import { abrirSessao, fecharSessao, gravarLogAgora, iniciarLogEmArquivo, pastaDeLogs } from "./logArquivo";
-import { aplicarBackup, lerBackup, montarBackup } from "../services/backup";
+import { aplicarBackup, gravarBackup, lerBackup, montarBackup } from "../services/backup";
 import { montarDiagnostico } from "../services/diagnostico";
 import { esquecerAparelhos, listarAparelhos } from "../services/aparelhos";
 import { avisarQuandoMudar, esquecerPareados, idDoQr, listarPareados, revogar, tokenDoAparelho, tokensVivos } from "../services/aparelhosTokens";
@@ -61,6 +61,8 @@ import {
 import { state } from "./state";
 import { aCada, esperarOcioso, pararIntervalos } from "./proativo";
 import { notify } from "./notify";
+import { soltarQuandoParada, ultimaJanela } from "./janelaParada";
+import { conversaAberta, guardarSemPainel, painelPronto, painelSumiu } from "./conversaSemPainel";
 import { createTray, refreshTray, updateLastCommand, buildIcon as iconePadrao, aoInterromperFala, marcarFalaNaBandeja } from "./tray";
 import { registrarDecodificador, transcribe } from "../services/stt";
 import { conversaRecente, clearHistory, desfazerTurno, desfazerUltimoTurno, registrarEstadoDaTela, registrarFalaDaEly, ultimaConversaEm, registrarTelaMostrada, telaMostrada } from "../services/brain";
@@ -86,7 +88,7 @@ import { garantirDespertador } from "../services/despertadorApp";
 import { definirNossaCamada, emJogo } from "../services/modoJogo";
 import { problemasParaAvisar, textoDoAviso, verificarSaude } from "../services/saude";
 import { verificarConexoes } from "../services/conexoes";
-import { ligarSegundoPlano } from "../services/segundoPlano";
+import { ligarSegundoPlano, tarefasDesde } from "../services/segundoPlano";
 import { quemOcupaGpu } from "../services/gpuGuard";
 import { registrarAtividade } from "../services/atividade";
 import { ElysiumError } from "../services/errors";
@@ -100,7 +102,7 @@ import { aoMudarModo, modoParaCliente } from "../services/modos";
 import { iniciarRotinas, pararRotinas, enfileirarEntrega, listarRotinas, type Entrega } from "../services/rotinas";
 import { avaliarCondicao, executarComPolitica } from "../services/agente";
 import { definicoesDeFerramentas } from "../services/ferramentas";
-import { definirUrlDoMcp, iniciarHermes, tarefaNoHermes, interromperHermes, pararHermes, pedidoDoHermes, aplicarConfigHermes, reiniciarHermesPorModelo } from "../services/hermes/cerebro";
+import { definirUrlDoMcp, iniciarHermes, tarefaNoHermes, interromperHermes, ligarTravaDoHermes, pararHermes, pedidoDoHermes, aplicarConfigHermes, reiniciarHermesPorModelo } from "../services/hermes/cerebro";
 import { buscarNovidades } from "../services/novidades";
 import { emitirEvento, MARCOS_OCIOSO } from "../services/eventos";
 import { getRunningApps } from "../actions/systemInfo";
@@ -139,7 +141,7 @@ import { listarJanelas } from "../actions/janelas";
 import { janelaDaFrente } from "../services/isso";
 import { contextoRecente, recordAssistantReply, registrarJanelaDaFrente, registrarTurnoUsuario } from "../services/brain";
 import { definirAbridorDeAjustes, definirAplicadorDeConfig } from "../services/rpc";
-import { comecarEscuta, garantirModelo, receberPcm, textoFinal } from "../services/parakeet";
+import { comecarEscuta, encerrarVoz, garantirModelo, receberPcm, textoFinal } from "../services/parakeet";
 import { aoMudarEstadoAoVivo, avisarEstadoAoVivo } from "../services/estadoAoVivo";
 import { atalhoDeTela, pediuNaTela, pedirGuia, vksDe, type Acao } from "../services/guiaDeTela";
 import { insistiu, janelaAlvo, pediuParaEscrever } from "../services/escreverNoApp";
@@ -193,11 +195,16 @@ const DOS_DOIS = new Set(["voice:state", "voice:audio-level", "tts:falando"]);
 let turnoDoLume = -1;
 const ehDoLume = (): boolean => turnoDoLume === turnoAtual();
 
+/** A última conversa mandada à página, e quando o painel foi guardado pela última vez. */
+let conversaMandadaEm = 0, painelGuardadoEm = Date.now();
+
 function enviarAoDash(canal: string, ...args: unknown[]): void {
   if (DOS_DOIS.has(canal)) enviarAoLume(canal, ...args);
   else if (ESPELHO_DO_LUME.has(canal) && ehDoLume()) { enviarAoLume(canal, ...args); return; }
+  if (guardarSemPainel(canal, args[0])) return;
   const w = dashWin;
   if (!w || w.isDestroyed()) return;
+  if (ESPELHO_DO_LUME.has(canal)) conversaMandadaEm = Date.now();
   try { w.webContents.send(canal, ...args); } catch { /* fechando */ }
 }
 
@@ -249,9 +256,11 @@ function openDashboard(): void {
     if (dashWin.isMinimized()) dashWin.restore();
     dashWin.show(); dashWin.focus(); return;
   }
+  const antes = ultimaJanela(screen.getAllDisplays().map((d) => d.workArea));
   dashWin = new BrowserWindow({
     width:     1024,
     height:    720,
+    ...antes.area,
     // 640 (08/10): com 800 as regras de layout estreito do CSS (760, 720, 620 px) nunca valiam.
     minWidth:  640,
     minHeight: 560,
@@ -272,7 +281,12 @@ function openDashboard(): void {
   dashWin.setMenu(null);
   // Mostrar só quando houver o que mostrar. Sem isto, a janela aparece branca por um
   // instante antes do primeiro quadro — é o detalhe que separa "app nativo" de "página".
-  dashWin.once("ready-to-show", () => dashWin?.show());
+  dashWin.once("ready-to-show", () => { if (antes.cheia) dashWin?.maximize(); dashWin?.show(); });
+  const wc = dashWin.webContents;
+  // A página responde primeiro; o resto se olha depois, porque muda enquanto ela responde. Conversa
+  // mandada agora há pouco pode ainda não estar gravada.
+  soltarQuandoParada(dashWin, async () => await wc.executeJavaScript("painelEmUso()") !== false
+    || !state.is("idle") || liveLigado || wc.isCurrentlyAudible() || telasEmCurso.size > 0 || Date.now() - conversaMandadaEm < 5000);
   dashWin.loadFile(path.join(__dirname, "../renderer/dashboard.html"));
 
   // Push telemetry immediately when renderer finishes loading (no 3 s wait)
@@ -288,7 +302,8 @@ function openDashboard(): void {
   dashWin.on("close", (e) => {
     if (!appQuitting) { e.preventDefault(); dashWin?.hide(); }
   });
-  dashWin.on("closed", () => { dashWin = null; janelaMudou(); });
+  dashWin.on("hide", () => { painelGuardadoEm = Date.now(); });
+  dashWin.on("closed", () => { dashWin = null; painelSumiu(); janelaMudou(); });
   // O celular mostra se o ELYSIUM está na tela, minimizado ou só na bandeja (08/10).
   for (const ev of ["show", "hide", "minimize", "restore", "focus", "blur"] as const) {
     dashWin.on(ev as "show", () => { janelaMudou(); enviarAoDash("dash:foco", !!dashWin && !dashWin.isDestroyed() && dashWin.isFocused()); });
@@ -1685,8 +1700,13 @@ ipcMain.handle("spotify:command", async (_e, op: string, value?: number | boolea
 // ── Conversas salvas ──────────────────────────────────────────────────────────
 ipcMain.handle("chat-sessions:list",     () => listChatSessions());
 ipcMain.handle("chat-sessions:get",      (_e, id: string) => getChatSession(id));
-ipcMain.handle("chat-sessions:save",     (_e, sessionId: string | null, messages: StoredMessage[]) =>
-  upsertChatMessages(sessionId, messages));
+ipcMain.handle("chat-sessions:save",     (_e, sessionId: string | null, messages: StoredMessage[]) => {
+  const salva = upsertChatMessages(sessionId, messages);
+  if (salva) conversaAberta(salva.id);
+  return salva;
+});
+ipcMain.on("chat-sessions:aberta",       (_e, id: unknown) => conversaAberta(typeof id === "string" ? id : null));
+ipcMain.on("painel:pronto",              (e) => { e.returnValue = { ...painelPronto(), trabalhos: tarefasDesde(painelGuardadoEm) }; });
 ipcMain.handle("chat-sessions:favorite", (_e, id: string) => toggleChatFavorite(id));
 // Renomear existe nos dois lados do switch: o lado da Caixa já tinha, o da IA não.
 ipcMain.handle("chat-sessions:rename",   (_e, id: string, title: string) => renameChatSession(id, title));
@@ -1724,13 +1744,13 @@ ipcMain.handle("backup:exportar", async () => {
   const hoje = new Date().toISOString().slice(0, 10);
   const alvo = BrowserWindow.getFocusedWindow() ?? dashWin ?? undefined;
   const escolha = await dialog.showSaveDialog(alvo as BrowserWindow, {
-    title: "Exportar tudo do ELYSIUM",
+    title: "Exportar uma cópia do ELYSIUM",
     defaultPath: path.join(app.getPath("documents"), `elysium-backup-${hoje}.json`),
     filters: [{ name: "Backup do ELYSIUM", extensions: ["json"] }],
   });
   if (escolha.canceled || !escolha.filePath) return { cancelado: true };
   const b = montarBackup();
-  fs.writeFileSync(escolha.filePath, JSON.stringify(b, null, 2), "utf8");
+  gravarBackup(escolha.filePath, b);
   return { arquivo: escolha.filePath, memoria: b.memoria.length, lembretes: b.lembretes.length, presets: Object.keys(b.presets).length, rotinas: b.rotinas.length, conversas: b.conversas.length };
 });
 ipcMain.handle("backup:importar", async () => {
@@ -2017,7 +2037,8 @@ app.on("ready", async () => {
     pararRelogioPomodoro();
     pararRotinas();
     pararHermes();
-    void aviso.finally(() => app.exit(0));
+    // Passou do prazo com a voz ainda transcrevendo: encerra sem desmontar o Node, que é onde cairia.
+    void Promise.all([aviso, encerrarVoz()]).then(([, parou]) => { if (!parou) process.kill(process.pid); app.exit(0); });
   };
 
   // Estado do app para o celular (08/10). O Windows avisa o fim da sessão (desligar,
@@ -2038,7 +2059,7 @@ app.on("ready", async () => {
   setTimeout(() => { void conferirSom(); }, 8_000);
   aCada(180_000, "som", () => conferirSom());
   app.on("browser-window-created", (_e, w) => {
-    w.on("session-end", () => { if (!appQuitting) { appQuitting = true; void avisarEncerramento("desligando"); } });
+    w.on("session-end", () => { if (!appQuitting) { appQuitting = true; fecharSessao("desligando"); void avisarEncerramento("desligando"); } });
   });
 
   // Ponte dos 52 métodos RPC para o dashboard. Antes do createTray porque o menu da
@@ -2060,7 +2081,7 @@ app.on("ready", async () => {
 
   recorderWin = createRecorderWindow();
   // 13/11: o modelo da transcrição local (Parakeet, ~490 MB) baixa sozinho uma vez, sem pressa.
-  setTimeout(() => { void garantirModelo(); }, 60_000);
+  if (app.isPackaged) setTimeout(() => { void garantirModelo(); }, 60_000);
   // 12/11: os "beats" do VoiceStudio (frases curtas já gravadas) — também esquenta o motor na GPU.
   setTimeout(() => { void prepararBeats(path.join(app.getPath("userData"), "beats")).catch(() => {}); }, 8000);
 
@@ -2194,6 +2215,8 @@ app.on("ready", async () => {
     executar: (nome, args) => executarComPolitica(nome, args, true, pedidoDoHermes()),
   });
   definirUrlDoMcp(`http://127.0.0.1:${cfg.serverPort ?? 4200}/mcp/${mcpToken}`);
+  // 25/12: o gancho do Hermes pergunta aqui antes de cada comando.
+  void ligarTravaDoHermes();
   void iniciarHermes();
   // Fase 23: as novidades do dia (IA, cinema, em alta) — depois que o Hermes subiu; vira às 6h.
   setTimeout(() => { void buscarNovidades().catch(() => {}); }, 90_000).unref?.();
