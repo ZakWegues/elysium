@@ -49,6 +49,16 @@ const CAMPOS = [["nome", "Nome completo"], ["nascimento", "Data de nascimento"],
 const LUME = { trabalhando: false, pedido: "", agora: "", passos: [], pergunta: "", confirma: "", fim: null };
 const TAREFAS_LUME = [{ id: "e1", nome: "Abrir o boletim da escola", passos: [{ texto: "Abrir o navegador" }, { texto: "Entrar no site da escola" }, { texto: "Clicar em Notas" }] }];
 
+/** A aba Jogos: jogos inventados, com capa desenhada. O último não tem capa nenhuma. */
+const JOGOS = [["Castelo de Vidro", "steam", 0, 42, 6, "#7a4fe0", "#ff8a5c"], ["Corrida do Vale Encantado: Edição Completa", "epic", 1, 18, 2, "#1f8f6a", "#ffd75e"], ["Bloco a Bloco", "xbox", 3, 130, 0, "#2f6bdd", "#7de0c8"], ["Ilha do Farol", "steam", 6, 9, 0, "#d43a6e", "#ffc36b"], ["Última Estação", "riot", 12, 61, 0, "#30384f", "#6ee7f5"], ["Mestre das Peças", "steam", 25, 4, 0, "#e0562f", "#ffe08a"], ["Jardim Suspenso", "steam", 40, 2, 0, "#4b8f2f", "#d9f59a"], ["Noite no Museu Antigo", "pasta", null, 0, 0, "#5b3f8f", "#f59ad9"], ["Sem Capa Nenhuma", "pasta", null, 0, 0]]
+  .map(([nome, loja, dias, total, semana, ...cores], i) => ({ id: "j" + i, nome, loja, bytes: (3 + i * 7) * 1e9, ultimaVez: dias === null ? null : agora() - dias * DIA - H, total: total * H, semana: semana * H, maior: 3 * H, favorito: i === 2, escondido: false, aberto: false, cores }));
+const capaDe = (cores, w = 60, h = 90) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="${cores[0]}"/><stop offset="1" stop-color="${cores[1]}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/><circle cx="${w * 0.6}" cy="${h * 0.35}" r="${h * 0.16}" fill="#fff" opacity=".85"/><path d="M0 ${h}V${h * 0.75}L${w * 0.35} ${h * 0.5}L${w * 0.65} ${h * 0.78}L${w} ${h * 0.6}V${h}z" fill="#120c22" opacity=".55"/></svg>`;
+const foto = (...cores) => "data:image/svg+xml," + encodeURIComponent(capaDe(cores, 90, 60));
+const OFERTAS = { em: agora() - H, velha: false, gratis: [{ nome: "Aventura no Gelo", de: 57.99, inicio: agora() - 2 * DIA, fim: agora() + 5 * DIA, imagem: foto("#2f6bdd", "#d9f5ff"), url: "https://exemplo.com/a", surpresa: false }, { nome: "Pequenas Oficinas de Relógio", de: 89.9, inicio: agora() - 2 * DIA, fim: agora() + 5 * DIA, imagem: foto("#8a5a1f", "#ffd75e"), url: "https://exemplo.com/b", surpresa: false }],
+  emBreve: [{ nome: "Mystery Game 3", de: null, inicio: agora() + 5 * DIA, fim: agora() + 12 * DIA, imagem: null, url: "https://exemplo.com/c", surpresa: true }],
+  promocoes: [["Guerra dos Planetas Distantes: A Coleção Definitiva", 24.9, 124.5, 80], ["Fazenda Feliz", 12.49, 24.99, 50], ["Trilha", 1299, 1599, 18], ["Espadas e Sombras", 39.9, 199.5, 80], ["Quebra-gelo", 5.79, 28.95, 80]].map(([nome, preco, de, desconto], i) => ({ appid: 10 + i, nome, preco, de, desconto, ate: i % 2 ? null : agora() + 3 * DIA, imagem: foto(["#d43a6e", "#1f8f6a", "#30384f", "#7a4fe0", "#e0562f"][i], "#ffd75e") })) };
+const DESEJOS = [{ appid: 11, nome: "Fazenda Feliz", imagem: foto("#1f8f6a", "#ffd75e"), alvo: 15, preco: 12.49, de: 24.99, desconto: 50, em: agora() }, { appid: 30, nome: "Reinos do Norte, Parte Dois", imagem: null, alvo: null, preco: 199.9, de: 199.9, desconto: 0, em: agora() }];
+
 /** O que o PC de verdade responderia olhando para fora (Windows, internet, contas): [cheio, vazio]. */
 /** A tela do PC, desenhada: nunca a de verdade. */
 const TELA_FALSA = (() => {
@@ -57,6 +67,9 @@ const TELA_FALSA = (() => {
   return { base64: require("electron").nativeImage.createFromBitmap(b, { width: w, height: h }).toJPEG(80).toString("base64"), width: w, height: h, capturedAt: 0, sourceId: "1", sourceName: "Tela 1" };
 })();
 const FIXO = {
+  "jogos.estado": [{ jogando: null, destaque: { tipo: "ultimo", id: "j0" }, jogos: JOGOS.map(({ cores: _, ...j }) => j), achados: [{ id: "a1", nome: "Projeto Antigo", pasta: "D:\\Jogos\\Projeto Antigo" }], desejos: DESEJOS, ofertas: OFERTAS, contaDesde: agora() - 40 * DIA }, { jogando: null, destaque: null, jogos: [], achados: [], desejos: [], ofertas: { gratis: [], emBreve: [], promocoes: [], em: null, velha: true }, contaDesde: null }],
+  "jogos.ofertas": [OFERTAS, { gratis: [], emBreve: [], promocoes: [], em: null, velha: true }], "jogos.capa": [({ id }) => { const { cores = [] } = JOGOS.find((j) => j.id === id) ?? {}; return cores.length ? { mime: "image/svg+xml", base64: Buffer.from(capaDe(cores)).toString("base64"), cores } : { mime: null, base64: null, cores: [] }; }],
+  "jogos.placarDoLume": [{ placares: { xadrez: { partidas: 5, vitorias: 3, derrotas: 2, recorde: null, ultima: { em: agora() - DIA, texto: "Ganhou em 34 lances" } }, 2048: { partidas: 4, vitorias: 1, derrotas: 3, recorde: 1024, ultima: { em: agora() - 3 * DIA, texto: "Chegou em 1024" } } } }, { placares: {} }],
   "system.telemetry": [TELE], "system.disks": [{ disks: DISCOS }], "system.processes": [{ processes: PROCESSOS }],
   "system.saude": [{ itens: [{ id: "a", titulo: "Voz", nivel: "ok", detalhe: "respondeu em 0,4 s" }, { id: "b", titulo: "Disco C:", nivel: "aviso", detalhe: "91% cheio, sobraram 41 GB", conserto: { rotulo: "Ver o que ocupa", tipo: "painel", valor: "armazenamento" } }] }, { itens: [] }],
   "system.avisos": [{ avisos: ["O disco C: está com 91% cheio"] }, { avisos: [] }], "system.conexoes": [{ itens: CONEXOES }],
@@ -135,7 +148,7 @@ async function responder(metodo, params, estado = "cheio", troca = {}) {
   if (estado === "carregando") return new Promise((ok) => esperando.push(ok)); // guardada, senão o Electron acusa que ninguém respondeu
   if (estado === "erro") throw new Error("O PC não respondeu.");
   const f = FIXO[metodo], i = estado === "vazio" ? 1 : 0;
-  if (f && f[i] !== null && f[0] !== null) return f[Math.min(i, f.length - 1)];
+  if (f && f[i] !== null && f[0] !== null) { const r = f[Math.min(i, f.length - 1)]; return typeof r === "function" ? r(params ?? {}) : r; }
   if (f && i) return f[1];
   if (estado === "vazio" && metodo in vazio) return vazio[metodo];
   if (MEXE_NO_PC.test(metodo) && !LEITURA.test(metodo)) throw new Error("fora do mundo de mentira");
@@ -174,6 +187,8 @@ function ligarIpc() {
     "novidades:pendentes": (j) => j.novidades ?? null, "groq:modelos": () => [],
   };
   const canais = new Set(["dashboard", "lume"].flatMap((n) => [...fs.readFileSync(path.join(RAIZ, "dist", "renderer", `preload-${n}.js`), "utf8").matchAll(/invoke\("([^"]+)"/g)].map((m) => m[1])));
+  // Sem resposta, o sendSync do painel segura a página por meio minuto.
+  ipcMain.on("painel:pronto", (e) => { e.returnValue = { sessao: null, extras: [], telas: [], trabalhos: [] }; });
   for (const c of canais) ipcMain.handle(c, (e, ...a) => (CANAIS[c] ? CANAIS[c](janelas.get(e.sender.id) ?? { estado: "cheio" }, ...a) : null));
 }
 

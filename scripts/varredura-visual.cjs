@@ -45,6 +45,8 @@ const PAINEL = [
   T("academia-historico", `switchView("academia"); await espera(300); acadIr({ t: "historico", h: acad.copia.historico[0] });`, { comDado: true }), T("academia-ficha", `switchView("academia"); await espera(300); acadIr({ t: "ficha" });`),
   T("academia-editar-ficha", `switchView("academia"); await espera(300); acadEditarFicha(acad.copia.treinos[0].id);`, { comDado: true }), T("academia-biblioteca", `switchView("academia"); await espera(300); void acadBiblioteca("Escolher exercício", []);`), T("academia-exercicio", `switchView("academia"); await espera(300); acadComoFazer("Supino sentado na máquina");`),
   T("academia-treino", treino, { comDado: true }), T("academia-resumo", treino + `acadIr({ t: "resumo", fim: Date.now() + 3e6 });`, { comDado: true }),
+  T("jogos", `jg.oferta = ""; switchView("jogos"); await espera(400);`), T("jogos-promocoes", `switchView("jogos"); await espera(400); if (jg.r) { jg.oferta = "promo"; jgPintarOfertas(); jgEl("loja-topo").scrollIntoView(); }`), T("jogos-lista", `switchView("jogos"); await espera(400); if (jg.r) { jg.oferta = "lista"; jgPintarOfertas(); jgEl("loja-topo").scrollIntoView(); }`),
+  T("jogos-ficha", `switchView("jogos"); await espera(400); jgAbrirFicha("j1");`, { comDado: true }), T("jogos-lume", `switchView("jogos"); await espera(400); jgAbrirLume("xadrez");`), T("jogos-procurar", `switchView("jogos"); await espera(400); jgProcurarNaLoja();`),
   T("central", `abrirCentral();`),
   ...["programas", "processos", "energia", "transferencia", "lembretes", "memoria", "presets", "janelas", "armazenamento", "rede"].map((p) => T("pc-" + p, `abrirCentral(); await abrirPainelPc("${p}");`)),
   T("ajustes", `switchView("ajustes"); document.getElementById("aj").classList.remove("dentro");`),
