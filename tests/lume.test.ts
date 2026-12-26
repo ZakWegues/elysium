@@ -200,7 +200,7 @@ describe("Lume: dados, senha e bloqueio (24/12)", () => {
     assert.ok(!JSON.stringify(ditos).includes("segredo-de-teste"));
   });
   it("site que não é o da senha: não escreve, e quem digita é ele, vendo o endereço", async () => {
-    const { chamadas, d } = cena([passo({ texto: "{{senha}}" })], { focado: { senha: true } });
+    const { chamadas, d } = cena([passo({ texto: "{{senha}}" }), passo({ texto: "{{senha}}" })], { focado: { senha: true } });
     d.senha = () => ({ falta: "Este endereço não é o do site." }); let motivo = ""; d.confirmar = async (m: string) => { motivo = m; return false; };
     const r = await rodar(d); assert.equal(r.fim, "parado"); assert.match(motivo, /^Entrar.*depois que você digitar usuário e senha na tela$/); assert.ok(!chamadas.includes("escrever"));
   });
@@ -392,12 +392,13 @@ describe("Lume: travas novas (25/12)", () => {
     const f = async (pedido: string) => { const { chamadas, d } = cena([{ acao: "escrever", texto: "{{telefone}}", fala: "Escrevendo" }], { focado: { tipo: "Edit", nome: "Mensagem", processo: "p" }, ok: false }); Object.assign(d, { pedido, ficha: { telefone: "11900001111" } }); await rodar(d); return chamadas.includes("escrever"); };
     expect(await f("abre a previsão do tempo")).toBe(false); expect(await f("coloca o meu telefone")).toBe(true);
   });
-  it("outro programa entrou na frente: avisa uma vez em vez de escrever nele", async () => {
+  it("outro programa entrou na frente: não escreve nele, a não ser que o pedido fale dele", async () => {
     const passo = { acao: "escrever", texto: "oi", fala: "Escrevendo" }, focado = { tipo: "Edit", nome: "Mensagem", processo: "outro", titulo: "Grupo" };
     const { chamadas, d } = cena([passo], { focado }); let viu: string[] = []; const pensar = d.pensar;
     d.pensar = (x: any, s: any, ler: any) => { viu = [...x.passos]; return pensar(x, s, ler); };
     await rodar(d); expect(chamadas).not.toContain("escrever"); expect(viu.at(-1)).toMatch(/outra janela entrou na frente \(Grupo\)/);
-    const insiste = cena([passo, passo], { focado }); await rodar(insiste.d); expect(insiste.chamadas).toContain("escrever");
+    const insiste = cena([passo, passo], { focado }); await rodar(insiste.d); expect(insiste.chamadas).not.toContain("escrever");
+    const nele = cena([passo, passo], { focado }); nele.d.pedido = "manda oi no grupo"; await rodar(nele.d); expect(nele.chamadas).toContain("escrever");
   });
   it("esperar acaba assim que a tela muda", async () => {
     const { d } = cena([{ acao: "esperar", fala: "Esperando" }]); const pedir = d.maos.pedir; let n = 0, viu: string[] = [];

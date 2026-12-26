@@ -86,6 +86,9 @@ type Reconhecedor = {
 let rec: Reconhecedor | null = null;
 let carregando: Promise<Reconhecedor | null> | null = null;
 let timerSoltar: NodeJS.Timeout | null = null;
+/** O que está transcrevendo agora: o app só pode fechar depois. */
+const emVoo = new Set<Promise<void>>();
+let encerrando = false;
 
 function adiarSoltar(): void {
   if (timerSoltar) clearTimeout(timerSoltar);
@@ -94,6 +97,7 @@ function adiarSoltar(): void {
 
 /** O reconhecedor pronto (carrega na primeira vez). null = sem modelo ou sem o sherpa. */
 export function carregar(): Promise<Reconhecedor | null> {
+  if (encerrando) return Promise.resolve(null);
   if (rec) { adiarSoltar(); return Promise.resolve(rec); }
   if (carregando) return carregando;
   carregando = (async () => {
@@ -134,8 +138,22 @@ export async function transcreverPcm(amostras: Float32Array): Promise<string> {
   if (!r || amostras.length < TAXA / 4) return "";
   const s = r.createStream();
   s.acceptWaveform({ samples: amostras, sampleRate: TAXA });
-  await r.decodeAsync(s);
+  const decodificar = r.decodeAsync(s);
+  emVoo.add(decodificar);
+  try { await decodificar; } finally { emVoo.delete(decodificar); }
   return limparTexto(r.getResult(s).text);
+}
+
+/**
+ * O app vai fechar. O sherpa que termina uma transcrição com o Node já desmontando derruba o
+ * processo (0xc0000409): não começa outra e espera a do meio. `false` = passou do prazo.
+ */
+export function encerrarVoz(prazoMs = 3_000): Promise<boolean> {
+  encerrando = true;
+  return Promise.race([
+    Promise.allSettled(emVoo).then(() => true),
+    new Promise<boolean>((ok) => setTimeout(() => ok(false), prazoMs)),
+  ]);
 }
 
 /** O texto do Parakeet arrumado: espaços e as marcas de silêncio que ele às vezes devolve. Pura. */

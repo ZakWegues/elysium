@@ -32,12 +32,12 @@ export function contaDe(pedido: string): Conta | null {
 }
 /** "Faz 12 vezes 8 por lá", "nela", "na calculadora": onde, e não parte da conta. */
 const ALI = /(?:,? (?:(?:na|nessa|com a|pela|usando a) calculadora|(?:por )?(?:la|ali|aqui)|nela|pra mim|para mim))+$/;
-const VE = "(?:(?:me )?(?:v[eê]j?a?|ver|desc[ou]br\\w*|calcul\\w*|faz\\w*|faca|diz|diga|fal[ae]|mostr\\w*|ach\\w*|sab\\w*)(?: (?:(?:pra|para) mim|(?:por )?(?:ali|la|aqui)|nela))?|qual|quanto|quero saber)";
-const RAIZ = new RegExp(`^(?:${VE} (?:(?:e|da|quanto (?:e|da)|qual (?:e|a)|a conta d[ea]|o valor d[ea]) )?)?(?:a )?raiz(?: (quadrada|cubica))?(?: d[eo](?: numero)?)? (\\d[\\d.]*(?:,\\d+)?)$`);
+const VE = "(?:(?:me )?(?:v[eê]j?a?|ver|desc[ou]br\\w*|calcul\\w*|faz\\w*|faca|diz|diga|fal[ae]|mostr\\w*|ach\\w*|sab\\w*|resolv\\w*|tir\\w*|bot\\w*|coloc\\w*|peg\\w*|extra\\w*)(?: (?:(?:pra|para) mim|(?:por )?(?:ali|la|aqui)|nela))?|qual|quanto|quero saber)(?: (?:quanto |qual )?que(?= (?:e|da) ))?";
+const RAIZ = new RegExp(`^(?:${VE} (?:(?:e|da|quanto (?:e|da)|qual (?:e|a)|a conta d[ea]|o valor d[ea]) )?)?(?:a )?rai[zs](?: (quadrada|cubica))?(?: d[eo](?: numero)?)? (\\d[\\d.]*(?:,\\d+)?)$`);
 const POTENCIA = new RegExp(`^(?:${VE} (?:(?:e|da|quanto e) )?)?(\\d+(?:,\\d+)?) (?:(?:elevad[oa] )?a[o]? (quadrado|cubo)|elevad[oa] (?:a|ao|na) (?:potencia )?(\\d{1,2}))$`);
 /** "Raiz de 259", "5 ao quadrado", "2 elevado a 10". */
 function raizOuPotencia(pedido: string): Conta | null {
-  const n = emDigitos(semAcento(pedido).trim().replace(/[?!.]+$/, "")).replace(ALI, ""), r = RAIZ.exec(n), p = r ? null : POTENCIA.exec(n), br = (x: number) => String(Number(x.toPrecision(12))).replace(".", ",");
+  const n = emDigitos(semAcento(pedido).replace(/√ ?/g, "raiz de ").trim().replace(/[?!.]+$/, "")).replace(ALI, ""), r = RAIZ.exec(n), p = r ? null : POTENCIA.exec(n), br = (x: number) => String(Number(x.toPrecision(12))).replace(".", ",");
   if (r) { const x = Number(r[2].replace(/\.(?=\d{3})/g, "").replace(",", ".")), v = r[1] === "cubica" ? Math.cbrt(x) : Math.sqrt(x); return Number.isFinite(v) ? { digitar: r[1] === "cubica" ? "" : `${br(x)}@`, mostra: `${r[1] === "cubica" ? "∛" : "√"}${br(x)}`, valor: br(v) } : null; }
   if (!p) return null;
   const base = Number(p[1].replace(",", ".")), e = p[2] === "quadrado" ? 2 : p[2] === "cubo" ? 3 : Number(p[3]), v = base ** e;

@@ -1244,15 +1244,18 @@ export function montarPainelCorpo(agora = new Date()): PainelCorpo {
 export function exportarCorpo(): Dados {
   return { treinos: store.get("treinos", []), feitos: store.get("feitos", []), perfil: lerPerfil(), pesos: store.get("pesos", []), corridas: store.get("corridas", []), registros: store.get("registros", []), andamento: store.get("andamento", null), encerrados: store.get("encerrados", []), sessoes: store.get("sessoes", []), preferencias: store.get("preferencias", null), fichaAnterior: store.get("fichaAnterior", null) };
 }
+/** Soma: o que já está aqui fica; do mesmo dia (peso) ou com o mesmo id, vale o daqui. */
 export function importarCorpo(d: Partial<Dados>): void {
-  if (Array.isArray(d.treinos)) store.set("treinos", d.treinos);
-  if (Array.isArray(d.feitos)) store.set("feitos", d.feitos);
-  if (d.perfil && typeof d.perfil === "object") store.set("perfil", { ...PERFIL_PADRAO, ...d.perfil });
-  if (Array.isArray(d.pesos)) store.set("pesos", d.pesos);
-  if (Array.isArray(d.corridas)) store.set("corridas", d.corridas);
-  if (Array.isArray(d.registros)) store.set("registros", d.registros);
-  if (Array.isArray(d.sessoes)) store.set("sessoes", d.sessoes);
-  if (d.preferencias) salvarPreferencias(d.preferencias);
+  const somar = (k: "treinos" | "feitos" | "pesos" | "corridas" | "registros" | "sessoes" | "encerrados") => {
+    const chave = (x: any) => (k === "pesos" ? x?.data : x?.id) ?? JSON.stringify(x);
+    const veio: unknown = d[k], daqui = store.get(k, []) as unknown[], tem = new Set(daqui.map(chave));
+    if (Array.isArray(veio)) store.set(k, [...veio.filter(x => !tem.has(chave(x))), ...daqui] as never);
+  };
+  for (const k of ["treinos", "feitos", "pesos", "corridas", "registros", "sessoes", "encerrados"] as const) somar(k);
+  // Só o que ele mudou aqui ganha da cópia: o valor de fábrica não é escolha dele.
+  if (d.perfil && typeof d.perfil === "object") store.set("perfil", { ...PERFIL_PADRAO, ...d.perfil, ...Object.fromEntries(Object.entries(lerPerfil()).filter(([k, x]) => x !== PERFIL_PADRAO[k as keyof PerfilCorpo])) });
+  if (Array.isArray(d.fichaAnterior) && !store.get("fichaAnterior", null)) store.set("fichaAnterior", d.fichaAnterior);
+  if (d.preferencias && JSON.stringify(store.get("preferencias", null) ?? limparPreferencias(null)) === JSON.stringify(limparPreferencias(null))) salvarPreferencias(d.preferencias);
 }
 
 // ── puras: pedidos falados (atalho sem modelo) ──────────────────────────────

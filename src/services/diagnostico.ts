@@ -36,7 +36,7 @@ export async function montarDiagnostico(): Promise<string> {
     ["Atualização", (() => {
       const a = estadoAtualizacao();
       return [
-        `Verificada ${a.verificadoEm ? new Date(a.verificadoEm).toLocaleString("pt-BR") : "nunca"}${a.erro ? ` · erro: ${a.erro}` : ""}${a.semToken ? " · sem token do GitHub" : ""}`,
+        `Verificada ${a.verificadoEm ? new Date(a.verificadoEm).toLocaleString("pt-BR") : "nunca"}${a.erro ? ` · erro: ${a.erro}` : ""}${a.semToken ? " · sem acesso às releases (sem token, e o repositório não aparece)" : ""}`,
         `PC: ${a.desktop ? `${a.desktop.versao} ${a.desktop.pronto ? "baixada" : `baixando ${Math.round(a.desktop.progresso * 100)}%`}` : "em dia"} · celular: ${a.celular ? `${a.celular.versao}${a.celular.pronto ? " guardado" : ""}` : "sem release"}`,
       ];
     })()],

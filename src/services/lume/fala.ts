@@ -1,4 +1,5 @@
 import { semAcento } from "../texto";
+import { loginDe } from "./login";
 import { corrigirFala, ESCREVER, nomeConhecido, VERBO } from "./partes";
 
 const ABERTURA = /^(?:(?:ei|oi|o|e ai|mano|cara|vei|po|ow|lume|por favor|pfvr?|por gentileza|bora|vamos|entao|tem como|da pra|(?:vc |voce |tu )?(?:consegue|pode|poderia|podia)|(?:me )?ajud\w* a|(?:eu )?(?:quero|queria|preciso|gostaria)(?: que)?)(?: (?:vc|voce|tu))?[, ]+)+/;
@@ -10,7 +11,7 @@ const DESISTIU = /(?:,| nao,?) ?(?:nao,? |ah,? )*(?:deixa(?: pra la| quieto| iss
  * "mata o Discord", "fecha o Discord". O texto que ele dita nunca é tocado. Pura.
  */
 export function enxugar(pedido: string, programas: readonly string[] = []): string {
-  let p = pedido.normalize("NFC").trim(), n = semAcento(p); if (n.length !== p.length || !p) return pedido;
+  let p = pedido.normalize("NFC").trim(), n = semAcento(p); if (n.length !== p.length || !p || loginDe(p)) return pedido;
   const cortar = (de: number, ate = p.length) => { p = p.slice(de, ate).trim(); n = semAcento(p); }, trocar = (tira: number, poe: string) => { p = `${poe}${p.slice(tira)}`; n = semAcento(p); };
   const conhece = (x: string) => nomeConhecido(x.replace(/^(?:o|a|os|as|meu|minha|esse|essa) /, "").replace(/[?!. ]+$/, ""), programas);
   const abre = ABERTURA.exec(n)?.[0].length ?? 0;

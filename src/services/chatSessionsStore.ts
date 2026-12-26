@@ -21,6 +21,8 @@ export interface StoredMessage {
   from: ChatRole;
   text: string;
   ts: number;
+  /** A tela inteligente que entrou embaixo da resposta (telas.js). */
+  tela?: { programa: string; estado?: unknown };
 }
 
 export interface ChatSession {

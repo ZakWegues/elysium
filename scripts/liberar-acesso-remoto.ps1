@@ -1,4 +1,4 @@
-# Libera a porta do ELYSIUM no Firewall do Windows para o túnel (Tailscale/ZeroTier).
+# Libera as portas do ELYSIUM (4200, e a 4201 com criptografia) no Firewall do Windows para o túnel (Tailscale/ZeroTier).
 #
 # POR QUE ISTO É NECESSÁRIO
 #
@@ -30,7 +30,7 @@ $RuleName = 'ELYSIUM - acesso remoto'
 # firewall depois da troca de nome, e uma regra de porta órfã não some sozinha nem dá
 # sinal de que existe — por isso ela é removida aqui em vez de ficar acumulando.
 $RuleNameLegado = 'NEUROAXIS - acesso remoto'
-$Port = 4200
+$Ports = 4200, 4201
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
            ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -69,13 +69,13 @@ New-NetFirewallRule `
     -Direction Inbound `
     -Action Allow `
     -Protocol TCP `
-    -LocalPort $Port `
+    -LocalPort $Ports `
     -RemoteAddress $Origens `
     -Profile Any `
     -Enabled True | Out-Null
 
 Write-Host ''
-Write-Host "  Pronto. Porta $Port liberada para:" -ForegroundColor Green
+Write-Host "  Pronto. Portas $($Ports -join ' e ') liberadas para:" -ForegroundColor Green
 foreach ($o in $Origens) { Write-Host "    - $o" -ForegroundColor Green }
 Write-Host ''
 Write-Host '  O PC continua fechado em qualquer outra rede.' -ForegroundColor DarkGray

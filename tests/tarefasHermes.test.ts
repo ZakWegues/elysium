@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { abreDireto, filaDasTarefas, lerResultado, pedeHermes, promptDaTarefa } from "../src/services/hermes/tarefas";
-import { ligarSegundoPlano, pararTarefa, porEmSegundoPlano, responderTarefa, tarefasDeFundo, type Andamento, type TarefaDeFundo } from "../src/services/segundoPlano";
+import { ligarSegundoPlano, pararTarefa, porEmSegundoPlano, responderTarefa, tarefasDeFundo, tarefasDesde, type Andamento, type TarefaDeFundo } from "../src/services/segundoPlano";
 import { FERRAMENTAS_DO_HERMES } from "../src/services/mcpElysium";
 
 describe("pedeHermes", () => {
@@ -78,6 +78,20 @@ describe("segundo plano", () => {
     expect(fim.map((t) => t.resultado)).toEqual(["fiz vê o clima"]);
     expect(pararTarefa(primeira.id)).toBe(false);
   });
+  it("o que acabou com o painel fora da memória volta, mesmo horas depois; o de antes não", async () => {
+    vi.useFakeTimers();
+    try {
+      const t0 = Date.now() + 86_400_000;
+      vi.setSystemTime(t0);
+      porEmSegundoPlano("cria um site", { tipo: "hermes" });
+      resolver({ fala: "Site pronto.", arquivos: [] });
+      await vi.advanceTimersByTimeAsync(0);
+      vi.setSystemTime(t0 + 3 * 3_600_000);
+      expect(tarefasDeFundo()).toEqual([]);
+      expect(tarefasDesde(t0 - 1000).map((t) => t.resultado)).toEqual(["Site pronto."]);
+      expect(tarefasDesde(t0 + 1000)).toEqual([]);
+    } finally { vi.useRealTimers(); }
+  });
   it("a pergunta espera o Sim; sem resposta vale não", async () => {
     porEmSegundoPlano("organiza os arquivos", { tipo: "hermes" });
     const id = tarefasDeFundo()[0].id;
@@ -91,5 +105,14 @@ describe("segundo plano", () => {
     vi.advanceTimersByTime(11 * 60_000);
     vi.useRealTimers();
     expect(await q).toBe(false);
+  });
+  it("Parar no meio da pergunta vale não na hora, e a tarefa parada não pergunta mais nada (25/12)", async () => {
+    porEmSegundoPlano("organiza os arquivos", { tipo: "hermes" });
+    const p = andamento.perguntar("Vou apagar 3 arquivos.");
+    pararTarefa(tarefasDeFundo()[0].id);
+    const logo = (q: Promise<boolean>) => Promise.race([q, new Promise((ok) => setTimeout(ok, 50, "ficou esperando"))]);
+    expect(await logo(p)).toBe(false);
+    expect(await logo(andamento.perguntar("E este?"))).toBe(false);
+    expect(tarefasDeFundo()[0]).toMatchObject({ estado: "parada", pergunta: null });
   });
 });
