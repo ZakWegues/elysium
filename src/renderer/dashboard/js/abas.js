@@ -284,6 +284,7 @@ function switchView(view) {
   if (view === "hoje") carregarHoje();
   if (view === "ajustes") { ajEl("aj").classList.remove("dentro"); mostrarPagina(ajAtual.pagina, null, { sozinha: true }); }
   if (view === "estudo") carregarAbaEstudo();
+  if (view === "jogos") void carregarAbaJogos();
   if (view === "academia") void carregarAcademia();
   // Voltar à Início buscava TODOS os dados de novo e redesenhava a grade inteira meio segundo
   // depois da troca (um tranco no meio da animação). Dados de menos de 30 s ficam.
@@ -300,7 +301,7 @@ vtabs.forEach(b => b.addEventListener("click", () => switchView(b.dataset.view))
 // Acessibilidade das abas (fase 18): cada aba aponta para o seu painel (aria-controls ↔
 // tabpanel), tem nome mesmo quando a janela estreita esconde o rótulo, e as setas ← → (e
 // Home/End) andam entre elas, como manda o padrão de abas do WAI-ARIA.
-const PAINEL_DA_ABA = { inicio: "view-inicio", chat: "center", hoje: "view-hoje", estudo: "view-estudo", pc: "view-pc", rotinas: "view-rotinas", ajustes: "drawer-right" };
+const PAINEL_DA_ABA = { inicio: "view-inicio", chat: "center", hoje: "view-hoje", estudo: "view-estudo", jogos: "view-jogos", pc: "view-pc", rotinas: "view-rotinas", ajustes: "drawer-right" };
 vtabs.forEach(b => {
   const nome = b.querySelector(".vtab-label")?.textContent?.trim() || b.dataset.view;
   const painel = document.getElementById(PAINEL_DA_ABA[b.dataset.view] ?? "");

@@ -108,6 +108,9 @@ import { askAboutImage, askAboutScreen } from "./vision";
 import { searchWeb } from "./webSearch";
 import { listarSugestoes } from "./sugestoes";
 import { jogandoDesde } from "./modoJogo";
+import { JOGOS_DO_LUME, jogarComLume, placaresDoLume } from "./biblioteca/comLume";
+import { abrirMeuJogo, abrirPastaDoMeuJogo, capaDoMeuJogo, confirmarAchado, marcarJogo, retratoDosJogos } from "./biblioteca/estado";
+import { buscarNaSteam, desejar, ofertas, tirarDesejo } from "./biblioteca/ofertas";
 import { bolhasDoChat } from "./perguntas";
 import { montarPlano } from "./planoEstudo";
 import { comecarPomodoro, pararPomodoro, pomodoroParaCliente, pularFase } from "./pomodoro";
@@ -228,6 +231,11 @@ function requireString(params: Record<string, unknown>, key: string): string {
     throw new RpcError(400, `param "${key}" é obrigatório e deve ser uma string não vazia`);
   }
   return v.trim();
+}
+
+/** O recado da aba Jogos ("não está na sua lista") vai para a tela como pedido errado, não como defeito do app. */
+async function emJogos<T>(fn: () => Promise<T>): Promise<T> {
+  try { return await fn(); } catch (e) { throw e instanceof RpcError ? e : new RpcError(400, (e as Error).message); }
 }
 
 function requireInt(params: Record<string, unknown>, key: string): number {
@@ -1830,6 +1838,26 @@ const METHODS: Record<string, MethodDef> = {
     },
   },
   "corrida.delete": { destructive: true, handler: async (params) => ({ ok: apagarCorrida(requireString(params, "id")), painel: montarPainelCorpo() }) },
+  // Aba Jogos (25/12): `jogos.estado` é o retrato pronto para os dois aparelhos; as ações devolvem o novo.
+  "jogos.estado": { handler: async () => retratoDosJogos() },
+  "jogos.capa": { handler: async (params) => capaDoMeuJogo(requireString(params, "id")) },
+  "jogos.abrir": { handler: async (params) => emJogos(() => abrirMeuJogo(requireString(params, "id"))) },
+  "jogos.abrirPasta": { handler: async (params) => emJogos(() => abrirPastaDoMeuJogo(requireString(params, "id"))) },
+  "jogos.marcar": {
+    handler: async (params) => {
+      const sim = (k: string): boolean | undefined => (typeof params[k] === "boolean" ? params[k] as boolean : undefined);
+      return emJogos(async () => { await marcarJogo(requireString(params, "id"), { favorito: sim("favorito"), escondido: sim("escondido") }); return retratoDosJogos(); });
+    },
+  },
+  "jogos.confirmarAchado": { handler: async (params) => emJogos(async () => { await confirmarAchado(requireString(params, "id"), params["sim"] === true); return retratoDosJogos(); }) },
+  "jogos.ofertas": { handler: async (params) => ofertas(params["denovo"] === true) },
+  "jogos.buscar": { handler: async (params) => ({ jogos: await buscarNaSteam(requireString(params, "termo")).catch(() => { throw new RpcError(502, "Não consegui falar com a Steam."); }) }) },
+  // Sem `alvo`, avisa em qualquer desconto.
+  "jogos.desejar": { handler: async (params) => emJogos(async () => ({ desejos: await desejar(requireInt(params, "appid"), params["alvo"] == null ? null : requireNumber(params, "alvo")) })) },
+  // Sem confirmar: o pedido é sempre uma destas frases prontas, nunca um texto de fora.
+  "jogos.jogarComLume": { handler: async (params) => emJogos(async () => jogarComLume(requireEnum(params, "jogo", [...JOGOS_DO_LUME]), { ensinar: params["ensinar"] === true, facil: params["facil"] === true })) },
+  "jogos.placarDoLume": { handler: async () => ({ placares: placaresDoLume() }) },
+  "jogos.tirarDesejo": { handler: async (params) => ({ desejos: tirarDesejo(requireInt(params, "appid")) }) },
   // Academia (20/12, Fase 4): o treino da vez com a última vez e o recorde de cada exercício,
   // o registro das séries ("supino 4x10 com 40") e a ficha por foto ou texto.
   "academia.estado": { handler: async () => estadoAcademia() },

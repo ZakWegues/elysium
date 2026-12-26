@@ -14,6 +14,7 @@ import { Habito, importarHabitos, listarHabitos, listarMetas, Meta } from "./hab
 import { Episodio, importarEpisodios, listarEpisodios } from "./episodios";
 import { importarModos, modosParaBackup, type Modo } from "./modos";
 import { importarCartoes, listarCartoes, type Cartao } from "./cartoes";
+import { exportarJogos, importarJogos, type CopiaDosJogos } from "./biblioteca/estado";
 
 /**
  * Exportar e importar tudo o que é do dono (bloco 96) — o seguro contra formatar o PC.
@@ -60,6 +61,8 @@ export interface Backup {
   modos?: Modo[];
   /** Fase 20: cartões de revisão, com a caixa e o dia de voltar. */
   cartoes?: Cartao[];
+  /** 25/12: jogos favoritos e escondidos, tempo jogado e lista de desejos. */
+  jogos?: Partial<CopiaDosJogos>;
   /** 25/12: guardados que vão como estão no disco (ver `INTEIROS`). */
   inteiros?: Record<string, Record<string, unknown>>;
 }
@@ -82,6 +85,8 @@ export interface ResumoImportacao {
   /** Modos criados por ele restaurados (fase 20). */
   modos?: number;
   cartoes?: number;
+  /** Jogos favoritos e desejos restaurados. */
+  jogos?: number;
   planos?: number;
   /** Respostas por tema, erros guardados, sessões, redações e leituras. */
   estudo?: number;
@@ -173,6 +178,7 @@ export function montarBackup(): Backup {
     episodios: listarEpisodios(),
     modos: modosParaBackup(),
     cartoes: listarCartoes(),
+    jogos: exportarJogos(),
     inteiros: Object.fromEntries(Object.entries(INTEIROS).map(([name, chaves]) => {
       const s = new Store<Record<string, unknown>>({ name });
       return [name, Object.fromEntries(Object.keys(chaves).map((k) => [k, s.get(k)]).filter(([, x]) => x !== undefined))];
@@ -208,6 +214,7 @@ export function lerBackup(bruto: unknown): Backup {
     episodios: Array.isArray(b.episodios) ? b.episodios : [],
     modos: Array.isArray(b.modos) ? b.modos : [],
     cartoes: Array.isArray(b.cartoes) ? b.cartoes : [],
+    jogos: b.jogos && typeof b.jogos === "object" ? b.jogos : {},
     inteiros: ehObjeto(b.inteiros) ? b.inteiros : {},
   };
 }
@@ -279,6 +286,7 @@ export function aplicarBackup(b: Backup): ResumoImportacao {
     resumo.cartoes = importarCartoes(b.cartoes ?? []);
     resumo.pulados = (resumo.pulados ?? 0) + m.pulados;
   } catch { pulou(); }
+  try { resumo.jogos = importarJogos(b.jogos ?? {}); } catch { pulou(); }
   // Corpo: a ficha só vem se aqui ainda não há treino; o histórico, o peso e as corridas somam sempre.
   try { if (b.corpo) { const tinha = listarTreinos().length; importarCorpo(tinha ? { ...b.corpo, treinos: [] } : b.corpo); resumo.corpo = listarTreinos().length - tinha; } } catch { pulou(); }
 

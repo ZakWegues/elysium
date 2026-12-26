@@ -136,6 +136,7 @@ async function montarIndicePaleta() {
     { grupo: "nav", icone: "calendar", texto: "Rotinas", chaves: ["automações", "agendar"], executar: () => abrirRotinas() },
     // Fase 16: a aba Hoje e os atalhos de hábito/meta.
     { grupo: "nav", icone: "sun", texto: "Hoje", chaves: ["briefing", "hábitos", "metas", "resumo do dia"], executar: () => switchView("hoje") },
+    { grupo: "nav", icone: "gamepad", texto: "Jogos", chaves: ["jogar", "steam", "epic", "promoção", "jogo grátis", "xadrez"], executar: () => switchView("jogos") },
     { grupo: "acao", icone: "check", texto: "Novo hábito", chaves: ["hábito", "streak", "sequência"], executar: () => { switchView("hoje"); formHabito(); } },
     // Fase 18: tarefas e a revisão da semana pela paleta.
     { grupo: "acao", icone: "layers", texto: "Tarefas em tela cheia", chaves: ["tarefas", "todo", "lista", "afazeres"], executar: () => { switchView("hoje"); abrirTarefasCheia(); } },
@@ -372,7 +373,7 @@ document.addEventListener("keydown", (e) => {
 // AJUDA DE ATALHOS (31/10) — tecla "?" fora de campo de texto, como no Gmail/GitHub.
 // ─────────────────────────────────────────────────
 const ATALHOS = [
-  ["Geral", [["Ctrl+K", "Buscar ou comandar"], ["Ctrl+Shift+J", "Falar com a Ely (de qualquer lugar)"], ["Espaço", "Falar enquanto segura"], ["Esc", "Parar a fala ou fechar"], ["Ctrl+1–4", "Trocar de aba"], ["?", "Esta ajuda"]]],
+  ["Geral", [["Ctrl+K", "Buscar ou comandar"], ["Ctrl+Shift+J", "Falar com a Ely (de qualquer lugar)"], ["Espaço", "Falar enquanto segura"], ["Esc", "Parar a fala ou fechar"], ["Ctrl+1–6", "Trocar de aba"], ["?", "Esta ajuda"]]],
   ["Chat", [["Enter", "Enviar"], ["Shift+Enter", "Nova linha"], ["Alt+1–4", "Responder com os botões rápidos"], ["Ctrl+F", "Buscar na conversa"]]],
   ["Tarefas (tela cheia)", [["N", "Nova tarefa"], ["↑ / ↓", "Andar pela lista"], ["Espaço", "Concluir"], ["Enter", "Editar"], ["Delete", "Apagar"]]],
   ["Estudo", [["Espaço", "Virar o cartão"], ["1 / 2", "Errei / acertei"]]],

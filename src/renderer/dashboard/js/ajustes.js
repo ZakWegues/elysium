@@ -315,7 +315,7 @@ async function desenharSobre() {
     ["Endereços", (info.endpoints ?? []).map(e => e.address).join(" · ") || info.ip || "—"],
     ["Configuração", "%APPDATA%\\elysium\\elysium-config.json"],
     ["Atalho global", cfgAtual.shortcut || "Ctrl+Shift+J"],
-    ["Paleta", "Ctrl+K · Ctrl+1…5 troca de aba"],
+    ["Paleta", "Ctrl+K · Ctrl+1…6 troca de aba"],
   ];
   alvo.innerHTML = linhas.map(([k, v]) => `<div class="cfg-row"><label>${escHtml(k)}</label><div class="cfg-controle"><span class="cfg-atual" style="white-space:normal">${escHtml(String(v))}</span></div></div>`).join("");
 }

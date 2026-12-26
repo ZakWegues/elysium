@@ -7,7 +7,7 @@
 /* Desligado não tem cor: estrela sem marcar, gostei sem tocar, cartão solto. */
 [aria-pressed="false"]:not(.lume-mini) > .ico { --ib: inline !important; --ix: none !important; }
 /* Em cima de botão cheio, uma cor só: a do texto do botão. */
-:is(.cheio, .principal, .primario) .ico { --ib: inline !important; --ix: none !important; }
+:is(.cheio, .principal, .primario, .u-btn.acao) .ico { --ib: inline !important; --ix: none !important; }
 
 /* Básico: o quadradinho é a superfície do tema, sem cor, com a luz vindo de cima; o aberto fica na
    cor de destaque. */

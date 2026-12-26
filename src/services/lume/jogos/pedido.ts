@@ -55,7 +55,7 @@ export const COMO_SOLO: Partial<Record<NomeDoJogo, string>> = {
 export function naoPodeJogar(jogo: NomeDoJogo, j: Pick<Janela, "titulo" | "textos" | "elementos">, url: string): string {
   const t = semAcento([j.titulo, ...(j.textos ?? []), ...j.elementos.map((e) => e.nome)].join(" | ")), u = url.toLowerCase();
   if (jogo === "poker") {
-    if (/(r\$|us\$|€|£)\s?\d|\bdeposit(o|ar)?\b|\bsaque\b|\bcash ?out\b|dinheiro real|real money/.test(t)) return "Aparece dinheiro de verdade nesta mesa. Pôquer eu só jogo com fichas de mentira.";
+    if (/[$€£]\s?\d|\bdeposit(o|ar)?\b|\bsaque\b|\bcash ?out\b|dinheiro real|real money/.test(t)) return "Aparece dinheiro de verdade nesta mesa. Pôquer eu só jogo com fichas de mentira.";
   }
   const casa = /^https?:\/\/([^/?#]+)(\/[^?#]*)?/.exec(u), site = casa?.[1] ?? "", caminho = casa?.[2] ?? "/";
   // O endereço de uma partida tem o código dela: /duels/6f1c…, /game/live/123, lichess.org/AbCd1234.
