@@ -56,7 +56,7 @@ describe("segurança (08/10)", () => {
 
 describe("fase 20, bloco 200", async () => {
   const { origemDoApp } = await import("../src/main/rpcBridge");
-  const { proximaRecusa } = await import("../src/services/server");
+  const { proximaRecusa } = await import("../src/services/redeSegura");
   const { mascarar } = await import("../src/main/logArquivo");
   it("só as telas do app chamam o RPC pelo IPC", () => {
     expect(origemDoApp("file:///C:/Users/usuario/AppData/Local/Programs/ELYSIUM/resources/app.asar/dist/renderer/dashboard.html")).toBe(true);

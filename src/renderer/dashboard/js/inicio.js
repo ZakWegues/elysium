@@ -258,7 +258,7 @@ const CARDS = {
         <span class="clima-temp">${Math.round(c.temperatura)}°</span>
         <div class="clima-detalhes">
           <span class="clima-desc">${escHtml(c.descricao)}</span>
-          <span class="clima-sub">${naTela ? `máx ${Math.round(c.max)}° · mín ${Math.round(c.min)}°` : `${escHtml(c.cidade)}${typeof c.sensacao === "number" ? ` · sensação de ${Math.round(c.sensacao)}°` : ""}`}</span>
+          <span class="clima-sub">${naTela ? `máx ${Math.round(c.max)}° · mín ${Math.round(c.min)}°` : `${escHtml(c.cidade)}${typeof c.sensacao === "number" ? ` · sensação de ${Math.round(c.sensacao)}°` : ""}${c.em && Date.now() - c.em > 30 * 60000 ? ` · lido às ${new Date(c.em).toTimeString().slice(0, 5)}` : ""}`}</span>
         </div>
       </div>
       ${naTela ? `<div class="clima-prox">${palcoHoras(c)}</div>` : `<div class="clima-chips">${chips}</div>${horas}`}`;
@@ -968,7 +968,7 @@ function ligarArrasto() {
 async function salvarCards() {
   // O objeto inteiro, porque `setOverride` faz merge raso: gravar só `ordem` apagaria
   // `ocultos` e `fixos`.
-  try { await window.nx.setConfig({ homeCards: estadoCards }); } catch { /* segue com o que está na tela */ }
+  await window.nx.setConfig({ homeCards: estadoCards }).catch(() => showToast("Não consegui salvar.", true));
 }
 
 // ─────────────────────────────────────────────────

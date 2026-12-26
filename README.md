@@ -1,5 +1,9 @@
 # ELYSIUM
 
+Português · [English](README.en.md)
+
+> **In English:** ELYSIUM is an open-source, Portuguese-first personal assistant for Windows, with an [Android companion](https://github.com/ZakWegues/elysium-m). No ELYSIUM server, no account: it runs on your PC with your own AI keys or a local model. [Read more](README.en.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.en.md)
+
 Assistente pessoal para Windows, em português. A Ely conversa por voz e texto, organiza o dia, ajuda no estudo e no treino, e mexe no computador quando você pede. Funciona junto com o [ELYSIUM-M](https://github.com/ZakWegues/elysium-m), o app para Android.
 
 ![Início do ELYSIUM no tema escuro, com um treino em andamento](docs/inicio-escuro.png)
@@ -15,10 +19,20 @@ Assistente pessoal para Windows, em português. A Ely conversa por voz e texto, 
 
 - **Conversa**: por voz ou texto, com voz natural. Pesquisa na internet, lembra do que você conta e responde no seu ritmo.
 - **Mexe no PC**: abre programas e pesquisas, controla música, volume e janelas, escreve nos aplicativos.
+- **Lume**: faz tarefas na tela por você, com o cursor à vista. Olha a janela, clica e escreve, passo a passo, e pergunta antes do que não tem volta. Pode usar uma IA local pelo Ollama.
 - **Início que muda com o dia**: o próximo compromisso, o treino da vez, os cartões para rever, o clima e a música.
 - **Hoje**: tarefas, hábitos, lembretes e planos num lugar só.
+- **Jogos**: seus jogos instalados, tempo jogado, promoções, jogos grátis e partidas com o Lume.
 - **Estudo e Academia**: cartões de revisão, questões, ficha de treino, cronômetro de descanso e histórico.
 - **Celular**: pareamento por QR, controle do PC e boa parte do app funcionando sem internet.
+
+## Por que existe
+
+Quase todo assistente que mexe no computador nasce em inglês, depende da nuvem de uma empresa e tem o código fechado. O ELYSIUM vai por outro caminho:
+
+- **Pensado em português**, da voz aos comandos.
+- **Seu computador é o centro.** Não há servidor do ELYSIUM nem conta. As chaves de IA são suas, e parte do trabalho pode ficar num modelo local.
+- **Cuidado que dá para conferir.** As regras de quando pedir a sua confirmação ficam fora do modelo, em código aberto e testado, inclusive contra páginas que tentam enganar o Lume.
 
 ## Instalar
 
@@ -42,16 +56,15 @@ As versões novas chegam sozinhas. Para desligar: **Ajustes → Sistema**.
 Precisa do [Node.js 24](https://nodejs.org).
 
 ```bash
-npm install
-npm run dev      # build + electron
+npm ci
+npm run dev      # compila e abre, com pasta de dados própria
 npm run check    # tsc + vitest (antes de todo commit)
 npm run dist     # instalador em release/ELYSIUM-Setup-<versão>.exe
-npm run release -- --notas-arquivo notas.md   # publica no GitHub (notas com "## Novidades" e "## Para testar")
 ```
 
-O `release` só publica com o CI verde no commit atual. O contrato RPC com o celular sai de
-`ATUALIZAR_CONTRATO=1 npx vitest run tests/contrato.test.ts` e é copiado para
-`elysium-m/contracts/rpc-methods.json`.
+O passo a passo para gerar e sincronizar o contrato RPC com o celular está em [CONTRATO_RPC.md](CONTRATO_RPC.md).
+
+Mais detalhes: [arquitetura](docs/ARCHITECTURE.md), [desenvolvimento](docs/DEVELOPMENT.md), [testes](docs/TESTING.md) e [rumo do projeto](docs/ROADMAP.md).
 
 ## Atalhos
 
@@ -85,6 +98,7 @@ Os atalhos mudam em Ajustes → Atalho e conta.
 
 ## Contribuir e relatar problemas
 
+- Leia o [guia de contribuição](CONTRIBUTING.md) antes de enviar um pull request.
 - Problema ou ideia: abra uma [issue](https://github.com/ZakWegues/elysium/issues/new/choose).
 - Falha de segurança: siga o [SECURITY.md](SECURITY.md), sem abrir issue pública.
 

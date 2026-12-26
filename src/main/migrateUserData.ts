@@ -103,7 +103,7 @@ function migrar(): void {
   const dirAntigo = perfilAntigo();
 
   // Ainda não renomeamos o app, ou já migramos: nos dois casos não há o que fazer.
-  if (dirNovo === dirAntigo) return;
+  if (dirNovo === dirAntigo || path.basename(dirNovo) === "elysium-dev") return;
   if (!fs.existsSync(dirAntigo)) return;
   if (fs.existsSync(path.join(dirNovo, "elysium-config.json"))) return;
 

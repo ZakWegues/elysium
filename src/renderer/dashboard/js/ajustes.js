@@ -315,7 +315,7 @@ async function desenharSobre() {
     ["Endereços", (info.endpoints ?? []).map(e => e.address).join(" · ") || info.ip || "—"],
     ["Configuração", "%APPDATA%\\elysium\\elysium-config.json"],
     ["Atalho global", cfgAtual.shortcut || "Ctrl+Shift+J"],
-    ["Paleta", "Ctrl+K · Ctrl+1…5 troca de aba"],
+    ["Paleta", "Ctrl+K · Ctrl+1…6 troca de aba"],
   ];
   alvo.innerHTML = linhas.map(([k, v]) => `<div class="cfg-row"><label>${escHtml(k)}</label><div class="cfg-controle"><span class="cfg-atual" style="white-space:normal">${escHtml(String(v))}</span></div></div>`).join("");
 }
@@ -361,7 +361,7 @@ function desenharAtualizacao() {
       </div>
       <details class="atu-token">
         <summary>Token do GitHub ${e.tokenProprio ? "(guardado)" : "(opcional)"}</summary>
-        <p class="cfg-nota">Os repositórios são privados. Sem token, o ELYSIUM usa o login do <code>gh</code> deste PC. Para outro PC: um token "fine-grained" só com leitura de Contents nos dois repositórios. Ele fica ao lado da chave da Groq e não vai no backup.</p>
+        <p class="cfg-nota">Os repositórios são públicos, então funciona sem token. Com um token, ou com o login do <code>gh</code> deste PC, o GitHub aceita mais consultas por hora. Se for guardar um, use o "fine-grained", só com leitura de Contents nos dois repositórios. Ele fica ao lado da chave da Groq e não vai no backup.</p>
         <form data-atu-form class="atu-form">
           <input type="password" name="token" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
           <button type="submit">Guardar</button>
@@ -627,11 +627,15 @@ document.getElementById("dados-exportar")?.addEventListener("click", async () =>
     showToast(`Exportado: ${r.memoria} fatos, ${r.lembretes} lembretes, ${r.presets} presets, ${r.rotinas} rotinas, ${r.conversas} conversas.`);
   } catch (e) { showToast(`Não consegui exportar: ${e?.message ?? e}`, true); }
 });
+function textoDaImportacao(r) {
+  const fora = r.pulados ? `${r.pulados === 1 ? "1 item não entrou" : `${r.pulados} itens não entraram`} (arquivo com defeito ou sem espaço aqui). ` : "";
+  return `${fora}Importado: +${r.memoria} fatos, +${r.lembretes} lembretes, +${r.presets} presets, +${r.rotinas} rotinas, +${r.planos} planos, +${r.estudo} registros de estudo, ${r.conversas} conversas, ${r.ajustes} ajustes.`;
+}
 document.getElementById("dados-importar")?.addEventListener("click", async () => {
   try {
     const r = await window.nx.backupImportar();
     if (r?.cancelado) return;
-    showToast(`Importado: +${r.memoria} fatos, +${r.lembretes} lembretes, +${r.presets} presets, +${r.rotinas} rotinas, ${r.conversas} conversas, ${r.ajustes} ajustes.`);
+    showToast(textoDaImportacao(r), r.pulados > 0);
     loadConfig?.();
   } catch (e) { showToast(`Não consegui importar: ${String(e?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")}`, true); }
 });

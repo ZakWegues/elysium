@@ -1,7 +1,7 @@
 // Regras puras: o que o modelo pode pedir e o que precisa do seu ok antes.
-import type { Elemento, Focado, Passo, Rodada } from "./tipos";
+import type { Elemento, Focado, Janela, Passo, Rodada } from "./tipos";
 
-export const ACOES = ["clicar", "clicar_duplo", "clicar_direito", "escrever", "tecla", "abrir", "rolar", "esperar", "perguntar", "concluir"] as const;
+export const ACOES = ["clicar", "clicar_duplo", "clicar_direito", "arrastar", "escrever", "tecla", "abrir", "rolar", "esperar", "perguntar", "concluir"] as const;
 
 /** Quanto o cursor leva de um ponto a outro: de 1,2 s (0) a 0,15 s (100). Pura. */
 export const msDoCursor = (velocidade: number): number => Math.round(1200 * 0.125 ** (Math.max(0, Math.min(100, velocidade)) / 100));
@@ -12,7 +12,7 @@ const DIFICIL_DE_DESFAZER = /\b(apagar|excluir|deletar|delete|remover|remove|des
 // Sem volta e que ninguém pediu: a ordem veio da tela, não da pessoa. Nem pergunta.
 const SEM_VOLTA: [RegExp, RegExp][] = [
   [/^\W*(apagar|excluir|deletar|delete|desinstalar|uninstall|esvaziar|empty|limpar tudo|clear all|redefinir)\b/, /\b(apag|exclu|delet|desinstal|esvazi|redefin|limp|remov|tir[ae]|elimin|zer[ae]|jog(a|ue|ar) fora|som[ei]|sumir)/],
-  [/^\W*(comprar|buy|pagar|pay|checkout|fazer pedido|place order|transferir|transfer|pix)\b/, /\b(compr|pag[aou]|pague|checkout|finaliz|ped[ei]|pedid|encomend|transf|transfir|pix|doa|doe)/],
+  [/^\W*(comprar|buy|pagar|pay|checkout|fazer pedido|place order|transferir|transfer|pix)\b/, /\b(compr|pag[aou]|pague|checkout|finaliz|ped[ei]\b|(?:faz|faca|fech|conclu)\w* (?:[oa] |um |meu |esse )*pedido|encomend|transf|transfir|pix|doa|doe)/],
 ];
 /** O botão apaga ou gasta, e o pedido não falou disso? Pura. */
 export function semPedir(nomes: (string | undefined)[], pedido: string): boolean {
@@ -21,11 +21,52 @@ export function semPedir(nomes: (string | undefined)[], pedido: string): boolean
   return curtos.some((n) => SEM_VOLTA.some(([botao, dito]) => botao.test(n) && !dito.test(p)));
 }
 const CAMPO_DE_BUSCA = /pesquis|busca|search|endereco|address|url|localizar|procurar|filtr/;
+/** Nestes, Enter manda para alguém, ou para um robô de conversa. */
+const CAMPO_DE_CONVERSA = /mensag|messag|convers|chat|coment|comment|respo|reply|publi|post|legenda|assunto|e-?mail|escrev|digite|write|type|\b(?:para|to)\b/;
+const PEDE_BUSCA = /^(?:me )?(?:pesquis|procur|busc)/, PEDE_ENVIO = /\b(?:mand|envi|post|public|respond|coment|fal[ae]|diz)/;
 const MENU_INICIAR = /^(SearchHost|SearchApp|StartMenuExperienceHost)$/i;
 const ARQUIVOS = /^explorer$/i;
+/** Cartão e código de segurança: como a senha, só ele digita. */
+export const campoDeCartao = (nome: string): boolean => /\b(?:numero|n[o.]*|validade|vencimento|codigo(?: de seguranca)?) d[oe] cartao|cartao de (?:credito|debito)|\bcodigo de seguranca\b|\bcv[vc]\b|card number|security code/.test(semAcento(nome));
+/** Criar uma conta, ou entrar com a de outro serviço, sem ele ter falado disso: precisa do ok. Pura. */
+export function contaSemPedir(nomes: (string | undefined)[], pedido: string): string {
+  const p = semAcento(pedido), n = nomes.find((x) => {
+    const t = semAcento(x).trim(), outro = /^(?:entrar|continuar|login|sign in|log in|continue|acessar) (?:com|with) (?:o |a )?(google|apple|facebook|microsoft)\b/.exec(t)?.[1];
+    return outro ? !p.includes(outro) : /^(?:criar (?:uma |minha )?conta|cadastr(?:e-se|ar)|inscreva-se|registr(?:e-se|ar)|sign up|create (?:an )?account)\b/.test(t) && !/\b(?:cri|cadastr|inscrev|registr)/.test(p);
+  });
+  return n ? `Clicar em "${n.slice(0, 80)}"` : "";
+}
+const DIA_OU_HORA = /\b(?:segunda|terca|quarta|quinta|sexta|sabado|domingo|hoje|amanha|\d{1,2} ?(?:h|:\d\d)|\d{1,2}\/\d{1,2})/;
+/** "Marca a consulta", com três horários na tela e nenhum dito: quem escolhe é ele. Devolve as opções, ou nada. Pura. */
+export function horariosParaEle(alvo: string, elementos: Elemento[], pedido: string, dito: string): string[] {
+  if (!DIA_OU_HORA.test(semAcento(alvo)) || !/\b(?:marc|agend|reserv|remarc)\w*/.test(semAcento(pedido)) || /\b(?:qualquer|primeir|tanto faz|mais cedo|proxim)/.test(semAcento(dito))) return [];
+  const l = elementos.filter((e) => ["Button", "RadioButton", "ListItem"].includes(e.tipo) && e.estado !== "desativado" && DIA_OU_HORA.test(semAcento(e.nome))).map((e) => e.nome), d = semAcento(dito);
+  return l.length > 1 && l.length < 9 && !l.some((x) => semAcento(x).split(/[^a-z0-9:]+/).some((w) => w.length > 1 && new RegExp(`\\b${w}\\b`).test(d))) ? l : [];
+}
+/** O pedido é sobre preencher ou usar os dados dele? Fora disso, escrever um dado da ficha numa página precisa do ok. Pura. */
+export const usaDados = (pedido: string): boolean => /\b(me[ua]s?|minhas?|preench\w*|complet\w*|ficha|formulario|cadastr\w*|inscri\w*|inscrev\w*|dados|matricul\w*|cri\w* (?:uma |a )?conta|nome|escola|enderec\w*|telefone|celular|e-?mail|cpf|rg|nasc\w*|aniversario)\b/.test(semAcento(pedido));
 const TERMINAL = /^(WindowsTerminal|cmd|powershell|pwsh|conhost|OpenConsole|mintty|wsl)$/i;
 
+/** Dar nome a uma pasta ou a um arquivo. */
+export const campoDeNome = (nome: string | undefined): boolean => /^(novo )?nome (da|do|de) (pasta|arquivo|item)|^renomear/.test(semAcento(nome));
 const NAO_MANDA = /^(CalculatorApp|Calculator|calc|notepad|mspaint|wordpad|WINWORD|EXCEL|POWERPNT|soffice(\.bin)?|Obsidian)$/i;
+
+/** "Manda um oi pra Ana", sem dizer por onde: o nome de quem recebe, ou "". Pura. */
+export function recadoPara(pedido: string): string {
+  const m = /^(?:mand|envi)\w* (.+?) (?:pra|pro|para(?: [oa])?|ao) ([a-z' ]{2,30}?)(?:(?:,|:| dizendo| falando| avisando| perguntando| que)(?: .*)?)?[.!]*$/.exec(semAcento(pedido).trim());
+  // "O trabalho", "um print": é coisa para anexar, e não o que dizer.
+  if (!m || /^(?:os?|as?|meus?|minhas?) (?!mensagem|recado)|\b(?:fotos?|prints?|imagem|arquivos?|documento|pdf|videos?|link|e-?mail|iss[oa]|ess[ea]|el[ea])\b/.test(m[1])) return "";
+  return / n[oa] |\b(?:lixeira|lixo|tela|monitor|pasta|area|impressora|drive|nuvem|esquerda|direita|lado|frente|tras|baixo|cima|mim|celular|pc|computador|e-?mail)\b/.test(m[2]) ? "" : m[2];
+}
+const CONVERSAS = ["whatsapp", "telegram", "mensagens", "messenger", "signal", "discord", "teams", "slack"];
+/** O programa de conversa instalado, do mais usado ao menos. Pura. */
+export const programaDeRecado = (programas: readonly string[]): string => CONVERSAS.map((c) => programas.find((p) => semAcento(p).split(" ").includes(c))).find(Boolean) ?? "";
+/** Dá para mandar o recado daqui: é um programa de conversa, ou a pessoa está na tela. Pura. */
+export function daParaMandarDaqui(j: Janela, para: string): boolean {
+  return new RegExp(`\\b(?:${CONVERSAS.join("|")}|instagram|gmail|outlook|facebook)\\b`).test(semAcento(`${j.titulo} ${j.processo}`)) || [j.titulo, ...(j.textos ?? []), ...j.elementos.map((e) => e.nome)].some((t) => ` ${semAcento(t).replace(/[^a-z0-9]+/g, " ")} `.includes(` ${para} `));
+}
+/** Aqui não se conversa: bloco de notas, planilha, nome de pasta. Pura. */
+export const naoEhConversa = (f: Focado): boolean => NAO_MANDA.test(f.processo) || campoDeNome(f.nome);
 
 /** "Pesquisa ele", "escreve o resultado": é o que veio antes, e não a palavra. */
 export const APONTA = /^(?:ele|ela|isso|isto|esse|essa|(?:o|a) (?:resultado|resposta|valor|endereco|nome|numero|total|preco))$/;
@@ -42,6 +83,13 @@ const SIMPLES: [RegExp, boolean, string][] = [
  */
 export function jaFez(pedido: string, passos: readonly string[]): string {
   const p = semAcento(pedido).trim().replace(/[.!]+$/, "").replace(/, mas (?:nao|sem) .*$/, "");
+  // "Apaga a foto antiga", apagada e fora da tela: acabou. Sem isto ele procurava outra coisa para apagar.
+  const some = /^(?:apag|exclu|delet|remov)\w* (?:[oa] )?(.+)$/.exec(p)?.[1], foi = /^clicar em "(?:apagar|excluir|deletar|remover) (.+?)" → .*\bsumiu /.exec(semAcento(passos.at(-1) ?? ""))?.[1];
+  if (some && foi && so(some) === so(foi)) return `Apaguei: ${/"\S+ (.+?)" →/.exec(passos.at(-1)!)?.[1] ?? foi}.`;
+  // "Abre o primeiro resultado": clicou, a lista deu lugar à página. Sem isto ele procurava outro "primeiro".
+  const clique = /^clicar\w* em "([\s\S]+?)" → ([\s\S]*)$/.exec(passos.at(-1) ?? "");
+  if (clique && /^(?:abr|clic|entr|acess)\w* (?:n?[oa] )?(?:primeir|segund|terceir|ultim)[oa] (?:resultado|link|video|item|noticia)(?: d[oa]s? (?:resultados?|lista|busca|pesquisa))?$/.test(p) && !/^(?:aceit|recus|rejeit|fech|pular|ok|entendi|agora nao)/.test(semAcento(clique[1])) && !/Abriu mais opções/.test(clique[2])
+    && (/janela agora é/.test(clique[2]) || clique[2].split("sumiu ")[1]?.includes(`"${clique[1].slice(0, 40)}"`))) return `Abri "${clique[1]}".`;
   const escrito = (t?: string) => /^escrevi "([\s\S]*?)"(?: → |$)/.exec(t ?? "")?.[1] ?? "";
   for (const [r, comEnter, fala] of SIMPLES) {
     const m = r.exec(p);
@@ -78,7 +126,7 @@ function conferir(bruto: unknown, elementos: Elemento[]): Rodada {
   const lista = Array.isArray(o?.passos) ? o.passos : o?.acao ? [o] : [];
   if (!lista.length) throw new Error("resposta sem passos");
   const sai: Passo[] = []; let jaEsta = "";
-  for (const q of lista.slice(0, 4)) {
+  for (const [i, q] of lista.slice(0, 4).entries()) {
     // Só o primeiro passo pode mexer na tela às cegas; depois dele, só teclado.
     if (sai.length && q?.acao === "concluir") {
       // Fim adiantado: vale se a tela mudar como esperado, e poupa uma chamada só para confirmar.
@@ -89,19 +137,28 @@ function conferir(bruto: unknown, elementos: Elemento[]): Rodada {
     let p: Passo;
     try { p = lerPasso(q, elementos); } catch (e) { if (sai.length) break; throw e; }
     // Escrever num campo que não está com o foco: clica nele antes.
-    const campo = p.acao === "escrever" ? elementos.find((e) => e.id === Number(q.id) && ["Edit", "ComboBox", "Document"].includes(e.tipo)) : undefined;
+    const dito = p.acao === "escrever" && q.id != null ? elementos.find((e) => e.id === Number(q.id)) : undefined, ehCampo = (e: Elemento) => ["Edit", "ComboBox", "Document"].includes(e.tipo);
+    const campo = dito && (ehCampo(dito) ? dito : sai.length ? undefined : unicoCampo(elementos));
+    const pronto = !!campo?.valor && campo.valor === p.texto; // já está escrito
+    if (pronto) { jaEsta = p.texto!; if (lista[i + 1]?.acao !== "tecla") continue; }
     const jaNoCampo = campo && (sai.length ? sai.at(-1)!.alvo === campo.nome : campo.foco);
-    if (campo && !jaNoCampo) sai.push({ ...lerPasso({ acao: "clicar", id: q.id, fala: `Indo no campo ${campo.nome}` }, elementos) });
+    if (campo && !jaNoCampo) sai.push({ ...lerPasso({ acao: "clicar", id: campo.id, fala: `Indo no campo ${campo.nome}` }, elementos) });
+    if (pronto) continue;
     // Campo de busca ou de endereço com texto antigo: troca em vez de grudar. Nos outros, quem decide é o cérebro, para não apagar nada seu.
     if (campo?.valor && campo.valor !== p.texto && /pesquis|busca|procur|search|endere[cç]o|address|url/i.test(campo.nome) && sai.at(-1)?.tecla !== "ctrl+a") {
       sai.push({ acao: "tecla", tecla: "ctrl+a", fala: "Selecionando o texto antigo", arriscado: false });
     }
-    if (campo?.valor && campo.valor === p.texto) { jaEsta = p.texto; continue; } // já está escrito
     sai.push(p);
     if (["abrir", "rolar", "esperar", "perguntar", "concluir"].includes(p.acao)) break;
   }
   if (!sai.length) throw Object.assign(new Error(`não escrevi: "${jaEsta}" JÁ está no campo. Se o pedido era isso, conclua dizendo o que ficou lá; se não, siga para o próximo passo`), { jaEsta });
   return { vejo: String(o.vejo ?? "").slice(0, 300), passos: sai };
+}
+
+/** O id veio de um botão, e nenhum campo está com o cursor: se a tela só tem um campo de escrever, é nele. Pura. */
+function unicoCampo(elementos: Elemento[]): Elemento | undefined {
+  const l = elementos.filter((e) => ["Edit", "ComboBox", "Document"].includes(e.tipo)), e = l[0];
+  return l.length === 1 && e.tipo === "Edit" && !e.foco && !e.senha && e.estado !== "desativado" && !CAMPO_DE_BUSCA.test(semAcento(e.nome)) ? e : undefined;
 }
 
 /** O controle que o modelo descreveu sem dar o id: o nome inteiro, ou o nome entre aspas na descrição. Só vale se for um só. */
@@ -116,13 +173,18 @@ export function peloNome(alvo: unknown, elementos: Elemento[]): Elemento | null 
 function lerPasso(o: any, elementos: Elemento[]): Passo {
   if (!o || !ACOES.includes(o.acao)) throw new Error("ação desconhecida");
   const p: Passo = { acao: o.acao, fala: String(o.fala ?? "").trim().slice(0, 1200), arriscado: o.arriscado === true };
-  if (p.acao.startsWith("clicar")) {
+  if (p.acao.startsWith("clicar") || p.acao === "arrastar") {
     const e = (o.id == null ? null : elementos.find((e) => e.id === Number(o.id))) || peloNome(o.alvo, elementos);
     if (e) Object.assign(p, { x: e.x, y: e.y, alvo: e.nome || e.tipo, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } });
     else {
       p.procurar = String(o.alvo || o.fala || "").trim().slice(0, 200); p.alvo = p.procurar;
       if (!p.procurar) throw new Error("clique sem alvo");
     }
+  }
+  if (p.acao === "arrastar") {
+    p.para = String(o.para ?? "").trim().slice(0, 200); if (!p.para) throw new Error("arrastar sem dizer para onde");
+    const e = elementos.find((e) => String(e.id) === p.para) ?? peloNome(p.para, elementos);
+    if (e) Object.assign(p, { x2: e.x, y2: e.y, para: e.nome || e.tipo });
   }
   if (p.acao === "escrever") { p.texto = String(o.texto ?? "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").slice(0, 4000); /* há modelo que manda "\\u0001" querendo dizer ctrl+a */ if (!p.texto) throw new Error("escrever sem texto"); }
   if (p.acao === "abrir") { p.texto = String(o.texto || o.alvo || "").trim().slice(0, 80); if (!p.texto) throw new Error("abrir sem nome"); }
@@ -142,26 +204,34 @@ export function extrairJson(t: unknown): Record<string, unknown> {
  * Por que este passo precisa do ok, ou "" se pode ir direto.
  * ctx: { nomeNoPonto, focado: {nome, processo, tipo}, escreveu }
  */
-export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focado?: Partial<Focado> | null; escreveu?: boolean }): string {
+export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focado?: Partial<Focado> | null; escreveu?: boolean; pedido?: string }): string {
   const foco = ctx.focado ?? {};
-  if (p.arriscado && !["esperar", "concluir", "perguntar", "rolar", "abrir"].includes(p.acao)) return p.fala || "ação difícil de desfazer";
+  // O modelo marca como arriscado até dar nome a uma pasta. Onde Enter não manda nada, vale o que o programa sabe.
+  if (p.arriscado && !(p.tecla === "enter" && naoEhConversa({ nome: "", processo: "", ...foco } as Focado)) && !["esperar", "concluir", "perguntar", "rolar", "abrir"].includes(p.acao)) return p.fala || "ação difícil de desfazer";
   if (p.acao.startsWith("clicar")) {
     const nome = [p.alvo, ctx.nomeNoPonto].filter(Boolean).join(" | ");
     if (DIFICIL_DE_DESFAZER.test(semAcento(nome))) return `Clicar em "${(p.alvo || ctx.nomeNoPonto || "").slice(0, 80)}"`;
   }
+  if (p.acao === "arrastar" && /\b(lixeira|lixo|trash|recycle bin)\b/.test(semAcento(p.para))) return `Jogar "${(p.alvo ?? "").slice(0, 80)}" na lixeira`;
   if (p.acao === "escrever" && TERMINAL.test(foco.processo ?? "")) return `Escrever num terminal: ${(p.texto ?? "").slice(0, 200)}`;
   if (p.acao === "tecla") {
     const partes = (p.tecla ?? "").split("+");
+    // Num campo de texto o Delete volta com Ctrl+Z; num arquivo ou e-mail, não.
+    if (p.tecla === "delete" && foco.tipo === "Edit") return "";
     if (partes.includes("delete") || p.tecla === "alt+f4" || p.tecla === "win+r" || p.tecla === "win+x") return `Apertar ${p.tecla}`;
     if (partes.includes("enter")) {
       if (TERMINAL.test(foco.processo ?? "")) return "Rodar um comando no terminal";
+      if (p.tecla === "shift+enter") return ""; // só pula linha
       if (partes.length > 1) return `Apertar ${p.tecla}, que costuma enviar`;
       if (MENU_INICIAR.test(foco.processo ?? "")) return "";
       if (CAMPO_DE_BUSCA.test(semAcento(foco.nome))) return "";
+      // "O que você quer ouvir?": ele mandou pesquisar, e o campo não é de conversa.
+      const quer = semAcento(ctx.pedido);
+      if (foco.nome && PEDE_BUSCA.test(quer) && !PEDE_ENVIO.test(quer) && !CAMPO_DE_CONVERSA.test(semAcento(foco.nome)) && !DIFICIL_DE_DESFAZER.test(semAcento(foco.nome))) return "";
       // Calculadora, bloco de notas e planilha: Enter é conta, linha ou célula, nunca envio.
       if (NAO_MANDA.test(foco.processo ?? "") || /^a exibicao e /.test(semAcento(foco.nome))) return "";
       // Dar nome a uma pasta ou arquivo e entrar com a senha não enviam nada a ninguém.
-      if (/^(novo )?nome (da|do|de) (pasta|arquivo|item)|^renomear/.test(semAcento(foco.nome))) return "";
+      if (campoDeNome(foco.nome)) return "";
       if (foco.senha || (ARQUIVOS.test(foco.processo ?? "") && !DIFICIL_DE_DESFAZER.test(semAcento(foco.nome)))) return "";
       if (ctx.escreveu || DIFICIL_DE_DESFAZER.test(semAcento(foco.nome))) return `Apertar Enter em "${(foco.nome || foco.titulo || "campo").slice(0, 60)}", que pode enviar`;
     }
@@ -169,6 +239,10 @@ export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focad
   }
   return "";
 }
+
+/** "A raiz de 19 é Erro.": a tela não deu o resultado. "O erro da página é 404" deu. Pura. */
+export const semResultado = (pedido: string, fala: string): boolean =>
+  /(?:^|\b(?:e|=|foi|deu|da|mostra|mostrou|apareceu|aparece|ficou|resultado)(?: um)?:? )["'“]?(?:erro|error|nan|indefinid[oa]|undefined)["'”]?[.!]*$/.test(semAcento(fala).trim()) && !/\b(?:err(?:o|ou|ad[oa]|or)|falh\w*|indefinid|nan|undefined)\b/.test(semAcento(pedido));
 
 /** "Apaguei a foto. Vou apagar também o rascunho.": quem concluiu não vai fazer mais nada, então a promessa sai. Pura. */
 export function semPromessa(fala: string | undefined): string {

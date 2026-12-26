@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="dashboard/css/palco.css">
 <link rel="stylesheet" href="dashboard/css/designs.css">
 <link rel="stylesheet" href="dashboard/css/icones.css">
+<link rel="stylesheet" href="dashboard/css/jogos.css">
 </head>
 <body>
 
@@ -121,6 +122,7 @@
   <button class="vtab"        data-view="chat"    role="tab" aria-selected="false"><span class="vtab-ico"><svg class="ico" aria-hidden="true"><use href="#i-message-circle"/></svg></span><span class="vtab-label">Chat</span><span class="vtab-dot"></span></button>
   <button class="vtab"        data-view="hoje"    role="tab" aria-selected="false"><span class="vtab-ico"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></span><span class="vtab-label">Hoje</span><span class="vtab-dot"></span></button>
   <button class="vtab"        data-view="estudo"  role="tab" aria-selected="false"><span class="vtab-ico"><svg class="ico" aria-hidden="true"><use href="#i-graduation"/></svg></span><span class="vtab-label">Estudo</span><span class="vtab-dot"></span></button>
+  <button class="vtab"        data-view="jogos"   role="tab" aria-selected="false"><span class="vtab-ico"><svg class="ico" aria-hidden="true"><use href="#i-gamepad"/></svg></span><span class="vtab-label">Jogos</span><span class="vtab-dot"></span></button>
   <button class="vtab vtab-fim" data-view="ajustes" role="tab" aria-selected="false"><span class="vtab-ico"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg></span><span class="vtab-label">Ajustes</span><span class="vtab-dot"></span></button>
   <span id="vtab-thumb" data-lq-perfil="gota"></span>
 </nav>
@@ -274,6 +276,9 @@
 
   <!-- ABA ESTUDO (20/12): Fuvest, Enem e Provão Paulista. Ver js/vestibular.js. -->
   <div id="view-estudo"><div id="est-corpo" class="u"></div></div>
+
+  <!-- ABA JOGOS (25/12): ver js/jogos.js. -->
+  <div id="view-jogos"><div id="jogos-corpo" class="u"></div></div>
 
   <!-- ABA ROTINAS (bloco 68) — o que acontece sozinho, na hora certa: rotinas (texto que o
        ELYSIUM executa numa hora, em certos dias), os lembretes e o histórico do que foi
@@ -502,9 +507,9 @@
 
         <!-- Dados e diagnóstico (blocos 96 e 97). -->
         <section class="cfg-grupo" id="sec-dados">
-          <p class="cfg-nota">Leva memória, lembretes, presets, rotinas, conversas e ajustes. Não leva a chave da Groq, o token do celular nem a Caixa (os anexos pesam). </p>
+          <p class="cfg-nota">Leva memória, conversas, lembretes, tarefas, listas, hábitos, treinos, planos, estudo, cartões, gostos de música, telas salvas, presets, rotinas, modos, comandos, vigias e ajustes. Não leva a chave da Groq, o token do celular, o login do Spotify nem a Caixa (os anexos pesam).</p>
           <div class="home-acoes" style="margin-top:0">
-            <button type="button" id="dados-exportar">Exportar tudo…</button>
+            <button type="button" id="dados-exportar">Exportar uma cópia…</button>
           </div>
           <p class="cfg-nota" style="margin-top:16px">O diagnóstico junta versão, modelos, Ollama, catálogo da Groq, rotinas e as últimas linhas do log — sem chave nem token. É o que colar numa conversa quando algo der errado.</p>
           <div class="home-acoes" style="margin-top:0">
@@ -683,6 +688,7 @@
 <script src="dashboard/js/modos.js"></script>
 <script src="dashboard/js/estudo.js"></script>
 <script src="dashboard/js/vestibular.js"></script>
+<script src="dashboard/js/jogos.js"></script>
 <script src="dashboard/js/gerado/palco.js"></script>
 <script src="dashboard/js/palco.js"></script>
 <script src="dashboard/js/paleta.js"></script>

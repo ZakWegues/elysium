@@ -82,7 +82,14 @@ function uConfirmar(titulo, texto, { sim = "Confirmar", nao = "Cancelar", perigo
 }
 
 const uDado = (valor, rotulo, g = false) => `<div class="u-dado${g ? " g" : ""}"><b>${escHtml(valor)}</b><span>${escHtml(rotulo)}</span></div>`;
-const uSeg = (nome, opcoes, atual) => `<div class="u-seg" role="group" aria-label="${escHtml(nome)}">${opcoes.map(([id, r]) => `<button data-seg="${escHtml(nome)}" data-v="${escHtml(id)}" aria-pressed="${id === atual}">${escHtml(r)}</button>`).join("")}</div>`;
+/** Escolher um de poucos: a parte clara (o `u`) desliza até o escolhido. */
+const uSeg = (nome, opcoes, atual) => `<div class="u-seg" role="group" aria-label="${escHtml(nome)}" style="--n:${opcoes.length};--i:${opcoes.findIndex(([id]) => id === atual)}"><u></u>${opcoes.map(([id, r]) => `<button data-seg="${escHtml(nome)}" data-v="${escHtml(id)}" aria-pressed="${id === atual}">${escHtml(r)}</button>`).join("")}</div>`;
+/** Leva a parte clara até o botão apertado, para quem não refaz a barra. */
+function uDeslizar(b) {
+  const todos = [...b.parentElement.querySelectorAll("button")];
+  b.parentElement.style.setProperty("--i", todos.indexOf(b));
+  for (const x of todos) x.setAttribute("aria-pressed", String(x === b));
+}
 const uTrilho = (v, area) => `<div class="u-trilho"${area ? ` style="--area:var(--area-${area})"` : ""}><i style="width:${Math.round(Math.min(1, Math.max(0, v)) * 100)}%"></i></div>`;
 /** O cartão que leva a algum lugar. `atrs` = os data-* do clique. */
 /** 23/12: um desenho com volume da família do celular (DESENHOS e ARTES em gerado/palco.js), pelo nome. */

@@ -55,12 +55,12 @@ export const COMO_SOLO: Partial<Record<NomeDoJogo, string>> = {
 export function naoPodeJogar(jogo: NomeDoJogo, j: Pick<Janela, "titulo" | "textos" | "elementos">, url: string): string {
   const t = semAcento([j.titulo, ...(j.textos ?? []), ...j.elementos.map((e) => e.nome)].join(" | ")), u = url.toLowerCase();
   if (jogo === "poker") {
-    if (/(r\$|us\$|€|£)\s?\d|\bdeposit(o|ar)?\b|\bsaque\b|\bcash ?out\b|dinheiro real|real money/.test(t)) return "Aparece dinheiro de verdade nesta mesa. Pôquer eu só jogo com fichas de mentira.";
+    if (/[$€£]\s?\d|\bdeposit(o|ar)?\b|\bsaque\b|\bcash ?out\b|dinheiro real|real money/.test(t)) return "Aparece dinheiro de verdade nesta mesa. Pôquer eu só jogo com fichas de mentira.";
   }
   const casa = /^https?:\/\/([^/?#]+)(\/[^?#]*)?/.exec(u), site = casa?.[1] ?? "", caminho = casa?.[2] ?? "/";
   // O endereço de uma partida tem o código dela: /duels/6f1c…, /game/live/123, lichess.org/AbCd1234.
-  const disputa = /\/(?:[a-z]+-)?(?:duels?|battle-royale(?:-[a-z]+)?|ranked[a-z-]*)\/(?=[\w-]*\d)[\w-]{6,}/.test(caminho) || (site.endsWith("chess.com") && /^\/(?:game\/(?:live\/)?\d{5,}|live\b|play\/online)/.test(caminho));
-  const partida = site.endsWith("lichess.org") ? /^\/[a-z0-9]{8,12}(\/(white|black))?$/i.test(caminho) : !site || /\/(game|match|play|partida)s?\/(?=[\w-]*\d)[\w-]{6,}/.test(caminho);
+  const disputa = /\/(?:[a-z]+-)?(?:duels?|battle-royale(?:-[a-z]+)?|ranked[a-z-]*)\/(?=[\w-]*\d)[\w-]{6,}/.test(caminho) || (/(^|\.)chess\.com$/.test(site) && /^\/(?:game\/(?:live\/)?\d{5,}|live\b|play\/online)/.test(caminho));
+  const partida = /(^|\.)lichess\.org$/.test(site) ? /^\/[a-z0-9]{8,12}(\/(white|black))?$/i.test(caminho) : !site || /\/(game|match|play|partida)s?\/(?=[\w-]*\d)[\w-]{6,}/.test(caminho);
   const lido = semAcento([j.titulo, ...(j.textos ?? [])].join(" | "));
   if ((disputa || (partida && /\b(ranked (match|game|duel)|valendo (pontos|ranking)|partida ranqueada|rated|classificatoria)\b/.test(lido))) && !/\b(unrated|amistos|sem valer|casual)/.test(t)) return VALE_PONTOS;
   return "";
@@ -74,4 +74,13 @@ export function dicaDeJogo(pedido: string): string {
   if (jogoDoPedido(pedido) || !/\bjog(?:a|ar|ue|uem) (?!fora|no lixo|isso|esse arquivo|na lixeira)/.test(t)) return "";
   const cartas = /paciencia|solitaire|klondike|freecell|spider/.test(t) ? " Na paciência, dois cliques numa carta a mandam para a base; clique no monte quando não houver lance." : "";
   return `. É um jogo: leia as regras e a situação na tela e faça um lance por vez, sozinho ou contra o computador, nunca com dinheiro de verdade nem em partida ranqueada.${cartas} Conclua quando a partida acabar`;
+}
+
+/**
+ * Não consegui ler o tabuleiro que ele deixou aberto: começar outra partida, noutra aba, estragaria a dele.
+ * Vale no tabuleiro de análise e quando a nossa partida parou no meio há pouco, a não ser que ele peça uma nova. Pura.
+ */
+export function naoAbraOutra(jogo: NomeDoJogo, titulo: string, pedeNova: boolean, ultima: { jogo: NomeDoJogo; em: number } | null, agora = Date.now()): boolean {
+  if (pedeNova || (jogo !== "xadrez" && jogo !== "damas")) return false;
+  return /\b(analys\w*|analis\w*|estudo|study|editor)\b/.test(semAcento(titulo).toLowerCase()) || !!ultima && ultima.jogo === jogo && agora - ultima.em < 20 * 60_000;
 }

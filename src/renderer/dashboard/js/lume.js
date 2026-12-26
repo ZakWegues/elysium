@@ -60,20 +60,31 @@
   // Nasce embaixo, no meio; ele arrasta e ela lembra o lugar (em fração da tela: vale em qualquer
   // monitor). O main manda a posição do cursor: a camada só recebe o mouse em cima de algo clicável.
   const cursor = { x: -999, y: -999 };
-  let telaW = innerWidth, telaH = innerHeight;
+  let telaW = innerWidth, telaH = innerHeight, pe = 0;
   const pos = { x: 0, y: 0 }, LARGURA = 440, ALTURA = 60;
   let lugar = { x: 0.5, y: 1 };
   try { const v = JSON.parse(localStorage.getItem("lume.lugar")); if (v && v.x >= 0 && v.x <= 1 && v.y >= 0 && v.y <= 1) lugar = v; } catch { /* começa embaixo */ }
   function porCapsula(x, y) {
     pos.x = Math.max(LARGURA / 2 + 12, Math.min(telaW - LARGURA / 2 - 12, x));
-    pos.y = Math.max(ALTURA / 2 + 12, Math.min(telaH - ALTURA / 2 - 16, y));
+    pos.y = Math.max(ALTURA / 2 + 12, Math.min(telaH - ALTURA / 2 - 16 - pe, y));
     ely.style.transform = `translate3d(${Math.round(pos.x)}px, ${Math.round(pos.y)}px, 0)`;
     ely.classList.toggle("baixo", pos.y < telaH * 0.45); // sem espaço em cima, a resposta desce
   }
-  const voltarAoLugar = () => porCapsula(lugar.x * telaW, lugar.y * telaH);
+  /** O que ela não pode tapar enquanto a tarefa dura (o tabuleiro do jogo). */
+  let evitar = null;
+  function voltarAoLugar() {
+    porCapsula(lugar.x * telaW, lugar.y * telaH);
+    if (!evitar) return;
+    const tapa = () => { const w = Math.min(pos.x + LARGURA / 2, evitar.l + evitar.w) - Math.max(pos.x - LARGURA / 2, evitar.l), h = Math.min(pos.y + ALTURA / 2, evitar.t + evitar.h) - Math.max(pos.y - ALTURA / 2, evitar.t); return w > 0 && h > 0 ? w * h : 0; };
+    let melhor = { ...pos, n: tapa() };
+    for (const [x, y] of [[telaW, telaH], [0, telaH], [telaW, 0], [0, 0], [telaW / 2, telaH], [telaW / 2, 0]]) { if (!melhor.n) break; porCapsula(x, y); const n = tapa(); if (n < melhor.n) melhor = { ...pos, n }; }
+    porCapsula(melhor.x, melhor.y);
+  }
+  const medir = (t) => { telaW = t.w; telaH = t.h; pe = t.pe || 0; };
 
-  let ultimoSobre = null;
+  let ultimoSobre = null, atravessa = 0;
   function sobreClicavel() {
+    if (Date.now() < atravessa) return false;
     if (arrastando || toque) return true;
     const e = document.elementFromPoint(cursor.x, cursor.y);
     ultimoSobre = e && e.closest(".interativo");
@@ -441,7 +452,7 @@
         bt.addEventListener("click", () => {
           if (b.faz === "perguntar") perguntar(b.valor);
           else if (b.faz === "abrir") window.ely.abrir(b.valor);
-          else navigator.clipboard.writeText(b.valor).then(() => { bt.textContent = "Copiado"; setTimeout(() => (bt.textContent = b.texto), 1200); }).catch(() => {});
+          else navigator.clipboard.writeText(b.valor).then(() => { bt.textContent = "Copiado"; setTimeout(() => (bt.textContent = b.texto), 1200); }).catch(() => { bt.textContent = "Não copiou"; setTimeout(() => (bt.textContent = b.texto), 1600); });
         });
         linha.appendChild(bt);
       }
@@ -866,6 +877,7 @@
   $("vivo").addEventListener("click", () => window.ely.aoVivo());
   $("abrir").addEventListener("click", () => window.ely.janela());
   $("parar").addEventListener("click", () => window.ely.parar());
+  $("fechar").addEventListener("click", () => window.ely.fechar());
   campo.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && campo.value.trim()) { const t = campo.value.trim(); fecharCampo(); perguntar(t); }
     else if (e.key === "Escape") fecharCampo(); // o que ele escreveu some, a cápsula fica
@@ -902,17 +914,30 @@
     const cima = d.t - 16 - rotuloEl.offsetHeight;
     por(d.l, cima > 8 ? cima : d.t + d.h + 16);
   }
+  /** As respostas possíveis, um botão para cada; escrever outra coisa continua valendo. */
+  function escolhas(opcoes) {
+    const linha = el("div", "botoes-acao escolhas");
+    for (const o of opcoes) { const b = el("button", "acao", o); b.addEventListener("click", () => perguntar(o)); linha.appendChild(b); }
+    return linha;
+  }
+  /** Pedido de várias coisas: a lista com o que já foi. O clique passa por ela. */
+  const listaEl = document.getElementById("lista");
+  function mostrarLista(l) {
+    listaEl.classList.toggle("mostra", l.length > 2);
+    listaEl.replaceChildren(...l.map((p) => el("li", p.foi, p.texto)));
+  }
   function mostrarTarefa(e) {
     if (!e) return;
+    mostrarLista(e.trabalhando && !e.pergunta && !e.confirma ? e.parte?.lista ?? [] : []);
     if (e.trabalhando && !trabalhando) { limpar(); fecharCampo(); }
     // Acabou: volta para o lugar dela (tinha saído da frente do clique) e nada fica preso.
-    if (!e.trabalhando && trabalhando) { toque = null; arrastando = false; voltarAoLugar(); if (e.fim?.texto) respostaFinal(e.fim.texto); }
+    if (!e.trabalhando && trabalhando) { toque = null; arrastando = false; evitar = null; voltarAoLugar(); if (e.fim?.texto) respostaFinal(e.fim.texto); }
     trabalhando = !!e.trabalhando;
     ely.classList.toggle("trabalhando", trabalhando);
     if (trabalhando) mostrarStatus((e.parte ? `${e.parte.de}/${e.parte.total} · ` : "") + (e.agora || "Olhando a tela"));
     if (e.confirma) pedirConfirmacao({ id: "tarefa", texto: e.confirma });
     else if (pilulaId === "tarefa") esconderPilula();
-    if (e.pergunta) { const r = cartaoResposta(); r.bruto = e.pergunta; r.fechado = true; pintarTexto(r.t, r.bruto, false); if (e.apontar) fecharCampo(); else abrirCampo(); }
+    if (e.pergunta) { const r = cartaoResposta(); r.bruto = e.pergunta; r.fechado = true; pintarTexto(r.t, r.bruto, false); if (e.opcoes?.length) r.t.appendChild(escolhas(e.opcoes)); if (e.apontar) fecharCampo(); else abrirCampo(); }
     else if (trabalhando && resposta) esconderBalao();
     ely.classList.toggle("apontar", !!e.apontar);
     adiarFechar();
@@ -923,7 +948,7 @@
     movimento = typeof o?.movimento === "string" ? o.movimento : "";
     document.documentElement.classList.toggle("reduzir", reduzir());
     aplicarTema(o);
-    if (o?.tela) { telaW = o.tela.w; telaH = o.tela.h; }
+    if (o?.tela) medir(o.tela);
     if (o?.cursor) { cursor.x = o.cursor.x; cursor.y = o.cursor.y; }
     // O main acabou de mandar o mouse atravessar: os dois recomeçam iguais.
     dentro = false; toque = null; arrastando = false;
@@ -945,13 +970,17 @@
   window.ely.ao("lume:cursor", (o) => {
     if (!o) return;
     cursor.x = o.x; cursor.y = o.y;
-    if (o.tela) { telaW = o.tela.w; telaH = o.tela.h; voltarAoLugar(); }
+    if (o.tela) { medir(o.tela); voltarAoLugar(); }
     marcarMouse(sobreClicavel());
   });
   window.ely.ao("lume:tarefa", mostrarTarefa);
   window.ely.ao("lume:desenho", desenhar);
-  // O próximo clique dele cai embaixo da cápsula: ela sai da frente e volta no fim.
+  window.ely.ao("lume:afastar", (o) => { evitar = o && o.w > 0 ? o : null; voltarAoLugar(); });
+  // Acabou enquanto ela estava fechada: nada do trabalho antigo fica para a próxima vez.
+  window.ely.ao("lume:sossego", () => { trabalhando = false; toque = null; arrastando = false; evitar = null; ely.classList.remove("trabalhando", "apontar"); mostrarLista([]); if (pilulaId === "tarefa") esconderPilula(); desenhar(null); });
+  // O próximo clique dele cai embaixo da cápsula: ela sai da frente, o clique atravessa, e volta no fim.
   window.ely.ao("lume:liberar", (o) => {
+    if (o && document.elementFromPoint(o.x, o.y)?.closest(".interativo")) { atravessa = Date.now() + 900; marcarMouse(false); }
     const r = bola.getBoundingClientRect(), m = 20;
     if (!o || o.x < r.left - m || o.x > r.right + m || o.y < r.top - m || o.y > r.bottom + m) return;
     porCapsula(o.x > telaW / 2 ? 0 : telaW, pos.y);

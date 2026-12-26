@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // A fila de fala sem áudio: `synthesize` vira uma promessa que o teste solta à mão.
 const tocadas: string[] = [];
 const pendentes: Array<() => void> = [];
+const ordem: string[] = [];
 vi.mock("../src/services/tts", () => ({
-  synthesize: vi.fn((t: string) => { tocadas.push(t); return new Promise<void>(r => pendentes.push(r)); }),
+  synthesize: vi.fn((t: string) => { tocadas.push(t); ordem.push(t); return new Promise<void>(r => pendentes.push(r)); }),
   cancelSpeak: vi.fn(),
-  preSintetizar: vi.fn(),
+  preSintetizar: vi.fn((t: string) => { ordem.push(`prepara ${t}`); }),
   dividirEmFrases: (t: string) => t.split("|").filter(Boolean),
 }));
 
@@ -55,6 +56,13 @@ describe("fila de fala (bloco 203)", () => {
     expect(tocadas).toEqual(["velha1", "nova1"]);
     await solta();
     expect(tocadas).toEqual(["velha1", "nova1", "nova2"]);
+  });
+
+  it("pede a frase de agora antes de preparar a seguinte (25/12)", async () => {
+    ordem.length = 0;
+    void fala.falar("um|dois");
+    await new Promise(r => setTimeout(r, 0));
+    expect(ordem).toEqual(["um", "prepara dois"]);
   });
 
   it("um ouvinte que lança não trava a fila", async () => {

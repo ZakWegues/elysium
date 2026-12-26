@@ -78,6 +78,21 @@ export function registrarFontes(fontes: Fonte[]): void {
   for (const f of fontes) if (!c.fontes.some(x => x.url === f.url)) c.fontes.push(f);
 }
 
+/** Todos os endereços que a pesquisa deste pedido trouxe (a resposta mostra só cinco). */
+export function enderecosAchados(): string[] {
+  return als.getStore()?.fontes.map((f) => f.url) ?? [];
+}
+
+/** O Hermes e o ao vivo chamam ferramentas fora de um comando: as fontes ficam aqui enquanto o pedido é o mesmo. */
+let foraDeComando = { pedido: "", fontes: [] as Fonte[] };
+
+/** Roda `fn` com as fontes do pedido à mão, também fora de um comando. */
+export function comFontesDoPedido<T>(pedido: string, fn: () => Promise<T>): Promise<T> {
+  if (als.getStore()) return fn();
+  if (!pedido || foraDeComando.pedido !== pedido) foraDeComando = { pedido, fontes: [] };
+  return als.run({ canal: "voz", fontes: foraDeComando.fontes, origem: "pc", abreNoCelular: false }, fn);
+}
+
 /**
  * Fase 18: a resposta veio do cérebro LOCAL porque a nuvem falhou. A pesquisa apontou o
  * fallback silencioso como o que mais confunde ("por que ela ficou burra?"): o app mostra um

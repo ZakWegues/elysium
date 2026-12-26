@@ -49,6 +49,8 @@ class Mesa {
     if (nova && !this.mudo && !this.q.quieto) await this.d.narrar?.(texto, esperar);
     if (this.d.sinal.aborted) throw Object.assign(new Error("parado"), { parado: "parar" });
   }
+  /** A cápsula sai de cima do tabuleiro e fica fora dele até o fim. */
+  livrar(v: Vista, g: Grade) { this.d.liberarArea?.({ l: Math.round(g.x * v.e), t: Math.round(g.y * v.e), w: Math.round(g.w * v.e), h: Math.round(g.h * v.e) }); }
   private mostrar(v: Vista, g: Grade, casa: number, fala: string) {
     const c = centro(g, casa), cw = g.w / g.col, ch = g.h / g.lin, x = Math.round(c.x * v.e), y = Math.round(c.y * v.e);
     this.d.desenhar({ acao: "clicar", fala, arriscado: false, x, y, caixa: { l: (c.x - cw / 2) * v.e, t: (c.y - ch / 2) * v.e, w: cw * v.e, h: ch * v.e } });
@@ -152,6 +154,7 @@ const PECAS: Record<string, string> = { "peão": "P", cavalo: "N", bispo: "B", t
 async function xadrez(m: Mesa, forte: Stockfish | null): Promise<Fim> {
   let v = await m.olhar(); const g = acharXadrezado(v.im); if (!g) throw new SemJogo();
   // No meio de uma animação há peça entre duas casas: olha de novo antes de desistir.
+  m.livrar(v, g);
   let pecas = new Pecas(v.im, g); for (let k = 0; k < 3 && !pecas.valida; k++) { await m.dormir(500); v = await m.olhar(); pecas = new Pecas(v.im, g); }
   if (!pecas.valida) throw new SemJogo();
   const { brancas } = pecas;
@@ -182,19 +185,31 @@ async function xadrez(m: Mesa, forte: Stockfish | null): Promise<Fim> {
   };
   /** Qual lance leva da posição ao que está na tela. Peão que chega ao fim vira dama, que é o que se faz. */
   const achar = (l: Casa[], p: Posicao): Lance | null => { const c = lances(p).filter((x) => igual(l, fazer(p, x), [x.de, x.para])); return c.find((x) => x.promo === LETRA.indexOf("Q")) ?? c[0] ?? null; };
+  /** Outra aba ou outra partida no lugar desta: muitas casas diferentes por 3 s, ou qualquer diferença por 25 s. */
+  let estranho = 0;
+  const outraPartida = (l: Casa[], p: Posicao): boolean => {
+    const n = l.filter((x, i) => x !== null && x !== (p.casas[i] === 0 ? "." : p.casas[i] > 0 ? "b" : "p")).length, cega = l.filter((x) => x === null).length > 6;
+    if (!n && !cega) { estranho = 0; return false; }
+    estranho ||= Date.now(); const ha = Date.now() - estranho;
+    if (cega) { if (ha > 3000) m.d.avisar("estado", "Não estou vendo o nosso tabuleiro. Volte para a aba da partida"); return false; }
+    return ha > (n > 4 ? 3000 : 25_000);
+  };
+  const SUMIU: Fim = { fim: "parado", texto: 'O tabuleiro na tela não é mais o da nossa partida, então não joguei nele. Volte para a nossa aba e diga "continua".' };
   for (;;) {
     if (!lances(pos).length || pos.lances50 >= 100) return feito(!emXeque(pos) ? "Empate." : pos.brancas === brancas ? "Levei xeque-mate. Boa partida do outro lado." : `Xeque-mate, ganhei em ${meus} lances.`);
     if (pos.brancas !== brancas || !vez) {
       vez = true; m.d.desenhar(null); m.d.avisar("estado", "Esperando o outro lado jogar");
-      const daqui = pos, n = await m.ate((w) => firme(w, (x) => { const l = achar(ver(x), daqui); return l ? fazer(daqui, l) : null; }), 180_000, 300); if (!n) return { fim: "parado", texto: "O outro lado ficou 3 minutos sem jogar, então parei." };
+      const daqui = pos; estranho = 0;
+      const n = await m.ate<Posicao | "outra">(async (w) => await firme(w, (x) => { const l = achar(ver(x), daqui); return l ? fazer(daqui, l) : null; }) ?? (outraPartida(ver(w), daqui) ? "outra" : null), 180_000, 300); if (n === "outra") return SUMIU; if (!n) return { fim: "parado", texto: "O outro lado ficou 3 minutos sem jogar, então parei." };
       pos = n; continue;
     }
     m.d.avisar("estado", "Pensando no lance"); vistas.push(chaveDaPosicao(pos));
     const e = await forte?.lance(pos, 500) ?? await melhorLance(pos, m.q.facil ? 60 : 1100, vistas, m.q.facil ? 2 : 30); if (!e) continue;
     const l = e.lance, depois = fazer(pos, l), fala = `${nomeDaCasa(l.de)} para ${nomeDaCasa(l.para)}. ${porque(pos, e)}`;
-    await m.explicar(explicarXadrez(pos, e, antes)); antes = { pos: depois, nota: e.nota };
+    const conto = explicarXadrez(pos, e, antes); antes = { pos: depois, nota: e.nota };
     const saiu = (w: Vista): Posicao | null => { const t = ver(w); if (igual(t, depois, [l.de, l.para])) return depois; const r = achar(t, depois); return r ? fazer(depois, r) : null; };
     if (m.q.ensinar) {
+      await m.explicar(conto);
       await m.casa(v, g, casa(l.de), `Pegue a peça de ${nomeDaCasa(l.de)}`, false); await m.dormir(1500);
       await m.casa(v, g, casa(l.para), `Leve para ${nomeDaCasa(l.para)}. ${porque(pos, e)}`, false);
       // Ele pode preferir outro lance: vale o que ele jogar.
@@ -202,6 +217,9 @@ async function xadrez(m: Mesa, forte: Stockfish | null): Promise<Fim> {
       if (!n) return { fim: "parado", texto: "Parei de esperar o seu lance." };
       pos = n; meus++; continue;
     }
+    // Só mexe se a partida ainda é a mesma.
+    estranho = 0;
+    if (!igual(ver(await m.olhar()), pos) && await m.ate((w) => (igual(ver(w), pos) ? "nossa" : outraPartida(ver(w), pos) ? "outra" : null), 30_000, 300) !== "nossa") return SUMIU;
     let foi: Posicao | null = null;
     for (let t = 0; t < 3 && !foi; t++) {
       if (t < 2) { await m.casa(v, g, casa(l.de), fala, false); await m.casa(v, g, casa(l.para), fala, false); } else await m.arrastar(v, g, casa(l.de), casa(l.para));
@@ -209,14 +227,17 @@ async function xadrez(m: Mesa, forte: Stockfish | null): Promise<Fim> {
       foi = await m.ate((w) => firme(w, saiu), 3000, 120);
     }
     m.d.desenhar(null);
-    if (!foi) return erro("Fiz o lance, mas o tabuleiro não mudou. Pode não ser a minha vez ou a partida acabou.");
-    pos = foi; meus++; v = await m.olhar();
+    if (!foi) return erro(`Tentei ${nomeDaCasa(l.de)} para ${nomeDaCasa(l.para)}, mas o lance não entrou no tabuleiro. Pode ter algo na frente da peça, não ser a minha vez, ou a partida ter acabado.`);
+    pos = foi; meus++;
+    await m.explicar(conto); // só conta o lance depois que o tabuleiro mostra
+    v = await m.olhar();
   }
 }
 
 // ---------- damas ----------
 async function jogarDamas(m: Mesa): Promise<Fim> {
   let v = await m.olhar(); const g = acharXadrezado(v.im); if (!g) throw new SemJogo();
+  m.livrar(v, g);
   let pecas = new Pecas(v.im, g, aprenderFundo(v.im, g, true)); for (let k = 0; k < 3 && !pecas.valida; k++) { await m.dormir(500); v = await m.olhar(); pecas = new Pecas(v.im, g, aprenderFundo(v.im, g, true)); }
   if (!pecas.valida) throw new SemJogo();
   /** As minhas são as de baixo, seja qual for a cor. 1 = minha, -1 = do outro. */
@@ -239,23 +260,24 @@ async function jogarDamas(m: Mesa): Promise<Fim> {
   for (let meus = 0, tinha = 0; ; meus++) {
     let ls = lancesDeDamas(b, 1); if (!ls.length) return feito("Fiquei sem lance: perdi essa.");
     m.d.avisar("estado", "Pensando no lance");
-    let foi: Damas | null = null, l: LanceDeDamas | null = damas(b, m.q.facil ? 30 : 900);
+    let foi: Damas | null = null, respondeu = false, l: LanceDeDamas | null = damas(b, m.q.facil ? 30 : 900);
     for (let t = 0; t < 3 && l && !foi; t++) {
       const x: LanceDeDamas = l, depois = fazerDamas(b, x), fala = x.comidas.length ? `Capturando ${x.comidas.length}` : "Avançando", minhas = (y: Damas) => y.filter((z) => z > 0).length;
       if (!t) await m.explicar(explicarDamas(b, x, tinha ? Math.max(0, tinha - minhas(b)) : 0)); tinha = minhas(depois);
       for (const c of x.caminho) { await m.casa(v, g, c, m.q.ensinar ? (c === x.caminho[0] ? "Pegue esta peça" : "Leve para cá") : fala, false); await m.dormir(m.q.ensinar ? 1200 : 220); }
-      foi = await m.ate((w) => { const l1 = ver(w); if (igual(l1, depois, x.caminho.at(-1)!)) return depois; const r = achar(l1, depois, -1); return r ? fazerDamas(depois, r) : null; }, m.q.ensinar ? 300_000 : 3000, 250);
+      foi = await m.ate((w) => { const l1 = ver(w); if (igual(l1, depois, x.caminho.at(-1)!)) return depois; const r = achar(l1, depois, -1); respondeu = !!r; return r ? fazerDamas(depois, r) : null; }, m.q.ensinar ? 300_000 : 3000, 250);
       if (!foi) { ls = ls.filter((y) => y !== x); l = ls[0] ?? null; } // a regra deste site pode ser outra
     }
     m.d.desenhar(null);
     if (!foi) return erro("O tabuleiro não aceitou meus lances. A regra deste site pode ser diferente da brasileira.");
     b = foi;
+    // `foi` pode já trazer a resposta do outro lado: aí a vez é minha, mesmo que ele tenha ficado sem lance.
+    if (respondeu) { v = await m.olhar(); continue; }
     if (!lancesDeDamas(b, -1).length) return feito(`Ganhei em ${meus + 1} lances.`);
-    // `foi` pode já trazer a resposta do outro lado: só espera se ela ainda não veio.
     m.d.avisar("estado", "Esperando o outro lado jogar");
-    const minhas = b.join(), r = await m.ate((w) => { const l1 = ver(w), x = achar(l1, b, -1); return x ? fazerDamas(b, x) : null; }, 60_000, 350);
-    if (r) b = r; else if (b.join() === minhas && !lancesDeDamas(b, 1).length) return feito("A partida acabou.");
-    v = await m.olhar();
+    const r = await m.ate((w) => { const l1 = ver(w), x = achar(l1, b, -1); return x ? fazerDamas(b, x) : null; }, 600_000, 350);
+    if (!r) return { fim: "parado", texto: "O outro lado ficou 10 minutos sem jogar, então parei." };
+    b = r; v = await m.olhar();
   }
 }
 

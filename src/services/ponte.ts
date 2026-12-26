@@ -30,6 +30,10 @@ const OLA_MS = 10_000;
 let ws: WebSocket | null = null;
 let conectada = false;
 let tentativas = 0;
+/** O último motivo da queda: repetido, não vai para o registro de novo. */
+let motivo = "";
+/** O PC está sem internet (não é a ponte fora do ar): tentar custa nada, e ela volta logo que a internet volta. */
+const SEM_INTERNET = /ENOTFOUND|EAI_AGAIN|ENETUNREACH|ENETDOWN/;
 let timer: NodeJS.Timeout | null = null;
 let batida: NodeJS.Timeout | null = null;
 let ultimoSinal = 0;
@@ -89,6 +93,7 @@ function conectar(): void {
   ws = sock;
   sock.on("open", () => {
     tentativas = 0;
+    motivo = "";
     conectada = true;
     ultimoSinal = Date.now();
     console.log("[ponte] ligada");
@@ -106,13 +111,18 @@ function conectar(): void {
     const b = dados as Buffer;
     if (b.length > 4) doCelular(b.readUInt32BE(0), b.subarray(4));
   });
-  sock.on("error", (e) => console.warn(`[ponte] ${e.message}`));
+  sock.on("error", (e: Error & { code?: string }) => {
+    // Com IPv4 e IPv6 falhando juntos a mensagem vem vazia, só com o código.
+    const novo = e.message || e.code || "a conexão falhou";
+    if (novo !== motivo) console.warn(`[ponte] ${novo}; tentando até voltar`);
+    motivo = novo;
+  });
   sock.on("close", () => {
     if (ws !== sock) return;
     ws = null;
     aoCair();
-    // 2, 4, 8… até 5 min: sem internet (ou a ponte fora do ar) não vale insistir.
-    if (store.get("ligada")) timer = setTimeout(() => { timer = null; conectar(); }, Math.min(300_000, 2000 * 2 ** tentativas++));
+    // 2, 4, 8… até 5 min com a ponte fora do ar, ou 30 s sem internet.
+    if (store.get("ligada")) timer = setTimeout(() => { timer = null; conectar(); }, Math.min(SEM_INTERNET.test(motivo) ? 30_000 : 300_000, 2000 * 2 ** tentativas++));
   });
 }
 

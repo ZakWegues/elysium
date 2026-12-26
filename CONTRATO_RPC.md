@@ -1,15 +1,19 @@
-# Contrato desktop ↔ Portal
+# Contrato RPC entre ELYSIUM e ELYSIUM-M
 
-> **Este arquivo foi absorvido pelo [`ULTRA_HANDOFF.md`](ULTRA_HANDOFF.md).**
+O arquivo `contracts/rpc-methods.json` registra os métodos RPC do ELYSIUM para Windows e quais operações são destrutivas. O desktop gera esse catálogo a partir de `src/services/rpc.ts`; o ELYSIUM-M mantém uma cópia para validar o lado Android.
 
-O contrato entre os dois repositórios agora vive lá, dividido em duas seções:
+## Atualizar o contrato
 
-- **§9 — Superfície RPC**: os 52 métodos com parâmetros, retorno e marcação de destrutivo,
-  a tabela de códigos de erro, e o mecanismo de confirmação `X-Elysium-Confirm`.
-- **§11 — Contratos entre os dois lados**: QR de pareamento v2, resolução de endereço ativo,
-  sincronização de conversas, mailbox e push.
+1. Altere e teste o método no ELYSIUM para Windows.
+2. No PowerShell, gere o catálogo a partir do código:
 
-A §8 descreve o servidor da porta 4200 em si — rotas, autenticação, rate limit.
+```powershell
+$env:ATUALIZAR_CONTRATO = "1"
+npx vitest run tests/contrato.test.ts
+Remove-Item Env:ATUALIZAR_CONTRATO
+```
 
-**Ao mudar o `src/services/server.ts`, atualize essas seções no `ULTRA_HANDOFF.md`** — e
-lembre que as duas pontas são editadas na mesma sessão, então o cliente do Portal muda junto.
+3. Copie o arquivo gerado em `contracts/rpc-methods.json` para o caminho homônimo no repositório ELYSIUM-M.
+4. Rode `npm run check` nos dois projetos antes de abrir o pull request.
+
+Não altere somente uma das cópias. O teste do desktop compara o catálogo com os métodos implementados e a suite do ELYSIUM-M valida a compatibilidade do cliente. A arquitetura está em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

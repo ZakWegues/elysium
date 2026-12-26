@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { registrarFontes } from "../src/services/contextoComando";
 
 /**
  * O laço do agente com o modelo dublado: cada teste diz o que o "modelo" responde a cada
@@ -21,6 +22,7 @@ vi.mock("../src/services/ferramentas", () => ({
     executadas.push(nome);
     if (nome === "programas_abertos") return "Abertos: chrome; CalculatorApp (Calculadora).";
     if (nome === "fechar_programa") return `${args.nome} fechado.`;
+    if (nome === "buscar_na_web") registrarFontes([{ titulo: "Loja", url: "https://loja-exemplo.com/produto/1" }]);
     if (nome === "clima") return "Em Recife, 22 graus e nublado.";
     return "Feito.";
   }),
@@ -37,9 +39,23 @@ vi.mock("../src/main/config", () => ({
   nomeDoUsuario: () => "usuário",
 }));
 
-const { agir, pedeMusica } = await import("../src/services/agente");
+const { agir, executarComPolitica, pedeMusica } = await import("../src/services/agente");
 
 beforeEach(() => { respostas.length = 0; executadas.length = 0; chamadasAoModelo.length = 0; });
+
+describe("fora de um comando (Hermes, ao vivo), a pesquisa deste pedido vale para abrir (25/12)", () => {
+  const abrir = (pedido: string) => executarComPolitica("ler_site", { site: "https://loja-exemplo.com/produto/1", pergunta: "preço" }, true, pedido);
+  it("abre o que ela mesma achou, só enquanto o pedido é o mesmo", async () => {
+    const pedido = "pesquisa notebook, entra no primeiro e me diz o preço";
+    await abrir(pedido);
+    expect(executadas).toEqual([]);
+    await executarComPolitica("buscar_na_web", { busca: "notebook" }, true, pedido);
+    await abrir(pedido);
+    expect(executadas).toEqual(["buscar_na_web", "ler_site"]);
+    await abrir("resume essa página");
+    expect(executadas).toHaveLength(2);
+  });
+});
 
 describe("agente — política do laço", () => {
   it("CHAT sem ferramentas vira modo chat", async () => {

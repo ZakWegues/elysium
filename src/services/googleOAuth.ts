@@ -30,6 +30,12 @@ function base64url(b: Buffer): string {
   return b.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** A página que a pessoa vê ao voltar do Google. A mensagem pode trazer texto da internet: vai escapada. Pura. */
+export function paginaDoFim(ok: boolean, mensagem: string): string {
+  const texto = mensagem.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  return `<!doctype html><meta charset="utf-8"><title>ELYSIUM</title><body style="font-family:system-ui;padding:40px"><h2>${ok ? "Pronto" : "Não deu certo"}</h2><p>${texto}</p><p>Pode fechar esta aba.</p>`;
+}
+
 export function contaGoogle(nome: string, escopos: string[], o: { secao: string; ligado: string }): ContaGoogle {
   const store = new Store<{ refreshToken: string; conta: string }>({ name: nome, defaults: { refreshToken: "", conta: "" } });
   let acesso: { token: string; ate: number } | null = null;
@@ -54,7 +60,7 @@ export function contaGoogle(nome: string, escopos: string[], o: { secao: string;
         if (url.pathname !== "/") { res.writeHead(404).end(); return; }
         const fim = (ok: boolean, mensagem: string) => {
           res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-          res.end(`<!doctype html><meta charset="utf-8"><title>ELYSIUM</title><body style="font-family:system-ui;padding:40px"><h2>${ok ? "Pronto" : "Não deu certo"}</h2><p>${mensagem}</p><p>Pode fechar esta aba.</p>`);
+          res.end(paginaDoFim(ok, mensagem));
           clearTimeout(prazo);
           servidor.close();
           resolve({ ok, mensagem });

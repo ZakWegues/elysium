@@ -48,6 +48,8 @@ export class MaosDoWindows implements Maos {
     const n = ++this.n;
     return new Promise<T>((sim, nao) => { this.espera.set(n, { sim, nao }); this.proc!.stdin.write(JSON.stringify({ n, cmd, ...dados }) + "\n"); });
   }
+  /** Travou: encerra já. A saída responde a quem esperava e devolve o cursor do Windows. */
+  matar(): void { this.proc?.kill(); }
   /** Pede para sair; se ele travou, encerra (e a saída devolve o cursor do Windows). */
   fechar(): void {
     const p = this.proc; if (!p) return;

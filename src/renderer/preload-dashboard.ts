@@ -92,6 +92,7 @@ contextBridge.exposeInMainWorld("nx", {
   falarTexto:      (texto: string)              => ipcRenderer.send("tts:falar", texto),
   onFalando:       (cb: (f: boolean) => void)   => { ipcRenderer.on("tts:falando", (_e, f) => cb(f)); },
   // Fase 21: o tempo de cada palavra da fala da Ely — a esfera do Chat se mexe com ele.
+  onSemVoz:        (cb: () => void)             => { ipcRenderer.on("tts:sem-voz", () => cb()); },
   onElyFala:       (cb: (f: { envelope: number[]; passoMs: number }) => void) => { ipcRenderer.on("ely:fala", (_e, f) => cb(f)); },
 
   // ── Conversas salvas ───────────────────────────────────────────────────────
@@ -99,6 +100,10 @@ contextBridge.exposeInMainWorld("nx", {
   chatSessionsGet:      (id: string)             => ipcRenderer.invoke("chat-sessions:get", id),
   chatSessionsSave:     (sessionId: string | null, messages: unknown[]) =>
                                                     ipcRenderer.invoke("chat-sessions:save", sessionId, messages),
+  /** Qual conversa está no Chat (null = nova): o app continua nela com o painel fora da memória. */
+  chatSessionsAberta:   (id: string | null)      => ipcRenderer.send("chat-sessions:aberta", id),
+  /** A página está ouvindo. Volta a conversa aberta e o que chegou sem ela. */
+  painelPronto:         ()                       => ipcRenderer.sendSync("painel:pronto"),
   chatSessionsFavorite: (id: string)             => ipcRenderer.invoke("chat-sessions:favorite", id),
   chatSessionsRename:   (id: string, t: string)  => ipcRenderer.invoke("chat-sessions:rename", id, t),
 

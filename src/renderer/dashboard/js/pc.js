@@ -352,8 +352,8 @@ const PAINEIS_PC = {
   lembretes: {
     titulo: "Lembretes", icone: "bell", resumo: () => "Ver, criar e cancelar",
     async render() {
-      let lista = [];
-      try { lista = ((await window.nx.rpc("reminders.list")).result?.reminders ?? []).filter(x => !x.firedAt).sort((a, b) => a.dueAt - b.dueAt); } catch { /* segue */ }
+      let lista = [], falhou = false;
+      try { lista = ((await window.nx.rpc("reminders.list")).result.reminders).filter(x => !x.firedAt).sort((a, b) => a.dueAt - b.dueAt); } catch { falhou = true; }
       const hoje = new Date(); const pad = (n) => String(n).padStart(2, "0");
       const dataHoje = `${hoje.getFullYear()}-${pad(hoje.getMonth() + 1)}-${pad(hoje.getDate())}`;
       return `
@@ -363,7 +363,7 @@ const PAINEIS_PC = {
               <span class="gp-nome">${escHtml(r.text)}</span>
               <span class="gp-meta">${escHtml(quandoTexto(r.dueAt))}${r.kind === "weekly" ? " · semanal" : ""}</span>
               <button data-cancelar="${escHtml(r.id)}" title="Cancelar">${ico("x", "ico-sm")}</button>
-            </div>`).join("") || `<div class="home-empty">Nada agendado.</div>`}</div>
+            </div>`).join("") || `<div class="home-empty">${falhou ? "Não consegui ler os lembretes. Abra de novo." : "Nada agendado."}</div>`}</div>
         </div>
         <div class="gp-secao"><h4>Novo lembrete</h4>
           <form class="gp-form" id="gp-lembrete">
@@ -401,8 +401,8 @@ const PAINEIS_PC = {
   memoria: {
     titulo: "O que a Ely sabe", icone: "bookmark", resumo: () => "Fatos e conversas que ela lembra",
     async render() {
-      let fatos = [];
-      try { fatos = (await window.nx.rpc("memory.list")).result?.facts ?? []; } catch { /* segue */ }
+      let fatos = [], falhou = false;
+      try { fatos = (await window.nx.rpc("memory.list")).result.facts; } catch { falhou = true; }
       // Fase 19 (bloco 190): as conversas que ela lembra e o modo anônimo.
       let eps = [], anonimo = false;
       try { eps = (await window.nx.rpc("episodios.list")).result?.episodios ?? []; } catch { /* PC antigo */ }
@@ -415,7 +415,7 @@ const PAINEIS_PC = {
           <div class="gp-lista">${fatos.map(f => `
             <div class="gp-linha" data-fato="${escHtml(f.text.toLowerCase())}">${ico("bulb", "ico-sm")}<span class="gp-nome" style="white-space:normal" title="Aprendi em ${quando(f.createdAt)}">${escHtml(f.text)}<small class="gp-quando">${quando(f.createdAt)}</small></span>
               <button data-editar-fato="${escHtml(f.id)}" data-texto="${escHtml(f.text)}" title="Corrigir">${ico("edit", "ico-sm")}</button>
-              <button data-esquecer="${escHtml(f.id)}" title="Esquecer">${ico("x", "ico-sm")}</button></div>`).join("") || `<div class="home-empty">Nada guardado. Diga "lembre que…" ou escreva abaixo.</div>`}</div>
+              <button data-esquecer="${escHtml(f.id)}" title="Esquecer">${ico("x", "ico-sm")}</button></div>`).join("") || `<div class="home-empty">${falhou ? "Não consegui ler a memória. Abra de novo." : 'Nada guardado. Diga "lembre que…" ou escreva abaixo.'}</div>`}</div>
         </div>
         <div class="gp-secao"><h4>Guardar um fato</h4>
           <form class="gp-form" id="gp-memoria">

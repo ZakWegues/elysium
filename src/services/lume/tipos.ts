@@ -1,5 +1,6 @@
 import type { ACOES } from "./regras";
 import type { Ensinada } from "./ensino";
+import type { Mexido } from "./fazerArquivo";
 
 /** O Lume dentro do ELYSIUM (24/12): os formatos que o motor, as mãos e as telas dividem. */
 
@@ -15,12 +16,16 @@ export interface Visto { janela: Janela; foto: Foto }
 export interface Passo {
   acao: (typeof ACOES)[number]; fala: string; arriscado: boolean;
   x?: number; y?: number; alvo?: string; caixa?: { l: number; t: number; w: number; h: number };
+  /** Arrastar: onde solta. Sem o ponto, `para` é procurado na foto. */
+  para?: string; x2?: number; y2?: number;
   procurar?: string; texto?: string; tecla?: string; passos?: number; ate?: string;
+  /** Digitar foi pensado olhando a janela deste programa: se outro entrou na frente, não vale. */
+  naJanela?: string;
   /** Os passos seguintes da mesma resposta não valem mais. */
   corta?: boolean;
 }
 export interface Rodada { vejo: string; passos: Passo[]; fim?: string }
-export interface Atalho { passos: Passo[]; fim: string; /** Já aconteceu, sem passo de mouse (abrir um app no celular). */ feito?: string }
+export interface Atalho { passos: Passo[]; fim: string; /** Já aconteceu, sem passo de mouse (abrir um app no celular). */ feito?: string; /** O arquivo ou a pasta que mudou, para poder desfazer. */ mexido?: Mexido }
 export interface Fim { fim: "feito" | "parado" | "erro"; texto: string }
 
 /** Quem mexe no mouse e no teclado (maos.exe; nos testes, uma página de mentira). */
@@ -63,6 +68,8 @@ export interface OpcoesDaTarefa {
   confirmar(motivo: string): Promise<boolean | null>;
   perguntar(texto: string): Promise<string | null>;
   liberarPonto(x: number, y: number): Promise<void>;
+  /** A cápsula fica fora desta parte da tela até a tarefa acabar. */
+  liberarArea?(q: { l: number; t: number; w: number; h: number }): void;
   /** Não achei: ele clica no lugar, ou diz onde é. null = parou ou não respondeu. */
   mostreOnde?(texto: string): Promise<Mostrado | string | null>;
   semEsc(tecla: string, fn: () => Promise<unknown>): Promise<unknown>;
@@ -72,6 +79,12 @@ export interface OpcoesDaTarefa {
   ficha?: Record<string, string>;
   /** A senha guardada para onde o cursor está agora, ou por que não tem. */
   senha?(onde: { url: string; urls?: string[]; processo: string }): { valor: string; usuario?: string } | { falta: string };
+  /** O pedido é entrar numa conta, e a página de entrar já foi aberta. */
+  login?: { nome: string; url: string; direta: boolean };
+  /** No fim, para o registro: o que aconteceu, sem nada da tela nem do que foi escrito. */
+  relato?(r: { passos: string[]; parou: string }): void;
+  /** Vai escrever num campo, e o que havia nele; null: não dá para saber. */
+  escreveu?(onde: { campo: string; antes: string } | null): void;
   /** Um jogo na tela: o cenário se mexe sozinho, então "a tela mudou" não prova nada. */
   cena?: boolean;
   /** A tela é a do celular, não a do PC. */

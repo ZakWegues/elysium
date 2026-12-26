@@ -62,6 +62,20 @@ describe("backup (bloco 96)", () => {
     expect(pendentes).toContain(t.lembreteIds![0]);
   });
 
+  it("jogos favoritos e tempo de jogo voltam, sem dobrar ao importar de novo (25/12)", async () => {
+    const a = await carregar(), daqui = await import("../src/services/biblioteca/estado");
+    const tempos = { desde: 1, aberta: null, jogos: { "steam:10": { ms: 60_000, maior: 60_000, ultima: 2, sessoes: [] } } };
+    daqui.importarJogos({ favoritos: ["steam:10"], tempos });
+    const b = JSON.parse(JSON.stringify(a.backup.montarBackup()));
+
+    const novo = await carregar(), dela = await import("../src/services/biblioteca/estado");
+    expect(novo.backup.aplicarBackup(novo.backup.lerBackup(b)).jogos).toBe(1);
+    expect(novo.backup.aplicarBackup(novo.backup.lerBackup(b)).jogos).toBe(0);
+    expect(dela.exportarJogos()).toMatchObject({ favoritos: ["steam:10"], tempos });
+    // Cópia antiga, de antes da aba Jogos.
+    expect(novo.backup.aplicarBackup(novo.backup.lerBackup({ ...b, jogos: undefined }))).toMatchObject({ jogos: 0, pulados: 0 });
+  });
+
   it("recusa arquivo que não é backup e versão desconhecida", async () => {
     const { backup } = await carregar();
     expect(() => backup.lerBackup({ foo: 1 })).toThrow(/não é um backup/);

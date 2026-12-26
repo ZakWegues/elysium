@@ -3,6 +3,7 @@ import { getApiKey, getConfig } from "../main/config";
 import { callChat } from "./llm";
 import { DICAS_RESERVA, momentoDoDia, montarPainelCorpo } from "./corpo";
 import { diaDe } from "./habitos";
+import { noPrazo } from "./noPrazo";
 
 /**
  * O que a Ely sugere sozinha no Hoje (fase 18, 08/10): a DICA de treino/nutrição, que se
@@ -37,6 +38,12 @@ async function perguntar(sistema: string, usuario: string): Promise<string | nul
   }
 }
 
+/** Da lista pronta, nunca a que já está na tela (sem internet, "outra" às vezes repetia a mesma). */
+function daReserva(lista: string[], n: number, atual?: string): string {
+  const outras = lista.filter((x) => x !== atual);
+  return outras[n % outras.length];
+}
+
 // ── dica do corpo ────────────────────────────────────────────────────────────
 
 let dica: { chave: string; texto: string; em: number } | null = null;
@@ -62,9 +69,7 @@ export async function dicaDoCorpo(nova = false, agora = new Date()): Promise<{ t
     "Você é a Ely, assistente pessoal com jeito de FRIDAY (Tony Stark): direta e animada sem exagero. Dê UMA dica prática e específica de treino, alimentação, recuperação ou corrida para o momento do dia, em uma ou duas frases curtas (até 200 caracteres), em português do Brasil. Baseie-se nos fatos; nada de promessa milagrosa, nada de suplemento caro, nada de dieta extrema. Sem emoji, sem aspas, sem saudação.",
     `Fatos:\n${fatos.map(f => `- ${f}`).join("\n")}${nova && dica ? `\nNão repita esta dica: ${dica.texto}` : ""}`,
   );
-  const reserva = DICAS_RESERVA[momento];
-  const indice = (agora.getHours() + (nova ? Math.floor(Math.random() * reserva.length) + 1 : 0)) % reserva.length;
-  dica = { chave, texto: texto ?? reserva[indice], em: Date.now() };
+  dica = { chave, texto: texto ?? daReserva(DICAS_RESERVA[momento], nova ? Math.floor(Math.random() * 100) : agora.getHours(), dica?.texto), em: Date.now() };
   return dica;
 }
 
@@ -80,17 +85,32 @@ const IDEIAS_RESERVA = [
 ];
 
 let ideia: { dia: string; texto: string } | null = null;
+let ideiaEmCurso: { dia: string; promessa: Promise<string> } | null = null;
 
-/** "Algo legal para fazer hoje" — uma por dia; `nova` sorteia outra. */
-export async function ideiaDoDia(fatos: string[], nova = false, agora = new Date()): Promise<string> {
+/**
+ * "Algo legal para fazer hoje" — uma por dia; `nova` sorteia outra. 25/12: a primeira do dia segurava a
+ * abertura do Hoje (20 s medidos). Passou de `esperaMs`, vai a fixa e a do modelo fica para a próxima vez.
+ */
+export async function ideiaDoDia(fatos: string[], nova = false, agora = new Date(), esperaMs = 5_000): Promise<string> {
   const dia = diaDe(agora);
-  if (!nova && ideia?.dia === dia) return ideia.texto;
+  if (nova) return gerarIdeia(fatos, true, agora);
+  if (ideia?.dia === dia) return ideia.texto;
+  if (ideiaEmCurso?.dia !== dia) {
+    const promessa = gerarIdeia(fatos, false, agora).finally(() => { if (ideiaEmCurso?.promessa === promessa) ideiaEmCurso = null; });
+    ideiaEmCurso = { dia, promessa };
+  }
+  return noPrazo(ideiaEmCurso!.promessa, esperaMs, IDEIAS_RESERVA[agora.getDate() % IDEIAS_RESERVA.length]);
+}
+
+async function gerarIdeia(fatos: string[], nova: boolean, agora: Date): Promise<string> {
+  const dia = diaDe(agora);
   const texto = await perguntar(
     "Você é a Ely, assistente pessoal com jeito de FRIDAY (Tony Stark). Sugira UMA coisa legal, concreta e possível de fazer HOJE — lazer, aprender algo, cuidar de si, um projeto pessoal, algo com amigos — levando em conta os fatos (clima, dia da semana, compromissos). Uma ou duas frases curtas (até 200 caracteres), português do Brasil, tom leve. Não repita o que já está nos compromissos. Sem emoji, sem aspas, sem saudação.",
     `Agora: ${agora.toLocaleString("pt-BR", { weekday: "long", hour: "2-digit", minute: "2-digit" })}.\nFatos:\n${fatos.length ? fatos.map(f => `- ${f}`).join("\n") : "- dia livre"}${nova && ideia ? `\nNão repita esta ideia: ${ideia.texto}` : ""}`,
   );
-  const reserva = IDEIAS_RESERVA[(agora.getDate() + (nova ? Math.floor(Math.random() * 5) + 1 : 0)) % IDEIAS_RESERVA.length];
-  ideia = { dia, texto: texto ?? reserva };
+  // Ele pediu outra enquanto esta vinha: vale a dele.
+  if (!nova && ideia?.dia === dia) return ideia.texto;
+  ideia = { dia, texto: texto ?? daReserva(IDEIAS_RESERVA, nova ? Math.floor(Math.random() * 100) : agora.getDate(), ideia?.texto) };
   return ideia.texto;
 }
 

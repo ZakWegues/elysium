@@ -1,6 +1,8 @@
 import type { EstadoDoLume } from "../../main/lume";
 import { pacotesNaLoja } from "../acharApp";
 import { gestoDeJanela, paginaDeAjustes } from "./janelas";
+import { siteConhecido } from "../../actions/sites";
+import { nomeConhecido } from "./partes";
 import type { Atalho, Fim, Maos, Passo } from "./tipos";
 
 /**
@@ -10,11 +12,15 @@ import type { Atalho, Fim, Maos, Passo } from "./tipos";
  */
 export interface Ordem { n: number; cmd: string; dados: Record<string, unknown> }
 export interface Resposta { n: number; ok?: unknown; erro?: string; parado?: string }
-export interface Entrega { cmds: Ordem[]; estado: Pick<EstadoDoLume, "agora" | "pergunta" | "confirma">; fim: Fim | null }
+export interface Entrega { cmds: Ordem[]; estado: Pick<EstadoDoLume, "agora" | "pergunta" | "opcoes" | "confirma">; fim: Fim | null }
 
 const SUMIU = 40_000;
 
+/** Quem parou, dito pelo celular, para o registro. Só estes: texto de fora não entra lá. Pura. */
+export const motivoDoCelular = (x: unknown): string => (x == null || x === "" ? "" : ["botao", "toque", "tela", "permissao", "rede"].includes(String(x)) ? String(x) : "desconhecido");
+
 export class MaosDoCelular implements Maos {
+  motivo = "";
   readonly id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   private n = 0;
   /** Sem resposta ainda: vão de novo em cada visita, porque a rede pode ter perdido a entrega (o celular não repete a que já fez). */
@@ -23,9 +29,12 @@ export class MaosDoCelular implements Maos {
   private visto = Date.now();
   private novidade = false;
   private fechada = false;
+  /** Já fez uma ordem; mandaram parar daqui; quando a primeira foi recusada. */
+  private comecou = false; private parando = false; private recusada = 0;
 
   pedir<T = Record<string, unknown>>(cmd: string, dados: Record<string, unknown> = {}): Promise<T> {
     if (this.fechada) return Promise.reject(new Error("o celular desligou"));
+    if (cmd === "parar") this.parando = true;
     return new Promise<T>((sim, nao) => {
       const n = ++this.n;
       this.abertas.set(n, { ordem: { n, cmd, dados }, sim: sim as (v: unknown) => void, nao });
@@ -43,6 +52,13 @@ export class MaosDoCelular implements Maos {
     for (const r of respostas) {
       const a = this.abertas.get(r.n); if (!a) continue;
       this.abertas.delete(r.n);
+      // O "parado" da tarefa anterior pode ainda estar guardado lá quando chega a primeira ordem (25/12): tenta
+      // de novo por 2 s. Parar de verdade avisa por outro caminho e vale na hora.
+      if (r.parado && !this.comecou && !this.parando && !this.fechada && Date.now() - (this.recusada ||= Date.now()) < 2000) {
+        const n = ++this.n; setTimeout(() => { if (this.fechada || this.parando) { a.nao(Object.assign(new Error("parado"), { parado: "parar" })); return; } this.abertas.set(n, { ...a, ordem: { ...a.ordem, n } }); this.acordar?.(); }, 150);
+        continue;
+      }
+      if (!r.erro) this.comecou = true;
       if (r.erro) a.nao(Object.assign(new Error(String(r.erro).slice(0, 200)), r.parado ? { parado: r.parado } : {})); else a.sim(r.ok ?? {});
     }
     this.acordar?.(); // uma visita antiga que ficou presa vai embora de mãos vazias
@@ -86,15 +102,15 @@ const GESTOS: [RegExp, string, string][] = [
   [/^(?:volt\w*(?: (?:uma tela|uma vez|a tela))?|apert\w* (?:o |em )?(?:botao )?(?:de )?voltar)$/, "voltar", "Voltei."],
   [/^(?:(?:vai|ir|volt\w*|abr\w*) )?(?:pra |para a |para o |pro |a |o )?(?:tela inicial|tela de inicio|inicio do celular|home)$|^volt\w* (?:pro|para o|ao) inicio$|^(?:minimiz\w*(?: (?:tudo|(?:o|a) [a-z0-9 ]{2,25}))?|(?:fech\w*|sai|sair) (?:o|do|desse|deste|esse) (?:app|aplicativo))$/, "inicio", "Fui para a tela inicial."],
   [/^(?:abr\w*|mostr\w*|ve) (?:os |as )?(?:(?:apps |aplicativos )?recentes|(?:apps|aplicativos) abertos)$/, "recentes", "Abri os apps recentes."],
-  [/^(?:abr\w*|mostr\w*|pux\w*|abaix\w*|desc\w*) (?:a |as |minhas )?(?:barra de |central de )?notificac(?:ao|oes)$/, "notificacoes", "Abri as notificações."],
+  [/^(?:abr\w*|mostr\w*|pux\w*|a?baix\w*|desc\w*) (?:a |as |minhas )?(?:barra de |central de )?notificac(?:ao|oes)$/, "notificacoes", "Abri as notificações."],
   [/^(?:abr\w*|mostr\w*|pux\w*|abaix\w*) (?:os |as |a )?(?:(?:ajustes|atalhos|configuracoes|controles) rapid[oa]s|central de controle)$/, "rapidos", "Abri os atalhos rápidos."],
   [/^(?:tir\w*|faz|bat\w*) (?:um |o |uma )?(?:print|screenshot|captura)(?: (?:da|dessa|desta) tela)?$|^print\w*(?: (?:a|essa|esta) tela| isso)?$/, "print", "Tirei o print: está nas suas fotos."],
-  [/^(?:bloque\w*|tranc\w*|apag\w*) (?:a )?tela$|^(?:bloque\w*|tranc\w*) (?:o )?(?:celular|telefone)$/, "bloquear", "Bloqueei a tela."],
+  [/^(?:bloque\w*|tranc\w*|apag\w*) (?:a )?tela$|^(?:bloque\w*|tranc\w*|trav\w*) (?:o )?(?:celular|telefone|tela)$/, "bloquear", "Bloqueei a tela."],
   [/^(?:lig\w*|acend\w*) a (?:lanterna|luz)$/, "lanterna", "Liguei a lanterna."],
   [/^(?:deslig\w*|apag\w*) a (?:lanterna|luz)$/, "sem_lanterna", "Desliguei a lanterna."],
   [/^(?:aument\w*|sob\w*) (?:o )?(?:volume|som)$/, "volume_mais", "Aumentei o volume."],
   [/^(?:diminu\w*|abaix\w*|baix\w*) (?:o )?(?:volume|som)$/, "volume_menos", "Abaixei o volume."],
-  [/^(?:silenci\w*|mut\w*|tir\w* o som)(?: (?:o )?(?:celular|som|volume))?$/, "volume_zero", "Tirei o som da mídia."],
+  [/^(?:silenci\w*|mut\w*|tir\w* o som)(?: (?:o )?(?:celular|som|volume))?$|^(?:deix|bot|coloc|poe)\w* (?:o celular )?(?:no|em) (?:mudo|silencioso)$/, "volume_zero", "Tirei o som da mídia."],
 ];
 const AJUSTES_DO_ANDROID: Record<string, string> = {
   bluetooth: "BLUETOOTH", "network-wifi": "WIFI", "network-status": "WIRELESS", sound: "SOUND", display: "DISPLAY", "personalization-background": "DISPLAY", "personalization-colors": "DISPLAY", powersleep: "BATTERY_SAVER", storagesense: "INTERNAL_STORAGE",
@@ -104,6 +120,8 @@ const AJUSTES_DO_ANDROID: Record<string, string> = {
 export function gestoNoCelular(pedido: string): { acao: string; fala: string } | null {
   const t = norm(semDizerCelular(pedido)).replace(/[.!?]+$/, "").replace(/^(?:(?:lume|ei|agora|ai|por favor|pode)[, ]+)+/, "").replace(/(?:,? (?:ai|agora|por favor|pra mim))+$/, "").trim();
   const g = GESTOS.find(([r]) => r.test(t)); if (g) return { acao: g[1], fala: g[2] };
+  // Fechar um app, no celular, é sair dele. "Fecha o aviso" é outra coisa: só com nome de app.
+  const sai = /^(?:fech\w*|sai|sair) (?:(?:o|a|do|da) )?(.+)$/.exec(t); if (sai && nomeConhecido(sai[1])) return { acao: "inicio", fala: "Fui para a tela inicial." };
   // Reels, Shorts e TikTok trocam de vídeo rolando.
   const r = /^(?:(?:pass\w*|vai|pul\w*|volt\w*) )?(?:pr[oa] |para [oa] |[oa] )?(proxim|anterior)\w* (?:reels?|shorts?|tik ?tok|stor(?:y|ies) de baixo)$|^(?:pass\w*|pul\w*) (?:esse |este |o )?(?:reels?|shorts?|tik ?tok)$/.exec(t);
   if (r) return { acao: r[1] === "anterior" ? "rolar_cima" : "rolar_baixo", fala: "Passei." };
@@ -111,8 +129,8 @@ export function gestoNoCelular(pedido: string): { acao: string; fala: string } |
   const igual = gestoDeJanela(t);
   if (igual?.op === "esperar") return { acao: `esperar_${igual.ms}`, fala: `Esperei ${igual.ms / 1000} segundos.` };
   if (igual?.op === "tecla" && /^page/.test(igual.combo)) return { acao: igual.combo === "pageup" ? "rolar_cima" : "rolar_baixo", fala: `${igual.fala}.` };
-  const v = /^(?:(?:bot|coloc|deix|poe|ponh)\w* )?(?:o )?(?:volume|som) (?:no|em|a|pra|para) (maximo|metade|\d{1,3})(?: ?%| por cento)?$/.exec(t);
-  if (v) { const n = v[1] === "maximo" ? 100 : v[1] === "metade" ? 50 : Math.min(100, Number(v[1])); return { acao: `volume_${n}`, fala: `Volume em ${n}%.` }; }
+  const v = /^(?:(?:bot|coloc|deix|poe|ponh)\w* )?(?:o )?(?:volume|som) (?:no|em|a|pra|para) (maximo|talo|ultimo|metade|\d{1,3})(?: ?%| por cento)?$/.exec(t);
+  if (v) { const n = /^(?:maximo|talo|ultimo)$/.test(v[1]) ? 100 : v[1] === "metade" ? 50 : Math.min(100, Number(v[1])); return { acao: `volume_${n}`, fala: `Volume em ${n}%.` }; }
   const p = /^(?:abr\w*|vai (?:em|na|nas|pra|para)|entr\w* (?:em|na|nas)) /.test(t) ? paginaDeAjustes(t.replace(/^(?:abr\w*|vai \S+|entr\w* \S+) /, "")) : null, tela = p && AJUSTES_DO_ANDROID[p.uri.slice(12)];
   return tela ? { acao: `ajustes_${tela}`, fala: `Abri as configurações de ${p!.nome}.` } : null;
 }
@@ -121,10 +139,21 @@ export function gestoNoCelular(pedido: string): { acao: string; fala: string } |
  * abre a tela delas e o cérebro só toca no botão. A ordem para abrir a tela, ou null. Pura.
  */
 export function telaDaChave(pedido: string): string | null {
+  if (/^(?:aument|abaix|diminu|sob|baix|mud)\w* (?:o )?brilho\b/.test(norm(semDizerCelular(pedido)))) return "ajustes_DISPLAY";
   const m = /^(?:(?:lume|ei|agora|ai|por favor|pode)[, ]+)*(?:lig|deslig|ativ|desativ|habilit|desabilit)\w* (?:o |a )?(.+)$/.exec(norm(semDizerCelular(pedido)).replace(/[.!?]+$/, ""));
   const tela = m && ([[/^wi-?fi$/, "WIFI"], [/^bluetooth$/, "BLUETOOTH"], [/^modo aviao$/, "AIRPLANE_MODE"], [/^(?:localizacao|gps)$/, "LOCATION_SOURCE"], [/^nfc$/, "NFC"], [/^(?:economia de (?:bateria|energia)|modo de economia)$/, "BATTERY_SAVER"], [/^modo escuro$/, "DISPLAY"]] as const).find(([r]) => r.test(m[1]));
   return tela ? `ajustes_${tela[1]}` : null;
 }
+/** "Entra no site chess.com", "abre o site do Termo": o endereço, ou null. Só o nome ("abre o YouTube") é o app. Pura. */
+export function siteNoPedido(pedido: string): string | null {
+  const m = /^(?:me )?(?:abr\w*|entr\w*|acess\w*|vai) (?:n?[oa] |em )?((?:site|pagina) (?:d[oae] )?)?(\S+(?: \S+){0,3})$/.exec(norm(semDizerCelular(pedido)).replace(/[!?.]+$/, ""));
+  return m && (m[1] || /^\S+\.(?:com|org|net|br|io|gg|tv|app|me|co|ooo)(?:\.br)?$/.test(m[2])) ? siteConhecido(m[2]) : null;
+}
+/** O que se pede a um celular e não a um PC: ligar, chamar um carro, postar. Senão iria para a conversa. Pura. */
+const SO_NO_CELULAR = /^(?:me )?(?:lev\w* (?:pra|para|ate|pro|ao?)\b.+ n[oa] |cham\w* (?:um|uma|o) |ped\w* (?:um|uma|o|a) .+ n[oa] |tir\w* (?:uma? )?(?:selfie|foto)|post\w* |delet\w* |grav\w* (?:a tela|um video|um audio)|faz\w* (?:uma )?(?:chamada|ligacao)|(?:fal|avis|diz)\w* (?:pr[ao]|para|com|[oa]) .+ que )/;
+export const tarefaDoCelular = (pedido: string): boolean => { const q = soAbrir(pedido); return !!siteNoPedido(pedido) || SO_NO_CELULAR.test(norm(pedido)) || !!gestoNoCelular(pedido) || !!telaDaChave(pedido) || !!q && (/^(?:me )?(?:abr|entr)/.test(norm(pedido)) || nomeConhecido(norm(q))); };
+/** O pedido é no outro aparelho: "abre a calculadora no PC". Pura. */
+export const pedeNoPc = (pedido: string): boolean => /\b(?:no|do|pelo) (?:meu )?(?:pc|computador|notebook)\b/.test(norm(pedido));
 /** Null: o APK ainda não sabe, e o cérebro faz do jeito dele. */
 export async function fazerNoCelular(m: Maos, g: { acao: string; fala: string }, dormir: (ms: number) => Promise<void> = (ms) => new Promise((ok) => setTimeout(ok, ms))): Promise<Atalho | null> {
   const espera = /^esperar_(\d+)$/.exec(g.acao), rola = /^rolar_(cima|baixo)$/.exec(g.acao);

@@ -262,7 +262,6 @@ async function candidatas(): Promise<Sugestao[]> {
   await tentar(() => {
     const p = padroesParaOferecer()[0];
     if (!p) return;
-    contarOferta(p.chave);
     c.push({
       texto: `Criar rotina: “${p.pedido}” às ${p.hora}`,
       icone: "clock",
@@ -308,7 +307,10 @@ function sortear(pool: Sugestao[], quantas: number): Sugestao[] {
 /** Nunca lança: sem candidata nenhuma, devolve lista vazia e o card mostra o estado vazio. */
 export async function listarSugestoes(): Promise<Sugestao[]> {
   try {
-    return sortear(await candidatas(), QUANTAS);
+    const saida = sortear(await candidatas(), QUANTAS);
+    // Só conta a oferta que apareceu: contando toda vez, a rotina era silenciada por 30 dias sem ele ter visto.
+    for (const s of saida) if (s.acao?.metodo === "padroes.aceitar") contarOferta(String(s.acao.params?.chave));
+    return saida;
   } catch (e) {
     console.warn("[sugestoes] falhou:", (e as Error).message);
     return [];

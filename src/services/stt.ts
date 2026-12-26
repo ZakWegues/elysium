@@ -1,6 +1,6 @@
 import { getApiKey, getConfig, getGeminiKey } from "../main/config";
 import { cotaEsgotada, registrarUsoGemini } from "./cotaGemini";
-import { falhaHttp, modeloBloqueado, registrarFalha } from "./cotaProvedores";
+import { falhaHttp, modeloBloqueado, registrarFalha, registrarSucesso } from "./cotaProvedores";
 import { apiKeyError, ElysiumError, networkError } from "./errors";
 import { transcreverPcm } from "./parakeet";
 import { nomesParaOuvir } from "./gostos";
@@ -133,6 +133,7 @@ async function pelaGroq(audio: Uint8Array, modelo: string, mime: string, ext: st
     console.error("[STT] resposta da Groq não é JSON válido:", e);
     throw networkError(`resposta inválida da Groq: ${String(e)}`);
   }
+  registrarSucesso("groq", modelo);
   if (semFala(data)) {
     console.log("[STT] áudio sem fala; descartado");
     return "";
