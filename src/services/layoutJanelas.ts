@@ -106,13 +106,13 @@ export function pedidoDeJanelas(texto: string): PedidoDeJanelas | null {
   if (/^(organiza|organizar|arruma|arrumar)( as| minhas| as minhas)? janelas$/.test(t)) return { modo: "quadrantes" };
   if (/^(coloca|poe|bota|deixa)?\s*(as |minhas |as minhas )?janelas lado a lado$|^lado a lado$/.test(t)) return { modo: "lado_a_lado" };
   if (/^(janelas )?em cascata$|^(coloca|poe|deixa) as janelas em cascata$/.test(t)) return { modo: "cascata" };
-  let m = /^(?:salva|salvar|guarda|guardar|grava|gravar)(?: o| esse| este)? layout(?: como| chamado)? ([a-z0-9][a-z0-9 _-]{0,29})$/.exec(t);
+  let m = /^(?:salva|salvar|guarda|guardar|grava|gravar)(?: o| esse| este)? layout(?: d[ae]s? janelas)?(?: como| chamado)? ([a-z0-9][a-z0-9 _-]{0,29})$/.exec(t);
   if (m) return { modo: "salvar_layout", layout: m[1].trim() };
   m = /^(?:(?:aplica|aplicar|abre|abrir|carrega|carregar|usa|usar|volta pro|volta para o|coloca|liga)(?: o)? )?layout ([a-z0-9][a-z0-9 _-]{0,29})$/.exec(t);
   if (m) return { modo: "aplicar_layout", layout: m[1].trim() };
-  m = /^(?:joga|jogar|manda|mandar|move|mover|passa|passar|leva|levar|coloca|colocar)(?: o| a)? (.{2,40}?) (?:pro|pra o|para o|no) (?:outro|segundo) monitor$/.exec(t);
+  m = /^(?:joga|jogar|manda|mandar|move|mover|passa|passar|leva|levar|coloca|colocar)(?: o| a)?(?: janela d[eoa])? (.{2,40}?) (?:pro|pra o|para o|no) (?:outro|segundo) monitor$/.exec(t);
   if (m) return { modo: "outro_monitor", programa: m[1] };
-  m = /^(?:joga|jogar|manda|mandar|move|mover|coloca|colocar|poe|por|bota|botar)(?: o| a)? (.{2,40}?) (?:pra|para a|para|na|a) (esquerda|direita)$/.exec(t);
+  m = /^(?:joga|jogar|manda|mandar|move|mover|coloca|colocar|poe|por|bota|botar)(?: o| a)?(?: janela d[eoa])? (.{2,40}?) (?:pra|para a|para|na|a) (esquerda|direita)$/.exec(t);
   if (m) return { modo: m[2] as "esquerda" | "direita", programa: m[1] };
   return null;
 }

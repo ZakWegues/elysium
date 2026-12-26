@@ -177,6 +177,8 @@ export function fastRoute(text: string): BrainAction[] | null {
   const lista = pedidoDeLista(text);
   if (lista) return [{ action: "list_add", items: lista.itens, list: lista.lista }];
   const nota = pedidoDeNota(text);
+  // Três coisas ou mais, com dia no meio ("comprar pão, dentista sexta e prova dia 20"), são tarefas, não uma nota só.
+  if (nota && nota.split(/,|\s+e\s+/).length >= 3 && /\b(dia \d{1,2}|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo|amanh[ãa]|hoje)(?![\p{L}])/iu.test(nota)) return [{ action: "brain_dump", texto: nota }];
   if (nota) return [{ action: "list_add", items: [nota], list: "Notas" }];
   const ditado = pedidoDeDitado(text);
   if (ditado) return [{ action: "type_text", text: ditado }];
