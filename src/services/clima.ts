@@ -65,7 +65,9 @@ export async function climaFalado(): Promise<string> {
   if (!c) {
     return motivoDaFalha() === "sem-cidade"
       ? "Ainda não sei a sua cidade — defina em Ajustes, Clima."
-      : "O serviço do tempo não respondeu agora. Me pergunta de novo daqui a pouco.";
+      : motivoDaFalha() === "servico-fora"
+        ? "O serviço do tempo não respondeu agora. Me pergunta de novo daqui a pouco."
+        : "Não consegui consultar o tempo agora; parece que estou sem internet.";
   }
   const lido = c.em && Date.now() - c.em > LEITURA_VELHA_MS ? `Pela leitura das ${new Date(c.em).toTimeString().slice(0, 5)}, em` : "Em";
   const partes = [`${lido} ${c.cidade}, ${Math.round(c.temperatura)} graus e ${c.descricao}`];
@@ -142,7 +144,7 @@ async function consultar(): Promise<Clima | null> {
     // Guarda a falha no cache também: sem rede, isto seria uma tentativa a cada
     // atualização da Início, cada uma esperando o timeout inteiro — mas por um minuto só.
     const guardado = climaGuardado(ultimoBom, new Date(), HORAS_DO_ULTIMO_BOM);
-    ultimaFalha = guardado ? null : "sem-rede";
+    ultimaFalha = guardado ? null : /^HTTP /.test((e as Error).message) ? "servico-fora" : "sem-rede";
     // A leitura guardada também só vale um minuto no cache: logo tenta de novo.
     cache = { em: guardado ? Date.now() - VALIDADE_MS + VALIDADE_FALHA_MS : Date.now(), dado: guardado };
     return guardado;

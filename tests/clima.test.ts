@@ -110,6 +110,8 @@ describe("clima — a frase falada (ação weather)", () => {
     config.climaCidade = "Recife";
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
     expect(await passando((await carregar()).climaFalado())).toMatch(/sem internet/);
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503 })));
+    expect(await passando((await carregar()).climaFalado())).toMatch(/serviço do tempo não respondeu/);
   });
 });
 

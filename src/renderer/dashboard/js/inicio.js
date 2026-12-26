@@ -241,7 +241,7 @@ const CARDS = {
     render: (d, naTela) => {
       const c = d.clima;
       // Sem leitura, o PC manda só o motivo: antes disto a tela mostrava "NaN°".
-      if (typeof c?.temperatura !== "number") return vazio(c?.erro === "sem-rede" ? "Não consegui o tempo agora. Tento de novo em um minuto." : "Escolha o lugar em Ajustes → Clima para ver o tempo.");
+      if (typeof c?.temperatura !== "number") return vazio(c?.erro === "sem-rede" || c?.erro === "servico-fora" ? "Não consegui o tempo agora. Tento de novo em um minuto." : "Escolha o lugar em Ajustes → Clima para ver o tempo.");
       const chips = [
         `<span>máx <b>${Math.round(c.max)}°</b> · mín <b>${Math.round(c.min)}°</b></span>`,
         typeof c.umidade === "number" ? `<span>${ico("droplet", "ico-sm")} <b>${Math.round(c.umidade)}%</b></span>` : "",
