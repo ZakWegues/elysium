@@ -13,12 +13,12 @@ import { aprenderDaFala, musicasParecidas, pedeParecidas } from "./musicaConvers
 import { conversaDe, pedeNotificacoes, pedeResponder, responderConversa, resumirNotificacoes, temNotificacoes } from "./notificacoesDoCelular";
 import { semAcento } from "./texto";
 import { actionSummary, composeChatReply, conversaRecente, decideBrain, noteFastRouted, pedidoAnterior, porqueNaoConversou, recordAssistantReply, registrarTurnoUsuario, BrainAction } from "./brain";
-import { blocoDaPesquisa, pedeAtualidade, perguntaParaPesquisa } from "./atualidade";
+import { blocoDaPesquisa, deQuandoFalta, pedeAtualidade, perguntaParaPesquisa, recenteDoMundo } from "./atualidade";
 import { searchWeb } from "./webSearch";
 import { consultaDaConversa, materialParaConversa } from "./pesquisa";
 import { contaComoAtividade, registrarAtividade } from "./atividade";
 import { fastRoute } from "./fastRoute";
-import { agir } from "./agente";
+import { agir, soQuerSaber } from "./agente";
 import { ferramenta } from "./ferramentas";
 import { routeAction } from "../actions/router";
 import { trackUsage } from "./history";
@@ -345,6 +345,15 @@ async function executarNoContexto(
       return { actions: [{ action: "chat" }], reply: rapida, atalho: false };
     }
   }
+  // Assunto recente do mundo: a pesquisa vem ANTES do cérebro, que podia responder de memória. Não achou
+  // nada: segue o caminho de sempre (o Hermes tem a pesquisa dele).
+  let achadoRecente: string | null = null;
+  if (!actions && soQuerSaber(text)) {
+    if (!turnoRegistrado) registrarTurnoUsuario(text);
+    turnoRegistrado = true;
+    if (recenteDoMundo(text, pedidoAnterior())) achadoRecente = await pesquisarAgora(perguntaParaPesquisa(text, pedidoAnterior()), await consultaDaConversa(text, conversaRecente(6)));
+    if (achadoRecente) { marcarCaminho("pesquisa"); actions = [{ action: "chat" }]; }
+  }
   if (!actions && getConfig().cerebro === "hermes" && !ganchos.deFundo) {
     if (!turnoRegistrado) registrarTurnoUsuario(text);
     turnoRegistrado = true;
@@ -397,10 +406,12 @@ async function executarNoContexto(
   // 20/12: pergunta sobre algo recente que ia virar conversa de memória — pesquisa antes (as fontes
   // saem nos chips, pelo `registrarFontes` do `searchWeb`).
   let pesquisaAgora: string | undefined;
-  if (achadoDoAgente) pesquisaAgora = blocoDaPesquisa(LIMITE_DA_BUSCA.test(achadoDoAgente) ? null : achadoDoAgente);
-  else if (replyPronta === null && actions.length === 1 && actions[0].action === "chat" && pedeAtualidade(text, pedidoAnterior())) {
-    pesquisaAgora = blocoDaPesquisa(await pesquisarAgora(perguntaParaPesquisa(text, pedidoAnterior()), await consultaDaConversa(text, conversaRecente(6))));
+  if (achadoDoAgente) achadoRecente = LIMITE_DA_BUSCA.test(achadoDoAgente) ? null : achadoDoAgente;
+  else if (!achadoRecente && replyPronta === null && actions.length === 1 && actions[0].action === "chat" && pedeAtualidade(text, pedidoAnterior())) {
+    achadoRecente = await pesquisarAgora(perguntaParaPesquisa(text, pedidoAnterior()), await consultaDaConversa(text, conversaRecente(6)));
+    if (!achadoRecente) pesquisaAgora = blocoDaPesquisa(null);
   }
+  if (achadoRecente || achadoDoAgente) pesquisaAgora = blocoDaPesquisa(achadoRecente);
 
   const replies: string[] = [];
   if (replyPronta !== null) {
@@ -419,13 +430,17 @@ async function executarNoContexto(
     }
   }
 
+  // Pesquisou e não disse de quando é: a data entra no fim.
+  const quando = achadoRecente && pedeAtualidade(text, pedidoAnterior()) && !falhou(replies.join(" ")) ? deQuandoFalta(replies.join(" "), achadoRecente) : "";
+  if (quando) { ganchos.onToken?.(quando); replies.push(quando.trim()); }
+
   const reply = replies.filter(Boolean).join(" ");
   // O histórico do cérebro guarda a RESPOSTA, não o resumo da ação: "e ele?" depois de
   // "quem foi Alan Turing" só funciona se o modelo souber o que ele mesmo disse. O atalho
   // já registrou o próprio turno em `noteFastRouted`.
   if (reply && !shortcut) recordAssistantReply(reply);
   // 27/11: a reserva respondeu (o Hermes caiu ou demorou): o próximo turno do Hermes fica sabendo.
-  if (reply && !shortcut && getConfig().cerebro === "hermes" && usouReserva()) registrarForaDoHermes(text, reply);
+  if (reply && !shortcut && getConfig().cerebro === "hermes" && (usouReserva() || caminhoDoPedido() === "pesquisa")) registrarForaDoHermes(text, reply);
 
   return { actions, reply, atalho: shortcut !== null };
 }

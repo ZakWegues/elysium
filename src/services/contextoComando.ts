@@ -124,7 +124,7 @@ export function fontesDoPedido(): Fonte[] {
  * qual modelo escreveu a resposta — vai no log `[comando]` e no frame `reply`, e a bancada
  * (`scripts/testeVelocidade.mjs`) mede cada caminho.
  */
-export type Caminho = "atalho" | "sem-censura" | "via-rapida" | "hermes" | "agente" | "roteador";
+export type Caminho = "atalho" | "sem-censura" | "via-rapida" | "pesquisa" | "hermes" | "agente" | "roteador";
 
 export function marcarCaminho(c: Caminho): void {
   const x = als.getStore();
