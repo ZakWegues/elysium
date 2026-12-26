@@ -173,7 +173,7 @@ function estInicioHTML() {
         ${cartao("estudo", "pastas", "Por tema", "Escolha a matéria", `data-est-ir="materias"`)}
         ${cartao("academia", "cronometro", "Simulado", "Com tempo", `data-est="simulado"`)}
         ${cartao("musica", "calculadora", "Contas de matemática", "Tipos e nível", `data-est-ir="matematica"`)}
-        ${cartao("ely", "refazer", "Refazer erros", c.erros.length ? `${c.erros.length} no caderno` : "Nenhum ainda", `data-est-comecar="erros"`)}
+        ${cartao("ely", "refazer", "Caderno de erros", erros ? `${erros} para hoje` : c.erros.length ? "Voltam amanhã" : "Nenhum ainda", `data-est-ir="erros"`)}
       </div></section>
     </div>
     <aside class="u-pilha g">

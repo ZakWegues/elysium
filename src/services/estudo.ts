@@ -37,7 +37,8 @@ export interface Questao {
 
 export interface Desempenho { ok: number; n: number; em: number }
 export interface Registro { tipo: TipoSessao; prova: ProvaId; ok: number; n: number; em: number }
-export interface Redacao { em: number; prova: ProvaId; nota: number; max: number; resumo: string }
+/** 26/12: no caderno, com as respostas de cada questão (a que saiu fica guardada, se uma resposta antiga chegar depois). */
+type Erro = Questao & { r?: RespostaNoCaderno[] };
 export interface Leituras { ano: string; lista: { id: string; titulo: string; autor: string }[]; fontes: string[]; em: number }
 export interface Datas { lista: { prova: string; fase: string; data: string; previsao?: boolean }[]; fontes: string[]; em: number }
 
@@ -45,7 +46,7 @@ export type TipoSessao = "tema" | "materia" | "mini" | "simulado" | "erros" | "m
 
 interface Dados {
   temas: Record<string, Desempenho>;
-  erros: Questao[];
+  erros: Erro[];
   banco: Record<string, Questao[]>;
   vistas: Record<string, number>;
   historico: Registro[];
@@ -66,6 +67,7 @@ const store = new Store<Dados>({ name: "estudo", defaults: VAZIO });
 const ler = <K extends keyof Dados>(k: K): Dados[K] => store.get(k) ?? VAZIO[k];
 
 const MAX_ERROS = 80;
+const MAX_SAIDOS = 60;
 const MAX_BANCO = 30;
 const MAX_HIST = 200;
 
@@ -336,8 +338,8 @@ export async function montarSessao(p: { tipo: TipoSessao; tema?: string; materia
   const prova: ProvaId = p.prova ?? "fuvest";
   let questoes: Questao[];
   if (p.tipo === "erros") {
-    questoes = embaralhar(ler("erros")).slice(0, 10);
-    if (!questoes.length) throw new Error("o caderno de erros está vazio");
+    questoes = embaralhar(errosDeHoje(ler("erros"))).slice(0, 10).map(({ r: _r, ...q }) => q);
+    if (!questoes.length) throw new Error(noCaderno(ler("erros")).length ? "as questões do caderno voltam amanhã" : "o caderno de erros está vazio");
   } else if (p.tipo === "tema") {
     if (!p.tema || !temaPorId(p.tema)) throw new Error("tema desconhecido");
     questoes = await questoesDosTemas([{ tema: p.tema, n: 8 }], prova, p.gerar);
@@ -361,7 +363,7 @@ export async function montarSessao(p: { tipo: TipoSessao; tema?: string; materia
   return { sessao: sessao.id, tipo: p.tipo, prova, questoes };
 }
 
-/** Corrige a sessão: soma por tema, erro vai para o caderno e vira cartão; acerto tira do caderno. */
+/** Corrige a sessão: soma por tema, erro vai para o caderno e vira cartão; acerto em dias diferentes tira do caderno. */
 export function responderSessao(sessaoId: string, respostas: { id: string; resposta: number | null }[], agora = Date.now()): { ok: number; n: number; porMateria: { materia: string; ok: number; n: number }[]; errados: string[] } {
   const s = ler("sessao");
   if (!s || s.id !== sessaoId) throw new Error("essa sessão já acabou; comece outra");
@@ -374,7 +376,7 @@ export function responderSessao(sessaoId: string, respostas: { id: string; respo
 
 interface ItemCorrigido { id: string; tema: string; acertou: boolean; questao?: Questao }
 
-/** Soma por tema, erro vai para o caderno e vira cartão, acerto tira do caderno, e o bloco do plano se marca. */
+/** Soma por tema, erro vai para o caderno e vira cartão, a resposta conta no caderno, e o bloco do plano se marca. */
 function somarSessao(s: { tipo: TipoSessao; prova: ProvaId; itens: ItemCorrigido[] }, em: number): { ok: number; n: number; porMateria: { materia: string; ok: number; n: number }[]; errados: string[] } {
   const vistas = { ...ler("vistas") };
   let erros = [...ler("erros")];
@@ -385,10 +387,12 @@ function somarSessao(s: { tipo: TipoSessao; prova: ProvaId; itens: ItemCorrigido
     const materia = temaPorId(tema)!.materia;
     const m = porMat.get(materia) ?? { ok: 0, n: 0 };
     porMat.set(materia, { ok: m.ok + (acertou ? 1 : 0), n: m.n + 1 });
-    if (acertou) { erros = erros.filter((e) => e.id !== id); continue; }
+    const estava = erros.some((e) => e.id === id);
+    if (estava) erros = erros.map((e) => (e.id === id ? { ...e, r: somarResposta(e.r, em, acertou) } : e));
+    if (acertou) continue;
     errados.push(id);
     if (!q) continue;
-    if (!erros.some((e) => e.id === id)) erros.push(q);
+    if (!estava) erros.push({ ...q, r: [[em, 0]] });
     // O fim do enunciado é onde está a pergunta; o começo costuma ser o texto de apoio.
     const resumo = q.enunciado.replace(/\s+/g, " ");
     criarCartao(resumo.length > 290 ? `…${resumo.slice(-288)}` : resumo, `${q.alternativas[q.certa]}${q.explicacao ? ` — ${q.explicacao}` : ""}`, "quiz");
@@ -397,7 +401,7 @@ function somarSessao(s: { tipo: TipoSessao; prova: ProvaId; itens: ItemCorrigido
   const ok = n - errados.length;
   store.set("temas", somarRespostas(ler("temas"), s.itens, em));
   store.set("vistas", vistas);
-  store.set("erros", erros.slice(-MAX_ERROS));
+  store.set("erros", [...erros.filter((e) => situacao(e.r).saiu).slice(-MAX_SAIDOS), ...noCaderno(erros).slice(-MAX_ERROS)]);
   if (n) store.set("historico", [...ler("historico"), { tipo: s.tipo, prova: s.prova, ok, n, em }].sort((a, b) => a.em - b.em).slice(-MAX_HIST));
   // Terminou o que o plano pedia: o bloco se marca sozinho (o de outro dia não vale mais).
   if (n && diaLocal(new Date(em)) === diaLocal()) {
@@ -609,7 +613,7 @@ export function leituraPendente(): string | undefined {
 
 export function planoDeHoje(cartoesVencidos: number, hoje = new Date()): Bloco[] {
   return planoDoDia({
-    temas: ler("temas"), erros: ler("erros").length, historico: ler("historico"), redacoes: ler("redacoes"),
+    temas: ler("temas"), erros: errosDeHoje(ler("erros"), hoje.getTime()).length, historico: ler("historico"), redacoes: ler("redacoes"),
     leituraPendente: leituraPendente(), feitos: ler("feitos"), cartoesVencidos, diasParaProva: diasAte(datasAgora(), hoje)?.dias ?? null,
   }, hoje);
 }
@@ -625,7 +629,7 @@ export function estadoDoEstudo(cartoesVencidos: number, hoje = new Date()) {
     datas: datasAgora(),
     materias: porMateria(temas),
     fracos: temasFracos(temas).slice(0, 8).map((f) => ({ ...f, nome: temaPorId(f.tema)!.nome, materia: materiaPorId(temaPorId(f.tema)!.materia)!.nome })),
-    erros: ler("erros").length,
+    erros: noCaderno(ler("erros")).length,
     ultimo: [...hist].reverse().find((h) => h.tipo === "mini" || h.tipo === "simulado") ?? null,
     historico: hist.slice(-10),
     redacoes: ler("redacoes").slice(-5),
@@ -643,7 +647,7 @@ export function copiaDoEstudo(cartoes: Cartao[], vencidos: number, hoje = new Da
     plano: planoDeHoje(vencidos, hoje),
     temas,
     vistas: ler("vistas"),
-    erros: ler("erros").map((q) => ({ id: q.id, tema: q.tema, e: q.enunciado, a: q.alternativas, c: q.certa, x: q.explicacao })),
+    erros: noCaderno(ler("erros")).map((q) => ({ id: q.id, tema: q.tema, e: q.enunciado, a: q.alternativas, c: q.certa, x: q.explicacao, ...(q.r ? { r: q.r } : {}) })),
     cartoes: cartoes.map(({ origem: _o, criadoEm: _c, ...c }) => c),
     historico: ler("historico"),
     redacoes: ler("redacoes"),
