@@ -16,7 +16,7 @@ const pausa = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((ok
 const NAO_ESCREVE = ["Button", "ListItem", "TabItem", "Hyperlink", "CheckBox", "RadioButton", "MenuItem", "Slider"];
 
 import { querAbrir } from "../../actions/sites";
-import { botaoDeConfirmar, depoisNaCena, faltaConfirmar, jaRepetiu, resultadoDaBusca } from "./jogoAberto";
+import { botaoDeConfirmar, depoisNaCena, faltaConfirmar, jaRepetiu, resultadoDaBusca, semConfirmar } from "./jogoAberto";
 import { esconderDados, pedidosDaFicha, porDados } from "./ficha";
 import { contaDe } from "./conta";
 import { casaDe, enderecoDeDesafio, enderecoDeLogin, esconderDigitado, foraDeCasa, lerLogin, PREENCHIDO } from "./login";
@@ -166,7 +166,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
   let perguntas = 0; // seguidas, sem fazer nada entre elas
   let semValor = 0, parou = "", semSaber = 0, naoEnviei = 0;
   // Entrar numa conta: `digitou` = foi ele, com a própria mão; daí em diante os campos não são lidos.
-  let digitou = passos.some((x) => x.startsWith("o usuário digitou usuário e senha")), chamadas = 0, verificou = 0, vezesNaTela = 0, tentouEntrar = false, semBotao = false, perdido = 0, semSenha = false, cobrouNada = false;
+  let digitou = passos.some((x) => x.startsWith("o usuário digitou usuário e senha")), chamadas = 0, verificou = 0, vezesNaTela = 0, tentouEntrar = false, semBotao = false, perdido = 0, semSenha = false, cobrouNada = false, cobrouConfirmar = false;
   const meus: string[] = []; // o que eu mesmo escrevi nos campos
   const intrusos = new Set<string>(), donas = new Set<string>(); // janelas que pularam na frente sozinhas, e as que já eram do pedido
   /** Correções que ele disse no meio: entram nos passos e valem mais que o pedido. */
@@ -292,6 +292,11 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       const c = contaDe(d.pedido); if (c) return { fim: "feito", texto: `${c.mostra} = ${c.valor}.` };
       if (++semValor > 2) return { fim: "erro", texto: "A tela só mostrou um erro no lugar do resultado. Me diga de outro jeito o que você quer saber." };
       p.corta = true; passos.push("ainda NÃO terminou: a tela mostrou um erro, e isso não é o resultado. Limpe, veja o que saiu errado e faça por outro caminho"); return null;
+    }
+    // No menu do jogo, "já está equipado" sem ter clicado em Equipar: cobra uma vez, e na segunda não garante o que não viu.
+    if (p.acao === "concluir" && d.cena && semConfirmar(passos, d.pedido) && !/\b(?:nao|falta\w*|precis\w*|impossivel)\b/.test(semAcento(p.fala ?? ""))) {
+      if (!cobrouConfirmar) { cobrouConfirmar = p.corta = true; passos.push('ainda NÃO terminou: você não clicou em "EQUIPAR" nem em "SALVAR". Olhe a foto: clique no item que o pedido quer e depois no botão de confirmar. Se o item não aparece, conclua dizendo que não achou'); return null; }
+      return { fim: "erro", texto: "Mexi no menu, mas não cheguei a clicar em Equipar, então não garanto que trocou. Dá uma olhada na tela." };
     }
     if (p.acao === "concluir" && ouvir()) { p.corta = true; return null; }
     // "Pronto" sem ter tocado em nada: cobra uma vez, e na segunda conta a verdade.

@@ -80,27 +80,33 @@ export function depoisNaCena(alvo: string, escreveu: boolean, ja: boolean): stri
 }
 
 /**
- * Buscou "Thor" e ia clicar de novo no que já tinha clicado: o que falta é o resultado da busca.
- * Devolve o alvo certo, ou "" se o clique é novo, se não houve busca ou se o resultado já foi clicado. Pura.
+ * Buscou "Thor" e ia clicar no que já tinha clicado, ou em outra coisa antes de olhar o resultado: o que
+ * falta é o resultado da busca. Devolve o alvo certo, ou "" se o clique já é nele, se não houve busca ou
+ * se o resultado já foi clicado. Pura.
  */
 export function resultadoDaBusca(alvo: string, passos: string[]): string {
   const i = passos.map((p) => /^escrevi ".*" → escrito\./.test(p)).lastIndexOf(true), buscou = /^escrevi "(.+?)" →/.exec(passos[i] ?? "")?.[1];
   if (!buscou || !/ → a busca está pronta/.test(passos[i - 1] ?? "")) return "";
   const certo = `o quadro escrito "${buscou}" na lista de resultados, não o campo de busca`, foi = (t: string, onde: string[]) => onde.some((p) => p.includes(`"${t}"`));
-  return foi(alvo, passos.slice(0, i)) && !foi(certo, passos.slice(i)) ? certo : "";
+  const logoDepois = i === passos.length - 1 && !botaoDeConfirmar(alvo) && !semAcento(alvo).includes(semAcento(buscou));
+  return (logoDepois || foi(alvo, passos.slice(0, i))) && !foi(certo, passos.slice(i)) ? certo : "";
 }
 
+const POR_NO_CORPO = /\b(?:equip|vest(?:e|i|ir)\b|coloc|bot[ae]|troc|us[ae]\b|selecion|escolh)/;
 /** Esse clique já foi repetido, e a repetição não levou a nada. Pura. */
 export const jaRepetiu = (alvo: string, passos: string[]): boolean => passos.some((p) => p.startsWith(`clicar em "${alvo}" → você JÁ`) || p.startsWith(`não cliquei de novo em "${alvo}"`));
 
 /** "Equipa o Thor", o Thor já foi escolhido e ele ia clicar no Thor de novo: falta o botão que confirma. Pura. */
 export function faltaConfirmar(alvo: string, passos: string[], pedido: string): string {
   const p = semAcento(pedido), t = semAcento(alvo);
-  if (!/\b(?:equip|vest[ei]|coloc|bot[ae]|troc|us[ae]\b|selecion|escolh)/.test(p) || !jaRepetiu(alvo, passos)) return "";
+  if (!POR_NO_CORPO.test(p) || !jaRepetiu(alvo, passos)) return "";
   const palavras = p.split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(?:skin|traje|item|para|pra|minha|meu|uma|que|equip\w*|vestiario|vestuario|entra|abre)$/.test(w));
   const i = passos.map((x) => x.startsWith(`clicar em "${alvo}"`)).indexOf(true);
   return palavras.some((w) => new RegExp(`\\b${w}\\b`).test(t)) && !passos.slice(i).some((x) => / → já confirmado/.test(x)) ? 'o botão de confirmar a escolha, escrito "EQUIPAR", "SALVAR" ou "SELECIONAR"' : "";
 }
+
+/** "Equipa o Thor" e ele quer concluir depois de mexer no menu, sem nunca ter clicado em Equipar ou Salvar. Pura. */
+export const semConfirmar = (passos: string[], pedido: string): boolean => POR_NO_CORPO.test(semAcento(pedido)) && passos.some((x) => /^clicar em "/.test(x)) && !passos.some((x) => / → já confirmado/.test(x));
 
 /** Gastar moeda do jogo sempre passa por ele. Pura. */
 export const gastaNoJogo = (nome: string): string => (/\b(compr\w*|adquir\w*|v-?bucks|presente(?:ar)?|purchase|buy|gift|desbloquear|unlock)\b/.test(semAcento(nome)) ? `Clicar em "${nome.slice(0, 80)}", que pode gastar moeda do jogo` : "");

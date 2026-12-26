@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { rodar } from "../src/services/lume/tarefa";
 import { ehDaEly, ehTarefaDoLume } from "../src/services/lume/ponte";
 import { semPromessa } from "../src/services/lume/regras";
-import { botaoDeConfirmar, depoisNaCena, dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, faltaConfirmar, pedeOutraCoisa, resultadoDaBusca, type JanelaCheia } from "../src/services/lume/jogoAberto";
+import { botaoDeConfirmar, depoisNaCena, dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, faltaConfirmar, pedeOutraCoisa, resultadoDaBusca, semConfirmar, type JanelaCheia } from "../src/services/lume/jogoAberto";
 
 const fort: JanelaCheia = { cobre: true, processo: "FortniteClient-Win64-Shipping", titulo: "Fortnite  ", preso: false };
 const nomes = ["Fortnite", "Spotify", "WhatsApp", "Calculadora", "Discord", "Google Chrome"];
@@ -50,6 +50,7 @@ describe("o ciclo dentro do jogo", () => {
   };
   it("cenário que se mexe não conta como prova; escreve na busca do jogo", async () => {
     const { pedidos, vistos, d } = cena([{ acao: "clicar", id: null, alvo: "aba VESTIÁRIO" }, { acao: "escrever", texto: "Thor" }]);
+    d.pedido = "procura a skin do Thor";
     expect((await rodar(d)).fim).toBe("feito");
     expect(vistos[1].at(-1)).toMatch(/confira na foto/); expect(vistos[1].join()).not.toMatch(/Funcionou/);
     expect(pedidos).toContain("escrever");
@@ -61,6 +62,23 @@ describe("o ciclo dentro do jogo", () => {
     await rodar(d);
     expect(miras[2]).toMatch(/quadro escrito "Thor"/); expect(miras[3]).toBe(traje.alvo);
     expect(resultadoDaBusca("botão EQUIPAR", ['clicar em "botão BUSCAR" → a busca está pronta, mesmo', 'escrevi "Thor" → escrito. NÃO'])).toBe("");
+  });
+  it("logo depois de escrever, qualquer clique que não seja o achado vai para o resultado", () => {
+    const p = ['clicar em "botão TRAJE" → confira', 'clicar em "botão BUSCAR" → a busca está pronta, mesmo', 'escrevi "Thor" → escrito. NÃO'];
+    expect(resultadoDaBusca("botão TRAJE na lista lateral", p)).toMatch(/quadro escrito "Thor"/);
+    expect(resultadoDaBusca("quadro azul 'THOR'", p)).toBe("");
+    expect(resultadoDaBusca("botão TRAJE na lista lateral", [...p, 'não achei "o quadro escrito "Thor" na lista de resultados, não o campo de busca" na foto'])).toBe("");
+  });
+  it("não diz que equipou sem ter clicado em Equipar", async () => {
+    const pronto = { acao: "concluir", fala: "Skin do Thor já está equipada." }, clica = (alvo: string) => ({ acao: "clicar", id: null, alvo });
+    const a = cena([clica("aba VESTIÁRIO"), pronto, pronto]), fim = await rodar(a.d);
+    expect(fim.fim).toBe("erro"); expect(fim.texto).toMatch(/não garanto/); expect(a.vistos[2].at(-1)).toMatch(/EQUIPAR/);
+    const b = cena([clica("quadro do Thor"), pronto, clica("botão EQUIPAR"), pronto]);
+    expect((await rodar(b.d)).fim).toBe("feito");
+    // Já estava equipada quando ele olhou, ou o item não existe: não insiste.
+    expect((await rodar(cena([pronto]).d)).fim).toBe("feito");
+    expect((await rodar(cena([clica("aba VESTIÁRIO"), { acao: "concluir", fala: "Você não tem a skin do Thor." }]).d)).texto).toMatch(/não tem/);
+    expect(semConfirmar(['clicar em "aba LOJA" → confira'], "abre a loja")).toBe(false);
   });
   it("plano repetido do começo: pula o que já foi clicado e chega no botão de equipar", async () => {
     const c = (alvo: string) => ({ acao: "clicar", id: null, alvo }), miras: string[] = [], plano = { passos: [c("botão TRAJE"), c("item Thor"), c("botão EQUIPAR")] };
