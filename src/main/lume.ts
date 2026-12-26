@@ -7,7 +7,7 @@ import { dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, partesNoJogo, pedeO
 import { acharValor, localizar, pensar, triar, ver } from "../services/lume/cerebro";
 import { jogar, type OpcoesDoJogo } from "../services/lume/jogos/jogar";
 import { abrirFoto, folha, motor, pedaco } from "../services/lume/jogos/olhos";
-import { COMO_SOLO, dicaDeJogo, falaDeJogo, jogoDaConversa, jogoDaTela, jogoDoPedido, NOME_DO_JOGO, querSolo, VALE_PONTOS } from "../services/lume/jogos/pedido";
+import { COMO_SOLO, dicaDeJogo, falaDeJogo, jogoDaConversa, jogoDaTela, jogoDoPedido, naoAbraOutra, NOME_DO_JOGO, querSolo, VALE_PONTOS, type NomeDoJogo } from "../services/lume/jogos/pedido";
 import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
 import { Saidas } from "../services/lume/saidas";
@@ -331,17 +331,22 @@ async function irPara(m: Pick<MaosDoWindows, "pedir">, url: string, fim = ""): P
 }
 
 /** O jogo está aberto: joga. Não está, ou falta começar: o Lume abre, começa e tenta de novo. */
+/** A que ficou pela metade: é ela que ele quer de volta, e não outra. */
+let ultimaPartida: { jogo: NomeDoJogo; em: number } | null = null;
+const guardarPartida = (jogo: NomeDoJogo, r: Fim): void => { ultimaPartida = r.fim === "feito" ? null : { jogo, em: Date.now() }; };
 async function jogarNaTela(q: NonNullable<ReturnType<typeof jogoDoPedido>>, d: OpcoesDaTarefa, narrar?: OpcoesDoJogo["narrar"]): Promise<Fim> {
   const o = { ...d, ver, abrirFoto, folha, pedaco, motor, narrar }, solo = querSolo(d.pedido) || /\b(inici|comec|nova partida|outra partida)/.test(semAcento(d.pedido));
   let r = await jogar(q, o);
   // Uma partida contra gente está aberta, mas ele quer uma sozinho: sai dela pelo começo de outra.
-  if (r && !(r.texto === VALE_PONTOS && solo)) return r;
+  if (r && !(r.texto === VALE_PONTOS && solo)) { guardarPartida(q.jogo, r); return r; }
+  const titulo = (await d.maos.pedir<{ titulo?: string }>("janela", { ignorar: process.pid, max: 1 }).catch(() => null))?.titulo ?? "";
+  if (naoAbraOutra(q.jogo, titulo, solo, ultimaPartida)) return { fim: "erro", texto: `Não consegui ler o tabuleiro que está aberto, e não comecei outra partida para não estragar a sua. Deixe ele inteiro à vista, sem nada em cima, e peça de novo. Para uma nova, diga "comece uma partida nova".` };
   const nome = q.jogo === "geoguessr" ? "GeoGuessr; se pedir conta, use openguessr.com, que é igual e abre sem conta, em World" : NOME_DO_JOGO[q.jogo];
   const pronto = q.jogo === "geoguessr" ? "a foto da rua ocupar a tela, com o mapa pequeno no canto" : q.jogo === "poker" ? "eu estiver sentado na mesa, com as cartas ou os botões aparecendo" : "o tabuleiro aparecer inteiro";
   for (let k = 0; k < 2; k++) {
     const a = await rodar({ ...d, pedido: `Pedido dele: "${d.pedido}". Por enquanto só deixe o jogo pronto (${nome}) no navegador ou no programa: abra, se não está aberto, e comece uma partida nova, contra o computador ou sozinho. ${COMO_SOLO[q.jogo] ?? ""} Se o jogo já está aberto, continue de onde está, sem abrir outro. A partida só começou quando ${pronto}: enquanto houver botão de começar, como Continuar, Jogar, Play ou Start, clique nele, e feche o aviso, a ajuda ou a propaganda que tampa. Aviso de cookies: escolha recusar ou só o essencial. Conclua só quando ${pronto}. Não faça nenhuma jogada, não crie conta e não aposte dinheiro.` });
     if (a.fim !== "feito") return a;
-    r = await jogar(q, o); if (r) return r;
+    r = await jogar(q, o); if (r) { guardarPartida(q.jogo, r); return r; }
   }
   return { fim: "erro", texto: q.jogo === "geoguessr" ? "Não achei a foto da rua na tela. Comece a partida, deixe a rua aparecendo e peça de novo." : `Não achei o ${nome} na tela. Deixe o jogo aberto na frente, com ele inteiro aparecendo, e peça de novo.` };
 }

@@ -304,10 +304,19 @@ static class Maos
     static string Processo(uint pid) { try { return Process.GetProcessById((int)pid).ProcessName; } catch { return ""; } }
 
     // A janela de cima que não é do Lume.
+    // Barra de tarefas de outro programa: fica por cima de tudo e fora do Alt+Tab. Faz parte da tela, como a do Windows:
+    // nunca é a janela da frente, nem algo que cobre o que ele quer.
+    static readonly HashSet<string> barras = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "smooth", "RetroBar", "yasb", "zebar", "seelen-ui", "TranslucentTB", "Nexus", "RocketDock", "ObjectDock", "MyDockFinder" };
+    static bool EhBarra(IntPtr h)
+    {
+        const int sempre = 0x08000088; // por cima, ferramenta e não ativável
+        return h != IntPtr.Zero && ((GetWindowLong(h, -20) & sempre) == sempre || barras.Contains(Processo(Pid(h))));
+    }
+
     static IntPtr Alvo(int ignorar)
     {
         var f = GetForegroundWindow();
-        if (f != IntPtr.Zero && Pid(f) != ignorar && IsWindowVisible(f)) return f;
+        if (f != IntPtr.Zero && Pid(f) != ignorar && IsWindowVisible(f) && !EhBarra(f)) return f;
         IntPtr achada = IntPtr.Zero;
         EnumWindows(delegate(IntPtr h, IntPtr p)
         {
@@ -335,7 +344,7 @@ static class Maos
         EnumWindows(delegate(IntPtr h, IntPtr p)
         {
             int oculta; var t = Titulo(h);
-            if (!IsWindowVisible(h) || t == "" || Pid(h) == ignorar || EhArea(h) || (GetWindowLong(h, -20) & 0x08000080) != 0) return true;
+            if (!IsWindowVisible(h) || t == "" || Pid(h) == ignorar || EhArea(h) || EhBarra(h) || (GetWindowLong(h, -20) & 0x08000080) != 0) return true;
             DwmGetWindowAttribute(h, 14, out oculta, 4);
             if (oculta != 0) return true;
             bool b = Bloqueada(h);
@@ -396,7 +405,7 @@ static class Maos
     static bool Cobre(IntPtr h)
     {
         RECT r; var m = new MONITOR { Tam = Marshal.SizeOf(typeof(MONITOR)) };
-        return h != IntPtr.Zero && GetWindowRect(h, out r) && GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Tudo.L && r.T <= m.Tudo.T && r.R >= m.Tudo.R && r.B >= m.Tudo.B
+        return h != IntPtr.Zero && !EhBarra(h) && GetWindowRect(h, out r) && GetMonitorInfo(MonitorFromWindow(h, 2), ref m) && r.L <= m.Tudo.L && r.T <= m.Tudo.T && r.R >= m.Tudo.R && r.B >= m.Tudo.B
             && (GetWindowLong(h, -16) & 0x00C00000) != 0x00C00000 && !IsZoomed(h);
     }
 
@@ -576,6 +585,8 @@ static class Maos
 
     static Dictionary<string, object> Focado()
     {
+        // O teclado foi parar na barra: volta para a janela em que ele estava.
+        if (EhBarra(GetForegroundWindow())) { var v = Alvo(0); if (v != IntPtr.Zero && !simular) { SetForegroundWindow(v); Thread.Sleep(80); } }
         if (Bloqueada(GetForegroundWindow())) return new Dictionary<string, object> { { "nome", "" }, { "tipo", "" }, { "senha", false }, { "processo", "" }, { "titulo", "" }, { "bloqueada", true } };
         var r = new Dictionary<string, object> { { "nome", "" }, { "tipo", "" }, { "senha", false }, { "processo", Processo(Pid(GetForegroundWindow())) }, { "titulo", Titulo(GetForegroundWindow()) } };
         var t = new Thread(delegate()
