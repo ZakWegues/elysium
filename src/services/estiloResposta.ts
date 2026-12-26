@@ -30,7 +30,7 @@ export function estiloValido(x: unknown): Estilo {
  * gostaria de uma coisa mais humana, mais amigável". Medido na conversa dele: 9 de 13 respostas
  * terminavam em pergunta de formulário ("Qual seria a meta de usuários?"), porque a regra antiga
  * mandava "devolver uma pergunta"; nenhuma tinha opinião. Os exemplos valem mais que a regra: o
- * modelo copia o tom deles. Vale para a conversa, o ao vivo e o Hermes.
+ * modelo copia o tom deles. Vale para a conversa e o ao vivo.
  */
 export const JEITO_DE_CONVERSAR = `COMO VOCÊ CONVERSA
 Você é a amiga dele que entende das coisas, não uma atendente nem uma consultora. Você torce por ele, tem opinião e fala simples. Dele se fala no masculino; de você, no feminino.

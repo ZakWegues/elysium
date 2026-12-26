@@ -5,7 +5,7 @@ import { comecarOla, responderOla, segredosDoToken } from "../src/services/ponte
 import { ABRIR, CORTE, CREDITO, DADOS, FIM, Fluxos, quadro, u32 } from "../src/services/ponteFluxos";
 import { enderecoDaPonte } from "../src/services/ponte";
 import { enderecoPermitido } from "../src/services/redeSegura";
-import { ehDoProprioPc } from "../src/services/mcpElysium";
+import { ehDoProprioPc } from "../src/services/server";
 import { bearerPermitido } from "../src/services/server";
 import { adotar, esquecerPareados, idDoQr, listarPareados, mestreVale, revogar, tokenDoAparelho, tokensVivos, vistoAgora } from "../src/services/aparelhosTokens";
 

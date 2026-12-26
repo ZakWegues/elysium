@@ -123,17 +123,6 @@ export interface AppConfig {
    * volta ao roteador clássico de uma lista de ações — a rede de segurança.
    */
   cerebroFerramentas: boolean;
-  /**
-   * Fase 21: quem responde o que não é atalho. "hermes" = o Hermes Agent instalado no PC (perfil
-   * `hermesPerfil`), com o cérebro de sempre como reserva; "elysium" = só o cérebro de sempre
-   * (Groq/local, conforme `routerProvider`/`chatProvider`).
-   */
-  cerebro: "hermes" | "elysium";
-  /** 21/12: fora da conversa, o Hermes acorda para tarefas (criar documento, planilha, site, organizar arquivos). */
-  hermesQuando: "sob-demanda" | "nunca";
-  hermesPerfil: string;
-  /** Mandar a memória pessoal ao Hermes (vai para um modelo de terceiros). Desligado por padrão. */
-  hermesContextoPessoal: boolean;
   /** Fase 21: a esfera 3D no fundo do Chat, que pulsa e se mexe com a voz dele e a da Ely. */
   esferaChat: boolean;
   /** Dizer "Elysium" acorda o assistente (bloco 88, reconhecedor offline do Windows). */
@@ -182,13 +171,6 @@ export interface AppConfig {
   respostasInterativas: string;
   /** 22/10: telas com fotos (Wikipedia) e mapas (OpenFreeMap) da internet. Desligado = marcador. */
   telasComInternet: boolean;
-  /**
-   * 24/10: o modelo que o perfil do Hermes tinha antes de ir para o Gemini (por perfil), para
-   * voltar se a chave do Gemini sair. Vazio = nunca trocou.
-   */
-  hermesModeloAntes?: Record<string, { provider: string; modelo: string }>;
-  /** 24/10: o modelo Gemini que o Hermes está usando (mostrado em Ajustes). */
-  geminiModelo?: string;
   /** 24/10: com a chave do Gemini, o Ollama só entra se o Gemini falhar e isto estiver ligado. */
   ollamaReserva?: boolean;
   /**
@@ -219,9 +201,7 @@ export interface AppConfig {
   voiceStudioVoz?: string;
   /** 12/11: a troca única para o VoiceStudio já rodou (ver `migrarVozStudio`). */
   vozStudioAplicado?: boolean;
-  /** 10/12: a troca única para o cérebro rápido (o agente do ELYSIUM) já foi feita. */
-  cerebroRapidoAplicado?: boolean;
-  /** 12/11: pergunta de conhecimento atemporal responde sem o Hermes (ver `viaRapida`). Desligado = tudo pelo Hermes. */
+  /** 12/11: pergunta de conhecimento atemporal responde direto (ver `viaRapida`). Desligado = tudo pelo agente. */
   viaRapida?: boolean;
   /** 21/12: "digita …" sai sem os vícios da fala e com as correções faladas (ditado.ts). */
   ditadoLimpo?: boolean;
@@ -376,15 +356,6 @@ export const DEFAULTS: AppConfig = {
   semCensuraSoLocal: false,
   fallbackToGroq: true,
   cerebroFerramentas: true,
-  // Fase 21: decisão do dono (09/10) — o Hermes responde tudo que não é atalho.
-  // 10/12: medido na bancada (scripts/testeVelocidade.mjs), o Hermes levou 41 s para subir e 5–65 s
-  // por resposta; o agente do ELYSIUM na Groq, 0,6–1,8 s. O dono escolheu "medir e decidir pelos
-  // números": o padrão vira o cérebro rápido, e o Hermes fica como opção nos Ajustes.
-  cerebro: "elysium",
-  hermesQuando: "sob-demanda",
-  // 19/10: um perfil só — o mesmo Hermes que o dono usa direto (sessões e memória em comum).
-  hermesPerfil: "default",
-  hermesContextoPessoal: false,
   // Decisão do dono (12/10): a esfera mora no Chat, parada no fundo, e se mexe quando alguém fala.
   esferaChat: true,
   // Microfone sempre aberto é escolha do dono, não padrão de fábrica.
@@ -413,7 +384,7 @@ export const DEFAULTS: AppConfig = {
   avisosProativosPorDia: 6,
   spotifyClientId: "042904fef8cc41f0bf05b7abeda2d66f",
   chatHistoryTurns: 6,
-  // 19/10: 30 min — com o Hermes único (memória e compactação dele), 5 min fazia a Ely esquecer no meio.
+  // 19/10: 30 min — com 5 a Ely esquecia no meio.
   chatIdleResetMs: 1800000,
   serverPort: process.argv.includes("--dev") ? 4300 : 4200, // o app em desenvolvimento não disputa a porta com o instalado
   theme: "dark-elisio",
@@ -449,9 +420,9 @@ function loadDefaults(): AppConfig {
 }
 
 // Store seguro no userData. A API key vive aqui.
-const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; mcpToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string; tavilyKey: string; meusDados: string; lumeSenhas: string; lumeTarefas: string }>({
+const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string; tavilyKey: string; meusDados: string; lumeSenhas: string; lumeTarefas: string }>({
   name: "elysium-config",
-  defaults: { apiKey: "", overrides: {}, serverToken: "", mcpToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "", tavilyKey: "", meusDados: "", lumeSenhas: "", lumeTarefas: "" },
+  defaults: { apiKey: "", overrides: {}, serverToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "", tavilyKey: "", meusDados: "", lumeSenhas: "", lumeTarefas: "" },
 });
 // 13/12: a Mistral saiu (o plano grátis da API acabou); some a chave que tenha ficado guardada.
 { const s = store as unknown as { get(k: string): unknown; delete(k: string): void }; if (s.get("mistralKey")) s.delete("mistralKey"); }
@@ -673,15 +644,9 @@ export function migrarVozStudio(o: Partial<AppConfig>): Partial<AppConfig> | nul
   return { vozStudioAplicado: true, vozProvedor: "voicestudio" };
 }
 
-/** 10/12: uma vez só, quem estava no Hermes passa ao cérebro rápido (ver o comentário do padrão). Pura. */
-export function migrarCerebroRapido(o: Partial<AppConfig>): Partial<AppConfig> | null {
-  if (o.cerebroRapidoAplicado) return null;
-  return { cerebroRapidoAplicado: true, cerebro: "elysium" };
-}
-
 export function getConfig(): AppConfig {
   let overrides = store.get("overrides", {} as Partial<AppConfig>);
-  const trocas = { ...(migrarCerebroRapido(overrides) ?? {}), ...(migrarVozFeminina(overrides) ?? {}), ...(migrarTemaStark(overrides) ?? {}), ...(migrarCerebroHibrido(overrides) ?? {}), ...(migrarVozThalita(overrides) ?? {}), ...(migrarModeloLocal(overrides) ?? {}), ...(migrarVozStudio(overrides) ?? {}), ...(migrarPalavraDeAtivacao(overrides) ?? {}) };
+  const trocas = { ...(migrarVozFeminina(overrides) ?? {}), ...(migrarTemaStark(overrides) ?? {}), ...(migrarCerebroHibrido(overrides) ?? {}), ...(migrarVozThalita(overrides) ?? {}), ...(migrarModeloLocal(overrides) ?? {}), ...(migrarVozStudio(overrides) ?? {}), ...(migrarPalavraDeAtivacao(overrides) ?? {}) };
   if (Object.keys(trocas).length) {
     overrides = { ...overrides, ...trocas };
     store.set("overrides", overrides);
@@ -698,11 +663,6 @@ export function getConfig(): AppConfig {
     searchModel: healModel(merged.searchModel, DEFAULTS.searchModel, "searchModel"),
     ollamaRouterModel: healOllama(merged.ollamaRouterModel, DEFAULTS.ollamaRouterModel, "ollamaRouterModel"),
     ollamaChatModel:   healOllama(merged.ollamaChatModel,   DEFAULTS.ollamaChatModel,   "ollamaChatModel"),
-    cerebro: merged.cerebro === "elysium" ? "elysium" : "hermes",
-    hermesQuando: merged.hermesQuando === "nunca" ? "nunca" : "sob-demanda",
-    // 19/10: o perfil separado `ely` acabou — o ELYSIUM usa o perfil do dono. Quem tinha "ely"
-    // gravado passa para o "default".
-    hermesPerfil: /^[a-z0-9][a-z0-9_-]{0,31}$/.test(String(merged.hermesPerfil ?? "")) && merged.hermesPerfil !== "ely" ? merged.hermesPerfil : DEFAULTS.hermesPerfil,
   };
 
   // A cura vai para o disco quando o modelo morto era uma escolha do USUÁRIO: sem isso o
@@ -926,20 +886,6 @@ export function setGithubToken(token: string): void {
 
 export function hasApiKey(): boolean {
   return getApiKey().length > 0;
-}
-
-/**
- * Fase 21: o token do MCP que o Hermes usa para chamar as ferramentas do ELYSIUM. Separado do
- * `serverToken` de propósito: não abre o RPC inteiro, só a lista permitida do `mcpElysium.ts`, e
- * só vindo do próprio PC.
- */
-export function getOrCreateMcpToken(): string {
-  const existing = store.get("mcpToken", "");
-  // 21/12: 56 letras; o de 48 é da geração antiga e é trocado uma vez.
-  if (/^[0-9a-f]{56}$/.test(existing)) return existing;
-  const token = crypto.randomBytes(28).toString("hex");
-  store.set("mcpToken", token);
-  return token;
 }
 
 export function getOrCreateServerToken(): string {

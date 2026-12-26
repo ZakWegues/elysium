@@ -6,8 +6,7 @@ import { app } from "electron";
  * A cota do Gemini no plano gratuito (26/10, pedido do dono: avisar quando a voz ou a cota geral
  * estiver acabando). O Google não tem API que diga quanto sobra: aqui se CONTA o uso de cada modelo
  * no dia do Google (vira à meia-noite do Pacífico — 4 ou 5 h no Brasil), e o LIMITE se aprende do
- * próprio 429 (o erro traz `quotaValue`). O Hermes chama o Gemini por conta própria; o uso dele
- * vem do log dele (`API call #… provider=gemini`).
+ * próprio 429 (o erro traz `quotaValue`).
  */
 
 export type Categoria = "voz" | "texto" | "escuta";
@@ -143,77 +142,16 @@ export function negarBuscaDoGoogle(): void {
 
 /** Quantos usos ainda cabem hoje, pelo limite que o Google já informou (sem limite conhecido = muitos). */
 export function folgaHoje(modelo: string): number {
-  try { const m = carregar().modelos[modelo]; return m?.limite ? Math.max(0, m.limite - m.usos - (usoDoHermes().uso[modelo] ?? 0)) : Infinity; } catch { return Infinity; }
+  try { const m = carregar().modelos[modelo]; return m?.limite ? Math.max(0, m.limite - m.usos) : Infinity; } catch { return Infinity; }
 }
 
 export function cotaEsgotada(modelo: string): boolean {
   try { const m = carregar().modelos[modelo]; return !!m?.esgotado || (m?.pausaAte ?? 0) > Date.now(); } catch { return false; }
 }
 
-// ── o uso do Hermes, pelo log dele ─────────────────────────────────────────────────────────
-
-let cacheHermes: { em: number; uso: Record<string, number>; esgotados: string[] } | null = null;
-
-/**
- * Conta as chamadas do Hermes ao Gemini no dia da cota, no texto do log. Pura.
- *
- * 27/11: o log do Hermes não diz se o 429 foi "por minuto" ou "por dia" — antes, um 429 de minuto
- * marcava o modelo como esgotado o dia inteiro, e o app pulava o Hermes e o reiniciava sem parar.
- * Agora o modelo só fica esgotado se o 429 foi o ÚLTIMO sinal dele: uma chamada que deu certo
- * depois limpa a marca.
- */
-export function usoNoLogDoHermes(texto: string, desdeLocal: Date): { uso: Record<string, number>; esgotados: string[] } {
-  const uso: Record<string, number> = {};
-  const esgotados = new Set<string>();
-  for (const linha of texto.split(/\r?\n/)) {
-    const d = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/.exec(linha);
-    if (!d || new Date(d[1].replace(" ", "T")) < desdeLocal) continue;
-    const c = /API call #\d+: model=(\S+) provider=gemini/.exec(linha);
-    if (c) { uso[c[1]] = (uso[c[1]] ?? 0) + 1; esgotados.delete(c[1]); }
-    if (/provider=gemini/.test(linha) && /RESOURCE_EXHAUSTED|\b429\b/.test(linha)) {
-      const m = /model=(gemini[\w.-]+)/.exec(linha);
-      if (m) esgotados.add(m[1]);
-    }
-  }
-  return { uso, esgotados: [...esgotados].filter(Boolean) };
-}
-
-/** Início do dia da cota, no relógio local. */
-function inicioDoDia(agora = new Date()): Date {
-  let t = new Date(agora);
-  t.setMinutes(0, 0, 0);
-  for (let h = 0; h < 26 && diaDaCota(new Date(t.getTime() - 3600_000)) === diaDaCota(agora); h++) t = new Date(t.getTime() - 3600_000);
-  return t;
-}
-
-function usoDoHermes(): { uso: Record<string, number>; esgotados: string[] } {
-  if (cacheHermes && Date.now() - cacheHermes.em < 60_000) return cacheHermes;
-  const log = path.join(process.env.LOCALAPPDATA ?? "", "hermes", "logs", "agent.log");
-  let r = { uso: {} as Record<string, number>, esgotados: [] as string[] };
-  try {
-    // Só o fim do arquivo: um dia de log cabe folgado em 3 MB.
-    const tam = fs.statSync(log).size, ler = Math.min(tam, 3_000_000);
-    const fd = fs.openSync(log, "r");
-    const buf = Buffer.alloc(ler);
-    fs.readSync(fd, buf, 0, ler, tam - ler);
-    fs.closeSync(fd);
-    r = usoNoLogDoHermes(buf.toString("utf8"), inicioDoDia());
-  } catch { /* sem Hermes ou sem log */ }
-  cacheHermes = { em: Date.now(), ...r };
-  return r;
-}
-
-/** O modelo do Hermes está sem cota, pelo que o app e o log dele viram? */
-export function hermesSemCota(modelo: string | null | undefined): boolean {
-  if (!modelo || !/^gemini/.test(modelo)) return false;
-  return cotaEsgotada(modelo) || usoDoHermes().esgotados.includes(modelo);
-}
-
-/** Para Ajustes: uso do dia por modelo (do app e do Hermes), limites aprendidos e a hora da virada. */
-export function resumoDaCota(): { dia: string; virada: string; modelos: { modelo: string; categoria: Categoria | "hermes"; usos: number; limite?: number; esgotado: boolean }[] } {
+/** Para Ajustes: uso do dia por modelo, limites aprendidos e a hora da virada. */
+export function resumoDaCota(): { dia: string; virada: string; modelos: { modelo: string; categoria: Categoria; usos: number; limite?: number; esgotado: boolean }[] } {
   const e = carregar();
-  const h = usoDoHermes();
-  const lista = Object.entries(e.modelos).map(([modelo, m]) => ({ modelo, categoria: m.categoria as Categoria | "hermes", usos: m.usos + (h.uso[modelo] ?? 0), limite: m.limite, esgotado: !!m.esgotado || h.esgotados.includes(modelo) }));
-  for (const [modelo, usos] of Object.entries(h.uso)) if (!e.modelos[modelo]) lista.push({ modelo, categoria: "hermes", usos, limite: undefined, esgotado: h.esgotados.includes(modelo) });
+  const lista = Object.entries(e.modelos).map(([modelo, m]) => ({ modelo, categoria: m.categoria, usos: m.usos, limite: m.limite, esgotado: !!m.esgotado }));
   return { dia: e.dia, virada: horaDaVirada(), modelos: lista.sort((a, b) => b.usos - a.usos) };
 }

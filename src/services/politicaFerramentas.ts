@@ -42,8 +42,8 @@ export const ALTO_IMPACTO = new Set([
   "rodar_rotina", "escrever_texto", "digitar_no_pc", "usar_o_pc", "criar_arquivo", "abrir_programa", "rodar_preset",
   // 31/10: tirar um arquivo do PC por instrução escondida numa página é o vazamento clássico.
   "mandar_arquivo_para_o_celular",
-  // 25/12: o Hermes trabalha sozinho no PC; a encomenda não pode ser escrita por uma página.
-  "tarefa_no_hermes",
+  // 25/12: a encomenda não pode ser escrita por uma página.
+  "criar_documento",
 ]);
 
 /**
@@ -98,7 +98,7 @@ export const INTENCAO: Record<string, RegExp> = {
   // não instala nada (e mesmo pedido, instalar ainda passa pelo "Confirma? Diga sim.").
   instalar_app: /\b(instal|baix)/,
   atualizar_apps: /\b(atualiz|upgrade)/,
-  tarefa_no_hermes: /\b(cri[ae]|mont|ger[ae]|prepar|organiz|preench|documento|planilha|apresentac|slide|script|projeto|relatorio|curriculo|hermes|word|docx|pdf|excel|site|a fundo|trabalho)/,
+  criar_documento: /\b(cri[ae]|mont|ger[ae]|prepar|documento|planilha|apresentac|slide|relatorio|curriculo|word|docx|excel|site|pagina|a fundo|trabalho)/,
   organizar_janelas: /\b(janela|organiz|layout|lado a lado|monitor|esquerd|direit|quadrant|cascata)/,
 };
 

@@ -15,7 +15,7 @@ export interface ConfirmacaoPendente {
   executar: () => Promise<string>;
   expiraEm: number;
   /**
-   * Fase 21: quem perguntou precisa saber do "não" (o agente do Hermes fica parado esperando
+   * Fase 21: quem perguntou precisa saber do "não" (quem espera fica parado esperando
    * a licença). Chamado no "não", quando a pergunta vence ou é trocada por outro pedido.
    */
   cancelar?: () => void;
@@ -58,7 +58,7 @@ export function ehLiberaTudo(texto: string): boolean {
 
 /**
  * 19/10: licença ampla por 15 min — durante uma tarefa longa (baixar vários arquivos), as
- * aprovações do Hermes e as perguntas de "conteúdo de fora" passam sem perguntar. Desligar,
+ * aprovações e as perguntas de "conteúdo de fora" passam sem perguntar. Desligar,
  * reiniciar e o que apaga continuam perguntando sempre (quem decide é cada ferramenta).
  */
 export const LIBERACAO_MS = 15 * 60_000;

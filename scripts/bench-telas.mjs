@@ -1,12 +1,12 @@
 // Bancada das telas inteligentes (Fase 2). Pede cada prompt ao app de pé (RPC `ui.gerar`) e mede:
 // válida na 1ª, válida com a 2ª tentativa, tempo até a tela e o modelo que respondeu.
-//   node scripts/bench-telas.mjs --provedor hermes --rodadas 3 [--so id,id] [--sem-texto]
+//   node scripts/bench-telas.mjs --provedor gemini --rodadas 3 [--so id,id] [--sem-texto]
 // Precisa do ELYSIUM rodando (instalado ou dev) na 4200. O token sai do config (só esse campo).
 import fs from "node:fs";
 import path from "node:path";
 
 const arg = (n, p) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : p; };
-const provedor = arg("--provedor", "hermes");
+const provedor = arg("--provedor", "gemini");
 const rodadas = Number(arg("--rodadas", "1"));
 const so = arg("--so", null)?.split(",");
 const modelo = arg("--modelo", undefined);

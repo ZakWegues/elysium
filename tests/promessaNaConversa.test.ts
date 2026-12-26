@@ -10,8 +10,6 @@ vi.mock("../src/services/cadeia", async (original) => ({ ...(await original<obje
 
 const { composeChatReply } = await import("../src/services/brain");
 const { comContexto, marcarFeito } = await import("../src/services/contextoComando");
-const { responderMcp } = await import("../src/services/mcpElysium");
-const { soOlha } = await import("../src/services/hermes/cerebro");
 
 beforeEach(() => { v.resposta = ""; });
 
@@ -38,18 +36,5 @@ describe("a conversa não diz que fez", () => {
   it("papo normal passa inteiro", async () => {
     const t = "Poxa, que dia. Já passei por uma assim, digo, já vi muita gente passar.";
     expect(await falar("fui mal na prova", t)).toEqual({ r: t, viu: t });
-  });
-});
-
-describe("a prova que vem das ferramentas", () => {
-  it("o Hermes recebe como erro a ferramenta que não deu certo", async () => {
-    const chamar = (resultado: string) => responderMcp({ id: 1, method: "tools/call", params: { name: "janela", arguments: {} } }, { definicoes: () => [{ name: "janela", description: "", parameters: {} }], executar: async () => ({ resultado }) });
-    expect(await chamar("Não encontrei nenhuma janela aberta do Word.")).toMatchObject({ result: { isError: true } });
-    expect(JSON.stringify(await chamar("Pronto, Word na frente."))).not.toContain("isError");
-  });
-
-  it("olhar ou pesquisar não prova que fez", () => {
-    for (const n of ["mcp__elysium__programas_abertos", "mcp__elysium__buscar_na_web", "web_search", "read_file"]) expect(soOlha(n), n).toBe(true);
-    for (const n of ["mcp__elysium__abrir_programa", "mcp__elysium__criar_lembrete", "terminal", "write_file"]) expect(soOlha(n), n).toBe(false);
   });
 });

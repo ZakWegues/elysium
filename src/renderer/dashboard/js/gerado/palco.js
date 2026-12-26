@@ -1084,9 +1084,8 @@ var NxPalco = (() => {
       desenho: "maleta",
       cores: ["#8A4B1C", "#472411"],
       titulo: "Ela adianta o trabalho",
-      texto: "Documento, planilha, apresentação ou pesquisa longa em segundo plano. Ela avisa quando fica pronto.",
-      fala: "Faz um documento com o resumo da Revolução Francesa",
-      precisa: "Precisa do Hermes instalado no PC."
+      texto: "Documento do Word, planilha do Excel ou apresentação, prontos enquanto você faz outra coisa.",
+      fala: "Faz um documento com o resumo da Revolução Francesa"
     },
     {
       id: "aparelhos",

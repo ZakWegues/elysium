@@ -10,7 +10,7 @@ import { searchWeb } from "./webSearch";
 /**
  * Novidades do dia (fase 23, pedido do dono): IA, cinema e YouTube/tecnologia no briefing, para ele
  * se atualizar sem procurar. Uma pesquisa por assunto, uma vez por dia (o "dia" vira às 6h), pelo
- * `searchWeb` — que vai pelo Hermes quando ele é o cérebro e cai na Groq se não der.
+ * `searchWeb`.
  *
  * Nunca segura o Hoje nem o resumo: quem pede recebe o que está no cache (ou nada) e a busca do
  * dia roda por trás.
@@ -143,7 +143,7 @@ export function buscarNovidades(agora = new Date()): Promise<Novidade[]> {
   emCurso = (async () => {
     const itens: Novidade[] = [...jaTem];
     let bateuLimite = false;
-    // Uma por vez: o Hermes atende uma sessão de pesquisa e a Groq tem teto por minuto.
+    // Uma por vez: a Groq tem teto por minuto.
     for (const assunto of quero) {
       tentativas.set(assunto, (tentativas.get(assunto) ?? 0) + 1);
       try {

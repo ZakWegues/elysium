@@ -95,7 +95,7 @@ apikeySave.addEventListener("click", async () => {
   } catch { addBubble("error", "Falha ao salvar API key."); }
 });
 
-// ── Chave do Gemini (24/10): nunca volta para a tela; só "salva" e o modelo em uso. ──
+// ── Chave do Gemini (24/10): nunca volta para a tela; só "salva". ──
 const geminiInput = document.getElementById("gemini-input");
 const geminiStatusEl = document.getElementById("gemini-status");
 async function mostrarGemini() {
@@ -104,17 +104,17 @@ async function mostrarGemini() {
     if (!st?.temChave) return;
     geminiInput.value = "";
     geminiInput.placeholder = "Chave salva (cole outra para trocar; vazio + Salvar remove)";
-    geminiStatusEl.textContent = st.modelo ? `Em uso pelo Hermes e pelas telas: ${st.modelo}` : "Chave salva — o Hermes está trocando de modelo…";
+    geminiStatusEl.textContent = "Chave salva e em uso.";
   } catch { /* ignore */ }
 }
 document.getElementById("gemini-save").addEventListener("click", async () => {
   const k = geminiInput.value.trim();
-  if (!k && !(await confirmarNaTela("Remover a chave do Gemini?", "O Hermes volta ao modelo de antes.", "Remover"))) return;
+  if (!k && !(await confirmarNaTela("Remover a chave do Gemini?", "As telas e a voz do Gemini param até você colar outra.", "Remover"))) return;
   try {
     await window.nx.setGeminiKey(k);
-    addBubble("system", k ? "Chave do Gemini salva. O Hermes está subindo de novo no Gemini." : "Chave do Gemini removida.");
+    addBubble("system", k ? "Chave do Gemini salva." : "Chave do Gemini removida.");
     geminiInput.value = "";
-    setTimeout(mostrarGemini, 15000);
+    mostrarGemini();
   } catch { addBubble("error", "Falha ao salvar a chave do Gemini."); }
 });
 void mostrarGemini();

@@ -3,8 +3,7 @@
  * Lume: "Pesquisando…", "Abrindo o Chrome…"). Nunca o comando em si — "cd C:\…" ou o script
  * do PowerShell não interessam; interessa o que vai acontecer no fim.
  *
- * Quem avisa: `executarFerramenta` (as ferramentas do ELYSIUM, pelo agente e pelo Hermes via MCP)
- * e o `tool.start` do Hermes (as ferramentas dele: pesquisa, leitura de página, terminal).
+ * Quem avisa: `executarFerramenta` (as ferramentas do ELYSIUM).
  */
 
 type Ouvinte = (texto: string) => void;
@@ -62,7 +61,7 @@ export function estadoDaFerramenta(nomeBruto: string, args: Record<string, unkno
     case "ler_janela": return "Olhando a janela…";
     case "agir_na_janela": return alvo ? `Mexendo no ${alvo}…` : "Mexendo na janela…";
   }
-  // As do Hermes (as próprias dele).
+  // As de fora.
   if (/search|pesquis|busca/.test(nome)) return "Pesquisando…";
   if (/extract|browse|navigat|web_read|fetch|scrape|crawl/.test(nome)) return "Lendo a página…";
   if (/vision|image|screenshot/.test(nome)) return "Olhando a imagem…";
@@ -74,12 +73,3 @@ export function estadoDaFerramenta(nomeBruto: string, args: Record<string, unkno
   return "Trabalhando nisso…";
 }
 
-/** O nome da ferramenta no evento `tool.start` do Hermes (o formato varia entre versões). Pura. */
-export function nomeNoEventoHermes(payload: Record<string, unknown> | undefined): { nome: string; args: Record<string, unknown> } {
-  const p = payload ?? {};
-  const f = (p.function && typeof p.function === "object" ? p.function : {}) as Record<string, unknown>;
-  const nome = [p.name, p.tool, p.tool_name, f.name].find((v) => typeof v === "string") as string | undefined;
-  let args: unknown = p.args ?? p.arguments ?? p.input ?? f.arguments ?? {};
-  if (typeof args === "string") { try { args = JSON.parse(args); } catch { args = {}; } }
-  return { nome: nome ?? "", args: args && typeof args === "object" ? args as Record<string, unknown> : {} };
-}

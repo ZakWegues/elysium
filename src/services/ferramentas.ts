@@ -138,7 +138,7 @@ const SEM_CONFIRMACAO = "Não recebi a confirmação de que deu certo; vale conf
 /** Executa uma BrainAction pelo executor de sempre e devolve a fala dele. */
 async function acao(a: BrainAction): Promise<string> {
   const r = await routeAction(a);
-  // 31/10: a linha do tempo "O que a Ely fez hoje" (agente e Hermes passam por aqui).
+  // 31/10: a linha do tempo "O que a Ely fez hoje" (tudo passa por aqui).
   if (contaComoAtividade(a) && r && !falhou(r)) registrarAtividade(actionSummary(a));
   return r || SEM_CONFIRMACAO;
 }
@@ -970,15 +970,13 @@ export const FERRAMENTAS: Ferramenta[] = [
     acao: a => ({ action: "look_at_screen", question: str(a, "pergunta") }),
   },
   {
-    // 21/12: o trabalho de várias etapas (o Hermes, em segundo plano). Fora de `pedeHermes` o agente decide.
-    name: "tarefa_no_hermes",
-    description: "Faz em segundo plano um TRABALHO de várias etapas: criar documento, planilha, apresentação, site, script ou projeto; organizar arquivos; pesquisa a fundo; preencher ou percorrer um site. Volta na hora; o usuário é avisado quando ficar pronto. Não use para pergunta, plano, lembrete ou ação simples.",
-    parameters: obj({ pedido: s("O pedido completo, com todos os detalhes que o usuário deu") }, ["pedido"]),
+    // 26/12: documentos.ts escreve e monta. Fora de `pedeDocumento` o agente decide.
+    name: "criar_documento",
+    description: "Faz em segundo plano um documento do Word, uma planilha do Excel, uma apresentação ou uma página: pesquisa, escreve e salva em Documentos. Volta na hora; ele é avisado quando ficar pronto. Não use para pergunta, plano, lembrete nem arquivo de texto simples (criar_arquivo).",
+    parameters: obj({ pedido: s("O pedido completo, com o tipo (documento, planilha, apresentação ou página) e todos os detalhes que ele deu") }, ["pedido"]),
     executar: async a => {
-      const { podeTarefaNoHermes } = await import("./hermes/cerebro");
-      if (!podeTarefaNoHermes()) return "Esse tipo de trabalho precisa do Hermes instalado e ligado em Ajustes, Cérebro.";
       const { porEmSegundoPlano } = await import("./segundoPlano");
-      return porEmSegundoPlano(str(a, "pedido"), { tipo: "hermes" });
+      return porEmSegundoPlano(str(a, "pedido"), { tipo: "documento" });
     },
   },
   {
@@ -989,9 +987,8 @@ export const FERRAMENTAS: Ferramenta[] = [
       // 27/11: o pedido era para ABRIR um site ("entra no portwatch", "entra aí e me diz") e o
       // modelo pesquisou: abre as páginas mesmo assim — o trecho da busca trazia número velho.
       const { siteDoPedido, lerSite } = await import("./webSearch");
-      const { pedidoDoHermes } = await import("./hermes/cerebro");
       const { pedidoAtual } = await import("./contextoComando");
-      const alvo = siteDoPedido(pedidoDoHermes() || pedidoAtual() || "");
+      const alvo = siteDoPedido(pedidoAtual() || "");
       const busca = str(a, "busca");
       if (alvo) return lerSite(alvo.site ?? busca, busca);
       return acao({ action: "web_search", query: busca });

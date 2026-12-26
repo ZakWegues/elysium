@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/main/config", () => ({ getGeminiKey: () => "chave-de-teste" }));
-const { escolherModelos, fontesDoGrounding, gerarGemini, modeloDoHermes, ordemDeTentativa, modelosGemini, ordenarPorVelocidade, zerarListaGemini } = await import("../src/services/gemini");
+const { escolherModelos, fontesDoGrounding, gerarGemini, ordemDeTentativa, modelosGemini, ordenarPorVelocidade, zerarListaGemini } = await import("../src/services/gemini");
 
 type Chamada = { url: string; init?: RequestInit };
 function buscaFalsa(respostas: ((url: string) => { status: number; corpo: unknown })) {
@@ -124,7 +124,6 @@ describe("Gemini (24/10)", () => {
     expect(ordenarPorVelocidade(["a", "b"], undefined)).toEqual(["a", "b"]);
     const { busca } = buscaFalsa((u) => (!u.includes(":generateContent") ? { status: 200, corpo: LISTA }
       : u.includes("gemini-3-flash:") ? { status: 503, corpo: { error: { message: "high demand" } } } : ok("ok")));
-    expect(await modeloDoHermes("chave-de-teste", busca)).toBe("gemini-2.5-flash-lite");
     expect(ordemDeTentativa(["a", "b", "c"], new Map([["a", null], ["b", null]]))).toEqual(["c", "a", "b"]);
   });
 });

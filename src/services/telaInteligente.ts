@@ -11,8 +11,8 @@ import { lerDados, numerosDaConta, numerosDeFinanciamento, pedidoDosDados, progr
  * no lugar da Cloud da Thesys) e UMA nova tentativa devolvendo os erros ao modelo. Falhou de
  * novo: nada de tela (a resposta em texto já foi entregue) e uma linha `[UI]` no log.
  *
- * Quem gera: o Hermes (sessão oculta e descartável), senão a Groq com modelo grande. Nunca o
- * modelo local de 7B: sem os dois, não há tela nem oferta.
+ * Quem gera: o Gemini (geradorDeTelas.ts). Nunca o
+ * modelo local de 7B: sem a chave, não há tela nem oferta.
  */
 
 export type ModoInterativo = "nunca" | "pedir" | "perguntar" | "priorizar";
@@ -300,7 +300,7 @@ async function gerarTelaCrua(pergunta: string, respostaTexto: string, gerador: G
     console.warn(`[UI] tela pronta "${tipo}" não saiu; indo pelo gerador livre`);
   }
   const abrindo = gerador(sistema).catch(falhou);
-  // Cancelou enquanto a sessão abria: quando ela abrir, fecha (senão ficaria pendurada no Hermes).
+  // Cancelou enquanto a sessão abria: quando ela abrir, fecha.
   void abrindo.then((c) => { if (sinal?.aborted) c?.fechar(); });
   const conversa = await ouCancela(abrindo);
   if (!conversa) { registro?.({ tentativa: 1, ok: false, erros: [sinal?.aborted ? "cancelada" : "sem gerador"], ms: Date.now() - t0 }); return null; }

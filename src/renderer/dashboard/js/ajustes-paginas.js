@@ -64,11 +64,10 @@ const PAGINAS_AJUSTES = [
       { titulo: "Resumo da manhã", campos: ["resumoAutomatico", "resumoHoras"] },
     ] },
   { id: "pc", titulo: "PC", icone: "cpu", area: "pc",
-    resumo: (c) => (c.cerebro === "hermes" ? "Cérebro Hermes" : "Cérebro rápido"),
+    resumo: () => "Cérebro, chaves e atalhos",
     abas: [["cerebro", "Cérebro"], ["chaves", "Chaves"], ["atalhos", "Atalhos"], ["windows", "Windows"]],
     blocos: [
-      { aba: "cerebro", titulo: "Quem responde", nos: ["#linha-provedores", "#hermes-estado"], campos: ["cerebro", "viaRapida"], aoAbrir: () => desenharEstadoHermes() },
-      { aba: "cerebro", titulo: "Trabalhos do Hermes", campos: ["hermesQuando", "hermesContextoPessoal"] },
+      { aba: "cerebro", titulo: "Quem responde", nos: ["#linha-provedores"], campos: ["viaRapida"] },
       { aba: "cerebro", titulo: "Reserva neste PC", campos: ["ollamaReserva", "evitarGpuOcupada"] },
       { aba: "cerebro", avancado: true, campos: ["routerProvider", "chatProvider", "ollamaRouterModel", "cerebroFerramentas", "fallbackToGroq", "sttModel", "routerModel", "brainModel"] },
       { aba: "chaves", nota: "Ficam só neste PC. Nenhuma é paga.", nos: ["#linha-groq", "#sec-gemini"] },
@@ -109,7 +108,7 @@ const PALAVRAS_AJUSTES = {
   estiloResposta: "curto longo direto detalhado", respostasRapidas: "botoes sim nao", respostasInterativas: "telas graficos quiz",
   vozProvedor: "falar tts microsoft gemini", velocidadeFala: "rapido devagar", vozBaixaDeNoite: "volume noite", palavraDeAtivacao: "ei ely acordar microfone",
   ditadoLimpo: "digitar escrever falando", movimento: "animacao efeitos desempenho", vidroLiquido: "transparencia lente desfoque", esferaChat: "bolota planeta", lumeBloqueados: "privado banco nao ver bloquear",
-  resumoAutomatico: "bom dia briefing manha", cerebro: "modelo ia inteligencia hermes", hermesQuando: "segundo plano tarefas criar documento",
+  resumoAutomatico: "bom dia briefing manha",
   ollamaReserva: "local offline modelo", evitarGpuOcupada: "jogo placa de video", autoLaunch: "ligar junto inicializar windows", atualizarDeMadrugada: "atualizacao instalar versao",
   acessoRemotoNaSaude: "tailscale vpn fora de casa", semCensura: "recusa livre", chatHistoryTurns: "memoria contexto", silenceMs: "microfone parar",
   _cota: "limite acabou gemini", somDeEscuta: "barulho som",
@@ -145,7 +144,7 @@ const EXTRAS_DA_BUSCA = [
 const AJUSTE_SO_SE = {
   vozGemini: (c) => c.vozProvedor !== "edge", voiceStudioVoz: (c) => c.vozProvedor === "voicestudio",
   semCensuraSoLocal: (c) => !!c.semCensura, resumoHoras: (c) => !!c.resumoAutomatico, respostasProntas: (c) => !!c.respostasRapidas,
-  interromperComQualquerFala: (c) => !!c.interromperFalando, hermesContextoPessoal: (c) => c.hermesQuando !== "nunca" || c.cerebro === "hermes",
+  interromperComQualquerFala: (c) => !!c.interromperFalando,
 };
 function esconderSemUso() {
   for (const [k, vale] of Object.entries(AJUSTE_SO_SE)) { const l = document.querySelector(`#aj-pagina [data-campo="${k}"]`); if (l) l.hidden = !vale(cfgAtual); }

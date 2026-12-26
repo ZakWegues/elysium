@@ -60,8 +60,6 @@ export interface FatosSaude {
   dados?: string;
   /** Fase 19: para onde vai o som (a voz da Ely). Ausente = não deu para ler. */
   som?: SaidaDeSom | null;
-  /** 27/11: o cérebro Hermes. Ausente = desligado em Ajustes ou teste antigo. */
-  hermes?: { estado: string; erro: string | null; modelo: string | null; semCota: boolean };
   /** 27/11: o Gemini (cérebro, voz, telas e pesquisa). Ausente = sem chave. */
   gemini?: { semCotaEmTodos: boolean };
   /** 27/11: o modelo de visão local (olhos da Ely). Ausente = não deu para ler. */
@@ -92,15 +90,7 @@ export function avaliarSaude(f: FatosSaude): ItemSaude[] {
     itens.push({ id: "cerebro", titulo: "Cérebro", nivel: "ok", detalhe: "na nuvem (Groq), por escolha em Ajustes" });
   }
 
-  // 27/11: o Hermes, o Gemini e os olhos locais. Antes o Hermes reiniciava o dia todo por cota e o
-  // modelo local sumiu do Ollama sem ninguém saber — o card não olhava nenhum dos dois.
-  if (f.hermes) {
-    const h = f.hermes;
-    if (h.estado === "sem-hermes") itens.push({ id: "hermes", titulo: "Hermes", nivel: "erro", detalhe: "não está instalado — a Ely responde pelo cérebro de reserva" });
-    else if (h.estado === "erro") itens.push({ id: "hermes", titulo: "Hermes", nivel: "erro", detalhe: `fora do ar (${h.erro ?? "erro"}) — tentando subir de novo; até lá, a reserva responde` });
-    else if (h.semCota) itens.push({ id: "hermes", titulo: "Hermes", nivel: "aviso", detalhe: `${h.modelo ?? "o modelo"} sem cota hoje — respondendo pela fila de reserva` });
-    else itens.push({ id: "hermes", titulo: "Hermes", nivel: "ok", detalhe: h.estado === "pronto" ? `pronto${h.modelo ? ` (${h.modelo})` : ""}` : h.estado });
-  }
+  // 27/11: o Gemini e os olhos locais. O modelo local sumiu do Ollama sem ninguém saber.
   if (f.gemini?.semCotaEmTodos) itens.push({ id: "gemini", titulo: "Gemini", nivel: "aviso", detalhe: "cota grátis do dia acabou em todos os modelos — voz, telas e pesquisa vão pelas reservas até a virada" });
   if (f.visaoLocal && !f.visaoLocal.ok) itens.push({ id: "visao", titulo: "Olhos locais", nivel: "aviso", detalhe: `${f.visaoLocal.detalhe} — a Ely olha a tela só pelo Gemini` });
 
@@ -196,7 +186,7 @@ function lerBackupChaves(): number | null {
 
 /**
  * 27/11: quais problemas avisar agora, sem o dono abrir o card. Só "erro", e só quando ele aparece
- * em duas checagens seguidas (um Hermes reiniciando por 30 s não vira aviso). Devolve os itens a
+ * em duas checagens seguidas. Devolve os itens a
  * avisar e a contagem nova (quem sarou sai dela e pode avisar de novo se voltar). Pura.
  */
 export function problemasParaAvisar(itens: ItemSaude[], seguidas: Map<string, number>): { avisar: ItemSaude[]; seguidas: Map<string, number> } {
@@ -227,7 +217,6 @@ const SARAR = 6;
 /** 20/12: o aviso de cada problema diz o que aconteceu e o que fazer — nunca "Algo quebrou". Pura. */
 export function textoDoAviso(i: Pick<ItemSaude, "id" | "titulo" | "detalhe">): { titulo: string; corpo: string } {
   const t: Record<string, string> = {
-    hermes: "A Ely está respondendo pela reserva",
     cerebro: "O cérebro local não está pronto",
     groq: "Falta a chave do Groq",
     inicio: "O ELYSIUM não vai abrir com o Windows",
@@ -252,16 +241,14 @@ export async function verificarSaude(): Promise<ItemSaude[]> {
     ultimaSaidaDeSom() ? Promise.resolve(ultimaSaidaDeSom()) : lerSaidaDeSom().catch(() => null),
   ]);
   const limite = momentoDoUltimoLimiteGroq();
-  // 27/11: o Hermes, o Gemini e o modelo de visão local (import tardio: o cérebro puxa o Electron).
-  const { estadoHermes } = await import("./hermes/cerebro");
-  const { hermesSemCota, cotaEsgotada } = await import("./cotaGemini");
-  const h = estadoHermes();
+  // 27/11: o Gemini e o modelo de visão local (import tardio: o cérebro puxa o Electron).
+  const { cotaEsgotada } = await import("./cotaGemini");
   const chaveGemini = getGeminiKey();
   let semCotaEmTodos = false;
   if (chaveGemini) {
     const { modelosGemini } = await import("./gemini");
     const m = await modelosGemini(chaveGemini).catch(() => null);
-    semCotaEmTodos = !!m && [...m.flash, ...m.lite].every((x) => cotaEsgotada(x) || hermesSemCota(x));
+    semCotaEmTodos = !!m && [...m.flash, ...m.lite].every((x) => cotaEsgotada(x));
   }
   const { MODELO_VISAO_LOCAL } = await import("./olhos");
   const visaoLocal = await ollamaDisponivel(MODELO_VISAO_LOCAL).catch(() => undefined);
@@ -283,7 +270,6 @@ export async function verificarSaude(): Promise<ItemSaude[]> {
     servidor: estadoDoServidor(),
     dados: dadosEstragados,
     som,
-    hermes: h.ligado ? { estado: h.estado, erro: h.erro, modelo: cfg.geminiModelo || h.modelo, semCota: hermesSemCota(cfg.geminiModelo) } : undefined,
     gemini: chaveGemini ? { semCotaEmTodos } : undefined,
     // Ollama parado já aparece no item do cérebro; aqui só o modelo que sumiu.
     visaoLocal: visaoLocal && /não foi baixado/.test(visaoLocal.detalhe) ? visaoLocal : undefined,

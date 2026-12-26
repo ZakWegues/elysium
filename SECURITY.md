@@ -30,5 +30,4 @@ Só a versão mais nova recebe correções.
 - O ELYSIUM mexe no computador com as permissões de quem o abriu. Ele não é uma caixa isolada.
 - Modelos de IA erram e podem ser enganados pelo que leem. As confirmações diminuem o risco, mas não acabam com ele.
 - Quem usa a sua conta do Windows desbloqueada usa também o app e os dados dele.
-- O Hermes, opcional, roda comandos próprios. O ELYSIUM pergunta antes dos que reconhece como perigosos, pelo texto deles.
 - O instalador é assinado com o certificado do próprio projeto, por isso o Windows avisa na primeira instalação.

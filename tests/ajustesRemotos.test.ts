@@ -22,8 +22,8 @@ describe("Ajustes do PC no celular (12/11)", () => {
     const sc = campoRemoto("semCensura")!;
     expect(valorRemotoValido(sc, true)).toBe(true);
     expect(valorRemotoValido(sc, "sim")).toBeUndefined();
-    const cer = campoRemoto("cerebro")!;
-    expect(valorRemotoValido(cer, "hermes")).toBe("hermes");
+    const cer = campoRemoto("chatProvider")!;
+    expect(valorRemotoValido(cer, "groq")).toBe("groq");
     expect(valorRemotoValido(cer, "outro")).toBeUndefined();
     const vel = campoRemoto("velocidadeFala")!;
     expect(valorRemotoValido(vel, 4.4)).toBe(4);
@@ -34,7 +34,7 @@ describe("Ajustes do PC no celular (12/11)", () => {
   });
 
   it("manda o valor de agora (ou o padrão) em cada campo", () => {
-    const g = ajustesComValores({ semCensura: true, cerebro: "hermes" } as never);
+    const g = ajustesComValores({ semCensura: true } as never);
     const campos = g.flatMap((x) => x.campos);
     expect(campos.find((c) => c.chave === "semCensura")?.valor).toBe(true);
     expect(campos.find((c) => c.chave === "viaRapida")?.valor).toBe(true);

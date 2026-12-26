@@ -28,7 +28,7 @@ const COMECO_DE_CONHECIMENTO = /^(quem (foi|é|e|era|inventou|descobriu|criou|es
 
 /**
  * 27/11: a resposta da conversa (sem internet) disse que não sabe ou que não tem a informação
- * atualizada — o pedido precisava de pesquisa. Quem chamou refaz pelo Hermes. Pura.
+ * atualizada — o pedido precisava de pesquisa. Quem chamou refaz pelo agente. Pura.
  */
 export function respostaSemSaber(resposta: string): boolean {
   const t = resposta.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").slice(0, 400);
@@ -52,21 +52,21 @@ export function provedorDeFundo(pref: PreferenciaChat | string | undefined): "gr
 
 /**
  * 12/11, a via rápida: pergunta de conhecimento que não depende de hoje (notícia, preço, clima,
- * placar), nem do PC ou da vida do dono, não precisa do Hermes — vai direto à composição de
+ * placar), nem do PC ou da vida do dono, não precisa do agente — vai direto à composição de
  * conversa (gpt-oss-120b na Groq, em streaming, com a persona, a memória e o histórico de sempre).
- * Medido: 1º pedaço em ~0,6 s e resposta em ~0,8 s, contra 6–7 s pelo Hermes. Na dúvida, Hermes. Puro.
+ * Medido: 1º pedaço em ~0,6 s e resposta em ~0,8 s. Na dúvida, o agente. Puro.
  */
 export function viaRapida(texto: string): boolean {
   const t = texto.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   if (!ehPerguntaDeConhecimento(texto) || pedeAtualidade(texto)) return false;
   // 27/11 ("o port de GTA 6 está a quantos porcento pronto de acordo com o portwatch?" foi pela via
   // rápida e voltou "não tenho a informação"): só o começo clássico de pergunta de conhecimento
-  // passa — pergunta longa qualquer vai ao Hermes, que pesquisa. E nada que cite site ou progresso.
+  // passa — pergunta longa qualquer vai ao agente, que pesquisa. E nada que cite site ou progresso.
   if (!COMECO_DE_CONHECIMENTO.test(texto.trim().toLowerCase())) return false;
   if (/\b(de acordo com|segundo [oa]s? |porcent\w*|por cento|pronto|pronta|progresso|status|situacao|versao|atualiza\w*|update|port|lancad[oa]|saiu|vai sair|quando sai|tracker|ranking|tabela|cotad[oa]|vale quanto|quanto vale)\b|%|\b[\w-]+\.(com|net|org|io|gg|br|app|dev)\b/.test(t)) return false;
   // Precisa da internet (o que muda com o tempo) ou de pesquisar.
   if (/\b(hoje|agora|ontem|amanha|esta semana|essa semana|atual|atualmente|ultim[oa]s?|recente|recentemente|noticias?|placar|jogo|partida|campeonato|resultado|preco|precos|custa|cotacao|dolar|euro|bitcoin|clima|previsao|temperatura|chover|chuva|lancamento|lancou|eleic|presidente atual|20[2-9]\d|pesquis|procur|busca|google|internet|site|link)\b/.test(t)) return false;
-  // É sobre o PC, as coisas dele ou a vida dele (ferramentas e memória do Hermes).
+  // É sobre o PC, as coisas dele ou a vida dele (ferramentas e memória).
   if (/\b(pc|computador|notebook|meu|minha|meus|minhas|eu|arquivo|pasta|programa|janela|aberto|aberta|spotify|bateria|ram|cpu|disco|lembrete|agenda|tarefa|email|e-mail|whatsapp|celular|tela|isso|disso|aqui)\b/.test(t)) return false;
   return true;
 }

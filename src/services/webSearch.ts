@@ -85,7 +85,7 @@ export const LER_SITE_PROMPT = `Você abre páginas da web para um assistente em
 /**
  * 27/11: o pedido quer que ela ABRA um site ("entra no portwatch", "entra aí e me diz", "segundo o
  * X", "de acordo com o X", "no site do X")? Devolve o nome do site quando ele disse, ou `site: null`
- * quando é "entra aí" (o site está na busca). `null` = não é pedido de site. O modelo do Hermes nem
+ * quando é "entra aí" (o site está na busca). `null` = não é pedido de site. O modelo nem
  * sempre escolhe `ler_site`; a `buscar_na_web` usa isto para abrir as páginas mesmo assim. Pura.
  */
 export function siteDoPedido(pedido: string): { site: string | null } | null {
@@ -184,7 +184,7 @@ function guardar(chave: string, texto: string, fontes: Fonte[]): string {
 /**
  * Pesquisa e responde. 21/12: primeiro a pesquisa do próprio app (`pesquisa.ts`), que não depende da
  * cota de busca de ninguém; depois o Gemini (se a busca do Google voltar ao plano dele), a Groq com
- * o navegador dela e o Hermes, se estiver de pé. `fundo` = briefing e vigias (não gastam a cota da conversa).
+ * o navegador dela. `fundo` = briefing e vigias (não gastam a cota da conversa).
  */
 export async function searchWeb(query: string, op: { fundo?: boolean; noticias?: boolean; consulta?: string } = {}): Promise<string> {
   const canal = canalAtual();
@@ -211,13 +211,7 @@ export async function searchWeb(query: string, op: { fundo?: boolean; noticias?:
       return guardar(chave, canal === "voz" ? r.texto.replace(/\*\*/g, "") : r.texto, r.fontes);
     }
   }
-  try { return await buscaDaGroq(query, canal); }
-  catch (e) {
-    const { hermesPronto, pesquisarViaHermes } = await import("./hermes/cerebro");
-    const h = hermesPronto() ? await pesquisarViaHermes(query, canal).catch(() => null) : null;
-    if (h?.texto) return guardar(chave, h.texto, h.fontes);
-    throw e;
-  }
+  return buscaDaGroq(query, canal);
 }
 
 async function buscaDaGroq(query: string, canal: Canal): Promise<string> {

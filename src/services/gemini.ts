@@ -3,7 +3,7 @@ import { buscaDoGoogleNegada, cotaEsgotada, negarBuscaDoGoogle, registrarUsoGemi
 
 /**
  * Gemini pela chave do Google AI Studio do dono (24/10). Rápido e de cota grande: escreve as telas
- * (os DADOS das telas prontas, em JSON com esquema, e o gerador livre) e é o modelo do Hermes.
+ * (os DADOS das telas prontas, em JSON com esquema, e o gerador livre).
  *
  * O modelo não é fixo: a lista da API diz quais a chave enxerga, e fica o **Flash** estável mais
  * novo (econômico e rápido), com o **Flash-Lite** de reserva. 404/429/5xx num modelo → o próximo.
@@ -125,44 +125,6 @@ export function ordenarPorVelocidade(modelos: string[], ms: Map<string, number |
   if (!ms) return modelos;
   const peso = (m: string, i: number) => { const t = ms.get(m); return t === undefined ? 50_000 + i : t === null ? 100_000 + i : t; };
   return modelos.map((m, i) => ({ m, p: peso(m, i) })).sort((a, b) => a.p - b.p).map((x) => x.m);
-}
-
-/**
- * O modelo do Hermes: o Flash-Lite mais rápido que respondeu; nenhum Lite → o Flash mais rápido.
- * Medido em 26/10: no Lite cada chamada do Hermes leva 1–3 s (chat 2–5 s, pesquisa ~7 s); no
- * Flash, 3–32 s, e o 3.7/3.8 nem respondiam. As respostas do Lite saíram certas.
- */
-export async function modeloDoHermes(chave: string, busca: Busca = fetch, semCota: (m: string) => boolean = () => false): Promise<string> {
-  const modelos = await modelosGemini(chave, busca);
-  return escolherDoHermes(modelos, await medirModelosGemini(chave, busca), (m) => cotaEsgotada(m) || semCota(m));
-}
-
-/**
- * 27/11: a escolha em si. A medição vale 30 min, mas a cota pode acabar no meio: o modelo que ficou
- * sem cota depois de medido não volta a ser escolhido (antes, o Hermes reiniciava e subia de novo
- * no mesmo modelo travado). Todos sem cota → o mais rápido mesmo assim. Pura.
- */
-export function escolherDoHermes({ flash, lite }: Modelos, ms: Map<string, number | null>, semCota: (m: string) => boolean): string {
-  const ok = (m: string) => typeof ms.get(m) === "number" && !semCota(m);
-  const respondeu = (m: string) => typeof ms.get(m) === "number";
-  return ordenarPorVelocidade(lite, ms).find(ok) ?? ordenarPorVelocidade(flash, ms).find(ok)
-    ?? lite.find((m) => !semCota(m)) ?? flash.find((m) => !semCota(m))
-    ?? ordenarPorVelocidade(lite, ms).find(respondeu) ?? lite[0];
-}
-
-/** Um item da fila de reserva do Hermes (`fallback_providers` do perfil). */
-export type ItemDaFila = Record<string, string>;
-
-/**
- * 27/11: a fila de reserva do Hermes. Quando o modelo principal leva 429, o próprio Hermes passa
- * para o próximo da fila no mesmo pedido — sem o app reiniciar nada. Na frente, os outros Gemini
- * com cota (cada modelo tem a sua cota no plano grátis), Lite antes do Flash; depois, o que a fila
- * já tinha que não é Gemini (o modelo local, os grátis do OpenRouter), na mesma ordem. Pura.
- */
-export function filaDoHermes(principal: string, { flash, lite }: Modelos, semCota: (m: string) => boolean, existente: ItemDaFila[]): ItemDaFila[] {
-  const geminis = [...lite, ...flash].filter((m, i, l) => m !== principal && !semCota(m) && l.indexOf(m) === i).slice(0, 4);
-  const resto = existente.filter((f) => f.provider !== "gemini" && f.provider && f.model);
-  return [...geminis.map((model) => ({ provider: "gemini", model })), ...resto];
 }
 
 /** A ordem de tentativa: a preferência, com quem falhou na medição por último. Pura. */

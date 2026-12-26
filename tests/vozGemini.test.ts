@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({ app: { getPath: () => "Z:/nao-existe" } }));
 vi.mock("../src/main/config", () => ({ getGeminiKey: () => "chave-de-teste" }));
 const { audioDaInteracao, audioDoGenerate, duracaoDoWav, estiloDaFala, pcmParaWav, sintetizarVozGemini, vozGeminiValida } = await import("../src/services/vozGemini");
-const { diaDaCota, limiteDo429, tipoDo429, usoNoLogDoHermes } = await import("../src/services/cotaGemini");
+const { diaDaCota, limiteDo429, tipoDo429 } = await import("../src/services/cotaGemini");
 
 const pcm = Buffer.alloc(48_000); // 1 s de silêncio a 24 kHz, 16 bits
 const wavB64 = pcmParaWav(pcm).toString("base64");
@@ -67,19 +67,6 @@ describe("cota do Gemini (26/10)", () => {
     const porDia = JSON.stringify({ error: { details: [{ violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier", quotaValue: "20" }] }] } });
     expect(tipoDo429(porDia).porDia).toBe(true);
     expect(tipoDo429("quota")).toEqual({ porDia: false, esperaMs: null });
-  });
-
-  it("conta as chamadas do Hermes ao Gemini do dia, no log dele", () => {
-    const log = [
-      "2026-10-25 23:00:00,000 INFO x: API call #1: model=gemini-3.5-flash-lite provider=gemini in=1",
-      "2026-10-26 08:00:00,000 INFO x: API call #2: model=gemini-3.5-flash-lite provider=gemini in=1",
-      "2026-10-26 08:01:00,000 INFO x: API call #3: model=gemini-3.5-flash-lite provider=gemini in=1",
-      "2026-10-26 08:02:00,000 INFO x: API call #4: model=nvidia/x provider=openrouter in=1",
-      "2026-10-26 08:03:00,000 WARNING x: API call failed error_type=RateLimitError provider=gemini model=gemini-3.6-flash 429 RESOURCE_EXHAUSTED",
-    ].join("\n");
-    const r = usoNoLogDoHermes(log, new Date("2026-10-26T05:00:00"));
-    expect(r.uso).toEqual({ "gemini-3.5-flash-lite": 2 });
-    expect(r.esgotados).toEqual(["gemini-3.6-flash"]);
   });
 });
 

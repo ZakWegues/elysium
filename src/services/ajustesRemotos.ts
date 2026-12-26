@@ -7,7 +7,7 @@ import type { AppConfig } from "../main/config";
  * O celular não tem uma cópia de cada tela: o PC manda este esquema (grupos, campos, opções e o
  * valor de agora) e o app desenha sozinho. Só entra o que é seguro mudar de longe — nada de chave,
  * token, porta, endereço ou caminho. A gravação passa pelo mesmo caminho dos Ajustes do PC (com os
- * efeitos de lá: Hermes, palavra de ativação, início com o Windows).
+ * efeitos de lá: palavra de ativação, início com o Windows).
  *
  * As chaves e rótulos são os de `dashboard/js/ajustes.js` (o teste confere que existem lá).
  */
@@ -33,12 +33,8 @@ export const AJUSTES_REMOTOS: GrupoRemoto[] = [
         dica: "A conversa é escrita pelo modelo do PC, sem recusas. A pesquisa continua no Gemini. Também liga falando “modo sem censura”." },
       { chave: "semCensuraSoLocal", rotulo: "Sem censura — só o PC", tipo: "bool",
         dica: "Dentro do modo sem censura, nada vai para o Gemini, nem a pesquisa." },
-      { chave: "cerebro", rotulo: "Cérebro principal", tipo: "select", opcoes: [["elysium", "Rápido (recomendado)"], ["hermes", "Hermes (mais lento)"]],
-        dica: "Rápido: ~1 s pela cadeia Groq → Gemini → OpenRouter. Hermes: o agente instalado no PC, de 5 a 65 s por resposta." },
       { chave: "viaRapida", rotulo: "Resposta rápida para conhecimento", tipo: "bool",
-        dica: "Pergunta de conhecimento que não depende de hoje responde em menos de 1 s, sem o Hermes." },
-      { chave: "hermesContextoPessoal", rotulo: "Mandar minha memória ao Hermes", tipo: "bool",
-        dica: "Ligado, os fatos guardados na memória vão para o modelo na nuvem que o Hermes usa." },
+        dica: "Pergunta de conhecimento que não depende de hoje responde em menos de 1 s." },
       { chave: "chatProvider", rotulo: "Quem escreve a resposta", tipo: "select", opcoes: [["auto", "Híbrido"], ["ollama", "Local (Ollama)"], ["groq", "Nuvem (Groq)"]] },
       { chave: "routerProvider", rotulo: "Quem decide a ação", tipo: "select", opcoes: [["ollama", "Local (Ollama)"], ["groq", "Nuvem (Groq)"]] },
       { chave: "cerebroFerramentas", rotulo: "Agir em etapas (ferramentas)", tipo: "bool" },

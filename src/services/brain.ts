@@ -376,8 +376,8 @@ export function interpretarAcoes(content: string): BrainAction[] | null {
  * uma vez por pedido, com o texto final.
  */
 /**
- * 27/11: as últimas falas da conversa (sem o pedido que está entrando), enquanto ela vale. O Hermes
- * abre sessão nova quando troca de modelo por cota — sem isto, "entra aí e me diz" chegava sem saber
+ * 27/11: as últimas falas da conversa (sem o pedido que está entrando), enquanto ela vale. Sem
+ * isto, "entra aí e me diz" chegava sem saber
  * do quê. Até `max` falas, cada uma cortada.
  */
 export function falasRecentes(max = 8, agora = Date.now()): { role: "user" | "assistant"; content: string }[] {

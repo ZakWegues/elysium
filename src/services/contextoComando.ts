@@ -19,7 +19,7 @@ export interface MusicasDaResposta { itens: { id: number; titulo: string; artist
 /** 15/12: o plano que este pedido criou ou mudou — o chat do celular desenha um cartão com "Abrir". */
 export interface PlanoDaResposta { id: string; titulo: string; emoji: string; modelo: string; feitos: number; total: number; linhaDoTotal?: string; secoes: { nome: string; n: number }[] }
 
-interface Contexto { canal: Canal; fontes: Fonte[]; pedido?: string; reserva?: boolean; origem: Aparelho; abreNoCelular: boolean; abrir?: AlvoNoCelular; musicas?: MusicasDaResposta; caminho?: Caminho; motivoReserva?: string; modelo?: string; plano?: PlanoDaResposta; fez?: boolean }
+interface Contexto { canal: Canal; fontes: Fonte[]; pedido?: string; reserva?: boolean; origem: Aparelho; abreNoCelular: boolean; abrir?: AlvoNoCelular; musicas?: MusicasDaResposta; caminho?: Caminho; modelo?: string; plano?: PlanoDaResposta; fez?: boolean }
 
 const als = new AsyncLocalStorage<Contexto>();
 
@@ -92,7 +92,7 @@ export function enderecosAchados(): string[] {
   return als.getStore()?.fontes.map((f) => f.url) ?? [];
 }
 
-/** O Hermes e o ao vivo chamam ferramentas fora de um comando: as fontes ficam aqui enquanto o pedido é o mesmo. */
+/** O ao vivo chama ferramentas fora de um comando: as fontes ficam aqui enquanto o pedido é o mesmo. */
 let foraDeComando = { pedido: "", fontes: [] as Fonte[] };
 
 /** Roda `fn` com as fontes do pedido à mão, também fora de um comando. */
@@ -124,7 +124,7 @@ export function fontesDoPedido(): Fonte[] {
  * qual modelo escreveu a resposta — vai no log `[comando]` e no frame `reply`, e a bancada
  * (`scripts/testeVelocidade.mjs`) mede cada caminho.
  */
-export type Caminho = "atalho" | "sem-censura" | "via-rapida" | "pesquisa" | "hermes" | "agente" | "roteador";
+export type Caminho = "atalho" | "sem-censura" | "via-rapida" | "pesquisa" | "agente" | "roteador";
 
 export function marcarCaminho(c: Caminho): void {
   const x = als.getStore();
@@ -132,14 +132,6 @@ export function marcarCaminho(c: Caminho): void {
 }
 export function caminhoDoPedido(): Caminho | undefined {
   return als.getStore()?.caminho;
-}
-/** Por que o Hermes não respondeu (o pedido seguiu por outro caminho). */
-export function marcarMotivoReserva(motivo: string): void {
-  const x = als.getStore();
-  if (x) x.motivoReserva = motivo;
-}
-export function motivoDaReserva(): string | undefined {
-  return als.getStore()?.motivoReserva;
 }
 /** O modelo que acabou de responder neste pedido ("groq/openai/gpt-oss-120b"). O último vale. */
 export function registrarModelo(provedorEModelo: string): void {

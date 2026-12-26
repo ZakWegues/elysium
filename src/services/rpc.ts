@@ -36,13 +36,12 @@ import { ATALHOS_PADRAO, estadoParaOCelular, lerAtalhos, salvarAtalhos } from ".
 import { marcarPeloPedido } from "./marcarNaTela";
 import { apagarTelaSalva, atualizarEstadoSalvo, listarTelasSalvas, obterTelaSalva, salvarTela } from "./telasSalvas";
 import { getConfig, patchDeConfigSeguro, setOverride, type AppConfig } from "../main/config";
-import { aplicarConfigHermes, estadoHermes } from "./hermes/cerebro";
 import { resumoDosProvedores } from "./cotaProvedores";
 import { rankingAtual } from "./cadeia";
 import { rodarBancada } from "./bancada";
 import { medirProvedores } from "./medirProvedores";
 import { sendFileToMobile } from "../actions/sendToMobile";
-import { pararTarefa, responderTarefa, tarefaDeFundo, tarefasDeFundo } from "./segundoPlano";
+import { pararTarefa, tarefaDeFundo, tarefasDeFundo } from "./segundoPlano";
 
 function hostnameOf(): string {
   try { return os.hostname(); } catch { return "PC"; }
@@ -695,7 +694,7 @@ const METHODS: Record<string, MethodDef> = {
     }),
   },
   "web.search": {
-    // Fase 23: pedido por tela é texto (sem números por extenso) e devolve as fontes do Hermes.
+    // Fase 23: pedido por tela é texto (sem números por extenso) e devolve as fontes.
     handler: async (params) => comContexto("texto", async () => ({ answer: await searchWeb(requireString(params, "query")), fontes: fontesDoPedido() })),
   },
 
@@ -2094,10 +2093,10 @@ const METHODS: Record<string, MethodDef> = {
       const pergunta = typeof params["pergunta"] === "string" ? params["pergunta"].trim().slice(0, 2000) : "";
       if (!pergunta) throw new RpcError(400, "pergunta obrigatória");
       const resposta = typeof params["resposta"] === "string" ? params["resposta"].slice(0, 6000) : "";
-      const forcar = params["provedor"] === "hermes" || params["provedor"] === "groq" ? params["provedor"] : undefined;
+      const forcar = params["provedor"] === "groq" ? "groq" : undefined;
       const modelo = typeof params["modelo"] === "string" && /^[\w./:-]{3,120}$/.test(params["modelo"]) ? params["modelo"] : undefined;
       const gerador = geradorDeTelas(forcar, modelo);
-      if (!gerador) throw new RpcError(503, "sem Hermes nem Groq para gerar a tela");
+      if (!gerador) throw new RpcError(503, "sem a chave do Gemini para gerar a tela");
       const registro: unknown[] = [];
       const tela = await gerarTela(pergunta, resposta, gerador, (r) => registro.push(r));
       return { tela, registro };
@@ -2152,20 +2151,6 @@ const METHODS: Record<string, MethodDef> = {
         pintorDoPainel?.(patch);
       }
       return temaParaOCelular(getConfig());
-    },
-  },
-  // Fase 21: o cérebro Hermes — estado (chip de Ajustes no PC e no celular) e a escolha.
-  "hermes.status": { handler: async () => estadoHermes() },
-  "hermes.set": {
-    handler: async (params) => {
-      const patch: { cerebro?: "hermes" | "elysium"; hermesContextoPessoal?: boolean; hermesQuando?: "sob-demanda" | "nunca" } = {};
-      const antes = getConfig().cerebro;
-      if (params["cerebro"] === "hermes" || params["cerebro"] === "elysium") patch.cerebro = params["cerebro"];
-      if (typeof params["contextoPessoal"] === "boolean") patch.hermesContextoPessoal = params["contextoPessoal"];
-      if (params["quando"] === "sob-demanda" || params["quando"] === "nunca") patch.hermesQuando = params["quando"];
-      setOverride(patch);
-      if (patch.cerebro && patch.cerebro !== antes) aplicarConfigHermes();
-      return estadoHermes();
     },
   },
   // Busca dentro das conversas salvas (bloco 133): paleta do PC e, no futuro, o celular.
@@ -2394,7 +2379,6 @@ const METHODS: Record<string, MethodDef> = {
   // 21/12: as tarefas de segundo plano — o cartão com a etapa, Parar, Sim/Não e o resultado.
   "tarefas.fundo": { handler: async () => ({ tarefas: tarefasDeFundo() }) },
   "tarefas.fundo.parar": { handler: async (params) => ({ ok: pararTarefa(requireString(params, "id")), tarefas: tarefasDeFundo() }) },
-  "tarefas.fundo.responder": { handler: async (params) => ({ ok: responderTarefa(requireString(params, "id"), params["sim"] === true), tarefas: tarefasDeFundo() }) },
   // Só arquivo que a própria tarefa criou, pela posição dele: nenhum caminho vem de fora.
   "tarefas.fundo.arquivo": {
     handler: async (params) => {
@@ -2406,7 +2390,7 @@ const METHODS: Record<string, MethodDef> = {
         return { message: `Mandei "${e.nome}" para a Caixa.` };
       }
       const { shell } = await import("electron");
-      const { abreDireto } = await import("./hermes/tarefas");
+      const { abreDireto } = await import("./documentos");
       const indice = fs.statSync(caminho).isDirectory() ? path.join(caminho, "index.html") : caminho;
       if (abreDireto(indice) && fs.existsSync(indice)) { const erro = await shell.openPath(indice); if (erro) throw new RpcError(500, "O Windows não conseguiu abrir."); }
       else shell.showItemInFolder(caminho);

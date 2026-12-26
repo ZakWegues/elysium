@@ -1,6 +1,6 @@
 # Architecture
 
-**Resumo em português.** O ELYSIUM é um aplicativo Electron com quase tudo no processo principal: janelas, serviços, ações no Windows e o servidor que atende o celular. As telas e o celular chamam os mesmos métodos RPC. O Lume (que mexe na tela) e o Hermes (cérebro opcional) são partes separadas. O texto completo está em inglês; os nomes no código estão em português, com um glossário no fim.
+**Resumo em português.** O ELYSIUM é um aplicativo Electron com quase tudo no processo principal: janelas, serviços, ações no Windows e o servidor que atende o celular. As telas e o celular chamam os mesmos métodos RPC. O Lume (que mexe na tela) é uma parte separada. O texto completo está em inglês; os nomes no código estão em português, com um glossário no fim.
 
 This document describes how ELYSIUM works today, checked against the code. For setup, see [DEVELOPMENT.md](DEVELOPMENT.md).
 
@@ -16,7 +16,6 @@ flowchart LR
     ACT["Windows actions<br/>src/actions"]
     LUME["Lume, screen automation<br/>src/services/lume"]
     HANDS["maos.exe (C#)<br/>src/lume/maos.cs"]
-    HERMES["Hermes, optional agent<br/>child process on 127.0.0.1"]
     WAKE["Wake-up helper<br/>src/despertador"]
   end
   PHONE["ELYSIUM-M (Android)"]
@@ -28,8 +27,6 @@ flowchart LR
   MAIN --> CMD
   CMD --> ACT
   CMD --> AI
-  CMD --> HERMES
-  HERMES -- "MCP" --> CMD
   RPC --> ACT
   RPC --> LUME
   LUME --> AI
@@ -51,7 +48,6 @@ There is no ELYSIUM server. Everything runs on the user's machine and talks dire
 | Renderers | `src/renderer/*.html`, `src/renderer/dashboard` | Dashboard, voice sphere, Lume overlay. Sandboxed, no Node access |
 | Lume hands | `src/lume/maos.cs` → `dist/lume/maos.exe` | Reads windows through UI Automation, moves the mouse, types |
 | Wake-up helper | same executable with `--despertador` | Lets the phone open the app while it is closed |
-| Hermes (optional) | `src/services/hermes/processo.ts` | An external agent the user may have installed, started on a random local port |
 
 | Port | Use |
 |---|---|
@@ -87,7 +83,7 @@ Lume receives a request ("open the calculator and add 12 and 30") and works on t
 
 ## Optional parts
 
-- **Hermes** (`src/services/hermes`): a third-party agent the user can install. It gets the app's tools through MCP at `/mcp/<token>`, and a hook asks ELYSIUM before dangerous commands run.
+- **Documents** (`src/services/documentos.ts`): the model writes Markdown, and the app itself builds the `.docx` or `.xlsx` (or a self-contained HTML page) in the background.
 - **Relay** (`ponte/worker.js`): a Cloudflare Worker each user deploys to their own account, for use away from home. PC and phone encrypt end to end; the relay forwards bytes and holds no key.
 - **Local speech recognition** (`parakeet.ts`): runs offline through sherpa-onnx.
 

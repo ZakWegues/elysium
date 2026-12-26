@@ -8,15 +8,15 @@ import { semAcento } from "./texto";
  */
 export type EstadoDaTarefa = "fila" | "fazendo" | "pronta" | "falhou" | "parada";
 /**
- * Uma tarefa de fundo. `tipo` (21/12): "ely" roda no agente de sempre; "hermes" é o trabalho de
- * várias etapas (criar documento, planilha, site, organizar arquivos), com a etapa ao vivo.
+ * Uma tarefa de fundo. `tipo` (21/12): "ely" roda no agente de sempre; "documento" escreve e
+ * monta um arquivo (documentos.ts), com a etapa ao vivo e o arquivo no fim.
  */
 export interface TarefaDeFundo {
   id: string; pedido: string; em: number; estado: EstadoDaTarefa; resultado: string;
-  tipo: "ely" | "hermes"; etapa: string; pergunta: string | null; arquivos: string[]; fimEm: number | null;
+  tipo: "ely" | "documento"; etapa: string; arquivos: string[]; fimEm: number | null;
 }
-/** O que o executor do Hermes recebe para contar o andamento, perguntar e saber que mandaram parar. */
-export interface Andamento { etapa: (texto: string) => void; perguntar: (descricao: string) => Promise<boolean>; sinal: AbortSignal }
+/** Para contar o andamento e saber que mandaram parar. */
+export interface Andamento { etapa: (texto: string) => void; sinal: AbortSignal }
 
 /** Tira o "em segundo plano" do pedido. null = não é disso. Pura. */
 export function pedeSegundoPlano(texto: string): string | null {
@@ -34,25 +34,19 @@ export function perguntaDoFundo(texto: string): boolean {
 
 const tarefas: TarefaDeFundo[] = [];
 const paradas = new Map<string, AbortController>();
-const respostas = new Map<string, (sim: boolean) => void>();
 let rodando = false;
 let rodar: ((pedido: string) => Promise<string>) | null = null;
-let rodarNoHermes: ((pedido: string, a: Andamento) => Promise<{ fala: string; arquivos: string[] }>) | null = null;
+let rodarDocumento: ((pedido: string, a: Andamento) => Promise<{ fala: string; arquivos: string[] }>) | null = null;
 let avisar: ((t: TarefaDeFundo) => void) | null = null;
 let mudou: ((lista: TarefaDeFundo[]) => void) | null = null;
-/**
- * Quanto a tarefa espera o "sim" para uma ação sem volta. Sem resposta, vale "não". 25/12: eram 10 min,
- * mas o Hermes desiste em 5 e o cartão ficava pedindo um sim que não valia mais.
- */
-const ESPERA_DA_PERGUNTA_MS = 270_000;
 
 export function ligarSegundoPlano(o: {
   executar: (pedido: string) => Promise<string>;
-  noHermes?: (pedido: string, a: Andamento) => Promise<{ fala: string; arquivos: string[] }>;
+  documento?: (pedido: string, a: Andamento) => Promise<{ fala: string; arquivos: string[] }>;
   aoTerminar: (t: TarefaDeFundo) => void;
-  /** A cada etapa, pergunta ou fim: o cartão do PC e o do celular se redesenham. */
+  /** A cada etapa ou fim: o cartão do PC e o do celular se redesenham. */
   aoMudar?: (lista: TarefaDeFundo[]) => void;
-}): void { rodar = o.executar; rodarNoHermes = o.noHermes ?? null; avisar = o.aoTerminar; mudou = o.aoMudar ?? null; }
+}): void { rodar = o.executar; rodarDocumento = o.documento ?? null; avisar = o.aoTerminar; mudou = o.aoMudar ?? null; }
 
 const vivas = () => tarefas.filter((t) => t.estado === "fila" || t.estado === "fazendo");
 const contar = () => { try { mudou?.(tarefasDeFundo()); } catch { /* quem ouve não derruba a tarefa */ } };
@@ -67,17 +61,17 @@ export function tarefasDesde(ms: number): TarefaDeFundo[] {
 }
 export function tarefaDeFundo(id: string): TarefaDeFundo | null { return tarefas.find((t) => t.id === id) ?? null; }
 
-export function porEmSegundoPlano(pedido: string, op: { tipo?: "ely" | "hermes"; agora?: number } = {}): string {
+export function porEmSegundoPlano(pedido: string, op: { tipo?: "ely" | "documento"; agora?: number } = {}): string {
   if (!rodar) return "";
-  const tipo = op.tipo === "hermes" && rodarNoHermes ? "hermes" : "ely";
+  const tipo = op.tipo === "documento" && rodarDocumento ? "documento" : "ely";
   const antes = vivas().length;
   if (antes >= 5) return "Já tenho cinco coisas na fila. Espera uma terminar.";
-  tarefas.push({ id: crypto.randomBytes(4).toString("hex"), pedido, em: op.agora ?? Date.now(), estado: "fila", resultado: "", tipo, etapa: "", pergunta: null, arquivos: [], fimEm: null });
+  tarefas.push({ id: crypto.randomBytes(4).toString("hex"), pedido, em: op.agora ?? Date.now(), estado: "fila", resultado: "", tipo, etapa: "", arquivos: [], fimEm: null });
   while (tarefas.length > 20) tarefas.shift();
   contar();
   void andar();
   if (antes) return `Pus na fila, atrás de ${antes}. Te aviso quando terminar.`;
-  return tipo === "hermes" ? "Tô nisso. Pode seguir com o resto, te aviso quando ficar pronto." : "Vou fazendo. Te aviso quando terminar.";
+  return tipo === "documento" ? "Tô nisso. Pode seguir com o resto, te aviso quando ficar pronto." : "Vou fazendo. Te aviso quando terminar.";
 }
 
 async function andar(): Promise<void> {
@@ -86,17 +80,16 @@ async function andar(): Promise<void> {
   if (!t) return;
   rodando = true;
   t.estado = "fazendo";
-  t.etapa = t.tipo === "hermes" ? "Preparando…" : "Fazendo…";
+  t.etapa = t.tipo === "documento" ? "Preparando…" : "Fazendo…";
   contar();
   const parar = new AbortController();
   paradas.set(t.id, parar);
   try {
     const parou = new Promise<never>((_, nao) => parar.signal.addEventListener("abort", () => nao(new Error("parada")), { once: true }));
-    if (t.tipo === "hermes" && rodarNoHermes) {
-      const r = await Promise.race([rodarNoHermes(t.pedido, {
+    if (t.tipo === "documento" && rodarDocumento) {
+      const r = await Promise.race([rodarDocumento(t.pedido, {
         sinal: parar.signal,
         etapa: (texto) => { if (t.estado === "fazendo" && texto && texto !== t.etapa) { t.etapa = texto; contar(); } },
-        perguntar: (descricao) => perguntar(t, descricao),
       }), parou]);
       t.resultado = r.fala; t.arquivos = r.arquivos;
     } else t.resultado = await Promise.race([rodar(t.pedido), parou]);
@@ -106,32 +99,11 @@ async function andar(): Promise<void> {
     t.resultado = parar.signal.aborted ? "Parei, como você pediu." : e instanceof Error ? e.message : "não deu certo";
   }
   t.etapa = ""; t.fimEm = Date.now();
-  // Parada no meio de uma pergunta: vale "não" já, em vez de o agente ficar esperando o prazo.
-  respostas.get(t.id)?.(false);
   paradas.delete(t.id);
   rodando = false;
   contar();
   if (t.estado !== "parada") avisar?.(t);
   void andar();
-}
-
-function perguntar(t: TarefaDeFundo, descricao: string): Promise<boolean> {
-  if (t.fimEm !== null) return Promise.resolve(false);
-  return new Promise((ok) => {
-    const fim = (sim: boolean) => { clearTimeout(prazo); respostas.delete(t.id); t.pergunta = null; contar(); ok(sim); };
-    const prazo = setTimeout(() => fim(false), ESPERA_DA_PERGUNTA_MS);
-    prazo.unref?.();
-    respostas.set(t.id, fim);
-    t.pergunta = descricao;
-    contar();
-  });
-}
-
-/** O "Sim"/"Não" do cartão. `false` = não havia pergunta. */
-export function responderTarefa(id: string, sim: boolean): boolean {
-  const r = respostas.get(id);
-  r?.(sim);
-  return !!r;
 }
 
 /** Para a que está rodando ou tira da fila. `false` = já tinha acabado. */

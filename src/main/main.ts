@@ -36,7 +36,7 @@ import { esquecerAparelhos, listarAparelhos } from "../services/aparelhos";
 import { avisarQuandoMudar, esquecerPareados, idDoQr, listarPareados, revogar, tokenDoAparelho, tokensVivos } from "../services/aparelhosTokens";
 import { estadoDaPonte, iniciarPonte, ligarPonte, permitidosMudaram } from "../services/ponte";
 import * as QRCode from "qrcode";
-import { gravarCofre, lerCofre, getConfig, getApiKey, resumoDaChave, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, getOrCreateMcpToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, setOpenRouterKey, getTavilyKey, setTavilyKey } from "./config";
+import { gravarCofre, lerCofre, getConfig, getApiKey, resumoDaChave, setApiKey, hasApiKey, setOverride, patchDeConfigSeguro, getOrCreateServerToken, regenerateServerToken, AppConfig, getGithubToken, setGithubToken, setGoogleCliente, getGeminiKey, setGeminiKey, DEFAULTS, getOpenRouterKey, setOpenRouterKey, getTavilyKey, setTavilyKey } from "./config";
 import { agendarMedicao, conferirChave, medirProvedores } from "../services/medirProvedores";
 import { ligarCotasNoDisco, resumoDosProvedores } from "../services/cotaProvedores";
 import { limparCacheClima } from "../services/clima";
@@ -96,7 +96,7 @@ import { ElysiumError, falaDoErro } from "../services/errors";
 import { processCommand, processCommandStream, executarComando } from "../services/command";
 import { lerPedido, refDoAlvo } from "../services/destino";
 import { definirAberturaNoCelular } from "../services/tocar";
-import { atenderDaPonte, derrubarAparelho, startServer, setActiveToken, broadcastMailboxEvent, broadcastNotify, broadcastEstadoPc, broadcastModo, broadcastPcTrabalhando, broadcastTarefas, broadcastTema, broadcastPomodoro, ligarMcp } from "../services/server";
+import { atenderDaPonte, derrubarAparelho, startServer, setActiveToken, broadcastMailboxEvent, broadcastNotify, broadcastEstadoPc, broadcastModo, broadcastPcTrabalhando, broadcastTarefas, broadcastTema, broadcastPomodoro } from "../services/server";
 import { DO_VISUAL, temaParaOCelular } from "../services/temaJunto";
 import { criarPcTrabalhando } from "../services/pcTrabalhando";
 import { iniciarPomodoro, pararRelogioPomodoro, pomodoroParaCliente } from "../services/pomodoro";
@@ -104,7 +104,6 @@ import { aoMudarModo, modoParaCliente } from "../services/modos";
 import { iniciarRotinas, pararRotinas, enfileirarEntrega, listarRotinas, type Entrega } from "../services/rotinas";
 import { avaliarCondicao, executarComPolitica } from "../services/agente";
 import { definicoesDeFerramentas } from "../services/ferramentas";
-import { definirUrlDoMcp, iniciarHermes, tarefaNoHermes, interromperHermes, ligarTravaDoHermes, pararHermes, pedidoDoHermes, aplicarConfigHermes, reiniciarHermesPorModelo } from "../services/hermes/cerebro";
 import { buscarNovidades } from "../services/novidades";
 import { emitirEvento, MARCOS_OCIOSO } from "../services/eventos";
 import { getRunningApps } from "../actions/systemInfo";
@@ -154,7 +153,6 @@ import { acharAlvos, definirMarcadorNaTela, falaDaMarca, imagemConfere, pedidoDe
 import { acharCaixaNaTela } from "../services/olhos";
 import { teclaDoAtalho } from "../services/teclaDoAtalho";
 import { salvarTela } from "../services/telasSalvas";
-import { registrarForaDoHermes } from "../services/hermes/cerebro";
 import { falhou } from "../services/promessa";
 import { semAcento } from "../services/texto";
 import type { Janela as JanelaDoPc } from "../actions/janelas";
@@ -749,7 +747,6 @@ async function guiarNaTela(pedido: string, meuToken: number): Promise<boolean> {
     });
     registrarTurnoUsuario(pedido);
     recordAssistantReply(g.fala);
-    registrarForaDoHermes(pedido, g.fala);
     if (g.recusa || !g.acao) pendente = { pedido, em: Date.now() };
     enviarAoDash("voice:reply", g.fala);
     state.set("speaking");
@@ -792,7 +789,7 @@ function terminarFala(): void {
 /** Abre o Lume ao lado do cursor (sem ouvir ainda). */
 function abrirLume(): boolean {
   if (!hasApiKey()) { pedirChave(); return false; }
-  if (!state.is("idle")) { interruptAll(); interromperHermes(); state.set("idle"); }
+  if (!state.is("idle")) { interruptAll(); state.set("idle"); }
   abrirCamada();
   uiaHost.aquecer();
   void lembrarJanelaDaFrente();
@@ -843,7 +840,7 @@ async function alternarLume(): Promise<void> {
       // Segurando: falar enquanto segura (o silêncio não corta) e mandar ao soltar.
       conversaContinua = false;
       if (ouvindo) { cancelarGravacao(); state.set("idle"); }
-      else if (!state.is("idle")) { interruptAll(); interromperHermes(); state.set("idle"); }
+      else if (!state.is("idle")) { interruptAll(); state.set("idle"); }
       await startListening({ segurar: true, doLume: true }).catch((e) => console.error("[lume] não consegui ouvir:", e));
       await esperarSoltar();
       terminarFala();
@@ -886,7 +883,7 @@ let pendente: { pedido: string; em: number } | null = null;
 
 /** Fecha o turno de uma ação: memória, resposta e fala. */
 async function responderAcao(pedido: string, fala: string, memoria: string, desfazer?: string): Promise<void> {
-  if (!ehDoLume()) { registrarTurnoUsuario(pedido); recordAssistantReply(fala); registrarForaDoHermes(pedido, memoria); }
+  if (!ehDoLume()) { registrarTurnoUsuario(pedido); recordAssistantReply(fala); }
   enviarAoDash("voice:reply", fala);
   if (desfazer) enviarAoDash("chat:extras", { desfazer });
   state.set("speaking");
@@ -1049,7 +1046,7 @@ function calarLume(): void {
   ligarLumeAoVivo(false);
   if (!estadoDoLume().gravando) pararLume();
   if (state.is("listening")) { cancelarGravacao(); state.set("idle"); }
-  else if (!state.is("idle")) { interruptAll(); interromperHermes(); state.set("idle"); }
+  else if (!state.is("idle")) { interruptAll(); state.set("idle"); }
 }
 
 /** Para a gravação em andamento sem mandar o áudio (sair do live no meio da escuta). */
@@ -1390,7 +1387,7 @@ let ultimaResposta: { pergunta: string; resposta: string } | null = null;
 async function telaNoChat(pergunta: string, resposta: string, comResposta = false, origem: "oferta" | "pedido" | "auto" = "auto"): Promise<string | null> {
   const gerador = geradorDeTelas();
   if (!gerador) {
-    if (comResposta) enviarAoDash("chat:reply", "As telas precisam do Hermes ligado. Quer que eu responda em texto?");
+    if (comResposta) enviarAoDash("chat:reply", "As telas precisam da chave do Gemini, em Ajustes. Quer que eu responda em texto?");
     return null;
   }
   const id = `tela-${Date.now().toString(36)}`;
@@ -1437,7 +1434,7 @@ ipcMain.handle("ui:ver-como-tela", async (_e, pergunta: unknown, resposta: unkno
   if (typeof resposta !== "string" || !resposta.trim()) return null;
   if (getConfig().respostasInterativas === "nunca") return null;
   const gerador = geradorDeTelas();
-  if (!gerador) return { erro: "As telas precisam do Hermes ligado." };
+  if (!gerador) return { erro: "As telas precisam da chave do Gemini, em Ajustes." };
   const controle = new AbortController();
   const chave = typeof id === "string" && id.length <= 40 ? id : null;
   if (chave) telasEmCurso.set(chave, controle);
@@ -1504,10 +1501,9 @@ ipcMain.handle("config:chave-groq", () => resumoDaChave(getApiKey()));
 ipcMain.handle("config:set-gemini-key", (_e, chave: unknown) => {
   if (typeof chave !== "string" || chave.length > 200) return { ok: false };
   setGeminiKey(chave.trim());
-  reiniciarHermesPorModelo();
   return { ok: true };
 });
-ipcMain.handle("config:gemini-status", () => ({ temChave: !!getGeminiKey(), modelo: getConfig().geminiModelo || null }));
+ipcMain.handle("config:gemini-status", () => ({ temChave: !!getGeminiKey() }));
 // 10/12: a chave de reserva (OpenRouter). Conferida antes de guardar; nunca volta à tela.
 ipcMain.handle("celular:liberar-chaves", async () => (await import("../services/chavesCelular")).liberarChaves());
 // 10/12: voz ao vivo com o Gemini Live (services/liveGemini.ts; a sessão roda no dashboard).
@@ -1531,7 +1527,7 @@ ipcMain.handle("config:set-reserva-key", async (_e, qual: unknown, chave: unknow
 });
 ipcMain.handle("cerebro:status", () => ({ chaves: { openrouter: !!getOpenRouterKey(), tavily: !!getTavilyKey() }, ...resumoDosProvedores() }));
 // 26/10: Ajustes → Voz — a amostra toca a voz escolhida agora (já gravada pelo change do campo) e
-// a cota do dia (uso por modelo, do app e do Hermes; limites aprendidos dos 429).
+// a cota do dia (uso por modelo; limites aprendidos dos 429).
 ipcMain.handle("voz:amostra", () => { interruptAll(); void speak("Oi! Eu sou a Ely. Assim fica a minha voz — gostou?"); return true; });
 ipcMain.handle("gemini:cota", () => resumoDaCota());
 
@@ -1603,7 +1599,7 @@ const pcTrabalhando = criarPcTrabalhando(broadcastPcTrabalhando);
 aoMudarEstadoAoVivo((t) => pcTrabalhando.estado(t));
 state.on("change", (s) => { if (s === "idle") pcTrabalhando.fim(); });
 
-/** Grava um patch de config e aplica os efeitos (atalhos, Hermes, palavra, início com o Windows). */
+/** Grava um patch de config e aplica os efeitos (atalhos, palavra, início com o Windows). */
 async function aplicarConfig(patchBruto: Partial<AppConfig>): Promise<void> {
   const prev = getConfig();
   const patch = patchDeConfigSeguro(patchBruto);
@@ -1650,9 +1646,6 @@ async function aplicarConfig(patchBruto: Partial<AppConfig>): Promise<void> {
   if (patch.autoLaunch !== undefined && patch.autoLaunch !== prev.autoLaunch) {
     await sincronizarInicioAutomatico(patch.autoLaunch);
   }
-
-  // Fase 21: trocar o cérebro em Ajustes sobe ou derruba o Hermes na hora.
-  if (patch.cerebro !== undefined && patch.cerebro !== prev.cerebro) aplicarConfigHermes();
 
   // Sem notificação do Windows aqui. Este handler é chamado ao arrastar um card da tela
   // Início, ao trocar de tema e a cada campo de Ajustes — uma notificação por gravação
@@ -1965,7 +1958,7 @@ function acordarPorVoz(o: Ouvido): void {
     } else if (!podeInterromper(o.confianca, falaAtual(), o.texto)) return;
     console.log(`[palavra] interrompendo a fala (${o.tipo}).`);
     interruptAll();
-    interromperHermes();
+   
     state.set("idle");
     if (o.tipo !== "parar") startListening().catch((e) => console.error("[palavra] não consegui começar a ouvir:", e));
     return;
@@ -1981,7 +1974,7 @@ function handleShortcut(): void {
   if (!hasApiKey()) { pedirChave(); return; }
   if (!state.is("idle")) {
     interruptAll();
-    interromperHermes();
+   
     state.set("idle");
   }
   openDashboard();
@@ -1998,7 +1991,7 @@ function handleShortcut(): void {
 // ── app lifecycle ─────────────────────────────────────────────────────────────
 
 // Fase 21: a segunda instância (abrir o atalho de novo, o atualizador) chegava a rodar o
-// `ready` antes de sair — tentava a porta 4200 e subia outro Hermes. Medido em 09/10.
+// `ready` antes de sair — tentava a porta 4200. Medido em 09/10.
 const souPrincipal = app.requestSingleInstanceLock();
 if (!souPrincipal) {
   app.quit();
@@ -2049,7 +2042,6 @@ app.on("ready", async () => {
     pararIntervalos();
     pararRelogioPomodoro();
     pararRotinas();
-    pararHermes();
     // Passou do prazo com a voz ainda transcrevendo: encerra sem desmontar o Node, que é onde cairia.
     void Promise.all([aviso, encerrarVoz()]).then(([, parou]) => { if (!parou) process.kill(process.pid); app.exit(0); });
   };
@@ -2212,13 +2204,27 @@ app.on("ready", async () => {
   // 25/11: tarefas em segundo plano: terminou, avisa aqui e no celular.
   ligarSegundoPlano({
     executar: async (pedido) => (await executarComando(pedido, { canal: "texto", deFundo: true })).reply,
-    noHermes: tarefaNoHermes,
+    documento: async (pedido, a) => {
+      const { fazerDocumento } = await import("../services/documentos"), { searchWeb } = await import("../services/webSearch");
+      const { cabeNoLimite, estimarTokens, naCadeia } = await import("../services/cadeia"), { callChat } = await import("../services/llm");
+      return fazerDocumento(pedido, {
+        ...a, pasta: path.join(app.getPath("documents"), "Ely"), conversa: conversaRecente(6), pesquisar: (p) => searchWeb(p, { fundo: true }),
+        escrever: async (sistema, usuario) => {
+          const messages = [{ role: "system" as const, content: sistema }, { role: "user" as const, content: usuario }], tam = estimarTokens(messages) + 6000;
+          return (await naCadeia("conversa", async (elo) => {
+            const t = await callChat({ provider: elo.provider, model: elo.model, messages, temperature: 0.4, maxTokens: 8000, timeoutMs: 90_000, esforco: "low" });
+            if (t.trim().length < 80) throw new Error("resposta curta demais");
+            return t;
+          }, { pular: (elo) => !cabeNoLimite(elo, tam) }).catch((e) => { console.warn("[documento]", e instanceof Error ? e.message : e); throw new Error("Os modelos de IA não responderam agora. Me pede de novo daqui a pouco."); })).valor;
+        },
+      });
+    },
     aoMudar: (lista) => { enviarAoDash("fundo:tarefas", lista); broadcastTarefas(lista); },
     aoTerminar: (t) => {
       const titulo = t.estado === "pronta" ? "Terminei" : "Não deu";
       notify(titulo, `${t.pedido.slice(0, 80)} — ${t.resultado.slice(0, 160)}`);
       mandarAoCelular("aviso", titulo, t.resultado.slice(0, 900) || t.pedido, { push: "reminder", ref: `ely:${t.id}`, dados: { ref: `ely:${t.id}`, fala: t.resultado.slice(0, 900) } });
-      // O trabalho do Hermes já tem o cartão dele no chat; os outros contam o resultado em texto.
+      // O documento já tem o cartão dele no chat; os outros contam o resultado em texto.
       if (t.tipo === "ely") enviarAoDash("chat:reply", `**${titulo}:** ${t.pedido}\n\n${t.resultado}`);
     },
   });
@@ -2233,18 +2239,7 @@ app.on("ready", async () => {
   agendarMedicao();
   avisarQuandoMudar(permitidosMudaram);
   iniciarPonte({ tokens: () => tokensVivos(getOrCreateServerToken()), atender: atenderDaPonte });
-  // Fase 21: o Hermes como cérebro. As ferramentas do ELYSIUM vão para ele por MCP (só a lista
-  // permitida, sempre pela política de conteúdo de fora); o servidor dele sobe em segundo plano.
-  const mcpToken = getOrCreateMcpToken();
-  ligarMcp(mcpToken, {
-    definicoes: definicoesDeFerramentas,
-    executar: (nome, args) => executarComPolitica(nome, args, true, pedidoDoHermes()),
-  });
-  definirUrlDoMcp(`http://127.0.0.1:${cfg.serverPort ?? 4200}/mcp/${mcpToken}`);
-  // 25/12: o gancho do Hermes pergunta aqui antes de cada comando.
-  void ligarTravaDoHermes();
-  void iniciarHermes();
-  // Fase 23: as novidades do dia (IA, cinema, em alta) — depois que o Hermes subiu; vira às 6h.
+  // Fase 23: as novidades do dia (IA, cinema, em alta); vira às 6h.
   setTimeout(() => { void buscarNovidades().catch(() => {}); }, 90_000).unref?.();
   setInterval(() => { void buscarNovidades().catch(() => {}); }, 3600_000).unref?.();
   iniciarAtualizacoes({ sair: () => quit("atualizando"), ocupado: () => state.get() !== "idle" });
@@ -2390,7 +2385,7 @@ app.on("ready", async () => {
     digitar: (texto) => { void atenderPedidoDoLume(texto).catch((e) => { console.error("[lume]", e); enviarAoLume("voice:error", falaDoErro(e)); }); },
     confirmar: (id, sim) => {
       if (id === "tarefa") { responderAoLume(sim); return; }
-      // A pergunta de licença do cérebro (Hermes, ferramentas): a pílula responde como se ele falasse.
+      // A pergunta de licença do cérebro (ferramentas): a pílula responde como se ele falasse.
       if (id === "geral") { void responderPelaPilula(sim); return; }
       const f = confirmacoes.get(id); confirmacoes.delete(id); f?.(sim);
     },
@@ -2406,7 +2401,7 @@ app.on("ready", async () => {
     fechar: calarLume,
     ouvir: () => {
       if (state.is("listening")) { terminarFala(); return; }
-      if (!estadoDoLume().trabalhando) { if (!state.is("idle")) { interruptAll(); interromperHermes(); } void lembrarJanelaDaFrente(); }
+      if (!estadoDoLume().trabalhando) { if (!state.is("idle")) { interruptAll(); } void lembrarJanelaDaFrente(); }
       startListening({ doLume: true }).catch((e) => console.error("[lume] não consegui ouvir:", e));
     },
     janela: () => { fecharCamada(); abrirJanelaDoLume(); },

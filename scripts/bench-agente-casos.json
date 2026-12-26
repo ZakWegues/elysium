@@ -155,7 +155,7 @@
     {"texto": "o que tem na minha área de transferência?", "esperado": [], "leituras": ["area_de_transferencia"]},
     {"texto": "escreve um e-mail pedindo desculpa pelo atraso", "esperado": ["escrever_texto(conteudo=atraso)"]},
     {"texto": "cria um arquivo chamado ideias.txt com a frase comprar tinta", "esperado": ["criar_arquivo(nome=ideias, conteudo=tinta)"]},
-    {"texto": "faz uma planilha completa de gastos do mês pra mim", "esperado": ["tarefa_no_hermes(pedido=planilha)"]},
+    {"texto": "faz uma planilha completa de gastos do mês pra mim", "esperado": ["criar_documento(pedido=planilha)"]},
     {"texto": "manda esse link pro meu celular: https://exemplo.com", "esperado": ["mandar_para_o_celular(conteudo=exemplo.com)"]},
     {"texto": "manda o pdf do boletim pro celular", "esperado": ["mandar_arquivo_para_o_celular(arquivo=boletim)"]},
     {"texto": "abaixa o som pra 15 e bloqueia o pc", "esperado": ["volume(nivel=15)", "energia(operacao=lock)"]},

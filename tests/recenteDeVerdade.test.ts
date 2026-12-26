@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Assunto recente: a pesquisa vem antes do cérebro, e a resposta diz de quando é a informação. */
-const v = vi.hoisted(() => ({ resposta: "", prompts: [] as string[], material: null as string | null, hermes: 0 }));
+const v = vi.hoisted(() => ({ resposta: "", prompts: [] as string[], material: null as string | null, agente: 0 }));
 vi.mock("../src/services/llm", async (original) => ({
   ...(await original<object>()),
   callChat: vi.fn(async (o: { messages: { content: string }[]; onToken?: (t: string) => void }) => { v.prompts.push(o.messages.map((m) => m.content).join("\n")); o.onToken?.(v.resposta); return v.resposta; }),
@@ -12,20 +12,19 @@ vi.mock("../src/services/pesquisa", async (original) => ({
   materialParaConversa: async () => (v.material ? { texto: v.material, fontes: [{ titulo: "Site", url: "https://site.com/a" }] } : null),
 }));
 vi.mock("../src/services/webSearch", async (original) => ({ ...(await original<object>()), searchWeb: async () => { throw new Error("fora"); } }));
-vi.mock("../src/services/hermes/cerebro", async (original) => ({ ...(await original<object>()), agirViaHermes: async () => { v.hermes++; return { reply: "Do Hermes." }; } }));
+vi.mock("../src/services/agente", async (original) => ({ ...(await original<object>()), agir: async () => { v.agente++; return { modo: "ferramentas", acoes: [], reply: "Do agente." }; } }));
 vi.mock("../src/main/config", async (original) => {
   const o = await original<{ getConfig: () => object }>();
-  return { ...o, getConfig: () => ({ ...o.getConfig(), cerebro: "hermes" }), getApiKey: () => "x" };
+  return { ...o, getConfig: () => ({ ...o.getConfig(), cerebroFerramentas: true }), getApiKey: () => "x" };
 });
 
 const { deQuandoFalta, recenteDoMundo } = await import("../src/services/atualidade");
 const { viaRapida } = await import("../src/services/cerebroHibrido");
 const { executarComando } = await import("../src/services/command");
-const { contextoDoTurno } = await import("../src/services/hermes/persona");
 
 const MATERIAL = "[1] Foguete novo (site.com, 03/12/2026)\nVoou.\n\n[2] Outro (b.com, 20/11/2026)\nTexto.";
 const agora = new Date(2026, 11, 26, 9);
-beforeEach(() => { v.resposta = ""; v.prompts = []; v.material = null; v.hermes = 0; });
+beforeEach(() => { v.resposta = ""; v.prompts = []; v.material = null; v.agente = 0; });
 
 describe("recente do mundo ou das coisas dele", () => {
   it("o mundo pesquisa; o que é dele não vai para a web", () => {
@@ -48,22 +47,19 @@ describe("de quando é", () => {
 });
 
 describe("o pedido inteiro", () => {
-  it("pesquisa antes do Hermes e a data sai na tela e na resposta", async () => {
+  it("pesquisa antes do agente e a data sai na tela e na resposta", async () => {
     v.material = MATERIAL; v.resposta = "O foguete novo voou e pousou direitinho.";
     const viu: string[] = [];
     const r = await executarComando("qual foi o último foguete lançado?", { canal: "texto", onToken: (t: string) => viu.push(t) } as never);
-    expect(v.hermes).toBe(0);
+    expect(v.agente).toBe(0);
     expect(v.prompts.at(-1)).toContain("[PESQUISA DE AGORA NA WEB");
     expect(v.prompts.at(-1)).toContain("Diga de quando é a informação");
     expect(r.reply).toMatch(/direitinho\. A fonte mais nova que achei é de 3 de dezembro/);
     expect(viu.join("")).toBe(r.reply);
   }, 30_000);
 
-  it("a pesquisa do app falhou: segue para o Hermes, avisado de que tem de pesquisar", async () => {
-    expect((await executarComando("quais as últimas notícias de foguete?", { canal: "texto" } as never)).reply).toBe("Do Hermes.");
-    expect(v.hermes).toBe(1);
-    const base = { nome: "", tratamento: "", estilo: "equilibrado" } as never;
-    expect(contextoDoTurno("quais as últimas notícias?", "texto", base, false)).toContain("pesquise antes de responder");
-    expect(contextoDoTurno("me conta uma piada", "texto", base, false)).not.toContain("pesquise antes de responder");
+  it("a pesquisa do app falhou: segue para o agente", async () => {
+    expect((await executarComando("quais as últimas notícias de foguete?", { canal: "texto" } as never)).reply).toBe("Do agente.");
+    expect(v.agente).toBe(1);
   }, 30_000);
 });

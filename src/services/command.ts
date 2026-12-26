@@ -3,7 +3,7 @@ import { cuidarDoDestino } from "./tocar";
 import type { AlvoNoCelular } from "./destino";
 import { opinar, opiniaoSobreIniciativa } from "./iniciativa";
 import { perguntaDoFundo, pedeSegundoPlano, porEmSegundoPlano, situacaoDoFundo } from "./segundoPlano";
-import { pedeHermes } from "./hermes/tarefas";
+import { pedeDocumento } from "./documentos";
 import { comandoDeVigia, criarVigia, pedeVigia } from "./vigias";
 import { desfazerArrumacao, ehDesfazerArrumacao } from "./memoriaArrumada";
 import { substituirFatos } from "./memoryStore";
@@ -26,10 +26,7 @@ import { getApiKey, getConfig } from "../main/config";
 import { respostaSemSaber, viaRapida } from "./cerebroHibrido";
 import type { Canal } from "./estiloResposta";
 import { planoDaResposta, type PlanoDaResposta } from "./contextoComando";
-import { abrirNoCelularAtual, aberturaDoPedido, caminhoDoPedido, comContexto, Fonte, fontesDoPedido, marcarCaminho, marcarFeito, marcarReserva, modeloDoPedido, motivoDaReserva, musicasDaResposta, MusicasDaResposta, registrarFontes, registrarModelo, registrarMusicas, usouReserva } from "./contextoComando";
-import { estadoHermes, podeTarefaNoHermes } from "./hermes/cerebro";
-import { agirViaHermes, registrarForaDoHermes, responderEsclarecimentoHermes } from "./hermes/cerebro";
-import { criarFiltroDeFontes, separarFontes } from "./hermes/pesquisa";
+import { abrirNoCelularAtual, aberturaDoPedido, caminhoDoPedido, comContexto, Fonte, fontesDoPedido, marcarCaminho, marcarFeito, marcarReserva, modeloDoPedido, musicasDaResposta, MusicasDaResposta, registrarFontes, registrarModelo, registrarMusicas, usouReserva } from "./contextoComando";
 import { ehEntradaDoLive } from "./live";
 import { haConfirmacaoPendente, pedirConfirmacao, responderConfirmacao } from "./confirmacao";
 import { falhou } from "./promessa";
@@ -67,7 +64,6 @@ export type ResultadoComando = {
   /** 10/12: por onde passou, quem escreveu e quanto demorou (log `[comando]` e bancada). */
   caminho?: string;
   modelo?: string;
-  motivoReserva?: string;
   msPrimeira?: number;
   msTotal?: number;
 };
@@ -96,7 +92,7 @@ export type GanchosComando = {
   canal?: Canal;
   /** 23/11: o pedido veio do celular, e o app de lá sabe abrir apps. */
   doCelular?: { abre: boolean };
-  /** 25/11: tarefa em segundo plano — não passa pelo Hermes (a sessão dele é a da conversa). */
+  /** 25/11: tarefa em segundo plano. */
   deFundo?: boolean;
 };
 
@@ -114,15 +110,15 @@ export function executarComando(text: string, ganchos: GanchosComando = {}): Pro
     const comTempo: GanchosComando = { ...ganchos, onToken: (t) => { if (!tPrimeira && t) tPrimeira = Date.now(); repassar?.(t); } };
     const r = await executarNoContexto(text, comTempo);
     const msTotal = Date.now() - t0, msPrimeira = (tPrimeira || Date.now()) - t0;
-    const caminho = caminhoDoPedido() ?? (r.atalho ? "atalho" : "roteador"), modelo = modeloDoPedido(), motivoReserva = motivoDaReserva();
-    console.log(`[comando] ${caminho}${motivoReserva ? ` (Hermes: ${motivoReserva})` : ""}${modelo ? ` · ${modelo}` : ""} · 1ª palavra ${msPrimeira} ms · total ${msTotal} ms`);
+    const caminho = caminhoDoPedido() ?? (r.atalho ? "atalho" : "roteador"), modelo = modeloDoPedido();
+    console.log(`[comando] ${caminho}${modelo ? ` · ${modelo}` : ""} · 1ª palavra ${msPrimeira} ms · total ${msTotal} ms`);
     const reply = dosarTratamento(r.reply, getConfig().tratamento ?? "", permitido);
     const novo = ultimoDesfazer();
     const memoria = fatosUsados(text, reply);
     const abrir = aberturaDoPedido(), musicas = musicasDaResposta(), plano = planoDaResposta();
     // Em segundo plano: o gosto que ele disse nesta fala (a lista de parecidas já aprende sozinha).
     if (!musicas) void aprenderDaFala(text).catch(() => {});
-    return { ...r, reply, fontes: fontesDoPedido(), ...(abrir ? { abrir } : {}), ...(musicas ? { musicas } : {}), ...(plano ? { plano } : {}), ...(usouReserva() ? { local: true } : {}), ...(novo && novo.id !== antes ? { desfazer: novo.rotulo } : {}), ...(memoria.length ? { memoria } : {}), caminho, ...(modelo ? { modelo } : {}), ...(motivoReserva ? { motivoReserva } : {}), msPrimeira, msTotal };
+    return { ...r, reply, fontes: fontesDoPedido(), ...(abrir ? { abrir } : {}), ...(musicas ? { musicas } : {}), ...(plano ? { plano } : {}), ...(usouReserva() ? { local: true } : {}), ...(novo && novo.id !== antes ? { desfazer: novo.rotulo } : {}), ...(memoria.length ? { memoria } : {}), caminho, ...(modelo ? { modelo } : {}), msPrimeira, msTotal };
   }, text, ganchos.doCelular ? "celular" : "pc", ganchos.doCelular?.abre === true);
 }
 
@@ -192,15 +188,6 @@ async function executarNoContexto(
     return { actions: [], reply: daRevisao, atalho: true };
   }
 
-  // Fase 21: o Hermes perguntou algo no turno anterior ("qual pasta?") — este pedido é a resposta.
-  const doHermes = await responderEsclarecimentoHermes(text);
-  if (doHermes !== null) {
-    registrarTurnoUsuario(text);
-    recordAssistantReply(doHermes);
-    ganchos.onToken?.(doHermes);
-    return { actions: [{ action: "chat" }], reply: doHermes, atalho: false };
-  }
-
   // Fase 21: "modo live" que chega aqui veio do celular (a voz e o chat do PC tratam antes, no
   // main) — quem liga o laço é o app do celular; a resposta só confirma.
   if (ehEntradaDoLive(text)) {
@@ -234,9 +221,9 @@ async function executarNoContexto(
   if (!ganchos.deFundo) {
     const fundo = pedeSegundoPlano(text);
     const vigia = fundo ? null : pedeVigia(text);
-    // 21/12: criar documento, planilha, site, organizar arquivos… vai para o Hermes, em segundo plano.
-    const trabalho = !vigia && pedeHermes(fundo ?? text) && podeTarefaNoHermes();
-    const reply = perguntaDoFundo(text) ? situacaoDoFundo() : trabalho ? porEmSegundoPlano(fundo ?? text, { tipo: "hermes" }) : fundo ? porEmSegundoPlano(fundo) : vigia ? criarVigia(vigia, text) : ehDesfazerArrumacao(text) ? desfazerArrumacao(substituirFatos) : comandoDeVigia(text);
+    // 21/12: documento, planilha, apresentação ou site sai em segundo plano, com cartão próprio.
+    const trabalho = !vigia && !!pedeDocumento(fundo ?? text);
+    const reply = perguntaDoFundo(text) ? situacaoDoFundo() : trabalho ? porEmSegundoPlano(fundo ?? text, { tipo: "documento" }) : fundo ? porEmSegundoPlano(fundo) : vigia ? criarVigia(vigia, text) : ehDesfazerArrumacao(text) ? desfazerArrumacao(substituirFatos) : comandoDeVigia(text);
     if (reply) {
       registrarTurnoUsuario(text);
       recordAssistantReply(reply);
@@ -257,7 +244,7 @@ async function executarNoContexto(
   }
 
   // 25/11: "o que eu perdi?", "o que o João mandou?" — as notificações do celular, resumidas neste PC.
-  // O conteúdo não entra no histórico nem vai ao Hermes: são mensagens de outras pessoas.
+  // O conteúdo não entra no histórico: são mensagens de outras pessoas.
   const querNotif = pedeNotificacoes(text);
   if (querNotif) {
     const reply = await resumirNotificacoes(querNotif.quem);
@@ -283,7 +270,6 @@ async function executarNoContexto(
     if (d && "fala" in d) {
       registrarTurnoUsuario(text);
       recordAssistantReply(d.fala);
-      registrarForaDoHermes(text, d.fala);
       ganchos.onToken?.(d.fala);
       return { actions: [{ action: "chat" }], reply: d.fala, atalho: true };
     }
@@ -295,7 +281,6 @@ async function executarNoContexto(
         registrarMusicas({ itens: m.itens, aprendi: m.aprendi });
         registrarTurnoUsuario(text);
         recordAssistantReply(m.fala);
-        registrarForaDoHermes(text, m.fala);
         ganchos.onToken?.(m.fala);
         return { actions: [{ action: "chat" }], reply: m.fala, atalho: true };
       }
@@ -308,13 +293,9 @@ async function executarNoContexto(
   let achadoDoAgente: string | undefined;
   let replyPronta: string | null = null;
 
-  // Fase 21: com o cérebro "hermes", tudo que não é atalho vai para o Hermes (perfil `ely`), que
-  // pensa, usa as ferramentas dele e as do ELYSIUM (MCP) e escreve a resposta com a persona da
-  // Ely. Qualquer falha — fora do ar, demorou a começar, erro do modelo — cai no cérebro de
-  // sempre logo abaixo, com o selo "reserva".
   let turnoRegistrado = false;
   // 05/11: modo sem censura — conversa e pesquisa respondidas pelo modelo local; as ações que
-  // o roteador decidir seguem pelo fluxo de baixo (sem Hermes nem agente: já estão decididas).
+  // o roteador decidir seguem pelo fluxo de baixo (sem agente: já estão decididas).
   if (!shortcut && semCensuraLigado()) {
     registrarTurnoUsuario(text);
     turnoRegistrado = true;
@@ -328,49 +309,30 @@ async function executarNoContexto(
     actions = sc.acoes;
   }
   // 12/11: a via rápida — conhecimento atemporal (sem internet, PC ou vida dele) vai direto à
-  // composição de conversa em streaming: ~0,8 s em vez de 6–7 s pelo Hermes. Falhou → Hermes.
+  // composição de conversa em streaming: ~0,8 s. Falhou → o agente.
   if (!actions && getConfig().viaRapida !== false && getApiKey() && viaRapida(text)) {
     registrarTurnoUsuario(text);
     turnoRegistrado = true;
     // 27/11: a resposta rápida chega inteira (~1 s) antes de aparecer: se ela disser que não sabe
-    // ou que não tem a informação atualizada, o pedido vai ao Hermes (que pesquisa) sem mostrar isso.
-    const rapida = await composeChatReply(text, undefined, ganchos.canal ?? "voz").catch((e) => { console.warn("[via rápida] falhou; vai pelo Hermes:", e instanceof Error ? e.message : e); return null; });
-    if (rapida && respostaSemSaber(rapida)) console.log("[via rápida] respondeu que não sabe; vai pelo Hermes");
+    // ou que não tem a informação atualizada, o pedido vai ao agente (que pesquisa) sem mostrar isso.
+    const rapida = await composeChatReply(text, undefined, ganchos.canal ?? "voz").catch((e) => { console.warn("[via rápida] falhou; vai pelo agente:", e instanceof Error ? e.message : e); return null; });
+    if (rapida && respostaSemSaber(rapida)) console.log("[via rápida] respondeu que não sabe; vai pelo agente");
     else if (rapida) {
       marcarCaminho("via-rapida");
       ganchos.onToken?.(rapida);
-      registrarForaDoHermes(text, rapida);
       recordAssistantReply(rapida);
       trackUsage(text, { action: "chat" });
       return { actions: [{ action: "chat" }], reply: rapida, atalho: false };
     }
   }
   // Assunto recente do mundo: a pesquisa vem ANTES do cérebro, que podia responder de memória. Não achou
-  // nada: segue o caminho de sempre (o Hermes tem a pesquisa dele).
+  // nada: segue o caminho de sempre.
   let achadoRecente: string | null = null;
   if (!actions && soQuerSaber(text)) {
     if (!turnoRegistrado) registrarTurnoUsuario(text);
     turnoRegistrado = true;
     if (recenteDoMundo(text, pedidoAnterior())) achadoRecente = await pesquisarAgora(perguntaParaPesquisa(text, pedidoAnterior()), await consultaDaConversa(text, conversaRecente(6)));
     if (achadoRecente) { marcarCaminho("pesquisa"); actions = [{ action: "chat" }]; }
-  }
-  if (!actions && getConfig().cerebro === "hermes" && !ganchos.deFundo) {
-    if (!turnoRegistrado) registrarTurnoUsuario(text);
-    turnoRegistrado = true;
-    // Fase 23: o bloco "FONTES:" do Hermes não aparece no streaming; vira os chips de fonte.
-    const filtro = criarFiltroDeFontes(ganchos.onToken);
-    const h = await agirViaHermes(text, { canal: ganchos.canal, onToken: filtro.empurrar });
-    if (h) {
-      marcarCaminho("hermes");
-      registrarModelo(`hermes/${estadoHermes().modelo ?? "?"}`);
-      const { texto: semFontes, fontes } = separarFontes(h.reply);
-      if (fontes.length) registrarFontes(fontes);
-      const reply = semMarcas(semFontes);
-      recordAssistantReply(reply);
-      trackUsage(text, { action: "chat" });
-      return { actions: [{ action: "chat" }], reply, atalho: false };
-    }
-    marcarReserva();
   }
 
   // O cérebro com ferramentas (bloco 78): olha o PC, age em etapas e escreve a resposta.
@@ -424,7 +386,7 @@ async function executarNoContexto(
       trackUsage(text, action);
       const deuCerto = !falhou(fala) && !haConfirmacaoPendente();
       if (deuCerto && action.action !== "chat" && action.action !== "unknown") marcarFeito();
-      // 31/10: a linha do tempo do Hoje (o agente e o Hermes registram em ferramentas.ts).
+      // 31/10: a linha do tempo do Hoje (o agente registra em ferramentas.ts).
       // Com uma ação só, o pedido vai junto: é ele que uma rotina aprendida repete (padroes.ts).
       if (deuCerto && contaComoAtividade(action)) registrarAtividade(actionSummary(action), Date.now(), actions.length === 1 ? text : undefined);
     }
@@ -439,8 +401,6 @@ async function executarNoContexto(
   // "quem foi Alan Turing" só funciona se o modelo souber o que ele mesmo disse. O atalho
   // já registrou o próprio turno em `noteFastRouted`.
   if (reply && !shortcut) recordAssistantReply(reply);
-  // 27/11: a reserva respondeu (o Hermes caiu ou demorou): o próximo turno do Hermes fica sabendo.
-  if (reply && !shortcut && getConfig().cerebro === "hermes" && (usouReserva() || caminhoDoPedido() === "pesquisa")) registrarForaDoHermes(text, reply);
 
   return { actions, reply, atalho: shortcut !== null };
 }

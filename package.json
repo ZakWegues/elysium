@@ -57,7 +57,6 @@
     "asarUnpack": [
       "node_modules/sherpa-onnx-*/**",
       "dist/lume/**",
-      "dist/hermes/**",
       "build/lume.ico"
     ]
   },

@@ -9,7 +9,6 @@ vi.mock("../src/main/config", () => ({
 
 const brain = await import("../src/services/brain");
 const { textoDaTela, gerarTela, quandoMostrarTela } = await import("../src/services/telaInteligente");
-const { contextoDoTurno } = await import("../src/services/hermes/persona");
 
 beforeEach(() => brain.clearHistory());
 
@@ -63,11 +62,5 @@ describe("tela no contexto da Ely", () => {
     expect(tela?.programa).toBeTruthy();
     expect(vistas).toHaveLength(1);
     expect(textoDaTela(vistas[0])).toContain("Parcela");
-  });
-
-  it("o Hermes também recebe a tela no contexto do turno", () => {
-    const c = contextoDoTurno("e a segunda?", "texto", { nome: "", tratamento: "", estilo: "", instrucoes: "", modo: null, tela: "1. Qual a capital? · Paris" }, false);
-    expect(c).toContain("Tela que você mostrou na conversa");
-    expect(c).toContain("Paris");
   });
 });

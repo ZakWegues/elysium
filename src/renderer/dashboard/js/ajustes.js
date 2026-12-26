@@ -43,19 +43,9 @@ const AJUSTES = [
           "qwen3.5-heretic:4b (o único baixado no Ollama deste PC); com a chave do Gemini, o \"local\" vai " +
           "para a nuvem e a GPU fica livre.",
     campos: [
-      // Fase 21: o Hermes Agent instalado no PC pensa e age; o resto desta seção vira a reserva.
-      { chave: "cerebro", rotulo: "Cérebro principal", tipo: "select", opcoes: [
-        ["elysium", "Rápido — o agente do ELYSIUM (recomendado)"], ["hermes", "Hermes — o agente instalado neste PC (mais lento)"]],
-        dica: "Rápido: responde em ~1 s pela cadeia Groq → Gemini → OpenRouter, pulando o que estiver sem cota. Hermes: tudo que não é atalho vai para ele (medido: 5 a 65 s por resposta, e ~40 s para acordar)." },
-      // 21/12: o Hermes como braço para tarefas, em segundo plano.
-      { chave: "hermesQuando", rotulo: "Trabalhos em segundo plano", tipo: "select", opcoes: [
-        ["sob-demanda", "Ligado: acorda quando eu peço"], ["nunca", "Desligado"]],
-        dica: "Criar documento, planilha, apresentação ou site, organizar arquivos e pesquisar a fundo. O Hermes acorda só para isso, a Ely continua respondendo na hora e avisa quando ficar pronto." },
-      { chave: "hermesContextoPessoal", rotulo: "Mandar minha memória ao Hermes", tipo: "bool",
-        dica: "Desligado: o Hermes recebe só seu nome, o tratamento e suas instruções. Ligado, também os fatos guardados na memória — que vão para o modelo na nuvem que o Hermes usa." },
       // 12/11: a via rápida (cerebroHibrido.viaRapida).
       { chave: "viaRapida", rotulo: "Resposta rápida para conhecimento", tipo: "bool",
-        dica: "Pergunta de conhecimento que não depende de hoje (“o que é um eclipse?”, “como funciona um motor?”) responde direto, em menos de 1 s, sem passar pelo Hermes. Notícia, preço, clima, o PC e a sua vida continuam com o Hermes." },
+        dica: "Pergunta de conhecimento que não depende de hoje (“o que é um eclipse?”, “como funciona um motor?”) responde direto, em menos de 1 s. Notícia, preço, clima, o PC e a sua vida passam pela pesquisa e pelas ferramentas." },
       { chave: "routerProvider", rotulo: "Quem decide a ação", tipo: "select", opcoes: [
         ["ollama", "Local — Ollama nesta máquina"], ["groq", "Nuvem — Groq"]] },
       { chave: "chatProvider", rotulo: "Quem escreve a resposta", tipo: "select", opcoes: [
@@ -109,7 +99,7 @@ const AJUSTES = [
         dica: "Escolha e toque em “Ouvir” para ouvir como fica." },
       { chave: "_amostra", rotulo: "Ouvir a voz", tipo: "acao", botao: "Ouvir", acao: "voz-amostra" },
       { chave: "_cota", rotulo: "Cota do Gemini hoje", tipo: "info",
-        dica: "O Google não diz quanto sobra; o app conta o uso (dele e do Hermes) e aprende o limite quando ele é atingido. Avisa perto do fim." },
+        dica: "O Google não diz quanto sobra; o app conta o próprio uso e aprende o limite quando ele é atingido. Avisa perto do fim." },
       { chave: "voice", rotulo: "Voz da Microsoft", tipo: "select", opcoes: [
         ["pt-BR-ThalitaMultilingualNeural", "Thalita — feminina, a mais natural (padrão)"],
         ["pt-BR-FranciscaNeural", "Francisca — feminina, a antiga"],
@@ -167,7 +157,7 @@ const AJUSTES = [
         dica: "Uma por linha, até 6. Aparecem junto dos botões de resposta." },
       { chave: "respostasInterativas", rotulo: "Respostas interativas", tipo: "select", opcoes: [
         ["nunca", "Nunca"], ["pedir", "Quando eu pedir"], ["perguntar", "A Ely pergunta quando fizer sentido"], ["priorizar", "Priorizar sempre que couber"]],
-        dica: "Telas interativas no chat (gráfico, tabela, calculadora, flashcards, quiz). \"A Ely pergunta\": quando caberia uma tela, ela oferece e um Sim monta. \"Priorizar\": já monta sem perguntar. Pela voz nunca. Precisa do Hermes ligado. Toda resposta também tem \"Ver como tela\"." },
+        dica: "Telas interativas no chat (gráfico, tabela, calculadora, flashcards, quiz). \"A Ely pergunta\": quando caberia uma tela, ela oferece e um Sim monta. \"Priorizar\": já monta sem perguntar. Pela voz nunca. Precisa da chave do Gemini. Toda resposta também tem \"Ver como tela\"." },
       { chave: "telasComInternet", rotulo: "Telas com fotos da internet", tipo: "bool",
         dica: "Fotos da Wikipedia dentro das telas (buscadas pelo PC). Desligado, as fotos viram um marcador." },
       { chave: "chatHistoryTurns", rotulo: "Turnos na memória", tipo: "faixa", min: 2, max: 20, passo: 1, unidade: "" },
@@ -288,21 +278,6 @@ document.addEventListener("keydown", (e) => {
   }
 }, true);
 
-/**
- * Fase 21: o estado do Hermes em PC → Cérebro — se ele está de pé, qual modelo
- * e quanto levou a 1ª palavra da última resposta.
- */
-async function desenharEstadoHermes() {
-  const el = document.getElementById("hermes-estado");
-  if (!el) return;
-  let h = null;
-  try { h = (await window.nx.rpc("hermes.status")).result; } catch { /* preload antigo */ }
-  if (!h) { el.textContent = ""; return; }
-  const rotulo = { pronto: "Hermes no ar", subindo: "Hermes subindo…", "sem-hermes": "Hermes não instalado neste PC", erro: "Hermes fora do ar", desligado: "Hermes desligado", dormindo: "Hermes dormindo" }[h.estado] ?? h.estado;
-  const det = [h.modelo, h.latenciaMs ? `1ª palavra em ${(h.latenciaMs / 1000).toFixed(1).replace(".", ",")} s` : "", h.estado === "erro" && h.erro ? h.erro : ""].filter(Boolean).join(" · ");
-  el.innerHTML = `<b>${escHtml(rotulo)}</b>${det ? ` — ${escHtml(det)}` : ""} (perfil ${escHtml(h.perfil)})`;
-}
-
 /** A seção "Sobre": o que se pergunta quando algo dá errado, num lugar só. */
 async function desenharSobre() {
   const alvo = document.getElementById("sobre-corpo");
@@ -417,14 +392,14 @@ window.nx.onAtualizacao?.((e) => {
 });
 carregarAtualizacao();
 
-/** A cota do dia em Ajustes → Voz: uso por modelo (do app e do Hermes), limite quando já se sabe. */
+/** A cota do dia em Ajustes → Voz: uso por modelo , limite quando já se sabe. */
 async function desenharCota() {
   const el = document.querySelector("[data-info='_cota']");
   if (!el || !window.nx.geminiCota) return;
   try {
     const c = await window.nx.geminiCota();
     const linhas = (c.modelos ?? []).filter(m => m.usos > 0 || m.esgotado).slice(0, 6).map(m =>
-      `${m.categoria === "voz" ? "voz · " : m.categoria === "hermes" ? "Hermes · " : ""}${m.modelo.replace(/^gemini-/, "")}: ${m.usos}${m.limite ? ` de ${m.limite}` : ""}${m.esgotado ? " — acabou" : ""}`);
+      `${m.categoria === "voz" ? "voz · " : ""}${m.modelo.replace(/^gemini-/, "")}: ${m.usos}${m.limite ? ` de ${m.limite}` : ""}${m.esgotado ? " — acabou" : ""}`);
     el.innerHTML = (linhas.length ? linhas.map(escHtml).join("<br>") : "nada usado ainda hoje") + `<br><small>A cota volta às ${escHtml(c.virada)}.</small>`;
   } catch { el.textContent = "não consegui ler"; }
 }

@@ -66,7 +66,6 @@ import { inputHost } from "./inputHost";
 import { estadoAtualizacao } from "./atualizacao";
 import * as fsAtualizacao from "node:fs";
 import { enderecoPermitido, hostPermitido, JANELA_RECUSA_MS, proximaRecusa } from "./redeSegura";
-import { ehDoProprioPc, ExecutorMcp, responderMcp } from "./mcpElysium";
 import { abrirPedido, enviarUi, idValido, parar, pedaco, retomar, soltarDestino, terminar, type Pedido } from "./retomada";
 import { atalhoDeTela, cancelarTelaDoCelular, depoisDaResposta, gerarParaCelular } from "./telasDoCelular";
 import { estadoEmTexto, pediuTela, textoDaTela } from "./telaInteligente";
@@ -402,40 +401,12 @@ function authorized(req: http.IncomingMessage): boolean {
   return false;
 }
 
-// ── MCP do Hermes (fase 21) ───────────────────────────────────────────────────
-
-let mcp: { token: string; ex: ExecutorMcp } | null = null;
-
-/** Liga o `/mcp/<token>` (main.ts, na partida, quando o cérebro é o Hermes). */
-export function ligarMcp(token: string, ex: ExecutorMcp): void {
-  mcp = { token, ex };
-}
-
-function mesmoToken(a: string, b: string): boolean {
-  const h = (t: string) => crypto.createHash("sha256").update(t, "utf8").digest();
-  return crypto.timingSafeEqual(h(a), h(b));
-}
-
-async function atenderMcp(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-  const token = (req.url ?? "").split("?")[0].slice("/mcp/".length);
-  if (!mcp || !ehDoProprioPc(req.socket.remoteAddress) || !mesmoToken(token, mcp.token)) {
-    // 22/12: conta à parte. O Hermes aberto com o endereço antigo tentava sem parar e, em 20 recusas,
-    // travava o PC inteiro (127.0.0.1) para o resto do servidor.
-    contarRecusa(req, "mcp:");
-    sendJson(res, 401, { error: "Unauthorized" });
-    return;
-  }
-  if (req.method === "DELETE") { res.writeHead(200); res.end(); return; }
-  if (req.method !== "POST") { res.writeHead(405, { Allow: "POST" }); res.end(); return; }
-  let corpo: unknown;
-  try { corpo = JSON.parse(await readBody(req)); } catch { sendJson(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON inválido" } }); return; }
-  const lista = Array.isArray(corpo) ? corpo : [corpo];
-  const respostas = (await Promise.all(lista.map(m => responderMcp(m as object, mcp!.ex)))).filter(Boolean);
-  if (!respostas.length) { res.writeHead(202); res.end(); return; }
-  sendJson(res, 200, Array.isArray(corpo) ? respostas : respostas[0]);
-}
-
 // ── callback do OAuth do Spotify ──────────────────────────────────────────────
+
+/** O endereço que veio é do próprio PC? Pura. */
+export function ehDoProprioPc(endereco: string | undefined): boolean {
+  return endereco === "127.0.0.1" || endereco === "::1" || endereco === "::ffff:127.0.0.1";
+}
 
 function escaparHtml(t: string): string {
   const mapa: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -614,11 +585,11 @@ function makeHandler(
       return;
     }
 
+    // 26/12: um agente configurado na época do Hermes ainda pode chamar aqui; não conta como tentativa de invasão.
+    if ((req.url ?? "").startsWith("/mcp/")) { sendJson(res, 404, { error: "Not found" }); return; }
+
     if (recusasDemais(req)) { sendJson(res, 429, { error: "Too many failed attempts" }); return; }
 
-    // Fase 21: o MCP das ferramentas do ELYSIUM para o Hermes. Token próprio no caminho (o
-    // cliente MCP do Hermes não manda o nosso cabeçalho), e só do próprio PC.
-    if ((req.url ?? "").startsWith("/mcp/")) { await atenderMcp(req, res); return; }
 
     // 25/11: as notificações do celular. Sem o token do app: o corpo vem cifrado e autenticado com uma
     // chave que só serve para isto (quem tem a chave entrega; quem não tem, conta como recusa).
@@ -1046,7 +1017,7 @@ function handleUpgrade(
     }
     // `conversa` é o critério da tela (só conversa, sem ação no PC) — vale também para a voz,
     // que não ganha chips mas pode ganhar a oferta de tela (31/10).
-    return { reply: r.reply, fontes: r.fontes, local: r.local, ...(r.semCensura ? { semCensura: true } : {}), rapidas, conversa: !r.musicas && deveSugerir(r.actions, "texto"), ...(r.musicas ? { musicas: r.musicas } : {}), ...(r.plano ? { plano: r.plano } : {}), ...(r.desfazer ? { desfazer: r.desfazer } : {}), ...(r.memoria ? { memoria: r.memoria } : {}), ...(r.abrir ? { abrir: r.abrir } : {}), medida: { caminho: r.caminho, modelo: r.modelo, motivoReserva: r.motivoReserva, msPrimeira: r.msPrimeira, msTotal: r.msTotal } };
+    return { reply: r.reply, fontes: r.fontes, local: r.local, ...(r.semCensura ? { semCensura: true } : {}), rapidas, conversa: !r.musicas && deveSugerir(r.actions, "texto"), ...(r.musicas ? { musicas: r.musicas } : {}), ...(r.plano ? { plano: r.plano } : {}), ...(r.desfazer ? { desfazer: r.desfazer } : {}), ...(r.memoria ? { memoria: r.memoria } : {}), ...(r.abrir ? { abrir: r.abrir } : {}), medida: { caminho: r.caminho, modelo: r.modelo, msPrimeira: r.msPrimeira, msTotal: r.msTotal } };
   };
 
   // A tela vai com o ajuste "Telas com internet" (fotos, mapa e rotas) do momento.

@@ -1,7 +1,7 @@
 /**
  * Bancada de velocidade de ponta a ponta (10/12): manda pedidos reais ao ELYSIUM que está
  * rodando (WebSocket da porta 4200, o mesmo caminho do celular) e mede, para cada um, o tempo até
- * a 1ª palavra, o tempo total, por onde passou (Hermes, via rápida, agente…) e se caiu na reserva.
+ * a 1ª palavra, o tempo total, por onde passou (via rápida, agente…) e se caiu na reserva.
  *
  * NADA ABRE NO PC: os pedidos só leem (hora, clima, disco, programas abertos, o que toca) ou
  * conversam. Nenhum lembrete é criado e nenhum programa é aberto.

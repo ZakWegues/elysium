@@ -295,7 +295,7 @@ function anexarExtras(x) {
       `<button type="button" data-fonte="${escHtml(f.url)}" title="${escHtml(f.titulo)}"><b>${i + 1}</b>${escHtml(host(f.url))}</button>`).join("")}</div>`);
   }
   if (x?.local && !rodape.querySelector(".chat-local")) {
-    // Fase 21: "reserva" cobre os dois casos — o Hermes não respondeu, ou a nuvem caiu e o local respondeu.
+    // Fase 21: a nuvem caiu e o local respondeu.
     rodape.insertAdjacentHTML("afterbegin", `<div class="chat-local" title="O cérebro principal não respondeu a tempo; quem respondeu foi a reserva — pode ser menos preciso.">reserva</div>`);
   }
   // 05/11: modo sem censura — quem escreveu foi o modelo deste PC.

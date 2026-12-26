@@ -10,7 +10,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { anotarLimites, anotarSaldoDoOpenRouter, cabeAgora, duracaoMs, latenciasAprendidas, ligarCotasNoDisco, modeloBloqueado, pausaPorFalha, registrarFalha, registrarSucesso, resumoDosProvedores, zerarCotas } from "../src/services/cotaProvedores";
 import { ferramentasDoPedido, nomesDoPedido, SEMPRE } from "../src/services/ferramentasDoPedido";
-import { migrarCerebroRapido } from "../src/main/config";
 
 const base = { groq: true, gemini: true, openrouter: false, ollama: false, groqModelo: "openai/gpt-oss-120b", ollamaModelo: "qwen", openrouterLivres: [], ranking: {} };
 const nomes = (c: { provider: string; model: string }[]) => c.map((e) => `${e.provider}/${e.model}`);
@@ -196,13 +195,6 @@ describe("ferramentas do pedido (10/12)", () => {
   it("filtra o catálogo na ordem original e muito menor que o total", () => {
     const f = ferramentasDoPedido(todas, "oi");
     expect(f.map((x) => x.name)).toEqual(todas.filter((t) => SEMPRE.includes(t.name)).map((t) => t.name));
-  });
-});
-
-describe("migração para o cérebro rápido (10/12)", () => {
-  it("uma vez só, e quem escolher o Hermes depois continua nele", () => {
-    expect(migrarCerebroRapido({ cerebro: "hermes" })).toEqual({ cerebroRapidoAplicado: true, cerebro: "elysium" });
-    expect(migrarCerebroRapido({ cerebro: "hermes", cerebroRapidoAplicado: true })).toBeNull();
   });
 });
 

@@ -22,5 +22,4 @@ Only the latest release receives fixes.
 - ELYSIUM controls the computer with the permissions of the user who runs it. It is not a sandbox.
 - Models make mistakes and can be misled by what they read. Confirmations reduce the risk but do not remove it.
 - Anyone with access to your unlocked Windows account can use the app and its data.
-- The optional Hermes agent runs its own commands. ELYSIUM asks before the ones it recognizes as dangerous, based on their text.
 - The installer is signed with the project's own certificate, so Windows shows a warning on first install.

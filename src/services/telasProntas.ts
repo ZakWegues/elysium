@@ -289,7 +289,7 @@ const esquemas = {
 export type TipoComDados = keyof typeof esquemas;
 export type Dados<T extends TipoComDados> = z.infer<(typeof esquemas)[T]>;
 
-/** O formato pedido ao modelo (curto, em texto, igual para Gemini e Hermes). */
+/** O formato pedido ao modelo (curto, em texto, igual para todos). */
 const FORMATOS: Record<TipoComDados, string> = {
   painel: `{"titulo": string, "subtitulo"?: string, "moeda": boolean (valores em reais?), "exemplo": boolean (true se os números forem ilustrativos), "categorias": [{"nome": string, "valor": number, "limite"?: number (orçamento/meta da categoria, se houver)}] (2 a 16), "serie"?: [{"rotulo": string (ex.: "Jan"), "valor": number}] (evolução no tempo, se houver), "nota"?: string, "dicas"?: [string] (até 4, práticas)}`,
   comparacao: `{"titulo": string, "itens": [string] (2 a 4 nomes), "criterios": [{"nome": string, "valores": [string] (um por item, na mesma ordem, com o dado concreto: preço, medida, ano…), "notas"?: [number] (0 a 10, uma por item)}] (4 a 12), "destaques"?: [string] (uma etiqueta curta por item, ex.: "mais barato"), "fotos": [string] (busca da foto de cada item, 2–4 palavras com o tipo do produto, ex.: "notebook Lenovo IdeaPad 5"), "pros"?: [[string]] (2 a 4 por item, na ordem dos itens), "contras"?: [[string]] (1 a 3 por item), "veredito": string (qual escolher e para quem)}`,

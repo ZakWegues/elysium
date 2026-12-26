@@ -140,34 +140,29 @@ describe("som no card Saúde (fase 19, bloco 195)", () => {
     expect(avaliarSaude(base()).some(i => i.id === "som")).toBe(false);
   });
 
-  it("27/11: Hermes, Gemini e os olhos locais aparecem no card", () => {
+  it("27/11: Gemini e os olhos locais aparecem no card", () => {
     const f = base();
-    f.hermes = { estado: "pronto", erro: null, modelo: "gemini-3.1-flash-lite", semCota: true };
     f.gemini = { semCotaEmTodos: true };
     f.visaoLocal = { ok: false, detalhe: '"qwen3-vl:2b" não foi baixado — rode: ollama pull qwen3-vl:2b' };
     const por = Object.fromEntries(avaliarSaude(f).map(i => [i.id, i]));
-    expect(por.hermes.nivel).toBe("aviso");
-    expect(por.hermes.detalhe).toMatch(/fila de reserva/);
     expect(por.gemini.nivel).toBe("aviso");
     expect(por.visao.nivel).toBe("aviso");
-    f.hermes = { estado: "erro", erro: "a conexão caiu", modelo: null, semCota: false };
-    expect(avaliarSaude(f).find(i => i.id === "hermes")?.nivel).toBe("erro");
   });
 
   it("27/11: só avisa erro que continua na checagem seguinte, uma vez", () => {
-    const erro = { id: "hermes", titulo: "Hermes", nivel: "erro" as const, detalhe: "fora do ar" };
+    const erro = { id: "cerebro", titulo: "Cérebro", nivel: "erro" as const, detalhe: "fora do ar" };
     const aviso = { id: "gemini", titulo: "Gemini", nivel: "aviso" as const, detalhe: "sem cota" };
     let r = problemasParaAvisar([erro, aviso], new Map());
     expect(r.avisar).toEqual([]);
     r = problemasParaAvisar([erro, aviso], r.seguidas);
-    expect(r.avisar.map(i => i.id)).toEqual(["hermes"]);
+    expect(r.avisar.map(i => i.id)).toEqual(["cerebro"]);
     r = problemasParaAvisar([erro], r.seguidas);
     expect(r.avisar).toEqual([]);
     // 20/12: sarou de verdade (~1 h sem erro) e voltou: avisa de novo na segunda checagem.
     for (let k = 0; k < 7; k++) r = problemasParaAvisar([], r.seguidas);
     r = problemasParaAvisar([erro], r.seguidas);
     r = problemasParaAvisar([erro], r.seguidas);
-    expect(r.avisar.map(i => i.id)).toEqual(["hermes"]);
+    expect(r.avisar.map(i => i.id)).toEqual(["cerebro"]);
   });
 });
 
@@ -181,7 +176,7 @@ describe("20/12: avisos de saúde certos", () => {
   });
   it("problema avisado que oscila não avisa de novo antes de sarar ~1 h", async () => {
     const { problemasParaAvisar } = await import("../src/services/saude");
-    const erro = { id: "hermes", titulo: "Hermes", nivel: "erro" as const, detalhe: "fora do ar" };
+    const erro = { id: "cerebro", titulo: "Cérebro", nivel: "erro" as const, detalhe: "fora do ar" };
     let r = problemasParaAvisar([erro], new Map());
     r = problemasParaAvisar([erro], r.seguidas);
     expect(r.avisar.length).toBe(1);
