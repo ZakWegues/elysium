@@ -678,14 +678,14 @@ var NxPalco = (() => {
     }), claro = fundo.reduce((s, c) => s + luminancia(c), 0) / 4 > 0.42;
     return claro || (fundo = fundo.map((c) => {
       let x = c;
-      for (; luminancia(x) > 0.3; ) x = escurecer(x, 0.08);
+      for (; luminancia(x) > 0.22; ) x = escurecer(x, 0.08);
       return x;
     })), {
       fase,
       fundo,
       brilho: [mistura(fundo[3], "#FFFFFF", 0.35), mistura(fundo[1], "#FFFFFF", 0.3)],
       texto: claro ? "#0B2540" : "#FFFFFF",
-      suave: claro ? "#0B2540B3" : "#FFFFFFC7"
+      suave: claro ? "#0B2540B3" : "#FFFFFFDE"
     };
   }
   function posicaoDoSol(agoraMin, nascer, porDoSol) {
@@ -1276,6 +1276,13 @@ var NxPalco = (() => {
     coffee: ["cafe", "laranja"],
     book: ["livro", "petroleo"],
     "shopping-cart": ["sacola", "roxo"],
+    list: ["prancheta", "verde"],
+    eye: ["alvo", "roxo"],
+    repeat: ["engrenagem", "laranja"],
+    calendar: ["calendario", "azul"],
+    bookmark: ["caderno", "roxo"],
+    inbox: ["carta", "verde"],
+    "alert-circle": ["sino", "laranja"],
     star: ["estrela", "azul"],
     heart: ["coracao", "grafite"],
     headphones: ["fone", "laranja"],

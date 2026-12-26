@@ -1,5 +1,6 @@
 import Store from "electron-store";
 import * as crypto from "node:crypto";
+import { carimbar, type Carimbado } from "./maisRecente";
 import { semAcento } from "./texto";
 
 /**
@@ -27,7 +28,7 @@ export type TipoPlano = "filmes" | "series" | "livros" | "compras" | "estudo" | 
 export const TIPOS: TipoPlano[] = ["filmes", "series", "livros", "compras", "estudo", "trabalho", "evento", "geral"];
 const EMOJI: Record<TipoPlano, string> = { filmes: "🎬", series: "📺", livros: "📚", compras: "🛒", estudo: "📝", trabalho: "💼", evento: "📅", geral: "✨" };
 
-export interface ItemPlano {
+export interface ItemPlano extends Carimbado {
   id: string;
   titulo: string;
   feito: boolean;
@@ -46,8 +47,6 @@ export interface ItemPlano {
   preco?: number;
   /** 14/12: o preço foi estimado pela pesquisa (faixa), não dito por ele. */
   precoEstimado?: string;
-  /** 16/12: quando mudou por último (a fila do celular sem internet compara: vale a mais recente). */
-  mudouEm?: number;
 }
 
 export interface LembreteDoPlano {
@@ -59,7 +58,8 @@ export interface LembreteDoPlano {
   lembradoEm?: string;
 }
 
-export interface Plano {
+/** `mudouEm` aqui é a última mudança que ELE fez (o lembrete que tocou e a pesquisa de preço não contam). */
+export interface Plano extends Carimbado {
   id: string;
   titulo: string;
   tipo: TipoPlano;
@@ -303,35 +303,37 @@ export function criarPlano(d: { titulo: string; tipo?: unknown; modelo?: ModeloP
   return p;
 }
 
-function mudar(id: string, f: (p: Plano) => Plano | null): Plano | null {
+/** `em`: a hora da mudança dele; null = foi o app (não conta como mudança dele). */
+function mudar(id: string, f: (p: Plano) => Plano | null, em: number | null = Date.now()): Plano | null {
   const ps = todos();
   const i = ps.findIndex((p) => p.id === id);
   if (i < 0) return null;
   const novo = f(structuredClone(ps[i]));
   if (!novo) return null;
+  if (em === null) novo.mudouEm ??= ps[i].atualizadoEm; else novo.mudouEm = Math.max(novo.mudouEm ?? 0, em);
   novo.atualizadoEm = Date.now();
   ps[i] = novo;
   gravar(ps);
   return novo;
 }
 
-export function marcarItem(planoId: string, itemId: string, feito: boolean): Plano | null {
+export function marcarItem(planoId: string, itemId: string, feito: boolean, em = Date.now()): Plano | null {
   return mudar(planoId, (p) => {
     const it = p.itens.find((x) => x.id === itemId);
     if (!it) return null;
     it.feito = feito;
-    if (feito) it.feitoEm = Date.now(); else delete it.feitoEm;
-    it.mudouEm = Date.now();
+    if (feito) it.feitoEm = em; else delete it.feitoEm;
+    carimbar(it, ["feito"], em);
     return p;
-  });
+  }, em);
 }
 
-export function adicionarItens(planoId: string, itens: Omit<ItemPlano, "id" | "feito">[]): Plano | null {
+export function adicionarItens(planoId: string, itens: Omit<ItemPlano, "id" | "feito">[], em = Date.now()): Plano | null {
   return mudar(planoId, (p) => {
     const ja = new Set(p.itens.map((x) => semAcento(x.titulo).toLowerCase()));
-    for (const i of itens) if (!ja.has(semAcento(i.titulo).toLowerCase())) p.itens.push({ ...i, id: novoId(), feito: false, mudouEm: Date.now() });
+    for (const i of itens) if (!ja.has(semAcento(i.titulo).toLowerCase())) p.itens.push({ ...i, id: novoId(), feito: false, mudouEm: em });
     return p;
-  });
+  }, em);
 }
 
 /**
@@ -362,24 +364,25 @@ export function sincronizarItens(planoId: string, itens: (Omit<ItemPlano, "id" |
 }
 
 /** 14/12: muda título, seção, preço ou prazo de um item ("põe o cabo em Comprar, uns 40"). */
-export function editarItem(planoId: string, itemId: string, m: { titulo?: string; secao?: string | null; preco?: number | null; precoEstimado?: string | null; link?: string | null; prazo?: number | null }): Plano | null {
+export function editarItem(planoId: string, itemId: string, m: { titulo?: string; secao?: string | null; preco?: number | null; precoEstimado?: string | null; link?: string | null; prazo?: number | null }, em = Date.now()): Plano | null {
   return mudar(planoId, (p) => {
     const it = p.itens.find((x) => x.id === itemId);
     if (!it) return null;
+    const antes = { ...it };
     if (m.titulo?.trim()) it.titulo = m.titulo.trim().slice(0, 120);
     if (m.secao === null) delete it.secao; else if (m.secao?.trim()) it.secao = m.secao.trim().slice(0, 30);
     if (m.preco === null) { delete it.preco; delete it.precoEstimado; } else if (typeof m.preco === "number" && Number.isFinite(m.preco)) it.preco = m.preco;
     if (m.precoEstimado === null) delete it.precoEstimado; else if (m.precoEstimado) it.precoEstimado = m.precoEstimado.slice(0, 40);
     if (m.link === null) delete it.link; else if (m.link && /^https?:\/\/\S+$/.test(m.link)) it.link = m.link;
     if (m.prazo === null) delete it.prazo; else if (m.prazo) it.prazo = m.prazo;
-    it.mudouEm = Date.now();
+    carimbar(it, (["titulo", "secao", "preco", "link", "prazo"] as const).filter((c) => it[c] !== antes[c]), em);
     return p;
-  });
+  }, em);
 }
 
 /** 14/12: quantas vezes a pesquisa de preço já tentou (0 = nada pendente). */
 export function definirPrecosPendentes(id: string, n: number): void {
-  mudar(id, (p) => { if (n > 0) p.precosPendentes = n; else delete p.precosPendentes; return p; });
+  mudar(id, (p) => { if (n > 0) p.precosPendentes = n; else delete p.precosPendentes; return p; }, null);
 }
 
 /** Os planos com preço esperando a pesquisa. */
@@ -387,8 +390,8 @@ export function planosComPrecoPendente(): Plano[] {
   return todos().filter((p) => !p.arquivado && (p.precosPendentes ?? 0) > 0);
 }
 
-export function removerItem(planoId: string, itemId: string): Plano | null {
-  return mudar(planoId, (p) => ({ ...p, itens: p.itens.filter((x) => x.id !== itemId) }));
+export function removerItem(planoId: string, itemId: string, em = Date.now()): Plano | null {
+  return mudar(planoId, (p) => ({ ...p, itens: p.itens.filter((x) => x.id !== itemId) }), em);
 }
 
 export function moverItem(planoId: string, itemId: string, para: number): Plano | null {
@@ -439,8 +442,9 @@ export function restaurarPlano(r: Plano): void {
   gravar(ps);
 }
 
-export function editarPlano(id: string, m: { titulo?: string; descricao?: string | null; lembrete?: { hora: string; dias?: number[] } | null; prazo?: number | null; arquivado?: boolean; modelo?: ModeloPlano }): Plano | null {
+export function editarPlano(id: string, m: { titulo?: string; descricao?: string | null; lembrete?: { hora: string; dias?: number[] } | null; prazo?: number | null; arquivado?: boolean; modelo?: ModeloPlano }, em = Date.now()): Plano | null {
   return mudar(id, (p) => {
+    carimbar(p, Object.keys(m).filter((k) => m[k as keyof typeof m] !== undefined), em);
     if (m.modelo) p.modelo = m.modelo;
     // 15/12: virou seções → cada item sem seção ganha a sua pelo nome.
     if (m.modelo === "secoes") { const sug = secoesSugeridas(p.itens, p.tipo); p.itens.forEach((it, k) => { it.secao ??= sug[k]; }); }
@@ -450,7 +454,7 @@ export function editarPlano(id: string, m: { titulo?: string; descricao?: string
     if (m.prazo === null) delete p.prazo; else if (m.prazo) p.prazo = m.prazo;
     if (m.arquivado !== undefined) p.arquivado = m.arquivado;
     return p;
-  });
+  }, em);
 }
 
 export function apagarPlano(id: string): boolean {
@@ -474,12 +478,16 @@ export async function completarFichasPendentes(enriquecer: (pedido: string, tipo
         q.pendente = pend.tentativas >= 11 ? undefined : { ...pend, tentativas: pend.tentativas + 1 };
         return q;
       }
-      const marcados = new Set(q.itens.filter((i) => i.feito).map((i) => semAcento(i.titulo).toLowerCase()));
-      q.itens = fichas.itens.map(({ feito, ...i }) => ({ ...i, id: novoId(), feito: !!feito || marcados.has(semAcento(i.titulo).toLowerCase()) }));
+      // O item que já existia mantém o id e a marca: o celular pode estar com uma mudança dele na fila.
+      const antigos = new Map(q.itens.map((i) => [semAcento(i.titulo).toLowerCase(), i]));
+      q.itens = fichas.itens.map(({ feito, ...i }) => {
+        const ja = antigos.get(semAcento(i.titulo).toLowerCase());
+        return { ...i, id: ja?.id ?? novoId(), feito: !!feito || !!ja?.feito, ...(ja?.mudouEm ? { mudouEm: ja.mudouEm } : {}), ...(ja?.mudou ? { mudou: ja.mudou } : {}) };
+      });
       if (fichas.descricao && !q.descricao) q.descricao = fichas.descricao;
       delete q.pendente;
       return q;
-    });
+    }, null);
     if (novo && !novo.pendente && fichas?.itens.length) prontos.push(novo);
   }
   return prontos;
@@ -487,7 +495,7 @@ export async function completarFichasPendentes(enriquecer: (pedido: string, tipo
 
 /** Marca que o lembrete de hoje já tocou. */
 export function marcarLembrado(id: string, agora = Date.now()): void {
-  mudar(id, (p) => (p.lembrete ? { ...p, lembrete: { ...p.lembrete, lembradoEm: dia(agora) } } : p));
+  mudar(id, (p) => (p.lembrete ? { ...p, lembrete: { ...p.lembrete, lembradoEm: dia(agora) } } : p), null);
 }
 
 /**

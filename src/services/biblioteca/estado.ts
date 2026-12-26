@@ -71,6 +71,14 @@ export async function retratoDosJogos(): Promise<RetratoJogos> {
   return montarRetrato({ instalados: m.jogos, achados: m.achados, escolhas: escolhas(), tempos: tempos(), aberto: jogandoAgora(), desejos: desejos(), ofertas: ofertasGuardadas(), agora: Date.now() });
 }
 
+/** O nome do último que ele jogou (null = nenhum ainda). */
+export async function ultimoJogo(): Promise<string | null> {
+  const t = tempos(), agora = Date.now(), fora = escolhas().escondidos;
+  const usado = (j: Jogo): number => Math.max(resumoDoJogo(t, j.id, agora).ultima ?? 0, j.ultimoUso ?? 0);
+  const j = (await meusJogos()).jogos.filter((x) => !fora.includes(x.id)).sort((a, b) => usado(b) - usado(a))[0];
+  return j && usado(j) ? j.nome : null;
+}
+
 export async function abrirMeuJogo(id: string): Promise<{ nome: string }> {
   return { nome: (await abrirJogo(id, (await meusJogos()).jogos)).nome };
 }

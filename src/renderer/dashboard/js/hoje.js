@@ -262,6 +262,42 @@ function desenharTreinoDoDia(t) {
     </div>`;
 }
 
+// 26/12: "Montar meu dia" põe hora em cada coisa de hoje; "Fechar o dia" leva o que ficou para amanhã.
+const dadosDoDia = (p) => ({ tarefas: p.tarefas ?? [], escola: p.paraHoje?.etec?.itens ?? [], estudo: p.paraHoje?.estudo ?? [], treino: p.paraHoje?.treino ?? null, jogo: p.paraHoje?.jogo ?? null });
+const ICONE_DO_BLOCO = { escola: "book", estudo: "book-open", treino: "activity", tarefa: "check-square", jogo: "gamepad" };
+
+/** O estado de um bloco vem de onde ele nasceu; null = já não é de hoje (apagado ou foi para outro dia). */
+function blocoDoDia(b, d) {
+  const e = NxDia.estadoDoBloco(b, d), nome = { escola: "etec-check", estudo: "estudo-bloco", treino: "treino-check", tarefa: "tarefa-check" }[b.tipo];
+  return e && { feito: e.feito, atributo: nome ? `data-${nome}="${escHtml(e.id)}" data-feito="${e.feito ? "1" : ""}"` : "" };
+}
+
+function desenharMeuDia(p, d) {
+  return (p.meuDia?.blocos ?? []).map((b) => {
+    const e = blocoDoDia(b, d);
+    return !e ? "" : `
+    <div class="hoje-tarefa hoje-bloco-do-dia${e.feito ? " feita" : ""}">
+      <span class="hoje-hora">${escHtml(b.hora)}</span>
+      ${b.tipo === "jogo" ? "<i></i>" : `<button class="hoje-check" ${e.atributo} title="${e.feito ? "Desmarcar" : "Feito"}" aria-pressed="${e.feito}">${ico("check", "ico-sm")}</button>`}
+      <div class="hoje-tarefa-meio"><div class="hoje-tarefa-texto">${escHtml(b.titulo)}</div></div>
+      ${ico(ICONE_DO_BLOCO[b.tipo], "ico-sm")}
+    </div>`;
+  }).join("");
+}
+
+async function guardarDia(blocos) {
+  const r = await window.nx.rpc("hoje.guardarDia", { dia: new Date().toLocaleDateString("sv-SE"), blocos });
+  if (r.error) showToast(r.error, true);
+  carregarHoje();
+}
+async function fecharODia() {
+  const ts = NxDia.sobrouHoje(painelHoje?.tarefas ?? []);
+  let n = 0;
+  for (const t of ts) if (!(await window.nx.rpc("tarefas.adiar", { id: t.id, para: "amanha" })).error) n++;
+  showToast(n === ts.length ? `${n === 1 ? "Uma tarefa foi" : `${n} tarefas foram`} para amanhã.` : `${ts.length - n} não deu para levar. Abra as tarefas e mude o dia.`, n !== ts.length);
+  guardarDia([]);
+}
+
 const ICONE_NOTADO = { mensagem: "message-circle", plano: "calendar", pc: "monitor", retomar: "sparkles", memoria: "bookmark" };
 function desenharNotados() {
   const sec = document.getElementById("hoje-notou-sec");
@@ -461,11 +497,18 @@ function desenharHoje() {
   el.querySelector("#hoje-saudacao").textContent = p.saudacao;
   el.querySelector("#hoje-data").textContent = p.data;
   el.querySelector("#hoje-clima-linha").textContent = p.clima ? climaCurto(p.clima) : "";
-  const etec = p.paraHoje?.etec, estudoDia = p.paraHoje?.estudo ?? [];
-  const treinoDia = p.paraHoje?.treino ?? null;
-  el.querySelector("#hoje-tarefas").innerHTML = desenharTarefasDeHoje(p.tarefas, !!etec?.itens.length || estudoDia.length > 0 || !!treinoDia);
+  // O que já está no dia montado não se repete nas listas de baixo.
+  const d = dadosDoDia(p), noDia = new Set((p.meuDia?.blocos ?? []).map(b => b.ref)), montado = noDia.size > 0;
+  const etec = p.paraHoje?.etec && { ...p.paraHoje.etec, itens: d.escola.filter(i => !noDia.has(`escola:${i.item}`)) }, estudoDia = d.estudo.filter(b => !noDia.has(`estudo:${b.id}`));
+  const treinoDia = d.treino && !noDia.has(`treino:${d.treino.id}`) ? d.treino : null;
+  el.querySelector("#hoje-meu-dia").innerHTML = desenharMeuDia(p, d);
+  el.querySelector("#hoje-desmontar").hidden = !montado;
+  const botao = NxDia.botaoDoDia(d, montado), sobrou = NxDia.sobrouHoje(d.tarefas).length, bd = el.querySelector("#hoje-dia-botao");
+  bd.hidden = !botao; bd.dataset.dia = botao ?? "";
+  bd.innerHTML = botao === "fechar" ? `${ico("moon")}<span>Fechar o dia<small>${sobrou === 1 ? "Uma tarefa vai" : `${sobrou} tarefas vão`} para amanhã</small></span>` : `${ico("calendar")}<span>Montar meu dia</span>`;
+  el.querySelector("#hoje-tarefas").innerHTML = desenharTarefasDeHoje(d.tarefas.filter(t => !noDia.has(`tarefa:${t.id}`)), montado || !!etec?.itens.length || estudoDia.length > 0 || !!treinoDia);
   el.querySelector("#hoje-treino-dia").innerHTML = desenharTreinoDoDia(treinoDia);
-  el.querySelector("#hoje-academia").hidden = !!treinoDia;
+  el.querySelector("#hoje-academia").hidden = !!d.treino;
   el.querySelector("#hoje-etec-dia").innerHTML = desenharEtecDoDia(etec);
   el.querySelector("#hoje-estudo-dia").innerHTML = desenharEstudoDoDia(estudoDia);
   el.querySelector("#hoje-agenda").innerHTML = desenharAgendaHoje(p);
@@ -543,6 +586,9 @@ hojeEl()?.addEventListener("click", async (e) => {
     return;
   }
   if (alvo("[data-hoje-academia]")) { abrirAcademia(); return; }
+  const dia = alvo("#hoje-dia-botao");
+  if (dia) { dia.disabled = true; await (dia.dataset.dia === "fechar" ? fecharODia() : guardarDia(NxDia.montarDia(dadosDoDia(painelHoje)))); dia.disabled = false; return; }
+  if (alvo("[data-dia-desmontar]")) { guardarDia([]); return; }
   const esc = alvo("[data-hoje-escola]");
   if (esc) {
     esc.disabled = true;
@@ -557,7 +603,8 @@ hojeEl()?.addEventListener("click", async (e) => {
   const tc = alvo("[data-tarefa-check]");
   if (tc) {
     const t = painelHoje?.tarefas.find(x => x.id === tc.dataset.tarefaCheck);
-    if (t) concluirTarefaComRessalva(t);
+    if (t?.feita) { const r = await window.nx.rpc("tarefas.reabrir", { id: t.id }); if (r.error) showToast(r.error, true); carregarHoje(); }
+    else if (t) concluirTarefaComRessalva(t);
     return;
   }
   if (alvo("[data-hoje-gerenciar]")) { gerenciarHabitos(); return; }

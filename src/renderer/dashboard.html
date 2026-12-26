@@ -218,6 +218,7 @@
       <div id="tc-previa" class="tc-previa" aria-live="polite"></div>
       <div class="tc-filtros">
         <button data-tc-filtro="abertas" class="on">Abertas</button>
+        <button data-tc-filtro="semana">Semana</button>
         <button data-tc-filtro="feitas">Feitas (30 dias)</button>
         <button data-tc-filtro="todas">Todas</button>
         <label class="sr-only" for="tc-busca">Buscar</label>
@@ -228,7 +229,7 @@
     </div>
     <div class="hoje-grade2">
       <section class="hoje-bloco">
-        <h3>Para hoje</h3>
+        <div class="hoje-bloco-topo"><h3>Para hoje</h3><button class="hoje-acao" id="hoje-desmontar" data-dia-desmontar="1" title="Volta para a lista" hidden><svg class="ico ico-sm" aria-hidden="true"><use href="#i-rotate-ccw"/></svg><span>Desfazer</span></button></div>
         <form class="hoje-nova-tarefa" id="hoje-nova-tarefa" autocomplete="off">
           <label class="sr-only" for="hoje-nova-texto">Nova tarefa</label>
           <input type="text" id="hoje-nova-texto" name="texto" placeholder="Nova tarefa" maxlength="200" required>
@@ -238,6 +239,7 @@
           <input type="time" id="hoje-nova-hora" name="hora" title="Hora (opcional)">
           <button type="submit" class="hoje-acao"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-plus"/></svg><span>Adicionar</span></button>
         </form>
+        <div id="hoje-meu-dia"></div>
         <div id="hoje-agenda"></div>
         <div id="hoje-proximos"></div>
         <div id="hoje-tarefas"></div>
@@ -245,6 +247,7 @@
         <div id="hoje-estudo-dia"></div>
         <div id="hoje-treino-dia"></div>
         <div id="hoje-habitos" class="hoje-habitos-chips"></div>
+        <button id="hoje-dia-botao" class="hoje-dia-botao" hidden></button>
       </section>
       <section class="hoje-bloco">
         <div class="hoje-bloco-topo"><h3>Planos</h3><button class="hoje-acao" data-hoje-novo-plano="1"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-plus"/></svg><span>Novo</span></button></div>
@@ -675,6 +678,7 @@
 <script src="dashboard/js/rotinas.js"></script>
 <script src="dashboard/js/central.js"></script>
 <script src="dashboard/js/cantos.js"></script>
+<script src="dashboard/js/gerado/dia.js"></script>
 <script src="dashboard/js/hoje.js"></script>
 <script src="dashboard/js/ui.js"></script>
 <script src="dashboard/js/ajustes-lume.js"></script>

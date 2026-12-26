@@ -84,7 +84,7 @@ export function createReminderAction(text: string, dueAt: string, weekly?: boole
  * frase, e o RPC `tarefas.criar` devolvia "Esse horário já passou" como SUCESSO: o app
  * mostrava "Anotado", apagava o que foi digitado e não criava nada.
  */
-export function criarLembreteComTarefa(text: string, dueAt: string, weekly?: boolean, semHora?: boolean, extras: { prioridade?: Tarefa["prioridade"]; repete?: Tarefa["repete"]; usarPedido?: boolean } = {}): { ok: boolean; mensagem: string; tarefa?: Tarefa } {
+export function criarLembreteComTarefa(text: string, dueAt: string, weekly?: boolean, semHora?: boolean, extras: { prioridade?: Tarefa["prioridade"]; repete?: Tarefa["repete"]; usarPedido?: boolean; /** Quando ele pediu (celular sem internet). */ em?: number } = {}): { ok: boolean; mensagem: string; tarefa?: Tarefa } {
   // O dia e a hora que o dono FALOU valem mais que a conta do modelo (fase 17).
   const pedido = extras.usarPedido === false ? null : pedidoAtual();
   const ajuste = pedido && !weekly ? ajustarPeloTexto(pedido, dueAt ?? "") : null;
@@ -98,6 +98,12 @@ export function criarLembreteComTarefa(text: string, dueAt: string, weekly?: boo
   if (!weekly && !avisos.length && !quando.temHora && quando.ms >= hoje0.getTime() && quando.ms < hoje0.getTime() + 86_400_000) {
     const tarefa = criarTarefa({ texto: text.trim(), prazo: quando.ms, origem: "manual", semHora: true, prioridade: extras.prioridade, repete: extras.repete });
     return { ok: true, tarefa, mensagem: `Anotado para hoje: ${text.trim()}.` };
+  }
+  // 26/12: anotada na rua, com a hora ainda por vir, e só chegou aqui depois: entra atrasada, não some.
+  const naEpoca = !weekly && !avisos.length && extras.em ? planejarLembretes(text.trim(), quando, extras.em).filter(a => !a.vespera).at(-1) : undefined;
+  if (naEpoca) {
+    const tarefa = criarTarefa({ texto: text.trim(), prazo: naEpoca.em, origem: "manual", semHora: !quando.temHora && ehCompromisso(text), prioridade: extras.prioridade, repete: extras.repete, criadaEm: extras.em });
+    return { ok: true, tarefa, mensagem: `Anotado: ${text.trim()}.` };
   }
   // Um lembrete no passado quase sempre é erro de cálculo do modelo, não pedido real.
   // Disparar na hora seria pior que avisar que não deu certo.
@@ -115,7 +121,7 @@ export function criarLembreteComTarefa(text: string, dueAt: string, weekly?: boo
   const principal = avisos.find(a => !a.vespera) ?? avisos[avisos.length - 1];
   let tarefa: Tarefa | undefined;
   try {
-    tarefa = criarTarefa({ texto: text.trim(), prazo: principal.em, lembreteIds: criados.map(r => r.id), origem: "lembrete", semHora: !quando.temHora && ehCompromisso(text), prioridade: extras.prioridade, repete: extras.repete });
+    tarefa = criarTarefa({ texto: text.trim(), prazo: principal.em, lembreteIds: criados.map(r => r.id), origem: "lembrete", semHora: !quando.temHora && ehCompromisso(text), prioridade: extras.prioridade, repete: extras.repete, criadaEm: extras.em });
   } catch { /* a lista é um extra: o aviso já está agendado */ }
   const vespera = avisos.find(a => a.vespera);
   return {
@@ -140,13 +146,13 @@ function criarTarefaComAvisos(texto: string, quando: { ms: number; temHora: bool
  * planeja os novos com as mesmas regras de sempre (16h sem hora, véspera para compromisso).
  * `quando` null tira a data. Devolve a mensagem de erro se a data nova não serve.
  */
-export function reagendarTarefa(id: string, quando: string | null, semHora = false, texto?: string): { ok: boolean; mensagem: string; tarefa?: Tarefa } {
+export function reagendarTarefa(id: string, quando: string | null, semHora = false, texto?: string, em = Date.now()): { ok: boolean; mensagem: string; tarefa?: Tarefa } {
   const t = obterTarefa(id);
   if (!t) return { ok: false, mensagem: "Tarefa não encontrada." };
   const novoTexto = texto?.trim() || t.texto;
   if (quando === null) {
     for (const r of t.lembreteIds ?? []) cancelReminder(r);
-    const e = editarTarefa(id, { texto: novoTexto, prazo: null, lembreteIds: null });
+    const e = editarTarefa(id, { texto: novoTexto, prazo: null, lembreteIds: null }, em);
     return { ok: true, mensagem: "Sem data agora.", tarefa: e?.tarefa };
   }
   const q = interpretarQuando(quando, semHora);
@@ -154,16 +160,25 @@ export function reagendarTarefa(id: string, quando: string | null, semHora = fal
   // Tarefa já feita: corrigir a data não agenda aviso (tocaria por algo já concluído).
   if (t.feita) {
     for (const r of t.lembreteIds ?? []) cancelReminder(r);
-    const e = editarTarefa(id, { texto: novoTexto, prazo: q.ms, semHora: !q.temHora, lembreteIds: null });
+    const e = editarTarefa(id, { texto: novoTexto, prazo: q.ms, semHora: !q.temHora, lembreteIds: null }, em);
     return { ok: true, mensagem: "Data corrigida.", tarefa: e?.tarefa };
   }
   const avisos = planejarLembretes(novoTexto, q, Date.now());
+  if (!avisos.length) {
+    // Mudada na rua para uma hora que passou antes de chegar aqui: fica atrasada, sem aviso.
+    const naEpoca = planejarLembretes(novoTexto, q, em).filter(a => !a.vespera).at(-1);
+    if (naEpoca) {
+      for (const r of t.lembreteIds ?? []) cancelReminder(r);
+      const e = editarTarefa(id, { texto: novoTexto, prazo: naEpoca.em, semHora: !q.temHora && ehCompromisso(novoTexto), lembreteIds: null }, em);
+      return { ok: true, mensagem: "Data mudada.", tarefa: e?.tarefa };
+    }
+  }
   if (!avisos.length) return { ok: false, mensagem: q.temHora ? "Esse horário já passou." : "Esse dia já passou." };
   for (const r of t.lembreteIds ?? []) cancelReminder(r);
   const criados = avisos.map(a => createReminder({ text: a.texto, dueAt: a.em }));
   const principal = avisos.find(a => !a.vespera) ?? avisos[avisos.length - 1];
   const semHoraFinal = !q.temHora && ehCompromisso(novoTexto);
-  const e = editarTarefa(id, { texto: novoTexto, prazo: principal.em, semHora: semHoraFinal, lembreteIds: criados.map(r => r.id) });
+  const e = editarTarefa(id, { texto: novoTexto, prazo: principal.em, semHora: semHoraFinal, lembreteIds: criados.map(r => r.id) }, em);
   return { ok: true, mensagem: `Combinado, ${rotuloDoPrazo(principal.em, semHoraFinal)}.`, tarefa: e?.tarefa };
 }
 

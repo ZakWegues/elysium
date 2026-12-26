@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 const RAIZ = path.resolve(__dirname, "..");
-const temCelular = fs.existsSync(path.resolve(RAIZ, "..", "elysium-m", "src", "lib", "treinoAtivo.ts"));
+const temCelular = fs.existsSync(path.join(process.env.ELYSIUM_M ?? path.resolve(RAIZ, "..", "elysium-m"), "src", "lib", "treinoAtivo.ts"));
 
 describe("21/12: regras do celular copiadas para o PC", () => {
   it.skipIf(!temCelular)("a cópia está em dia (senão: node scripts/copiar-do-celular.mjs)", async () => {

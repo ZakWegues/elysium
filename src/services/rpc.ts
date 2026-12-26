@@ -66,6 +66,7 @@ import { agendaFalada, estadoAgenda, eventosDoDia } from "./agenda";
 import { atualizarClassroom, classroomGuardado, conectarClassroom, estadoClassroom, quando } from "./classroom";
 import { apostila, atualizarDatas, atualizarLeituras, buscaNoYoutube, corrigirRedacao, editalComDesempenho, copiaDoEstudo, estadoDoEstudo, outraExplicacao, registrarSessao, marcarBloco, marcarLeitura, montarSessao, responderSessao, videosDoTema, type TipoSessao } from "./estudo";
 import { diaLocal } from "./hora";
+import { semAcento } from "./texto";
 import { definirEnderecoNsa, entrarNoNsa, estadoNsa, faltasQueCabem, lerNsa, nsaGuardado, sairDoNsa } from "./nsa";
 import { resumoDoDia } from "./resumoDoDia";
 import { buscarNasConversas } from "./buscaConversas";
@@ -75,12 +76,14 @@ import { gerarTela } from "./telaInteligente";
 import { geradorDeTelas } from "./geradorDeTelas";
 import { modelosDaGroq } from "./catalogoGroq";
 import { adicionarNaLista, alternarItem, apagarLista, limparFeitos, listarListas, removerItem, separarItens } from "./listas";
-import { mudouDepois } from "./maisRecente";
+import { campoMudouDepois, horaDaMudanca, mudouDepois } from "./maisRecente";
+import { guardarMeuDia } from "./meuDia";
+import { anotarNascido, idDoNascido } from "./nascidosNaRua";
 import { apagarHabito, apagarMeta, avancarMeta, listarHabitos, listarMetas, marcarHabito, pausarHabito, resumirHabito, salvarHabito, salvarMeta } from "./habitos";
 import { fatosDoDia, montarPainelHoje } from "./hoje";
-import { limparAtivo } from "./andamento";
+import { limparAtivo, limparVersao } from "./andamento";
 import type { TreinoAtivo } from "../compartilhado/treinoAtivo";
-import { sessaoAtual, sincronizarAndamento, ajustarDescanso, apagarRegistro, apagarCorrida, apagarTreino, apagarTreinoFeito, cancelarSessao, copiaAcademia, limparTreinoDoCelular, salvarTreinoFeito, editarFichaSalvando, estadoAcademia, importarHistorico, importarTreinos, iniciarSessao, lerPerfil, marcarTreino, montarPainelCorpo, pedidoDeCarga, pedidoDeExercicioFeito, pedidoDeSeries, registrarCorrida, registrarPeso, registrarSeries, salvarPerfil, salvarPreferencias, salvarTreino, terminarSessao, voltarFichaAnterior, type EdicaoDaFicha, type TreinoDoCelular, type PerfilCorpo } from "./corpo";
+import { sessaoAtual, sincronizarAndamento, treinoMarcadoEm, ajustarDescanso, apagarRegistro, apagarCorrida, apagarTreino, apagarTreinoFeito, cancelarSessao, copiaAcademia, limparTreinoDoCelular, salvarTreinoFeito, editarFichaSalvando, estadoAcademia, importarHistorico, importarTreinos, iniciarSessao, lerPerfil, marcarTreino, montarPainelCorpo, pedidoDeCarga, pedidoDeExercicioFeito, pedidoDeSeries, registrarCorrida, registrarPeso, registrarSeries, salvarPerfil, salvarPreferencias, salvarTreino, terminarSessao, voltarFichaAnterior, type EdicaoDaFicha, type TreinoDoCelular, type PerfilCorpo } from "./corpo";
 import { fraseDoRegistro, fraseDoResumo, lerFicha, salvarFicha, sincronizarDescanso, type TreinoDaFicha } from "./academia";
 import { guardarImagem, lerImagem } from "./imagensExercicios";
 import { dicaDoCorpo, ideiaDoDia, marcarTeste } from "./ideiasDoDia";
@@ -1383,7 +1386,15 @@ const METHODS: Record<string, MethodDef> = {
     handler: async (params) => {
       const itens = Array.isArray(params["itens"]) ? (params["itens"] as unknown[]).filter((x): x is string => typeof x === "string") : separarItens(requireString(params, "texto"));
       if (!itens.length) throw new RpcError(400, "nada para pôr na lista");
-      const r = adicionarNaLista(typeof params["lista"] === "string" ? params["lista"] : "compras", itens.slice(0, 30));
+      // Chegou de novo (a resposta tinha se perdido): não põe outra vez o que ele já tirou aqui.
+      const ja = idDoNascido(params["tempId"]);
+      if (ja) {
+        const lista = listarListas().find((l) => l.id === ja);
+        if (!lista) throw new RpcError(404, "lista não existe");
+        return { lista, adicionados: [], repetidos: itens };
+      }
+      const r = adicionarNaLista(typeof params["lista"] === "string" ? params["lista"] : "compras", itens.slice(0, 30), horaDaMudanca(params["em"]));
+      anotarNascido(params["tempId"], r.lista.id);
       return { lista: r.lista, adicionados: r.adicionados, repetidos: r.repetidos };
     },
   },
@@ -1391,7 +1402,7 @@ const METHODS: Record<string, MethodDef> = {
     handler: async (params) => {
       const atual = listarListas().find((x) => x.id === params["listaId"]);
       if (atual && mudouDepois(atual.itens.find((i) => i.id === params["itemId"])?.mudouEm, params["em"])) return { lista: atual, ignorado: true };
-      const l = alternarItem(requireString(params, "listaId"), requireString(params, "itemId"), params["feito"] === true);
+      const l = alternarItem(requireString(params, "listaId"), requireString(params, "itemId"), params["feito"] === true, horaDaMudanca(params["em"]));
       if (!l) throw new RpcError(404, "lista ou item não existe");
       return { lista: l };
     },
@@ -1464,8 +1475,8 @@ const METHODS: Record<string, MethodDef> = {
       const { marcarItem, obterPlano } = await import("./planos");
       // 16/12: mudança feita no celular sem internet que chega depois — vale a mais recente.
       const antes = obterPlano(requireString(params, "plano"));
-      if (antes && mudouDepois(antes.itens.find((i) => i.id === params["item"])?.mudouEm, params["em"])) return { plano: antes, ignorado: true };
-      const p = marcarItem(requireString(params, "plano"), requireString(params, "item"), params["feito"] !== false);
+      if (antes && campoMudouDepois(antes.itens.find((i) => i.id === params["item"]), "feito", params["em"])) return { plano: antes, ignorado: true };
+      const p = marcarItem(requireString(params, "plano"), requireString(params, "item"), params["feito"] !== false, horaDaMudanca(params["em"]));
       if (!p) throw new RpcError(404, "plano ou item não encontrado");
       return { plano: p };
     },
@@ -1483,7 +1494,7 @@ const METHODS: Record<string, MethodDef> = {
       const { removerItem, obterPlano } = await import("./planos");
       const antes = obterPlano(requireString(params, "plano"));
       if (antes && mudouDepois(antes.itens.find((i) => i.id === params["item"])?.mudouEm, params["em"])) return { plano: antes, ignorado: true };
-      const p = removerItem(requireString(params, "plano"), requireString(params, "item"));
+      const p = removerItem(requireString(params, "plano"), requireString(params, "item"), horaDaMudanca(params["em"]));
       if (!p) throw new RpcError(404, "plano ou item não encontrado");
       return { plano: p };
     },
@@ -1491,18 +1502,23 @@ const METHODS: Record<string, MethodDef> = {
   // 16/12: pôr um item à mão no plano (o "+ Adicionar" do celular, com ou sem internet).
   "planos.adicionarItem": {
     handler: async (params) => {
-      const { adicionarItens, precoDe } = await import("./planos");
+      const { adicionarItens, obterPlano, precoDe } = await import("./planos");
       const titulo = requireString(params, "titulo").trim().slice(0, 120);
       if (!titulo) throw new RpcError(400, "o item precisa de um nome");
       const preco = precoDe(params["preco"] ?? undefined);
-      const p = adicionarItens(requireString(params, "plano"), [{ titulo, ...(optionalString(params, "secao") ? { secao: optionalString(params, "secao")!.slice(0, 30) } : {}), ...(preco !== null ? { preco } : {}) }]);
+      const ja = idDoNascido(params["tempId"]), antes = obterPlano(requireString(params, "plano"));
+      if (ja && antes) return { plano: antes, item: ja };
+      const p = adicionarItens(requireString(params, "plano"), [{ titulo, ...(optionalString(params, "secao") ? { secao: optionalString(params, "secao")!.slice(0, 30) } : {}), ...(preco !== null ? { preco } : {}) }], horaDaMudanca(params["em"]));
       if (!p) throw new RpcError(404, "plano não encontrado");
-      return { plano: p };
+      // O item pode já estar lá com outra grafia ("Oculos"): o celular passa a usar o id dele.
+      const item = p.itens.find((i) => semAcento(i.titulo).toLowerCase() === semAcento(titulo).toLowerCase())?.id;
+      if (item) anotarNascido(params["tempId"], item);
+      return { plano: p, ...(item ? { item } : {}) };
     },
   },
   "planos.editar": {
     handler: async (params) => {
-      const { editarPlano, horaValida, modeloValido } = await import("./planos");
+      const { editarPlano, horaValida, modeloValido, obterPlano } = await import("./planos");
       const l = params["lembrete"];
       let lembrete: { hora: string; dias?: number[] } | null | undefined;
       if (l === null) lembrete = null;
@@ -1512,12 +1528,14 @@ const METHODS: Record<string, MethodDef> = {
         const dias = (l as Record<string, unknown>)["dias"];
         lembrete = { hora, dias: Array.isArray(dias) ? dias.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [] };
       }
+      const mudou = obterPlano(requireString(params, "id"))?.mudou ?? {};
+      const vale = (campo: string) => !mudouDepois(mudou[campo], params["em"]);
       const p = editarPlano(requireString(params, "id"), {
-        titulo: optionalString(params, "titulo"),
-        ...(lembrete !== undefined ? { lembrete } : {}),
-        ...(typeof params["arquivado"] === "boolean" ? { arquivado: params["arquivado"] as boolean } : {}),
-        ...(modeloValido(params["modelo"]) ? { modelo: modeloValido(params["modelo"]) } : {}),
-      });
+        ...(vale("titulo") ? { titulo: optionalString(params, "titulo") } : {}),
+        ...(lembrete !== undefined && vale("lembrete") ? { lembrete } : {}),
+        ...(typeof params["arquivado"] === "boolean" && vale("arquivado") ? { arquivado: params["arquivado"] as boolean } : {}),
+        ...(modeloValido(params["modelo"]) && vale("modelo") ? { modelo: modeloValido(params["modelo"]) } : {}),
+      }, horaDaMudanca(params["em"]));
       if (!p) throw new RpcError(404, "plano não encontrado");
       return { plano: p };
     },
@@ -1526,14 +1544,14 @@ const METHODS: Record<string, MethodDef> = {
   "planos.editarItem": {
     handler: async (params) => {
       const { editarItem, obterPlano, precoDe } = await import("./planos");
-      const antes = obterPlano(requireString(params, "plano"));
-      if (antes && mudouDepois(antes.itens.find((i) => i.id === params["item"])?.mudouEm, params["em"])) return { plano: antes, ignorado: true };
+      const atual = obterPlano(requireString(params, "plano"))?.itens.find((i) => i.id === params["item"]);
+      const vale = (campo: string) => !campoMudouDepois(atual, campo, params["em"]);
       const preco = params["preco"] === null ? null : precoDe(params["preco"] ?? undefined);
       const p = editarItem(requireString(params, "plano"), requireString(params, "item"), {
-        titulo: optionalString(params, "titulo"),
-        ...(params["secao"] === null ? { secao: null } : optionalString(params, "secao") ? { secao: optionalString(params, "secao") } : {}),
-        ...(params["preco"] === null ? { preco: null } : preco !== null ? { preco, precoEstimado: null } : {}),
-      });
+        ...(vale("titulo") ? { titulo: optionalString(params, "titulo") } : {}),
+        ...(!vale("secao") ? {} : params["secao"] === null ? { secao: null } : optionalString(params, "secao") ? { secao: optionalString(params, "secao") } : {}),
+        ...(!vale("preco") ? {} : params["preco"] === null ? { preco: null } : preco !== null ? { preco, precoEstimado: null } : {}),
+      }, horaDaMudanca(params["em"]));
       if (!p) throw new RpcError(404, "plano ou item não encontrado");
       return { plano: p };
     },
@@ -1543,7 +1561,7 @@ const METHODS: Record<string, MethodDef> = {
       const { apagarPlano, obterPlano } = await import("./planos");
       // Apagado na rua, mas mexido no PC depois: fica (vale o mais recente).
       const antes = obterPlano(requireString(params, "id"));
-      if (antes && mudouDepois(antes.atualizadoEm, params["em"])) return { ok: true, ignorado: true };
+      if (antes && mudouDepois(antes.mudouEm ?? antes.atualizadoEm, params["em"])) return { ok: true, ignorado: true };
       if (!apagarPlano(requireString(params, "id"))) throw new RpcError(404, "plano não encontrado");
       return { ok: true };
     },
@@ -1580,20 +1598,35 @@ const METHODS: Record<string, MethodDef> = {
       let semHora = params["semHora"] === true;
       const prioridade = params["prioridade"] === "alta" ? "alta" as const : undefined;
       const repete = params["repete"] === "diaria" || params["repete"] === "semanal" ? params["repete"] : undefined;
+      const em = horaDaMudanca(params["em"]), tempId = params["tempId"];
+      const pronta = (id: string) => ({ tarefas: listarTarefas(), mensagem: "Anotado.", tarefa: obterTarefa(id) ?? { id } });
+      // 26/12: chegou de novo (a resposta tinha se perdido): é a mesma tarefa.
+      const ja = idDoNascido(tempId);
+      if (ja) return pronta(ja);
       // Fase 18: sem data escolhida, a data pode estar no próprio texto ("prova sexta 14h").
       if (!quando && params["interpretar"] !== false) {
-        const i = interpretarTexto(texto);
+        // "Amanhã" conta a partir de quando ele escreveu.
+        const i = interpretarTexto(texto, new Date(em));
         if (i.quando) { texto = i.texto; quando = i.quando; semHora = i.semHora; }
+      }
+      // A mesma coisa anotada nos dois aparelhos (texto e data iguais) é uma tarefa só.
+      if (tempId) {
+        const q = quando ? interpretarQuando(quando, semHora) : null;
+        const prazo = q ? (planejarLembretes(texto, q, em).filter(a => !a.vespera).at(-1)?.em ?? q.ms) : undefined;
+        const igual = listarPorFiltro("abertas").find(t => semAcento(t.texto).toLowerCase() === semAcento(texto.trim()).toLowerCase() && t.prazo === prazo);
+        if (igual) { anotarNascido(tempId, igual.id); return pronta(igual.id); }
       }
       // Com data: o mesmo caminho da voz (16h padrão, véspera para prova/consulta).
       if (quando) {
-        const r = criarLembreteComTarefa(texto, quando, false, semHora, { prioridade, repete, usarPedido: false });
+        const r = criarLembreteComTarefa(texto, quando, false, semHora, { prioridade, repete, usarPedido: false, em });
         // Horário que já passou é ERRO (08/10): o app deixa o texto no campo e mostra o motivo.
         if (!r.ok) throw new RpcError(400, r.mensagem);
+        if (r.tarefa) anotarNascido(tempId, r.tarefa.id);
         return { tarefas: listarTarefas(), mensagem: r.mensagem, tarefa: r.tarefa };
       }
       try {
-        const tarefa = criarTarefa({ texto, prioridade });
+        const tarefa = criarTarefa({ texto, prioridade, criadaEm: em });
+        anotarNascido(tempId, tarefa.id);
         return { tarefas: listarTarefas(), mensagem: "Anotado.", tarefa };
       } catch (e) { throw new RpcError(400, (e as Error).message); }
     },
@@ -1622,19 +1655,21 @@ const METHODS: Record<string, MethodDef> = {
       const id = requireString(params, "id");
       const t = obterTarefa(id);
       if (!t) throw new RpcError(404, "tarefa não encontrada");
-      const texto = optionalString(params, "texto");
+      // 26/12: da fila do celular, campo a campo: o que mudou aqui depois fica.
+      const em = horaDaMudanca(params["em"]), vale = (campo: string) => !campoMudouDepois(t, campo, params["em"]);
+      const texto = vale("texto") ? optionalString(params, "texto") : undefined;
       // `quando`: string = data nova; null = sem data; ausente = a data fica.
-      if (params["quando"] !== undefined) {
-        const r = reagendarTarefa(id, params["quando"] === null ? null : String(params["quando"]), params["semHora"] === true, texto);
+      if (params["quando"] !== undefined && vale("prazo")) {
+        const r = reagendarTarefa(id, params["quando"] === null ? null : String(params["quando"]), params["semHora"] === true, texto, em);
         if (!r.ok) throw new RpcError(400, r.mensagem);
       } else if (texto !== undefined) {
-        try { editarTarefa(id, { texto }); } catch (e) { throw new RpcError(400, (e as Error).message); }
+        try { editarTarefa(id, { texto }, em); } catch (e) { throw new RpcError(400, (e as Error).message); }
       }
       const extra: Parameters<typeof editarTarefa>[1] = {};
-      if (params["prioridade"] !== undefined) extra.prioridade = params["prioridade"] === "alta" ? "alta" : null;
-      if (params["repete"] !== undefined) extra.repete = params["repete"] === "diaria" || params["repete"] === "semanal" ? params["repete"] : null;
-      if (params["ressalva"] !== undefined) extra.ressalva = typeof params["ressalva"] === "string" ? params["ressalva"] : null;
-      if (Object.keys(extra).length) editarTarefa(id, extra);
+      if (params["prioridade"] !== undefined && vale("prioridade")) extra.prioridade = params["prioridade"] === "alta" ? "alta" : null;
+      if (params["repete"] !== undefined && vale("repete")) extra.repete = params["repete"] === "diaria" || params["repete"] === "semanal" ? params["repete"] : null;
+      if (params["ressalva"] !== undefined && vale("ressalva")) extra.ressalva = typeof params["ressalva"] === "string" ? params["ressalva"] : null;
+      if (Object.keys(extra).length) editarTarefa(id, extra, em);
       return { tarefa: obterTarefa(id), tarefas: listarTarefas() };
     },
   },
@@ -1643,8 +1678,8 @@ const METHODS: Record<string, MethodDef> = {
       const id = requireString(params, "id");
       const para = requireEnum(params, "para", ["1h", "hoje16", "amanha", "semana"] as const) as Adiamento;
       if (!obterTarefa(id)) throw new RpcError(404, "tarefa não encontrada");
-      if (mudouDepois(obterTarefa(id)?.mudouEm, params["em"])) return { tarefa: obterTarefa(id), tarefas: listarTarefas(), mensagem: "", ignorado: true };
-      const r = adiarTarefaPor(id, para);
+      if (campoMudouDepois(obterTarefa(id), "prazo", params["em"])) return { tarefa: obterTarefa(id), tarefas: listarTarefas(), mensagem: "", ignorado: true };
+      const r = adiarTarefaPor(id, para, horaDaMudanca(params["em"]));
       if (!r.ok) throw new RpcError(400, r.mensagem);
       return { tarefa: r.tarefa, tarefas: listarTarefas(), mensagem: r.mensagem };
     },
@@ -1665,8 +1700,8 @@ const METHODS: Record<string, MethodDef> = {
     handler: async (params) => {
       // Fase 20: a mesma regra da voz e do agente (`operacoes.ts`) — avisos cancelados e a
       // próxima repetição criada uma vez só.
-      if (mudouDepois(obterTarefa(requireString(params, "id"))?.mudouEm, params["em"])) return { tarefa: obterTarefa(requireString(params, "id")), tarefas: listarTarefas(), ignorado: true };
-      const r = concluirTarefaCompleta(requireString(params, "id"), optionalString(params, "ressalva"));
+      if (campoMudouDepois(obterTarefa(requireString(params, "id")), "feita", params["em"]) && !obterTarefa(requireString(params, "id"))?.feita) return { tarefa: obterTarefa(requireString(params, "id")), tarefas: listarTarefas(), ignorado: true };
+      const r = concluirTarefaCompleta(requireString(params, "id"), optionalString(params, "ressalva"), horaDaMudanca(params["em"]));
       if (!r) throw new RpcError(404, "tarefa não encontrada");
       return { tarefa: r.tarefa, tarefas: listarTarefas(), ...(r.proxima ? { proxima: r.proxima } : {}) };
     },
@@ -1674,8 +1709,8 @@ const METHODS: Record<string, MethodDef> = {
   "tarefas.reabrir": {
     handler: async (params) => {
       const antes = obterTarefa(requireString(params, "id"));
-      if (mudouDepois(antes?.mudouEm, params["em"])) return { tarefa: antes, tarefas: listarTarefas(), ignorado: true };
-      const t = reabrirTarefa(requireString(params, "id"));
+      if (campoMudouDepois(antes, "feita", params["em"])) return { tarefa: antes, tarefas: listarTarefas(), ignorado: true };
+      const t = reabrirTarefa(requireString(params, "id"), horaDaMudanca(params["em"]));
       if (!t) throw new RpcError(404, "tarefa não encontrada");
       // Desfazer a conclusão de uma tarefa que repete apaga a "próxima" que ela tinha criado.
       if (antes?.proximaId) {
@@ -1690,6 +1725,8 @@ const METHODS: Record<string, MethodDef> = {
   "tarefas.delete": {
     destructive: true,
     handler: async (params) => {
+      // Apagada na rua, mas mexida aqui depois: fica.
+      if (mudouDepois(obterTarefa(requireString(params, "id"))?.mudouEm, params["em"])) return { ok: true, tarefas: listarTarefas(), ignorado: true };
       const t = apagarTarefa(requireString(params, "id"));
       if (!t) throw new RpcError(404, "tarefa não encontrada");
       for (const id of t.lembreteIds ?? []) cancelReminder(id);
@@ -1708,7 +1745,10 @@ const METHODS: Record<string, MethodDef> = {
   },
   "habitos.marcar": {
     handler: async (params) => {
-      const h = marcarHabito(requireString(params, "id"), params["feito"] !== false, typeof params["dia"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params["dia"]) ? params["dia"] : undefined);
+      const dia = typeof params["dia"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params["dia"]) ? params["dia"] : diaLocal();
+      const atual = listarHabitos().find((x) => x.id === params["id"]);
+      if (atual && mudouDepois(atual.mudou?.[dia], params["em"])) return { habito: resumirHabito(atual), ignorado: true };
+      const h = marcarHabito(requireString(params, "id"), params["feito"] !== false, dia, horaDaMudanca(params["em"]));
       if (!h) throw new RpcError(404, "hábito não encontrado");
       return { habito: resumirHabito(h) };
     },
@@ -1740,6 +1780,14 @@ const METHODS: Record<string, MethodDef> = {
   "metas.delete": { destructive: true, handler: async (params) => ({ ok: apagarMeta(requireString(params, "id")) }) },
   // Central "Hoje" (fase 16): o briefing inteiro numa chamada.
   "hoje.painel": { handler: async () => montarPainelHoje() },
+  // 26/12: o dia montado em um toque (`blocos` vazio = desmontar). A tela monta; aqui guarda o de hoje.
+  "hoje.guardarDia": {
+    handler: async (params) => {
+      const dia = requireString(params, "dia");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) throw new RpcError(400, "dia inválido");
+      return { meuDia: guardarMeuDia(dia, params["blocos"], horaDaMudanca(params["em"]), params["em"]) };
+    },
+  },
   // Bloco 191: "A Ely quer saber". Abrir = a pergunta entra na conversa como fala dela (a
   // resposta dele chega com contexto); dispensar = não pergunta mais.
   "acompanhamento.abrir": {
@@ -1823,9 +1871,12 @@ const METHODS: Record<string, MethodDef> = {
   "treinos.delete": { destructive: true, handler: async (params) => ({ ok: apagarTreino(requireString(params, "id")) }) },
   "treinos.marcar": {
     handler: async (params) => {
-      // 20/12: o celular marca sem internet e manda o dia; marcação de outro dia não vale mais.
-      if (typeof params["dia"] === "string" && params["dia"] !== diaLocal()) return { treino: null, painel: montarPainelCorpo(), ignorado: true };
-      const t = marcarTreino(params["feito"] !== false, optionalString(params, "id"));
+      // 20/12: o celular marca sem internet e manda o dia. 26/12: a marca vale no dia dela (até uma
+      // semana), senão o treino de ontem sumia e a rotação repetia.
+      const dia = typeof params["dia"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params["dia"]) ? params["dia"] : diaLocal();
+      const velho = dia > diaLocal() || dia < diaLocal(new Date(Date.now() - 7 * 86_400_000));
+      if (velho || mudouDepois(treinoMarcadoEm(dia), params["em"])) return { treino: null, painel: montarPainelCorpo(), ignorado: true };
+      const t = marcarTreino(params["feito"] !== false, optionalString(params, "id"), dia, horaDaMudanca(params["em"]));
       if (!t) throw new RpcError(404, "nenhum treino cadastrado");
       return { treino: t, painel: montarPainelCorpo() };
     },
@@ -1939,17 +1990,17 @@ const METHODS: Record<string, MethodDef> = {
     handler: async (params) => {
       let t: TreinoDoCelular;
       try { t = limparTreinoDoCelular(params["treino"]); } catch (e) { throw new RpcError(400, (e as Error).message); }
-      const resumo = salvarTreinoFeito(t);
+      const resumo = salvarTreinoFeito(t, { versao: limparVersao(params["versao"]), ...(params["em"] !== undefined ? { em: horaDaMudanca(params["em"]) } : {}) });
       sincronizarDescanso();
       return { resumo, frase: fraseDoResumo(resumo), copia: copiaAcademia() };
     },
   },
   "academia.apagarTreino": {
     destructive: true,
-    handler: async (params) => ({ ok: apagarTreinoFeito(requireString(params, "id")), copia: copiaAcademia() }),
+    handler: async (params) => ({ ok: apagarTreinoFeito(requireString(params, "id"), params["em"] !== undefined ? horaDaMudanca(params["em"]) : undefined), copia: copiaAcademia() }),
   },
   // 21/12: barra, anilhas e a faixa de séries por músculo (o mesmo nos dois aparelhos).
-  "academia.preferencias": { handler: async (params) => ({ preferencias: salvarPreferencias(params["preferencias"]) }) },
+  "academia.preferencias": { handler: async (params) => ({ preferencias: salvarPreferencias(params["preferencias"], params["base"]) }) },
   "academia.voltarFicha": {
     handler: async () => {
       if (!voltarFichaAnterior()) throw new RpcError(404, "não há ficha anterior guardada");
@@ -1990,7 +2041,7 @@ const METHODS: Record<string, MethodDef> = {
   "academia.salvarFicha": {
     handler: async (params) => {
       if (!Array.isArray(params["treinos"])) throw new RpcError(400, 'param "treinos" deve ser uma lista');
-      try { salvarFicha(params["treinos"] as TreinoDaFicha[]); } catch (e) { throw new RpcError(400, (e as Error).message); }
+      try { salvarFicha(params["treinos"] as TreinoDaFicha[], Array.isArray(params["base"]) ? params["base"] as TreinoDaFicha[] : undefined); } catch (e) { throw new RpcError(400, (e as Error).message); }
       return estadoAcademia();
     },
   },

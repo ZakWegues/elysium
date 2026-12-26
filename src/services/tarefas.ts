@@ -1,5 +1,6 @@
 import Store from "electron-store";
 import * as crypto from "node:crypto";
+import { carimbar, type Carimbado } from "./maisRecente";
 import { semAcento } from "./texto";
 
 /**
@@ -12,7 +13,7 @@ import { semAcento } from "./texto";
  * As concluídas ficam visíveis até o fim do dia (com a ressalva), e no histórico por 30 dias.
  */
 
-export interface Tarefa {
+export interface Tarefa extends Carimbado {
   id: string;
   texto: string;
   /** Quando é (ms). Sem prazo = "quando der". */
@@ -36,8 +37,6 @@ export interface Tarefa {
   repete?: "diaria" | "semanal";
   /** A ocorrência seguinte que esta conclusão criou — reabrir apaga ela (senão duplicava). */
   proximaId?: string;
-  /** 16/12: quando mudou por último (a fila do celular sem internet compara: vale a mais recente). */
-  mudouEm?: number;
 }
 
 /** O instante em que a tarefa passa a contar como atrasada. Sem hora = fim daquele dia. Pura. */
@@ -118,14 +117,14 @@ export function obterTarefa(id: string): Tarefa | undefined { return todas().fin
 /** Todas, inclusive as concluídas em outros dias (backup). */
 export function listarTarefasTodas(): Tarefa[] { return todas(); }
 
-export function criarTarefa(dados: { texto: string; prazo?: number; lembreteIds?: string[]; origem?: Tarefa["origem"]; semHora?: boolean; prioridade?: Tarefa["prioridade"]; repete?: Tarefa["repete"] }): Tarefa {
+export function criarTarefa(dados: { texto: string; prazo?: number; lembreteIds?: string[]; origem?: Tarefa["origem"]; semHora?: boolean; prioridade?: Tarefa["prioridade"]; repete?: Tarefa["repete"]; criadaEm?: number }): Tarefa {
   const texto = dados.texto.trim().slice(0, 200);
   if (!texto) throw new Error("a tarefa precisa de um texto");
   const t: Tarefa = {
     id: novoId(), texto,
     prazo: Number.isFinite(dados.prazo) ? dados.prazo : undefined,
     lembreteIds: dados.lembreteIds?.length ? dados.lembreteIds : undefined,
-    feita: false, criadaEm: Date.now(), origem: dados.origem ?? "manual",
+    feita: false, criadaEm: dados.criadaEm ?? Date.now(), origem: dados.origem ?? "manual",
     ...(dados.semHora && Number.isFinite(dados.prazo) ? { semHora: true } : {}),
     ...(dados.prioridade === "alta" ? { prioridade: "alta" as const } : {}),
     ...(dados.repete && Number.isFinite(dados.prazo) ? { repete: dados.repete } : {}),
@@ -139,19 +138,22 @@ export function criarTarefa(dados: { texto: string; prazo?: number; lembreteIds?
  * que ela tinha — quem chama cancela e agenda os novos (ver `reagendarTarefa` no
  * memoryActions). `prazo: null` tira a data.
  */
-export function editarTarefa(id: string, m: { texto?: string; prazo?: number | null; semHora?: boolean; lembreteIds?: string[] | null; prioridade?: Tarefa["prioridade"] | null; repete?: Tarefa["repete"] | null; ressalva?: string | null }): { tarefa: Tarefa; antigos: string[] } | null {
+export function editarTarefa(id: string, m: { texto?: string; prazo?: number | null; semHora?: boolean; lembreteIds?: string[] | null; prioridade?: Tarefa["prioridade"] | null; repete?: Tarefa["repete"] | null; ressalva?: string | null }, em = Date.now()): { tarefa: Tarefa; antigos: string[] } | null {
   const ts = todas();
   const t = ts.find(x => x.id === id);
   if (!t) return null;
   const texto = m.texto !== undefined ? m.texto.trim().slice(0, 200) : t.texto;
   if (!texto) throw new Error("a tarefa precisa de um texto");
-  const nova: Tarefa = { ...t, texto, mudouEm: Date.now() };
+  const nova: Tarefa = { ...t, texto };
   if (m.prazo === null) { delete nova.prazo; delete nova.semHora; delete nova.repete; }
   else if (m.prazo !== undefined && Number.isFinite(m.prazo)) { nova.prazo = m.prazo; if (m.semHora) nova.semHora = true; else delete nova.semHora; }
   if (m.lembreteIds === null) delete nova.lembreteIds; else if (m.lembreteIds) nova.lembreteIds = m.lembreteIds.length ? m.lembreteIds : undefined;
   if (m.prioridade === null) delete nova.prioridade; else if (m.prioridade === "alta") nova.prioridade = "alta";
   if (m.repete === null) delete nova.repete; else if (m.repete && nova.prazo !== undefined) nova.repete = m.repete;
   if (m.ressalva === null) delete nova.ressalva; else if (m.ressalva !== undefined) nova.ressalva = m.ressalva.trim().slice(0, 300) || undefined;
+  const campos = (["texto", "prazo", "prioridade", "repete", "ressalva"] as const).filter(c => nova[c] !== t[c]);
+  if (nova.semHora !== t.semHora && !campos.includes("prazo")) campos.push("prazo");
+  carimbar(nova, campos, em);
   gravar(ts.map(x => x.id === id ? nova : x));
   return { tarefa: nova, antigos: t.lembreteIds ?? [] };
 }
@@ -160,23 +162,29 @@ export function editarTarefa(id: string, m: { texto?: string; prazo?: number | n
  * Conclui, com ressalva opcional, e devolve os ids de lembrete que ainda não tocaram — quem
  * chama cancela (este módulo não conhece o agendador, para ficar puro de efeitos).
  */
-export function concluirTarefa(id: string, ressalva?: string): { tarefa: Tarefa; lembretes: string[]; jaEstava?: boolean } | null {
+export function concluirTarefa(id: string, ressalva?: string, em = Date.now()): { tarefa: Tarefa; lembretes: string[]; jaEstava?: boolean } | null {
   const ts = todas();
   const t = ts.find(x => x.id === id);
   if (!t) return null;
   // Já concluída (toque duplo no widget, repetição do pedido depois de um tempo esgotado):
   // não conclui de novo — e quem chama não gera outra "próxima" da repetição.
-  if (t.feita) return { tarefa: t, lembretes: [], jaEstava: true };
-  const nova: Tarefa = { ...t, feita: true, feitaEm: Date.now(), mudouEm: Date.now(), ressalva: ressalva?.trim().slice(0, 300) || undefined };
+  if (t.feita) {
+    // 26/12: concluída nos dois aparelhos, com o que faltou escrito só em um: a anotação fica.
+    const tarefa = ressalva?.trim() && !t.ressalva ? editarTarefa(id, { ressalva }, em)!.tarefa : t;
+    return { tarefa, lembretes: [], jaEstava: true };
+  }
+  const nova: Tarefa = { ...t, feita: true, feitaEm: em, ressalva: ressalva?.trim().slice(0, 300) || undefined };
+  carimbar(nova, ["feita"], em);
   gravar(ts.map(x => x.id === id ? nova : x));
   return { tarefa: nova, lembretes: t.lembreteIds ?? [] };
 }
 
-export function reabrirTarefa(id: string): Tarefa | null {
+export function reabrirTarefa(id: string, em = Date.now()): Tarefa | null {
   const ts = todas();
   const t = ts.find(x => x.id === id);
   if (!t) return null;
-  const nova: Tarefa = { ...t, feita: false, feitaEm: undefined, ressalva: undefined, proximaId: undefined, mudouEm: Date.now() };
+  const nova: Tarefa = { ...t, feita: false, feitaEm: undefined, ressalva: undefined, proximaId: undefined };
+  carimbar(nova, ["feita"], em);
   gravar(ts.map(x => x.id === id ? nova : x));
   return nova;
 }

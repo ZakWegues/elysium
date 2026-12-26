@@ -16,8 +16,8 @@ import { acharHabito, avancarMeta, listarHabitos, listarMetas, marcarHabito, res
 export interface Conclusao { tarefa: Tarefa; proxima: Tarefa | null; jaEstava: boolean }
 
 /** Conclui, cancela os avisos que faltavam e, se repete, cria a próxima (uma vez só). */
-export function concluirTarefaCompleta(id: string, ressalva?: string): Conclusao | null {
-  const r = concluirTarefa(id, ressalva);
+export function concluirTarefaCompleta(id: string, ressalva?: string, em = Date.now()): Conclusao | null {
+  const r = concluirTarefa(id, ressalva, em);
   if (!r) return null;
   for (const l of r.lembretes) cancelReminder(l);
   const proxima = r.jaEstava ? null : proximaDaRepeticao(r.tarefa);
@@ -26,11 +26,12 @@ export function concluirTarefaCompleta(id: string, ressalva?: string): Conclusao
 }
 
 /** Adia pelo atalho ("1h", "hoje16", "amanha", "semana"). */
-export function adiarTarefaPor(id: string, para: Adiamento): { ok: boolean; mensagem: string; tarefa?: Tarefa } {
+export function adiarTarefaPor(id: string, para: Adiamento, em = Date.now()): { ok: boolean; mensagem: string; tarefa?: Tarefa } {
   const t = obterTarefa(id);
   if (!t) return { ok: false, mensagem: "Não achei essa tarefa." };
-  const alvo = adiarPara(t.prazo, !!t.semHora, para);
-  return reagendarTarefa(id, alvo.quando, alvo.semHora);
+  // "Amanhã" é o dia seguinte ao do toque, mesmo que o celular só tenha sincronizado depois.
+  const alvo = adiarPara(t.prazo, !!t.semHora, para, new Date(em));
+  return reagendarTarefa(id, alvo.quando, alvo.semHora, undefined, em);
 }
 
 export type MarcacaoHabito =
