@@ -149,7 +149,7 @@ const CARDS = {
     titulo: "Computador", icone: "monitor", span: 1, precisa: ["telemetria"],
     render: (d) => {
       const t = d.telemetria;
-      if (!t) return vazio("Não consegui ler o estado do PC.");
+      if (!t) return vazio("Ainda sem notícias do PC.");
       const disco = (t.disks ?? [])[0];
       let html = linhaMetrica("Processador", `${Math.round(t.cpu_pct ?? 0)}%`, t.cpu_pct ?? 0, "home-cpu")
                + linhaMetrica("Memória", t.ram_total_gb ? `${Math.round(t.ram_pct ?? 0)}% · ${t.ram_used_gb} de ${t.ram_total_gb} GB` : `${Math.round(t.ram_pct ?? 0)}%`, t.ram_pct ?? 0, "home-ram");

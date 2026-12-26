@@ -63,7 +63,7 @@ function tcDesenhar() {
   const lista = el.querySelector("#tc-lista");
   el.querySelectorAll("[data-tc-filtro]").forEach(b => b.classList.toggle("on", b.dataset.tcFiltro === tcFiltro));
   if (!grupos.length) {
-    lista.innerHTML = `<div class="hoje-vazio">${tcBusca ? "Nada com esse texto." : tcFiltro === "feitas" ? "Nada concluído nos últimos 30 dias." : 'Lista limpa. Escreva acima — "prova de física sexta 14h" já vira lembrete.'}</div>`;
+    lista.innerHTML = `<div class="u u-vazio">${uDesenho("prancheta", 76)}${tcBusca ? "Nada com esse texto." : tcFiltro === "feitas" ? "Nada concluído nos últimos 30 dias." : 'Lista limpa. Escreva acima, por exemplo "prova de física sexta 14h", e já vira lembrete.'}</div>`;
     return;
   }
   lista.innerHTML = grupos.map(g => `
@@ -88,7 +88,7 @@ function tcDesenhar() {
 
 async function tcCarregar() {
   const r = await window.nx.rpc("tarefas.list", { filtro: "todas" });
-  if (r.error) { tcEl().querySelector("#tc-lista").innerHTML = `<div class="hoje-vazio">${escHtml(r.error)} <button class="hoje-acao" data-tc-recarregar="1">Tentar de novo</button></div>`; return; }
+  if (r.error) { tcEl().querySelector("#tc-lista").innerHTML = `<div class="u u-vazio">${uDesenho("prancheta", 76)}${escHtml(r.error)}<button class="u-btn acao" data-tc-recarregar="1">Tentar de novo</button></div>`; return; }
   tcTodas = r.result.tarefas;
   tcDesenhar();
 }

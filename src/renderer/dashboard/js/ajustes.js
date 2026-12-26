@@ -438,8 +438,9 @@ const desdeQuando = (ms) => {
 async function desenharConexoes() {
   const el = document.getElementById("lista-conexoes");
   if (!el) return;
-  try { conexoesVistas = (await window.nx.rpc("system.conexoes")).result?.itens ?? []; }
-  catch { el.innerHTML = `<p class="u-leg">Não consegui verificar agora.</p>`; return; }
+  const r = await window.nx.rpc("system.conexoes").catch(() => ({}));
+  if (!r.result) { el.innerHTML = `<div class="u u-vazio">Não consegui verificar agora.<button type="button" class="u-btn acao" data-cnx-de-novo="1">Tentar de novo</button></div>`; return; }
+  conexoesVistas = r.result.itens ?? [];
   const ordem = { parado: 0, ok: 1, desligado: 2 }, nome = { ok: "Funcionando", parado: "Parado", desligado: "Desligado" };
   el.innerHTML = [...conexoesVistas].sort((a, b) => ordem[a.estado] - ordem[b.estado]).map(c => `<div class="u-linha cnx ${c.estado}" data-cnx-ir="${escHtml(c.id)}" role="button" tabindex="0">
     <i class="cnx-luz" aria-hidden="true"></i>
@@ -456,6 +457,7 @@ const CNX_IR = {
   classroom: () => abrirSecao("escola"), nsa: () => abrirSecao("escola"),
 };
 const irDaConexao = (e) => {
+  if (e.type === "click" && e.target.closest("[data-cnx-de-novo]")) { void desenharConexoes(); return; }
   if (e.target.closest("[data-cnx]")) return;
   const l = e.target.closest("[data-cnx-ir]");
   if (!l) return;

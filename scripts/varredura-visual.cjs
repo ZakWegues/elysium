@@ -88,7 +88,7 @@ async function rodar() {
       pc.janelas.set(jan.j.webContents.id, { estado: combo.estado, troca: {}, config: { temaModo: combo.modo, designInicio: combo.pele, designCentral: combo.pele, designIcones: combo.pele, lumeDesign: combo.pele } });
       await jan.j.loadFile(path.join(R, parte === "lume" ? "lume-janela.html" : parte === "capsula" ? "lume.html" : "dashboard.html"));
       if (!doLume) { manda("dash:telemetry", pc.TELE); await jan.assentar(900); }
-      await M.passada({ jan, pasta, combo: { ...combo, parte: f.tela ? parte + "-" + f.tela.join("_").replace(/\*/g, "") : parte }, telas, tamanhos, alvoMinimo: 28, paginasEm: "1280x800", irPara: async (t) => {
+      await M.passada({ jan, pasta, combo: { ...combo, parte: f.tela ? parte + "-" + f.tela.join("_").replace(/\*/g, "").slice(0, 80) : parte }, telas, tamanhos, alvoMinimo: 28, paginasEm: "1280x800", irPara: async (t) => {
         if (doLume) {
           await jan.j.webContents.reload(); await new Promise((ok) => jan.j.webContents.once("did-finish-load", ok));
           manda("lume:tema", MANDAR.tema(combo)); if (parte === "capsula") manda("lume:abrir", { ...MANDAR.tema(combo), cursor: { x: 640, y: 400 }, tela: { w: 1280, h: 800 } });
