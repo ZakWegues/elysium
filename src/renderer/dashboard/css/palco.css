@@ -247,6 +247,12 @@ body.theme-claro #home-grid .home-card.rapida { --mat: var(--mat-c); }
 #home-grid [data-card="computador"] .home-metric-val { color: var(--text); }
 
 /* Atalhos: no card estreito, dois por linha; o nome cabe inteiro. */
+#home-grid .home-quick.seis button { padding: 0 10px !important; gap: 7px; }
+#home-grid .home-quick.seis button span { white-space: normal; line-height: 1.15; }
+/* Botões miúdos dos cartões: 30 px de altura para o dedo e o mouse. */
+#home-grid :is(.timer-presets button, .pilulas .pilula, .notas-rodape button, .saude-item.aviso button) { min-height: 30px; }
+#home-grid :is(.timers-nomeados .home-item button, .lista-item button) { width: 30px; height: 30px; flex: none; }
+#home-celular { min-height: 30px; }
 #home-grid [data-span="1"] .home-quick.seis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #home-grid .home-quick.seis button, #home-grid [data-card="conversas"] .home-row { min-width: 0; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); border-color: transparent; color: var(--text); box-shadow: none; }
 #home-grid .home-quick.seis button { min-height: 44px; justify-content: flex-start; padding: 0 14px; font-weight: 500; font-size: 13px; }

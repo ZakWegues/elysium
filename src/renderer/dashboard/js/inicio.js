@@ -281,7 +281,7 @@ const CARDS = {
       const l = (d.conversas ?? []).slice(0, 5);
       if (!l.length) return vazio("Nenhuma conversa ainda. Converse com a Ely no Chat.") + `<button class="home-ver-tudo" data-ir="chat">Abrir o chat →</button>`;
       return `<div class="home-list mov-lista">` + l.map(s =>
-        `<div class="home-item clicavel" data-conversa="${escHtml(s.id)}">${ico(s.favorite ? "star" : "message-circle", "ico-sm")}
+        `<div class="home-item clicavel" role="button" tabindex="0" data-conversa="${escHtml(s.id)}">${ico(s.favorite ? "star" : "message-circle", "ico-sm")}
           <div class="home-item-txt"><span>${escHtml(s.title || "Conversa")}</span><em>${s.messages?.length ?? 0} mensagens · ${escHtml(quandoTexto(s.updatedAt ?? s.createdAt))}</em></div></div>`).join("") + `</div>`;
     },
   },
@@ -292,7 +292,7 @@ const CARDS = {
       const l = (d.caixa ?? []).slice(0, 4);
       if (!l.length) return vazio("Nada na caixa. Compartilhe algo do celular para cair aqui.") + `<button class="home-ver-tudo" data-ir="caixa">Abrir a caixa →</button>`;
       return `<div class="home-list mov-lista">` + l.map(m =>
-        `<div class="home-item clicavel" data-ir="caixa">${ico(m.attachment ? "paperclip" : "inbox", "ico-sm")}
+        `<div class="home-item clicavel" role="button" tabindex="0" data-ir="caixa">${ico(m.attachment ? "paperclip" : "inbox", "ico-sm")}
           <div class="home-item-txt"><span class="${m.from === "mobile" ? "de-celular" : ""}">${escHtml(m.text || m.attachment?.name || "(anexo)")}</span><em>${m.from === "mobile" ? "do celular" : "do PC"} · ${escHtml(quandoTexto(m.createdAt))}${m.readAt ? "" : " · novo"}</em></div></div>`).join("") + `</div>`;
     },
   },
@@ -365,7 +365,7 @@ const CARDS = {
       const l = (d.rotinas ?? []).filter(r => r.ativa && r.proxima).sort((a, b) => a.proxima - b.proxima).slice(0, 4);
       if (!l.length) return vazio("Nenhuma rotina ativa.") + `<button class="home-ver-tudo" data-ir="rotinas">Criar uma rotina →</button>`;
       return `<div class="home-list mov-lista">` + l.map(r =>
-        `<div class="home-item clicavel" data-ir="rotinas">${ico("calendar", "ico-sm")}<div class="home-item-txt"><span>${escHtml(r.nome)}</span><em>${escHtml(quandoTexto(r.proxima))} · ${escHtml(diasTexto(r.dias))}</em></div></div>`).join("") + `</div>`;
+        `<div class="home-item clicavel" role="button" tabindex="0" data-ir="rotinas">${ico("calendar", "ico-sm")}<div class="home-item-txt"><span>${escHtml(r.nome)}</span><em>${escHtml(quandoTexto(r.proxima))} · ${escHtml(diasTexto(r.dias))}</em></div></div>`).join("") + `</div>`;
     },
   },
 

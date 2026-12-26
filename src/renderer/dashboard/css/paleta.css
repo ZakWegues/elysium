@@ -264,7 +264,7 @@
   color: var(--muted); font-family: inherit; font-size: 11.5px; cursor: text;
   transition: background var(--mov-micro) var(--mov-curva), border-color var(--mov-micro) var(--mov-curva), width var(--mov-base) var(--mov-suave);
 }
-#nav-busca:hover, #nav-busca:focus-visible { background: rgba(var(--purple-rgb), 0.12); border-color: var(--border2); color: var(--text); outline: none; }
+#nav-busca:hover, #nav-busca:focus-visible { background: rgba(var(--purple-rgb), 0.12); border-color: var(--border2); color: var(--text); }
 #nav-busca .ico { flex-shrink: 0; color: var(--purple-bright); }
 .nav-busca-texto { flex: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #nav-busca kbd {
@@ -301,7 +301,7 @@
   color: var(--purple-bright); cursor: pointer;
   transition: background var(--mov-micro) var(--mov-curva), transform var(--mov-micro) var(--mov-curva);
 }
-.nav-ico:hover, .nav-ico:focus-visible { background: rgba(var(--purple-rgb), 0.16); outline: none; }
+.nav-ico:hover, .nav-ico:focus-visible { background: rgba(var(--purple-rgb), 0.16); }
 
 /* As views emprestadas: dentro da gaveta elas aparecem, sem o padding de aba. */
 #layout[data-view] #gaveta-corpo #view-pc,

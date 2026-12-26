@@ -95,6 +95,7 @@
     pintando = true;
     try {
       const img = await createImageBitmap(new Blob([q.jpeg], { type: "image/jpeg" }));
+      previa.parentElement.classList.add("viva");
       if (previa.width !== img.width || previa.height !== img.height) { previa.width = img.width; previa.height = img.height; }
       ctx.drawImage(img, 0, 0); img.close();
       if (document.body.classList.contains("trabalhando")) {

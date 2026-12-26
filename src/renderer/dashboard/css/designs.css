@@ -98,7 +98,8 @@
 .theme-basico #aj [data-campo="vidroLiquido"] { display: none; }
 .pers-linha .pers-tam:disabled { opacity: 0.35; }
 .inicio-basico #home-grid .ceu > .jan::after { display: none; }
-.inicio-basico #home-grid .musica[data-span="1"] > .jan::after { background: linear-gradient(transparent 4%, var(--surface) 58%); }
+.inicio-basico #home-grid .musica[data-span="1"] > .jan::after { background: linear-gradient(transparent 4%, var(--surface) 48%); opacity: 0.94; }
+.inicio-basico #home-grid .musica[data-span="1"] .mus-artista { color: color-mix(in srgb, var(--text) 78%, transparent); }
 /* ── Tamanhos baixos: só o que cabe, inteiro ── */
 #home-grid [data-card="dia"][data-tam="p"] .home-card-corpo { overflow: hidden; }
 #home-grid [data-card="dia"][data-tam="p"] .dia-linha { margin-top: 2px; }
