@@ -68,6 +68,8 @@ export interface OpcoesDaTarefa {
   confirmar(motivo: string): Promise<boolean | null>;
   perguntar(texto: string): Promise<string | null>;
   liberarPonto(x: number, y: number): Promise<void>;
+  /** A cápsula fica fora desta parte da tela até a tarefa acabar. */
+  liberarArea?(q: { l: number; t: number; w: number; h: number }): void;
   /** Não achei: ele clica no lugar, ou diz onde é. null = parou ou não respondeu. */
   mostreOnde?(texto: string): Promise<Mostrado | string | null>;
   semEsc(tecla: string, fn: () => Promise<unknown>): Promise<unknown>;

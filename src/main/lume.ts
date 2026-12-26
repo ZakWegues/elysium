@@ -10,6 +10,7 @@ import { abrirFoto, folha, motor, pedaco } from "../services/lume/jogos/olhos";
 import { COMO_SOLO, dicaDeJogo, falaDeJogo, jogoDaConversa, jogoDaTela, jogoDoPedido, NOME_DO_JOGO, querSolo, VALE_PONTOS } from "../services/lume/jogos/pedido";
 import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
+import { Saidas } from "../services/lume/saidas";
 import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, motivoDoCelular, pedeNoPc, perigoNoCelular, pesquisarNoCelular, semDizerCelular, siteNoPedido, soAbrir, tarefaDoCelular, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
 import { ehDaEly, ehTarefaDoLume, parteDaEly } from "../services/lume/ponte";
 import { loginDe } from "../services/lume/login";
@@ -103,9 +104,28 @@ function pararPor(quem: string): void {
   if (gravador) { terminarDeEnsinar(); return; }
   if (!tarefa) return;
   if (!tarefa.signal.aborted) quemParou = quem;
+  const primeira = !tarefa.signal.aborted;
   tarefa.abort();
   maos?.pedir("parar").catch(() => {});
   resposta?.(null);
+  if (primeira) soltarSeTravar(tarefa, maos);
+}
+const saidas = new Saidas<Fim>(), soltas = new WeakSet<AbortController>();
+/** Parar sempre devolve a cápsula a ele: o que não largou em 2,5 s (6 s no celular) fica para trás. */
+function soltarSeTravar(meu: AbortController, m: MaosDoWindows | MaosDoCelular | null): void {
+  setTimeout(() => {
+    if (tarefa !== meu) return;
+    console.warn("[lume] não largou sozinho: soltei");
+    soltas.add(meu);
+    if (m instanceof MaosDoWindows) m.matar();
+    if (prontas) { prontas.matar(); prontas = null; }
+    tarefa = null; maos = null; resposta = null; fila = null;
+    globalShortcut.unregister("Escape");
+    desenhar(null); protegerCamada(false); devolverJanela();
+    const fim: Fim = { fim: "parado", texto: "Parei." };
+    mudar({ trabalhando: false, agora: "", pergunta: "", confirma: "", opcoes: undefined, apontar: false, fim });
+    saidas.soltar(fim);
+  }, m instanceof MaosDoCelular ? 6000 : 2500);
 }
 const PARAR = /^(?:nao, |(?:lume|ely|ei|oi|ok|mano),? )*(?:para|pare|parar|chega|cancela|cancele|pode parar|para (?:tudo|com isso|de jogar))(?:,? (?:lume|ely|agora|ai|ja|por favor|tudo))*$/;
 /** "Para", "chega", "Lume, cancela": ordem de parar, e não uma correção. Pura. */
@@ -352,7 +372,8 @@ async function janelasAbertas(): Promise<string[]> {
 }
 
 /** Faz o pedido na tela. Se já há uma tarefa, o texto vira um recado para ela. */
-export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> {
+export const pedirAoLume = (pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> => saidas.com(() => pedir(pedido, o));
+async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
   if (recadoAoLume(pedido)) return { fim: "feito", texto: "Certo, anotei e continuo." };
   const volta = dizContinua(pedido), retomada = volta && !volta[1] ? ultimo! : null, feitos = retomada?.passos ?? undefined;
   if (process.platform !== "win32") return { fim: "erro", texto: "O Lume só funciona no Windows." };
@@ -465,6 +486,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       escreveu: (q) => { fez.campo = fez.campo === undefined ? q : fez.campo && q?.campo === fez.campo.campo ? fez.campo : null; },
       recados: () => recados.splice(0), mostrar, ensinada, feitos,
       avisar: (evento, d) => {
+        if (soltas.has(meu)) return;
         if (evento === "estado") mudar({ agora: String(d ?? "").slice(0, 160) || estado.agora });
         else if (evento === "passo") {
           if (!primeiro) primeiro = Date.now() - t0;
@@ -477,6 +499,7 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
       mostreOnde: cel ? undefined : (texto) => { o.aoPerguntar?.(texto); return verOndeEleMostra(texto); },
       perguntar: (texto) => { mudar({ pergunta: texto, opcoes: opcoesDaPergunta(texto) }); o.aoPerguntar?.(texto); return esperar<string>(); },
       liberarPonto: async (x, y) => { if (cel) return; const p = screen.screenToDipPoint({ x, y }), a = areaDaCamada() ?? { x: 0, y: 0 }; enviarAoLume("lume:liberar", { x: p.x - a.x, y: p.y - a.y }); },
+      liberarArea: (q) => { if (cel) return; const r = screen.screenToDipRect(null, { x: q.l, y: q.t, width: q.w, height: q.h }), a = areaDaCamada() ?? { x: 0, y: 0 }; enviarAoLume("lume:afastar", { l: r.x - a.x, t: r.y - a.y, w: r.width, h: r.height }); },
       desenhar: cel ? () => {} : desenhar,
       semEsc: async (tecla, fn) => {
         const e = !cel && tecla.split("+").includes("esc");
@@ -544,13 +567,15 @@ export async function pedirAoLume(pedido: string, o: OpcoesDoPedido = {}): Promi
     else r = { fim: "erro", texto: `Não consegui: ${e instanceof Error ? e.message : String(e)}` };
   } finally {
     clearInterval(vigia);
-    if (!cel) globalShortcut.unregister("Escape");
+    const livre = !tarefa || tarefa === meu; // solta à força, outra já pode estar no lugar dela
+    if (!cel && livre) globalShortcut.unregister("Escape");
     // A foto do fim sai depois da resposta: ele não espera por ela.
     if (m instanceof MaosDoWindows && !meu.signal.aborted && !comLogin && !o.desfazendo) fotoNoFim = Promise.race([fotoDoFim(m), new Promise<string>((ok) => setTimeout(ok, 5000, ""))]).catch(() => "");
     void fotoNoFim.finally(() => m.fechar());
     if (tarefa === meu) { tarefa = null; maos = null; resposta = null; fila = null; }
-    if (!cel) { desenhar(null); protegerCamada(false); devolverJanela(); }
+    if (!cel && livre) { desenhar(null); protegerCamada(false); devolverJanela(); }
   }
+  if (soltas.has(meu)) return r;
   r = contarParada(r, pedido, estado.passos.slice(desde).map((p) => p.texto));
   if (narrou && r.fim === "parado") interromperTudo();
   // Quem pediu por voz já ouve o resultado de quem chamou.
@@ -588,7 +613,8 @@ function temParteDaTela(pedido: string, cel = false): boolean {
  * Ele falou com o próprio Lume (janela, cápsula ou celular). Pedido claro vai direto para a tela; o
  * resto o Lume entende primeiro: conversa ele responde, música e lembrete a Ely faz por trás.
  */
-export async function atenderNoLume(pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> {
+export const atenderNoLume = (pedido: string, o: OpcoesDoPedido = {}): Promise<Fim> => saidas.com(() => atender(pedido, o));
+async function atender(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
   const inteiro = completo(pedido, false);
   if (!("pedido" in inteiro)) return pedirAoLume(pedido, o);
   pedido = inteiro.pedido;
@@ -610,7 +636,7 @@ async function janelaDaVez(m: MaosDoWindows): Promise<string> {
 async function entenderEFazer(pedido: string, o: OpcoesDoPedido, meu: AbortController, t0: number, daEly: boolean, janela: string | null): Promise<Fim> {
   const t = daEly ? { tipo: "ely" as const, pedido, resposta: "" } : await triar({ pedido, conversa: conversa.slice(-6), janela: janela ?? "" }, AbortSignal.any([meu.signal, AbortSignal.timeout(7_000)])).catch(() => null);
   console.log(`[lume] entendeu "${t?.tipo ?? "nada"}" em ${Date.now() - t0} ms`);
-  const acabar = (r: Fim): Fim => { tarefa = null; if (r.fim !== "parado") lembrar(pedido, r.texto); mudar({ trabalhando: false, agora: "", fim: r }); return r; };
+  const acabar = (r: Fim): Fim => { if (soltas.has(meu)) return r; tarefa = null; if (r.fim !== "parado") lembrar(pedido, r.texto); mudar({ trabalhando: false, agora: "", fim: r }); return r; };
   if (meu.signal.aborted || (o.vale && !o.vale())) return acabar({ fim: "parado", texto: `Parei antes de começar. Faltou: ${pedido.slice(0, 160)}. Me peça de novo quando quiser.` });
   if (t?.tipo === "conversa") return acabar({ fim: "feito", texto: t.resposta });
   if (t?.tipo === "ely" && o.ely) {
