@@ -1,5 +1,5 @@
 /**
- * Roda a bancada de 20 conversas da Ely (23/12) no ELYSIUM que está aberto (RPC `cerebro.bancada`):
+ * Roda a bancada de 60 conversas da Ely (23/12) no ELYSIUM que está aberto (RPC `cerebro.bancada`):
  * nota de jeito (0 a 10), quantas terminam em pergunta e o tempo do meio. As chaves ficam no app.
  *
  * O token sai do `elysium-config.json` lendo SÓ o campo `serverToken`; ele nunca é impresso.
@@ -33,4 +33,5 @@ for (const i of r.itens) {
   console.log(`${String(i.nota).padStart(2)}  ${i.ms === null ? "  falhou" : `${String(i.ms).padStart(5)} ms`}  ${i.fala}${i.motivos.length ? `  [${i.motivos.join("; ")}]` : ""}`);
   if (process.argv.includes("--tudo")) console.log(`      ${i.elo}: ${i.resposta.replace(/\s+/g, " ")}`);
 }
-console.log(`\nJeito ${r.nota}/10 · ${r.perguntas} de ${r.itens.length} terminam em pergunta · ${r.falhas} falharam · tempo do meio ${r.msMediana ?? "?"} ms`);
+for (const t of r.porTipo ?? []) console.log(`${t.tipo.padEnd(9)} ${t.nota}/10 · ${t.palavras} palavras · ${t.perguntas} em pergunta`);
+console.log(`\nJeito ${r.nota}/10 · ${r.perguntas} de ${r.itens.length} terminam em pergunta · ${r.palavras ?? "?"} palavras em média · ${r.falhas} falharam · tempo do meio ${r.msMediana ?? "?"} ms`);

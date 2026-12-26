@@ -2377,7 +2377,7 @@ const METHODS: Record<string, MethodDef> = {
   "aoVivo.resposta": {
     handler: async (params) => ({ resultado: await (await import("./liveGemini")).responderAoVivo(requireString(params, "ouvido").slice(0, 500)) }),
   },
-  // 23/12: 20 conversas fixas com nota de jeito e de velocidade (`scripts/bancada.mjs`).
+  // 23/12: 60 conversas fixas com nota de jeito e de velocidade (`scripts/bancada.mjs`).
   "cerebro.bancada": {
     handler: async () => rodarBancada(),
   },
