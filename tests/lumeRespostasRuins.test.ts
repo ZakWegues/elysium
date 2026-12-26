@@ -147,3 +147,14 @@ it("enter atrás de enter na nota só pula linha: o segundo não sai", async () 
     pensar: async (d, _s, ler) => { pediu.push(d.passos.at(-1) ?? ""); return ler('{"passos":[{"acao":"tecla","tecla":"enter","fala":""}]}'); } }).then(ok); void vi.advanceTimersByTimeAsync(120_000); });
   expect(enters).toBe(1); expect(r.fim).toBe("erro"); expect(pediu.at(-1)).toMatch(/só pula linha/);
 });
+
+// 26/12: abriu a lixeira vazia, clicou nela de novo, não viu nada mudar e foi abrir as fotos.
+it("lugar aberto e sem nada dentro: o recado diz para responder que está vazio", async () => {
+  const lixeira = { acao: "clicar", id: 1, alvo: "botão 'Lixeira'", fala: "" }; let recado = "";
+  passou(await fazer("lugar vazio", (d) => {
+    recado = d.passos.at(-1) ?? "";
+    if (/está vazio/.test(recado)) return [{ acao: "concluir", fala: "A lixeira está vazia." }];
+    return d.passos.length > 3 ? [{ acao: "clicar", id: 2, alvo: "Fotos", fala: "" }] : [lixeira];
+  }));
+  expect(recado).toMatch(/Se não há nada dentro/);
+});
