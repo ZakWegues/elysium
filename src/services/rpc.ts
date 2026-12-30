@@ -13,6 +13,7 @@
  * contra esse, a defesa é o token não vazar e a porta não ser exposta à internet.
  */
 
+import { abrirMare, estadoDoMare, fecharMare } from "./mare";
 import { getInsights } from "./telemetryLog";
 import { apagarNotificacoes, novaChave, respostaFeita, resumirNotificacoes } from "./notificacoesDoCelular";
 import { ajustesComValores, campoRemoto, valorRemotoValido } from "./ajustesRemotos";
@@ -1904,6 +1905,10 @@ const METHODS: Record<string, MethodDef> = {
     },
   },
   "corrida.delete": { destructive: true, handler: async (params) => ({ ok: apagarCorrida(requireString(params, "id")), painel: montarPainelCorpo() }) },
+  // 30/12: o Maré pela aba PC.
+  "mare.estado": { handler: async () => estadoDoMare() },
+  "mare.abrir": { handler: async () => abrirMare() },
+  "mare.fechar": { destructive: true, handler: async () => fecharMare() },
   // Aba Jogos (25/12): `jogos.estado` é o retrato pronto para os dois aparelhos; as ações devolvem o novo.
   "jogos.estado": { handler: async () => retratoDosJogos() },
   "jogos.capa": { handler: async (params) => capaDoMeuJogo(requireString(params, "id")) },

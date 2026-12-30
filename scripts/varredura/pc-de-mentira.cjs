@@ -75,6 +75,7 @@ const FIXO = {
   "system.avisos": [{ avisos: ["O disco C: está com 91% cheio"] }, { avisos: [] }], "system.conexoes": [{ itens: CONEXOES }],
   "storage.info": [{ discos: DISCOS, downloads: 21e9, temp: 3.4e9, lixeira: 1.2e9, grandes: [["filme-da-aula-de-historia-completo.mkv", 4.1e9], ["jogo-instalador.zip", 2.2e9], ["backup.7z", 9e8]].map(([nome, bytes]) => ({ nome, bytes, em: agora() - 9 * DIA })), medidoEm: agora() }],
   "weather.now": [CLIMA, { erro: "sem-cidade" }], "clima.lugares": [{ atual: { cidade: "São José dos Campos", lat: -23.2, lon: -45.9 }, salvos: [{ cidade: "Santos", lat: -23.9, lon: -46.3 }] }, { atual: null, salvos: [] }],
+  "mare.estado": [{ instalado: true, aberto: true, url: "https://exemplo.com/" }, { instalado: true, aberto: false, url: null }],
   "spotify.status": [{ connected: true }, { connected: false }], "spotify.nowPlaying": [{ nowPlaying: TOCANDO }, { nowPlaying: null }],
   "mesa.estado": [MESA, { estado: { midia: null, som: { volume: 40, mudo: false, micMudo: false } } }], "volume.get": [{ nivel: 40, mudo: false }],
   "saida.listar": [{ saidas: [{ id: "1", nome: "Fone de ouvido (USB Audio Device)", padrao: true }, { id: "2", nome: "Caixa de som", padrao: false }] }],
