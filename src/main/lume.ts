@@ -12,7 +12,7 @@ import { COMO_SOLO, dicaDeJogo, falaDeJogo, jogoDaConversa, jogoDaTela, jogoDoPe
 import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
 import { Saidas } from "../services/lume/saidas";
-import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, motivoDoCelular, pedeNoPc, perigoNoCelular, pesquisarNoCelular, semDizerCelular, siteNoPedido, soAbrir, tarefaDoCelular, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
+import { abrirNoCelular, chaveNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, motivoDoCelular, pedeNoPc, perigoNoCelular, pesquisarNoCelular, semDizerCelular, siteNoPedido, soAbrir, tarefaDoCelular, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
 import { ehDaEly, ehTarefaDoLume, parteDaEly } from "../services/lume/ponte";
 import { loginDe } from "../services/lume/login";
 import { acrescimo, comRestricao, contarParada, dividir, emPartes, listaDasPartes, opcoesDaPergunta, paraContinuar, type Feita, type ParteDaLista } from "../services/lume/partes";
@@ -667,6 +667,9 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
       // "Escreve o resultado nas notas": primeiro o programa citado, para não escrever no que estava na frente.
       const citado = cel || noJogo || partida || aprendida || mostrar || pesquisaDireta(parte)?.disse || telaDoAjuste(parte) ? null : programaCitado(parte, nomesLidos);
       if (citado) await programa(citado);
+      // Com o Shizuku ligado, o celular vira a chave na hora; sem ele, o cérebro toca nela em Configurações.
+      const naHora = cel ? chaveNoCelular(parte) : null, virou = cel && naHora ? await fazerNoCelular(cel, naHora, dormir) : null;
+      if (virou) { d.avisar("passo", { texto: virou.fim }); return { fim: "feito", texto: virou.fim }; }
       const chave = cel ? telaDaChave(parte) : null, troca = cel || noJogo || partida || aprendida || mostrar ? null : telaDoAjuste(parte);
       if (cel && chave) await fazerNoCelular(cel, { acao: chave, fala: "" }, dormir);
       if (troca) { await shell.openExternal(troca); await dormir(900); await m.pedir("assentar", { max: 1500 }); }

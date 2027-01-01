@@ -119,7 +119,8 @@ function seguir(): void {
 function pararDeSeguir(): void { if (seguidor) { clearInterval(seguidor); seguidor = null; } }
 
 /** Fora da foto da tela enquanto ele trabalha (a cápsula tapa o que está embaixo). */
-export function protegerCamada(sim: boolean): void { if (janela && !janela.isDestroyed()) janela.setContentProtection(sim); }
+let olhando = false;
+export function protegerCamada(sim: boolean): void { if (janela && !janela.isDestroyed()) janela.setContentProtection(sim || olhando); }
 
 export function mudarAparencia(): void { enviarAoLume("lume:tema", aparenciaDoLume()); }
 
@@ -186,6 +187,15 @@ export function registrarIpcDoLume(acoes: AcoesDoLume): void {
     naCamada("lume:aovivo-estado", vivo); enviarAJanela("lume:aovivo-estado", vivo);
     acoes.aoVivo?.(vivo, falhou === true);
   });
+  // O olho: só ele liga, e só com a conversa aberta. Ligado, a cápsula fica fora da imagem.
+  ipcMain.on("lume:olho", (e) => { if (deLa(e) && vivo) naCamada("lume:olho-ligar", !olhando); });
+  ipcMain.on("lume:olho-estado", (e, sim: unknown) => {
+    if (!daCamada(e) || olhando === (sim === true)) return;
+    olhando = sim === true; protegerCamada(false);
+    if (!olhando) void import("./olhoDoLume").then((o) => o.fecharOlho("pc"));
+    naCamada("lume:olho-estado", olhando); enviarAJanela("lume:olho-estado", olhando);
+  });
+  ipcMain.handle("lume:olhar", async (e) => (daCamada(e) && olhando ? (await import("./olhoDoLume")).olhar("pc") : null));
   ipcMain.on("lume:aovivo-fala", (e, dele: unknown, texto: unknown) => { if (daCamada(e) && typeof texto === "string" && texto.trim()) acoes.fala?.(dele === true, texto.trim().slice(0, 4000)); });
   ipcMain.on("lume:janela", (e) => { if (daCamada(e)) acoes.janela(); });
   // Cursor em cima de algo clicável (cápsula, cartão, campo): a camada recebe o mouse; fora, atravessa.

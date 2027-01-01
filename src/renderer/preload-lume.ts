@@ -7,7 +7,7 @@ import { contextBridge, ipcRenderer } from "electron";
 const CANAIS = [
   "lume:abrir", "lume:fechar", "lume:tema", "lume:cartoes", "lume:desenhando",
   "lume:cursor", "lume:status", "voice:parcial", "voice:action-label", "lume:marcas", "lume:confirmar", "lume:tarefa", "lume:tarefas", "lume:quadro", "lume:desenho", "lume:liberar", "lume:afastar", "lume:sossego",
-  "lume:aovivo-ligar", "lume:aovivo-estado", "lume:aovivo-aviso",
+  "lume:aovivo-ligar", "lume:aovivo-estado", "lume:aovivo-aviso", "lume:olho-ligar", "lume:olho-estado",
   "voice:state", "voice:transcript", "voice:reply", "voice:error", "voice:audio-level",
   "chat:chunk", "chat:reply", "chat:error", "chat:busy", "chat:tela", "tts:falando",
 ] as const;
@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld("ely", {
   parar: () => ipcRenderer.send("lume:parar"),
   janela: () => ipcRenderer.send("lume:janela"),
   aoVivo: () => ipcRenderer.send("lume:aovivo"),
+  olho: () => ipcRenderer.send("lume:olho"),
   // Só a cápsula é atendida nestes: é nela que a conversa ao vivo roda.
   vivo: {
     config: () => ipcRenderer.invoke("lume:aovivo-config"),
@@ -35,6 +36,8 @@ contextBridge.exposeInMainWorld("ely", {
     ferramenta: (nome: string, args: unknown, ouvido: string) => ipcRenderer.invoke("aoVivo:ferramenta", nome, args, ouvido),
     resposta: (ouvido: string) => ipcRenderer.invoke("aoVivo:resposta", ouvido),
     estado: (ligado: boolean, falhou: boolean) => ipcRenderer.send("lume:aovivo-estado", ligado === true, falhou === true),
+    olho: (ligado: boolean) => ipcRenderer.send("lume:olho-estado", ligado === true),
+    olhar: () => ipcRenderer.invoke("lume:olhar"),
     fala: (dele: boolean, texto: string) => ipcRenderer.send("lume:aovivo-fala", dele === true, String(texto ?? "")),
   },
   estado: () => ipcRenderer.invoke("lume:estado"),

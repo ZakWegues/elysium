@@ -163,6 +163,12 @@ function unicoCampo(elementos: Elemento[]): Elemento | undefined {
   return l.length === 1 && e.tipo === "Edit" && !e.foco && !e.senha && e.estado !== "desativado" && !CAMPO_DE_BUSCA.test(semAcento(e.nome)) ? e : undefined;
 }
 
+/** O id do primeiro clique numa resposta pela metade, ou null enquanto não dá para saber. Pura. */
+export function miraDoComeco(pedaco: string): number | null {
+  const q = /"passos"\s*:\s*\[\s*(\{[^{}]*\}?)/.exec(pedaco)?.[1] ?? "", id = /"id"\s*:\s*(\d+)\s*[,}]/.exec(q);
+  return id && /"acao"\s*:\s*"clicar(?:_duplo|_direito)?"/.test(q) ? Number(id[1]) : null;
+}
+
 /** O controle que o modelo descreveu sem dar o id: o nome inteiro, ou o nome entre aspas na descrição. Só vale se for um só. */
 export function peloNome(alvo: unknown, elementos: Elemento[]): Elemento | null {
   const t = semAcento(alvo).trim(); if (!t) return null;
@@ -177,7 +183,7 @@ function lerPasso(o: any, elementos: Elemento[]): Passo {
   const p: Passo = { acao: o.acao, fala: String(o.fala ?? "").trim().slice(0, 1200), arriscado: o.arriscado === true };
   if (p.acao.startsWith("clicar") || p.acao === "arrastar") {
     const e = (o.id == null ? null : elementos.find((e) => e.id === Number(o.id))) || peloNome(o.alvo, elementos);
-    if (e) Object.assign(p, { x: e.x, y: e.y, alvo: e.nome || e.tipo, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } });
+    if (e) Object.assign(p, { x: e.x, y: e.y, alvo: e.nome || e.tipo, caixa: { l: e.l, t: e.t, w: e.w, h: e.h }, ...(e.perto ? { perto: e.perto } : {}) });
     else {
       p.procurar = String(o.alvo || o.fala || "").trim().slice(0, 200); p.alvo = p.procurar;
       if (!p.procurar) throw new Error("clique sem alvo");
@@ -212,7 +218,7 @@ export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focad
   if (p.arriscado && !(p.tecla === "enter" && naoEhConversa({ nome: "", processo: "", ...foco } as Focado)) && !["esperar", "concluir", "perguntar", "rolar", "abrir"].includes(p.acao)) return p.fala || "ação difícil de desfazer";
   if (p.acao.startsWith("clicar")) {
     const nome = [p.alvo, ctx.nomeNoPonto].filter(Boolean).join(" | ");
-    if (DIFICIL_DE_DESFAZER.test(semAcento(nome))) return `Clicar em "${(p.alvo || ctx.nomeNoPonto || "").slice(0, 80)}"`;
+    if (DIFICIL_DE_DESFAZER.test(semAcento(nome))) return `Clicar em "${(p.alvo || ctx.nomeNoPonto || "").slice(0, 80)}"${p.perto ? `, ${p.perto}` : ""}`;
   }
   if (p.acao === "arrastar" && /\b(lixeira|lixo|trash|recycle bin)\b/.test(semAcento(p.para))) return `Jogar "${(p.alvo ?? "").slice(0, 80)}" na lixeira`;
   if (p.acao === "escrever" && TERMINAL.test(foco.processo ?? "")) return `Escrever num terminal: ${(p.texto ?? "").slice(0, 200)}`;

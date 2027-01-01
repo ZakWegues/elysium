@@ -110,7 +110,7 @@
   /** Troca o texto do chip com um esmaecer curto (o texto novo entra por cima). */
   let vivo = false;
   function mostrarStatus(texto) {
-    if (!texto && vivo && !resposta) texto = "Ao vivo, pode falar";
+    if (!texto && vivo && !resposta) texto = ely.classList.contains("olhando") ? "Vendo sua tela" : "Ao vivo, pode falar";
     if (texto === ultimoStatus) return;
     ultimoStatus = texto;
     estadoEl.classList.toggle("ve", !!texto);
@@ -875,6 +875,7 @@
   bola.addEventListener("lostpointercapture", soltar);
   $("mic").addEventListener("click", () => window.ely.ouvir());
   $("vivo").addEventListener("click", () => window.ely.aoVivo());
+  $("olho").addEventListener("click", () => window.ely.olho());
   $("abrir").addEventListener("click", () => window.ely.janela());
   $("parar").addEventListener("click", () => window.ely.parar());
   $("fechar").addEventListener("click", () => window.ely.fechar());
@@ -1007,6 +1008,11 @@
     if (vivo) esconderBalao(); else ultimoStatus = "?";
     if (!trabalhando) mostrarStatus("");
     adiarFechar();
+  });
+  window.ely.ao("lume:olho-estado", (v) => {
+    ely.classList.toggle("olhando", v === true);
+    const b = $("olho"); b.setAttribute("aria-pressed", v === true); b.title = v ? "Parar de mostrar" : "Mostrar minha tela"; b.setAttribute("aria-label", b.title);
+    if (!trabalhando) mostrarStatus("");
   });
   // O que ele disse e o que o Lume respondeu na conversa ao vivo (lume-vivo.js).
   window.capsula = { ouviu: (t) => falaFinal(t), disse: (t) => respostaFinal(t), nivel: nivelDaVoz };

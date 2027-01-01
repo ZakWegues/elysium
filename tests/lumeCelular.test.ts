@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { abrirNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, perigoNoCelular, semDizerCelular, soAbrir, telaDaChave, type Entrega } from "../src/services/lume/maosDoCelular";
+import { abrirNoCelular, chaveNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, perigoNoCelular, semDizerCelular, soAbrir, telaDaChave, type Entrega } from "../src/services/lume/maosDoCelular";
 import { dividir } from "../src/services/lume/partes";
 import { pesquisaDireta } from "../src/services/lume/rapido";
 import { rodar } from "../src/services/lume/tarefa";
@@ -93,6 +93,12 @@ describe("a tarefa inteira pelo celular", () => {
   });
 });
 
+it("as chaves do celular: a ordem direta, e só para o que é chave", () => {
+  const t = (p: string) => chaveNoCelular(p)?.acao ?? null;
+  expect(["liga o wifi", "desliga o bluetooth do celular", "ativa o modo avião", "tira o modo escuro", "liga os dados móveis", "ativa o não perturbe", "brilho em 40%", "bota o brilho no máximo", "brilho em 0"].map(t))
+    .toEqual(["chave_wifi_1", "chave_bluetooth_0", "chave_aviao_1", "chave_escuro_0", "chave_dados_1", "chave_silencio_1", "chave_brilho_40", "chave_brilho_100", "chave_brilho_1"]);
+  for (const p of ["liga pra minha mãe", "liga a lanterna", "tira um print", "tira o som", "desliga o celular", "abre o wifi", "liga o wifi do vizinho"]) expect(t(p), p).toBeNull();
+});
 describe("o que o Android faz na hora", () => {
   const g = (t: string) => gestoNoCelular(t)?.acao ?? null;
   it("entende os pedidos do dia a dia", () => {

@@ -24,7 +24,7 @@ export function aparenciaDoLume(): { tema: string; claro: boolean; design: strin
 function previa(ligar: boolean): void {
   if (!ligar) { desligarAoVivo("lume"); return; }
   ligarAoVivo("lume", (q) => enviarAJanela("lume:quadro", { jpeg: q.jpeg, cursor: q.cursor }));
-  ajustarAoVivo({ largura: 1120, fps: 12 });
+  ajustarAoVivo({ largura: 1120, fps: 15 });
 }
 
 /** O ícone dele, num arquivo de verdade: o Windows não lê ícone de dentro do pacote do app. */

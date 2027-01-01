@@ -144,6 +144,20 @@ export function telaDaChave(pedido: string): string | null {
   const tela = m && ([[/^wi-?fi$/, "WIFI"], [/^bluetooth$/, "BLUETOOTH"], [/^modo aviao$/, "AIRPLANE_MODE"], [/^(?:localizacao|gps)$/, "LOCATION_SOURCE"], [/^nfc$/, "NFC"], [/^(?:economia de (?:bateria|energia)|modo de economia)$/, "BATTERY_SAVER"], [/^modo escuro$/, "DISPLAY"]] as const).find(([r]) => r.test(m[1]));
   return tela ? `ajustes_${tela[1]}` : null;
 }
+/** As chaves que o celular vira na hora quando ele liga o Shizuku (01/01). O nome, e como contar o que fez. */
+const CHAVES: [RegExp, string, string][] = [
+  [/^wi-?fi$/, "wifi", "o Wi-Fi"], [/^bluetooth$/, "bluetooth", "o Bluetooth"], [/^(?:dados(?: moveis)?|internet movel|4g|5g)$/, "dados", "os dados móveis"], [/^modo aviao$/, "aviao", "o modo avião"],
+  [/^(?:localizacao|gps)$/, "local", "a localização"], [/^nfc$/, "nfc", "o NFC"], [/^(?:modo )?(?:escuro|noturno)$|^tema escuro$/, "escuro", "o modo escuro"],
+  [/^(?:modo )?(?:economia de (?:bateria|energia)|de economia)$/, "economia", "a economia de bateria"], [/^(?:modo )?(?:nao (?:perturbe|incomode))$/, "silencio", "o Não perturbe"], [/^(?:rotacao(?: automatica)?|giro automatico)$/, "giro", "a rotação automática"],
+];
+/** "Liga o Wi-Fi", "desativa o modo avião", "brilho em 40%": a ordem direta para o Android, ou null. Sem o Shizuku, quem faz é a tela de Configurações. Pura. */
+export function chaveNoCelular(pedido: string): { acao: string; fala: string } | null {
+  const t = norm(semDizerCelular(pedido)).replace(/[.!?]+$/, "").replace(/^(?:(?:lume|ei|agora|ai|por favor|pode)[, ]+)+/, "").trim();
+  const b = /^(?:(?:bot|coloc|deix|poe|ponh|mud)\w* )?(?:o )?brilho (?:no|em|a|pra|para) (maximo|talo|minimo|metade|\d{1,3})(?: ?%| por cento)?$/.exec(t);
+  if (b) { const n = /^(?:maximo|talo)$/.test(b[1]) ? 100 : b[1] === "minimo" ? 1 : b[1] === "metade" ? 50 : Math.max(1, Math.min(100, Number(b[1]))); return { acao: `chave_brilho_${n}`, fala: `Brilho em ${n}%.` }; }
+  const m = /^(?:(lig|ativ|habilit)|deslig|desativ|desabilit|tir)\w* (?:[oa]s? )?(.+)$/.exec(t), c = m && CHAVES.find(([r]) => r.test(m[2]));
+  return c ? { acao: `chave_${c[1]}_${m[1] ? 1 : 0}`, fala: `${m[1] ? "Liguei" : "Desliguei"} ${c[2]}.` } : null;
+}
 /** "Entra no site chess.com", "abre o site do Termo": o endereço, ou null. Só o nome ("abre o YouTube") é o app. Pura. */
 export function siteNoPedido(pedido: string): string | null {
   const m = /^(?:me )?(?:abr\w*|entr\w*|acess\w*|vai) (?:n?[oa] |em )?((?:site|pagina) (?:d[oae] )?)?(\S+(?: \S+){0,3})$/.exec(norm(semDizerCelular(pedido)).replace(/[!?.]+$/, ""));
@@ -151,7 +165,7 @@ export function siteNoPedido(pedido: string): string | null {
 }
 /** O que se pede a um celular e não a um PC: ligar, chamar um carro, postar. Senão iria para a conversa. Pura. */
 const SO_NO_CELULAR = /^(?:me )?(?:lev\w* (?:pra|para|ate|pro|ao?)\b.+ n[oa] |cham\w* (?:um|uma|o) |ped\w* (?:um|uma|o|a) .+ n[oa] |tir\w* (?:uma? )?(?:selfie|foto)|post\w* |delet\w* |grav\w* (?:a tela|um video|um audio)|faz\w* (?:uma )?(?:chamada|ligacao)|(?:fal|avis|diz)\w* (?:pr[ao]|para|com|[oa]) .+ que )/;
-export const tarefaDoCelular = (pedido: string): boolean => { const q = soAbrir(pedido); return !!siteNoPedido(pedido) || SO_NO_CELULAR.test(norm(pedido)) || !!gestoNoCelular(pedido) || !!telaDaChave(pedido) || !!q && (/^(?:me )?(?:abr|entr)/.test(norm(pedido)) || nomeConhecido(norm(q))); };
+export const tarefaDoCelular = (pedido: string): boolean => { const q = soAbrir(pedido); return !!siteNoPedido(pedido) || SO_NO_CELULAR.test(norm(pedido)) || !!gestoNoCelular(pedido) || !!chaveNoCelular(pedido) || !!telaDaChave(pedido) || !!q && (/^(?:me )?(?:abr|entr)/.test(norm(pedido)) || nomeConhecido(norm(q))); };
 /** O pedido é no outro aparelho: "abre a calculadora no PC". Pura. */
 export const pedeNoPc = (pedido: string): boolean => /\b(?:no|do|pelo) (?:meu )?(?:pc|computador|notebook)\b/.test(norm(pedido));
 /** Null: o APK ainda não sabe, e o cérebro faz do jeito dele. */

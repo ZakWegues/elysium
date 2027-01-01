@@ -7,9 +7,11 @@ import type { Lido } from "./leitura";
 
 export interface Elemento {
   id: number; tipo: string; nome: string; valor?: string; estado?: string; foco?: boolean; senha?: boolean;
+  /** Outro controle tem o mesmo nome, ou este não tem nome: o que está escrito perto, para saber qual é. */
+  perto?: string;
   x: number; y: number; l: number; t: number; w: number; h: number; coberto?: boolean;
 }
-export interface Janela { titulo: string; processo: string; elementos: Elemento[]; textos?: string[]; area?: boolean; bloqueada?: boolean; /** Roda como administrador: o Windows joga fora o clique de um programa comum. */ administrador?: boolean; endereco?: string }
+export interface Janela { titulo: string; processo: string; elementos: Elemento[]; textos?: string[]; /** O tamanho da tela, para dizer onde fica um ícone sem nome. */ tela?: { w: number; h: number }; area?: boolean; bloqueada?: boolean; /** Roda como administrador: o Windows joga fora o clique de um programa comum. */ administrador?: boolean; endereco?: string }
 export interface Foto { jpg: string; mini?: string; w: number; h: number }
 export interface Focado { nome: string; tipo: string; senha?: boolean; processo: string; titulo?: string; bloqueada?: boolean }
 export interface Visto { janela: Janela; foto: Foto }
@@ -19,6 +21,8 @@ export interface Passo {
   x?: number; y?: number; alvo?: string; caixa?: { l: number; t: number; w: number; h: number };
   /** Arrastar: onde solta. Sem o ponto, `para` é procurado na foto. */
   para?: string; x2?: number; y2?: number;
+  /** Havia mais de um com este nome: o que está escrito perto dele. */
+  perto?: string;
   procurar?: string; texto?: string; tecla?: string; passos?: number; ate?: string;
   /** Digitar foi pensado olhando a janela deste programa: se outro entrou na frente, não vale. */
   naJanela?: string;
@@ -42,6 +46,8 @@ export interface DadosParaPensar {
   contexto?: string;
   /** Os apelidos da ficha ("nome", "endereco"): o valor nunca vai no pedido. */
   apelidos?: string[];
+  /** O alvo do primeiro clique, assim que ele aparece na resposta que ainda está chegando. */
+  aoMirar?(id: number): void;
 }
 /** O que ele mostrou: clicou no lugar (`clicou`: na tela de verdade, então já foi), ou explicou em palavras. */
 export interface Mostrado { x: number; y: number; nome: string; clicou: boolean }

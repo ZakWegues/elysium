@@ -5,7 +5,7 @@ import { anotarLimites, falhaHttp, modeloBloqueado, registrarFalha, registrarSuc
 import { quemOcupaGpu } from "../gpuGuard";
 import { garantirOllama } from "../ollamaVivo";
 import { TIPO_LIDO } from "./leitura";
-import { extrairJson } from "./regras";
+import { extrairJson, miraDoComeco } from "./regras";
 import type { DadosParaPensar, Elemento, Rodada } from "./tipos";
 
 /**
@@ -56,9 +56,9 @@ const SEM_ROLAR = esquemaDe(PASSO.anyOf.filter((f) => !("direcao" in f.propertie
 
 const SISTEMA = `Você é o Lume. Você usa o computador Windows do usuário com o mouse e o teclado dele para fazer o que ele pediu no chat.
 A cada volta você recebe a foto da tela agora, os controles da janela da frente ("id|tipo|nome" e o estado) e o que já foi feito, com o resultado. Responda SÓ JSON:
-{"vejo":"até 15 palavras: o que falta do pedido","passos":[{"fala":"o que vai fazer, curto, começando com o verbo: Abrindo..., Escrevendo...","acao":"...","id":número ou null,"alvo":"descrição do que clicar","para":"onde soltar","texto":"...","tecla":"...","direcao":"cima|baixo","arriscado":true|false}]}
+{"vejo":"até 15 palavras: o que falta do pedido","passos":[{"acao":"...","id":número ou null,"alvo":"descrição do que clicar","para":"onde soltar","texto":"...","tecla":"...","direcao":"cima|baixo","arriscado":true|false,"fala":"o que vai fazer, curto, começando com o verbo: Abrindo..., Escrevendo..."}]}
 Ações:
-- clicar, clicar_duplo, clicar_direito: "id" do controle da lista. Procure bem na lista antes. Só se ele não está nela mas aparece na foto, id null e descreva em "alvo" o que é, a cor e onde fica.
+- clicar, clicar_duplo, clicar_direito: "id" do controle da lista. Procure bem na lista antes. Só se ele não está nela mas aparece na foto, id null e descreva em "alvo" o que é, a cor e onde fica. Controles de mesmo nome trazem [perto de "..."], o que está escrito ao lado: escolha o da linha ou do cartão certo.
 - arrastar: pega o controle "id" (ou o que está em "alvo") e solta em cima de "para", o nome do lugar.
 - escrever: digita "texto" (só o que vai no campo, sem as instruções do usuário: de "escreve oi, mas não envia" o texto é "oi") no campo "id". Se ele já tem algo, o texto entra no fim. Para trocar o que está escrito, tecla "ctrl+a" antes.
 - tecla: "enter", "esc", "tab", "ctrl+l", "ctrl+t", "alt+left", "win+m"...
@@ -93,7 +93,7 @@ const NO_CELULAR = SISTEMA
   .replace(/ Para trocar o que está escrito, .*/, ' Para trocar o que está escrito, tecla "ctrl+a" antes: é a única que existe com ctrl.')
   .replace(/- abrir: .*/, '- abrir: abre pelo nome um app instalado ("texto" = nome). Use isto em vez de procurar o ícone.')
   .replace("- Se o lugar abriu mas está vazio", "- Escrever numa busca ou dar um nome não confirma nada: mande a tecla enter junto, ou toque no botão de confirmar.\n- Lista com páginas: siga em Próxima até achar ou até acabar o botão.\n- Se o lugar abriu mas está vazio");
-const linha = (e: Elemento): string => `${e.id}|${e.tipo}|${e.nome}${e.valor ? ` = "${e.valor}"${/^\{\{.*\}\}$/.test(e.valor) ? " (já preenchido com o valor certo)" : ""}` : ""}${e.estado ? ` (${e.estado})` : ""}${e.foco ? " (foco)" : ""}`;
+const linha = (e: Elemento): string => `${e.id}|${e.tipo}|${e.nome}${e.perto ? ` [${e.perto}]` : ""}${e.valor ? ` = "${e.valor}"${/^\{\{.*\}\}$/.test(e.valor) ? " (já preenchido com o valor certo)" : ""}` : ""}${e.estado ? ` (${e.estado})` : ""}${e.foco ? " (foco)" : ""}`;
 
 function mensagem({ pedido, conversa, passos, janela, icones, apelidos, contexto }: DadosParaPensar): string {
   return [
@@ -115,7 +115,13 @@ export interface Cerebro { fila?: typeof FILA; rota?: (elo: Elo) => Rota | null;
 
 /** Os próximos passos, já conferidos por `ler`. */
 export const pensar = (dados: DadosParaPensar, sinal: AbortSignal, ler: (t: string) => Rodada, c: Cerebro = {}): Promise<Rodada> =>
-  responder(c, "pensar", dados.celular ? NO_CELULAR : SISTEMA, mensagem(dados), dados.noFim ? SEM_ROLAR : ESQUEMA, dados.jpg, sinal, ler);
+  responder(c, "pensar", dados.celular ? NO_CELULAR : SISTEMA, mensagem(dados), dados.noFim ? SEM_ROLAR : ESQUEMA, dados.jpg, sinal, ler, mirando(dados.aoMirar));
+
+/** Chama `f` uma vez, com o alvo do primeiro clique, assim que ele aparece na resposta que ainda está chegando. */
+function mirando(f?: (id: number) => void): ((texto: string) => void) | undefined {
+  let foi = false;
+  return f && ((t) => { const id = foi ? null : miraDoComeco(t); if (id != null) { foi = true; f(id); } });
+}
 
 /** Acha na foto o ponto de um alvo que não está na lista. Devolve {x, y} de 0 a 1000. */
 export const localizar = (oque: string, jpg: string, sinal: AbortSignal, c: Cerebro = {}): Promise<{ x: number; y: number } | null> =>
@@ -160,14 +166,15 @@ type Falha = Error & { limite?: boolean; /** o provedor disse quando voltar */ p
 const castigo = new Map<string, number>(); // modelo -> até quando fica fora, depois de falhar
 export function perdoarTodos(): void { castigo.clear(); }
 const LARGADA = 7000; // se o primeiro não respondeu nesse tempo, o próximo começa junto
+const MUDO = 2500; // e se em fluxo ele nem começou a escrever: metade das respostas já está pronta antes disto (01/01)
 
 /** A nuvem primeiro; se ninguém de lá respondeu (sem internet, sem cota, sem chave), o modelo deste PC. */
-async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T): Promise<T> {
+async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T, aoChegar?: (texto: string) => void): Promise<T> {
   const rota = c.rota ?? rotaDe, fila = (c.fila ?? FILA)[qual].flatMap((elo) => { const r = rota(elo); return r ? [{ elo, r }] : []; });
   const local = c.local === undefined ? { provedor: "ollama", modelo: MODELO_LOCAL } as Elo : c.local;
   let erro: Error = new Error("Falta uma chave da Groq ou do Gemini. Coloque em Ajustes, PC, Chaves.");
   if (fila.length) {
-    try { return await correr(fila, sistema, texto, esquema, jpg, sinal, ler); }
+    try { return await correr(fila, sistema, texto, esquema, jpg, sinal, ler, aoChegar); }
     catch (e) { if (sinal.aborted || (e as { invalida?: boolean }).invalida) throw e; erro = e as Error; }
   }
   const r = local && rota(local);
@@ -175,14 +182,14 @@ async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: strin
   const quem = await quemOcupaGpu();
   if (quem) throw new Error(`${erro.message} O modelo deste PC também não dá agora: ${quem} está usando a placa de vídeo.`);
   if (!(await garantirOllama(r.url))) throw erro;
-  return ler(await chamar(local, r, sistema, texto, esquema, jpg, sinal));
+  return ler(await chamar(local, r, sistema, texto, esquema, jpg, sinal, aoChegar));
 }
 
 /**
  * Os modelos correm: o próximo larga quando o anterior falha ou demora, e vale a primeira resposta
  * que `ler` aceita.
  */
-function correr<T>(fila: { elo: Elo; r: Rota }[], sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T): Promise<T> {
+function correr<T>(fila: { elo: Elo; r: Rota }[], sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T, aoChegar?: (texto: string) => void): Promise<T> {
   const agora = Date.now(), livre = (e: Elo) => !((castigo.get(e.modelo) ?? 0) > agora) && !modeloBloqueado(e.provedor, e.modelo);
   const bons = fila.filter((q) => livre(q.elo)), nomes = bons.length ? bons : fila;
   const fim = new AbortController(), tudo = AbortSignal.any([sinal, fim.signal]);
@@ -197,8 +204,14 @@ function correr<T>(fila: { elo: Elo; r: Rota }[], sistema: string, texto: string
       while (i < nomes.length && semChave.has(nomes[i].elo.provedor)) i++;
       if (acabou || i >= nomes.length) return;
       const { elo, r } = nomes[i++]; vivos++;
-      relogio = setTimeout(largar, LARGADA);
-      chamar(elo, r, sistema, texto, esquema, jpg, tudo).then(ler).then((v) => { castigo.delete(elo.modelo); encerrar(() => sim(v)); }, (e: Falha) => {
+      let mudo = true;
+      const meu = relogio = setTimeout(largar, aoChegar ? MUDO : LARGADA);
+      const chegou = aoChegar && ((t: string) => {
+        if (acabou) return;
+        if (mudo) { mudo = false; if (relogio === meu) { clearTimeout(meu); relogio = setTimeout(largar, LARGADA); } }
+        aoChegar(t);
+      });
+      chamar(elo, r, sistema, texto, esquema, jpg, tudo, chegou).then(ler).then((v) => { castigo.delete(elo.modelo); encerrar(() => sim(v)); }, (e: Falha) => {
         if (acabou) return;
         vivos--; ultimo = e; castigo.set(elo.modelo, Date.now() + (e.pausa || (e.limite ? 60000 : 20000)));
         if (e.chave) semChave.add(elo.provedor); // a chave recusada vale para todos os modelos dela
@@ -224,7 +237,32 @@ function aquecer(url: string, modelo: string, recarregou: boolean): void {
     messages: [{ role: "system", content: SISTEMA }, { role: "user", content: "a ".repeat(490) }] }) }).then((r) => r.text()).catch(() => { aquecido = ""; });
 }
 
-async function chamar(elo: Elo, rota: Rota, sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal): Promise<string> {
+/**
+ * Junta a resposta que vem aos pedaços e avisa a cada um com o texto até ali. Devolve no formato da resposta
+ * inteira. O PC manda uma linha JSON por pedaço; a nuvem, linhas "data: {...}" até "[DONE]".
+ */
+async function emFluxo(r: Response, local: boolean, aoChegar: (texto: string) => void): Promise<unknown> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let texto = "", resto = "", fim: any = {};
+  const linha = (l: string): void => {
+    const t = local ? l.trim() : l.startsWith("data:") ? l.slice(5).trim() : "";
+    if (!t || t === "[DONE]") return;
+    const j = JSON.parse(t);
+    if (j.error) throw new Error("o modelo devolveu um erro no meio");
+    const novo = (local ? j.message?.content : j.choices?.[0]?.delta?.content) ?? "";
+    if (local && j.done) fim = j;
+    if (novo) { texto += novo; aoChegar(texto); }
+  };
+  const le = new TextDecoder();
+  for await (const p of r.body as unknown as AsyncIterable<Uint8Array>) {
+    const linhas = (resto + le.decode(p, { stream: true })).split("\n"); resto = linhas.pop() ?? "";
+    linhas.forEach(linha);
+  }
+  linha(resto + le.decode());
+  return local ? { ...fim, message: { content: texto } } : { choices: [{ message: { content: texto } }] };
+}
+
+async function chamar(elo: Elo, rota: Rota, sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, aoChegar?: (texto: string) => void): Promise<string> {
   const local = elo.provedor === "ollama", nome = NOME[elo.provedor], t0 = Date.now();
   const prazo = AbortSignal.any([sinal, AbortSignal.timeout(local ? 180000 : 45000)]);
   let url: string, corpo: unknown;
@@ -232,11 +270,11 @@ async function chamar(elo: Elo, rota: Rota, sistema: string, texto: string, esqu
     url = `${rota.url}/api/chat`;
     // Para decidir com a lista basta uma foto menor; a mira usa a inteira.
     if ((esquema === ESQUEMA || esquema === SEM_ROLAR) && jpg) jpg = nativeImage.createFromBuffer(Buffer.from(jpg, "base64")).resize({ width: 896 }).toJPEG(80).toString("base64");
-    corpo = { model: elo.modelo, stream: false, think: false, format: esquema, options: { temperature: 0, num_ctx: 8192, num_predict: 900 }, keep_alive: "10m",
+    corpo = { model: elo.modelo, stream: !!aoChegar, think: false, format: esquema, options: { temperature: 0, num_ctx: 8192, num_predict: 900 }, keep_alive: "10m",
       messages: [{ role: "system", content: sistema }, { role: "user", content: texto, ...(jpg ? { images: [jpg] } : {}) }] };
   } else {
     url = `${rota.url}/chat/completions`;
-    corpo = { model: elo.modelo, temperature: 0, max_tokens: sistema === LEITURA ? 900 : 320, ...(elo.provedor === "groq" ? { reasoning_effort: "none" } : {}), messages: [{ role: "system", content: sistema },
+    corpo = { model: elo.modelo, ...(aoChegar ? { stream: true } : {}), temperature: 0, max_tokens: sistema === LEITURA ? 900 : 320, ...(elo.provedor === "groq" ? { reasoning_effort: "none" } : {}), messages: [{ role: "system", content: sistema },
       { role: "user", content: [{ type: "text", text: texto }, ...(jpg ? [{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${jpg}` } }] : [])] }] };
   }
   let r: Response;
@@ -257,7 +295,11 @@ async function chamar(elo: Elo, rota: Rota, sistema: string, texto: string, esqu
     if (r.status === 429) throw Object.assign(new Error(`${nome} está no limite de uso agora.`), { limite: true, pausa: f.esperaMs && pausa });
     throw new Error(`${nome} respondeu ${r.status}.`);
   }
-  const j = await r.json() as { load_duration?: number; message?: { content?: string }; choices?: { message?: { content?: string } }[] };
+  const j = (aoChegar ? await emFluxo(r, local, aoChegar).catch((e: Error) => {
+    if (sinal.aborted) throw e;
+    if (!local) registrarFalha(elo.provedor, elo.modelo, { rede: true });
+    throw new Error(`${nome} parou no meio da resposta.`);
+  }) : await r.json()) as { load_duration?: number; message?: { content?: string }; choices?: { message?: { content?: string } }[] };
   if (!local) { registrarSucesso(elo.provedor, elo.modelo); anotarLimites(elo.provedor, elo.modelo, r.headers); }
   if (elo.provedor === "gemini") registrarUsoGemini("texto", elo.modelo, 200);
   console.log(`[lume] ${elo.modelo} em ${Date.now() - t0} ms`);

@@ -63,7 +63,8 @@ const LIMPAR = `const espera = (ms) => new Promise((ok) => setTimeout(ok, ms)); 
 const MANDAR = { tema: (c) => ({ tema: "basico-elisio", design: c.pele, claro: c.modo === "claro", movimento: "nunca", cor: "#f0b955", ms: 250 }) };
 const TAREFA = { trabalhando: true, pedido: "Abrir o boletim da escola", agora: "Clicando em Notas", parte: { de: 1, total: 2 }, passos: ["Abrir o navegador", "Entrar no site da escola", "Clicar em Notas"].map((texto) => ({ texto })), pergunta: "", confirma: "", fim: null };
 const LUME = [
-  T("lume-janela", "", {}), T("lume-janela-trabalhando", "", { canais: [["lume:tarefa", TAREFA]] }),
+  T("lume-janela", "", {}), T("lume-janela-vivo", "", { canais: [["lume:aovivo-estado", true]] }), T("lume-janela-olho", "", { canais: [["lume:aovivo-estado", true], ["lume:olho-estado", true]] }),
+  T("lume-janela-trabalhando", "", { canais: [["lume:tarefa", TAREFA]] }),
   T("lume-janela-vigia", "", { canais: [["lume:tarefa", { ...TAREFA, trabalhando: false, passos: [], vigias: [{ id: "a", condicao: "o download terminar", em: 0 }, { id: "b", condicao: "a partida for encontrada", em: 0 }] }]] }),
   T("lume-janela-conversa", "", { canais: [["lume:tarefa", { ...TAREFA, trabalhando: false, passos: [] }], ["voice:transcript", "O que tem na minha tela?"], ["chat:reply", "Um documento aberto com o trabalho de história e uma aba de vídeo pausada."], ["lume:confirmar", { id: "x", texto: "Posso fechar o vídeo?" }]] }),
   ...["jeito", "dados", "senhas", "tarefas"].map((a) => T("lume-ajustes-" + a, `if (!document.body.classList.contains("ajustando")) document.getElementById("abrir-ajustes").click(); document.querySelector('[data-aba="${a}"]').click();`)),

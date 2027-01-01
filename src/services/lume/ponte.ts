@@ -33,6 +33,8 @@ export interface PonteDoLume {
   /** Os botões e o texto da tela do PC, para tocar pelo nome no celular. */
   tela(): Promise<unknown>;
   tocar(nome: string, x: number, y: number): Promise<Fim>;
+  /** A próxima imagem da tela do PC para a conversa ao vivo do celular; null sem novidade. */
+  olhar(fechar: boolean): Promise<{ jpg?: string; bloqueada?: boolean } | null>;
   pararDeVigiar(id?: string): boolean;
 }
 let ponte: PonteDoLume | null = null;

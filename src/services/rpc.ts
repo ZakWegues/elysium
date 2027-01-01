@@ -1301,6 +1301,8 @@ const METHODS: Record<string, MethodDef> = {
   "lume.estado": { handler: async () => lume().estado() },
   // 26/12: os botões da tela do PC na mão dele, sem IA; e parar o que está sendo vigiado.
   "lume.tela": { handler: async () => lume().tela() },
+  // 01/01: a tela do PC na conversa ao vivo do celular. Espera mudar; no máximo uma imagem por segundo.
+  "lume.olhar": { handler: async (p) => ({ olhada: await lume().olhar((p as { fechar?: unknown } | undefined)?.fechar === true) }) },
   "lume.tocar": {
     destructive: true,
     handler: async (p) => {

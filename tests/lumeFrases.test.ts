@@ -536,7 +536,7 @@ abre o zap >> fecha ele => abre WhatsApp >> faz inicio
 
 type Janela = { h: number; titulo: string; processo: string; frente?: boolean };
 const v = vi.hoisted(() => ({
-  fez: [] as string[], criadas: [] as string[], passos: 0, /** Contagem de passos quando a janela veio para a frente: na mesma ação, foi só para a tecla. */ trouxe: -1, janelas: [] as Janela[], url: "", agora: 1_800_000_000_000, h: 10,
+  fez: [] as string[], shizuku: false, criadas: [] as string[], passos: 0, /** Contagem de passos quando a janela veio para a frente: na mesma ação, foi só para a tecla. */ trouxe: -1, janelas: [] as Janela[], url: "", agora: 1_800_000_000_000, h: 10,
   programas: ["Google Chrome", "Microsoft Edge", "Discord", "Spotify", "Steam", "Epic Games Launcher", "Fortnite", "VALORANT", "Roblox Player", "Minecraft Launcher", "WhatsApp", "Telegram Desktop", "Calculadora", "Bloco de notas", "Paint", "Configurações", "Explorador de Arquivos", "Gerenciador de Tarefas", "Painel de Controle", "Microsoft Store", "Word", "Excel", "PowerPoint", "Visual Studio Code", "OBS Studio", "VLC media player", "CapCut", "Câmera", "Fotos", "Relógio", "Ferramenta de Captura"],
 }));
 const BUSCAS: [RegExp, string][] = [[/google\.com\/search\?tbm=isch/, "imagens"], [/google\.com\/maps/, "maps"], [/play\.google/, "play"], [/google\.com\/search/, "google"], [/youtube\.com\/results/, "youtube"], [/github\.com\/search/, "github"], [/mercadolivre/, "mercadolivre"], [/amazon/, "amazon"], [/shopee/, "shopee"], [/kabum/, "kabum"], [/reddit/, "reddit"], [/steampowered/, "steam"]];
@@ -627,6 +627,8 @@ async function noCelular(pedido: string): Promise<void> {
       const url = String(dados.url ?? ""), nome = String(dados.nome ?? ""), acao = String(dados.acao ?? "");
       if (cmd === "abrir" && url) { abriuUrl(url); return { n, ok: { aberto: "Chrome" } }; }
       if (cmd === "abrir") { const a = noAparelho(nome); if (a) v.fez.push(`abre ${a}`); return { n, ok: a ? { aberto: a } : { instalados: APPS } }; }
+      // Sem o Shizuku, o Android não deixa virar a chave: o Lume abre a tela dela.
+      if (cmd === "sistema" && acao.startsWith("chave_") && !v.shizuku) return { n, ok: { feito: false } };
       if (cmd === "sistema") { v.fez.push(acao.startsWith("ajustes_") ? `ajuste ${acao.slice(8)}` : `faz ${acao}`); return { n, ok: { feito: true } }; }
       if (cmd === "rolar") v.fez.push(`rola ${Number(dados.passos) > 0 ? "cima" : "baixo"}`);
       return { n, ok: {} };
@@ -652,6 +654,13 @@ beforeEach(() => {
   v.janelas = [{ h: 1, titulo: "YouTube - Google Chrome", processo: "chrome", frente: true }, { h: 2, titulo: "geral - Discord", processo: "Discord" }, { h: 3, titulo: "Spotify", processo: "Spotify" }];
   definirLume({ ensinada: ehEnsinada, retoma: podeRetomar } as unknown as PonteDoLume);
   return () => { vi.unstubAllGlobals(); vi.restoreAllMocks(); };
+});
+
+it("no celular com o Shizuku, a chave vira na hora, sem abrir a tela", async () => {
+  v.shizuku = true;
+  try {
+    for (const [pedido, certo] of [["liga o wifi", "faz chave_wifi_1"], ["desliga o wifi e liga de novo", "faz chave_wifi_0 | faz chave_wifi_1"], ["brilho em 40%", "faz chave_brilho_40"]]) expect(await oQueFaz({ grupo: "", pedidos: [pedido], certo, nunca: "" }, noCelular), pedido).toBe(certo);
+  } finally { v.shizuku = false; }
 });
 
 for (const [onde, tabela, fazer, minimo] of [["no PC", PC, noPc, 250], ["no celular", CEL, noCelular, 150]] as const) {

@@ -67,6 +67,7 @@
   .rb:hover { transform: scale(1.05); } .rb:active { transform: scale(.94); }
   .rb svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .rb.cheio { background: var(--a); color: var(--sobre); }
+  #olho { display: none; } .vivo #olho { display: grid; } .olhando #olho { background: #2fbf71; color: #fff; }
   .vivo #mic { display: none; } .vivo #vivo { background: var(--a); color: var(--sobre); animation: respira 2.4s ease-in-out infinite; }
   @keyframes respira { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--a) 26%, transparent); } }
   #previa { cursor: crosshair; }
@@ -161,6 +162,7 @@
       <input id="campo" placeholder="O que eu faço?" maxlength="4000" autocomplete="off" spellcheck="false" aria-label="O que eu faço?">
       <button type="button" class="rb" id="mic" aria-label="Falar" title="Falar"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
       <button type="button" class="rb" id="vivo" aria-label="Conversar ao vivo" title="Conversar ao vivo" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3"/></svg></button>
+      <button type="button" class="rb" id="olho" aria-label="Mostrar minha tela" title="Mostrar minha tela" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button class="rb cheio" id="enviar" aria-label="Pedir" title="Pedir"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
       <button type="button" class="rb" id="parar" aria-label="Parar" title="Parar"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
     </form>

@@ -132,6 +132,7 @@ import { marcarAcompanhado, pendentesDeAcompanhamento } from "../services/acompa
 import { lerHumor, type Humor } from "../services/humor";
 import { prepararBeats, registrarTocador, somRecente, tocarBeat, tocou } from "../services/vozStudioStream";
 import { abrirCamada, areaDaCamada, avisarAoVivo, criarCamada, enviarAoLume, ligarLumeAoVivo, lumeAoVivo, fecharCamada, camadaAberta, camadaVisivel, mudarAparencia, registrarIpcDoLume } from "./lumeCamada";
+import { fecharOlho, olhar } from "./olhoDoLume";
 import { definirAvisoDaVigia, pararDeVigiar, telaDoPc, tocarNaTela, aoMudarLume, apontarNoLume, atenderNoLume, nomesDoLume, podeRetomar, comecarAEnsinar, ehEnsinada, visitaDoCelular, tarefasEnsinadas, estadoDoLume, historicoDoLume, desfazerDoHistorico, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
 import { abrirJanelaDoLume, ehDaJanela, enviarAJanela, porLumeNaAreaDeTrabalho, quandoFecharAJanela } from "./lumeJanela";
 import { falaDele, ouvirAvisos, seguirTarefa } from "../services/lume/aoVivo";
@@ -2474,6 +2475,7 @@ app.on("ready", async () => {
     usar: (pedido, quieto) => pedirAoLume(pedido, quieto ? { quieto: true } : { aoPerguntar: (t) => { void speak(t).catch(() => {}); } }),
     parar: pararLume, estado: estadoDoLume, recado: recadoAoLume, responder: responderAoLume,
     tela: telaDoPc, tocar: tocarNaTela, pararDeVigiar,
+    olhar: async (fechar) => { if (!fechar) return olhar("celular"); fecharOlho("celular"); return null; },
   });
   // O que ele pediu para vigiar aconteceu: aviso aqui e no celular, onde ele estiver.
   definirAvisoDaVigia((titulo, corpo) => { notify(`Lume: ${titulo}`, corpo); mandarAoCelular("aviso", titulo, corpo, { push: "reminder" }); if (podeAvisarAlto()) void speak(corpo).catch(() => {}); });

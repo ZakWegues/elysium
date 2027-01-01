@@ -49,6 +49,12 @@
   $("ideias").addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") pedir(e.target.textContent); });
   $("mic").addEventListener("click", () => window.ely.ouvir());
   $("vivo").addEventListener("click", () => window.ely.aoVivo());
+  $("olho").addEventListener("click", () => window.ely.olho());
+  window.ely.ao("lume:olho-estado", (v) => {
+    document.body.classList.toggle("olhando", v === true);
+    const b = $("olho"); b.setAttribute("aria-pressed", v === true); b.title = v ? "Parar de mostrar" : "Mostrar minha tela"; b.setAttribute("aria-label", b.title);
+    if (v) showToast("O Lume está vendo sua tela.");
+  });
   window.ely.ao("lume:aovivo-estado", (v) => {
     document.body.classList.toggle("vivo", v === true);
     const b = $("vivo"); b.setAttribute("aria-pressed", v === true); b.title = v ? "Sair do ao vivo" : "Conversar ao vivo"; b.setAttribute("aria-label", b.title);

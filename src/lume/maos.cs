@@ -63,6 +63,7 @@ static class Maos
     [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
     [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
     [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr a, int x, int y, int w, int h, IntPtr b, int x2, int y2, int w2, int h2, int op);
+    [DllImport("gdi32.dll")] static extern int SetStretchBltMode(IntPtr a, int modo);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
     [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmCaixa(IntPtr h, int a, out RECT v, int s);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
@@ -192,7 +193,7 @@ static class Maos
         {
             case "comecar": parar = false; ultima = null; if (c.ContainsKey("bloqueados")) bloqueados = Lista(c, "bloqueados"); if (!simular && I(c, "quieto", 0) == 0) Vestir(S(c, "cor")); break;
             case "terminar": ultima = null; Despir(); break;
-            case "foto": return Foto(I(c, "largura", 1280), c.ContainsKey("cobrir") ? c["cobrir"] as System.Collections.ArrayList : null);
+            case "foto": return Foto(I(c, "largura", 1280), c.ContainsKey("cobrir") ? c["cobrir"] as System.Collections.ArrayList : null, I(c, "mouse", 0) == 1);
             case "ler": return Leitor.Ler(Convert.FromBase64String(S(c, "jpg")));
             case "janela": return Janela(I(c, "ignorar", 0), I(c, "max", 140));
             case "ativar": return Ativar(I(c, "ignorar", 0));
@@ -214,9 +215,9 @@ static class Maos
                 Mover(I(c, "x", 0), I(c, "y", 0), 300); Arrastar(I(c, "x2", 0), I(c, "y2", 0), I(c, "ms", 600));
                 break;
             case "mover": Mover(I(c, "x", 0), I(c, "y", 0), I(c, "ms", 900)); break;
-            case "rolar": Retomar(); Liberada(); Rolar(I(c, "passos", -3)); break;
+            case "rolar": Retomar(); Liberada(); Guardar(); Rolar(I(c, "passos", -3)); break;
             case "escrever": Retomar(); Liberada(); Escrever(S(c, "texto"), I(c, "ritmo", 14)); break;
-            case "tecla": Retomar(); Tecla(S(c, "combo")); break;
+            case "tecla": Retomar(); Guardar(); Tecla(S(c, "combo")); break;
             case "jogo": if (c.ContainsKey("bloqueados")) bloqueados = Lista(c, "bloqueados"); return Cheia(I(c, "ignorar", 0));
             case "caixa": { RECT q; GetWindowRect(Alvo(I(c, "ignorar", 0)), out q); return new Dictionary<string, object> { { "l", q.L }, { "t", q.T }, { "w", q.R - q.L }, { "h", q.B - q.T } }; }
             case "gravar": Gravador.Ligar(I(c, "ignorar", 0), Lista(c, "bloqueados")); break;
@@ -230,16 +231,26 @@ static class Maos
     }
 
     // ---------- tela ----------
-    static Dictionary<string, object> Foto(int largura, System.Collections.ArrayList cobrir)
+    static Dictionary<string, object> Foto(int largura, System.Collections.ArrayList cobrir, bool mouse)
     {
         int w = GetSystemMetrics(0), h = GetSystemMetrics(1);
         int nw = Math.Min(w, largura), nh = (int)Math.Round(h * (nw / (double)w));
-        using (var cheia = new Bitmap(w, h, PixelFormat.Format24bppRgb))
         using (var menor = new Bitmap(nw, nh, PixelFormat.Format24bppRgb))
         using (var ms = new MemoryStream())
         {
-            using (var g = Graphics.FromImage(cheia)) { g.CopyFromScreen(0, 0, 0, 0, new Size(w, h)); Cobrir(g, cobrir); }
-            using (var g = Graphics.FromImage(menor)) { g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.DrawImage(cheia, 0, 0, nw, nh); }
+            // O Windows já entrega a tela reduzida: copiar inteira e encolher aqui levava o triplo do tempo.
+            using (var g = Graphics.FromImage(menor))
+            {
+                IntPtr para = g.GetHdc(), de = GetDC(IntPtr.Zero);
+                SetStretchBltMode(para, 4);
+                bool foi = StretchBlt(para, 0, 0, nw, nh, de, 0, 0, w, h, 0x00CC0020);
+                ReleaseDC(IntPtr.Zero, de); g.ReleaseHdc(para);
+                if (!foi) throw new Exception("não consegui fotografar a tela");
+                g.ScaleTransform(nw / (float)w, nh / (float)h);
+                Cobrir(g, cobrir);
+                // No ao vivo ele diz "o que é isso aqui?" com o mouse em cima, e a foto não traz a seta.
+                if (mouse) { POINT seta; GetCursorPos(out seta); using (var caneta = new Pen(Color.OrangeRed, 5)) g.DrawEllipse(caneta, seta.X - 24, seta.Y - 24, 48, 48); }
+            }
             ImageCodecInfo jpg = null;
             foreach (var e in ImageCodecInfo.GetImageEncoders()) if (e.MimeType == "image/jpeg") jpg = e;
             var p = new EncoderParameters(1);
@@ -285,35 +296,46 @@ static class Maos
         }
     }
 
-    // Espera a janela da frente parar de mudar. Vídeo e fundo animado nunca param, por isso o teto.
+    // Um retrato pequeno da janela da frente, para saber se ela mudou.
+    static byte[] Amostra()
+    {
+        RECT r;
+        if (!GetWindowRect(GetForegroundWindow(), out r) || r.R - r.L < 50 || r.B - r.T < 50) { r.L = 0; r.T = 0; r.R = GetSystemMetrics(0); r.B = GetSystemMetrics(1); }
+        using (var b = new Bitmap(320, 180, PixelFormat.Format24bppRgb))
+        {
+            using (var g = Graphics.FromImage(b))
+            {
+                IntPtr para = g.GetHdc(), de = GetDC(IntPtr.Zero);
+                StretchBlt(para, 0, 0, 320, 180, de, r.L, r.T, r.R - r.L, r.B - r.T, 0x00CC0020);
+                ReleaseDC(IntPtr.Zero, de); g.ReleaseHdc(para);
+            }
+            return Mini(b);
+        }
+    }
+    static bool Igual(byte[] a, byte[] b) { int n = 0; for (int i = 0; i < a.Length; i++) if (Math.Abs(a[i] - b[i]) > 10) n++; return n < 6; }
+
+    // Como a janela estava logo antes do último clique ou tecla.
+    static byte[] deAntes;
+    static void Guardar() { deAntes = simular ? null : Amostra(); }
+
+    // Espera a janela da frente parar de mudar. Quando já dá para ver o efeito do clique, bastam dois retratos
+    // iguais; sem efeito à vista, dá 450 ms para o programa reagir. Vídeo nunca para, por isso o teto.
     static void Assentar(int max)
     {
         if (simular) return;
         var t = Stopwatch.StartNew();
-        byte[] antes = null; int calmos = 0;
-        Thread.Sleep(150);
-        while (t.ElapsedMilliseconds < max && calmos < 2)
+        byte[] antes = null; int calmos = 0; bool mexeu = false;
+        Thread.Sleep(60);
+        while (t.ElapsedMilliseconds < max && (calmos < 2 || !mexeu && t.ElapsedMilliseconds < 450))
         {
             if (parar) throw new Parado("parar");
-            RECT r;
-            if (!GetWindowRect(GetForegroundWindow(), out r) || r.R - r.L < 50 || r.B - r.T < 50) { r.L = 0; r.T = 0; r.R = GetSystemMetrics(0); r.B = GetSystemMetrics(1); }
-            byte[] agora;
-            using (var b = new Bitmap(320, 180, PixelFormat.Format24bppRgb))
-            {
-                using (var g = Graphics.FromImage(b))
-                {
-                    IntPtr para = g.GetHdc(), de = GetDC(IntPtr.Zero);
-                    StretchBlt(para, 0, 0, 320, 180, de, r.L, r.T, r.R - r.L, r.B - r.T, 0x00CC0020);
-                    ReleaseDC(IntPtr.Zero, de); g.ReleaseHdc(para);
-                }
-                agora = Mini(b);
-            }
-            int n = 0;
-            if (antes != null) for (int i = 0; i < agora.Length; i++) if (Math.Abs(agora[i] - antes[i]) > 10) n++;
-            calmos = antes != null && n < 6 ? calmos + 1 : 0;
+            byte[] agora = Amostra();
+            if (deAntes != null && !Igual(agora, deAntes)) mexeu = true;
+            calmos = antes != null && Igual(agora, antes) ? calmos + 1 : 0;
             antes = agora;
-            Thread.Sleep(90);
+            Thread.Sleep(45);
         }
+        deAntes = null;
     }
 
     static string Titulo(IntPtr h) { var s = new StringBuilder(300); GetWindowText(h, s, 300); return s.ToString(); }
@@ -440,7 +462,7 @@ static class Maos
     {
         var h = Alvo(ignorar);
         var lista = new List<object>();
-        var r = new Dictionary<string, object> { { "titulo", "" }, { "processo", "" }, { "elementos", lista } };
+        var r = new Dictionary<string, object> { { "titulo", "" }, { "processo", "" }, { "elementos", lista }, { "tela", new Dictionary<string, object> { { "w", GetSystemMetrics(0) }, { "h", GetSystemMetrics(1) } } } };
         // Sem janela na frente, o que está à vista são os ícones da Área de Trabalho.
         if (h == IntPtr.Zero || EhArea(h))
         {
@@ -505,7 +527,7 @@ static class Maos
         for (int i = 0; i < uteis.Length; i++) tipos[i] = new PropertyCondition(AutomationElement.ControlTypeProperty, uteis[i]);
         var cond = new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty, false), new OrCondition(tipos));
         var cache = new CacheRequest();
-        cache.Add(AutomationElement.NameProperty); cache.Add(AutomationElement.ControlTypeProperty);
+        cache.Add(AutomationElement.NameProperty); cache.Add(AutomationElement.HelpTextProperty); cache.Add(AutomationElement.ControlTypeProperty);
         cache.Add(AutomationElement.BoundingRectangleProperty); cache.Add(AutomationElement.HasKeyboardFocusProperty);
         cache.Add(AutomationElement.IsPasswordProperty); cache.Add(AutomationElement.IsEnabledProperty);
         cache.Add(ValuePattern.Pattern); cache.Add(ValuePattern.ValueProperty);
@@ -514,7 +536,7 @@ static class Maos
         AutomationElementCollection todos;
         using (cache.Activate()) todos = AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants, cond);
         int w = GetSystemMetrics(0), a = GetSystemMetrics(1);
-        int conta = 0;
+        int conta = 0, mudos = 0;
         foreach (AutomationElement e in todos)
         {
             var b = e.Cached.BoundingRectangle;
@@ -523,6 +545,9 @@ static class Maos
             if (x < 0 || y < 0 || x >= w || y >= a) continue;
             string nome = (e.Cached.Name ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
             string tipo = e.Cached.ControlType.ProgrammaticName.Replace("ControlType.", "");
+            if (nome == "") nome = (e.Cached.HelpText ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
+            // Botão só de desenho: entra com o lugar, para dar para pedir "a engrenagem no alto".
+            if (nome == "" && (tipo == "Button" || tipo == "Hyperlink") && comTextos && b.Width >= 14 && b.Height >= 14 && b.Width <= 160 && b.Height <= 160 && ++mudos <= 20) nome = "botão sem nome";
             if (nome == "" && tipo != "Edit" && tipo != "ComboBox") continue;
             bool texto = tipo == "Text";
             if (texto && (nome.Length < 3 || ++textos > 60)) continue;
@@ -687,6 +712,8 @@ static class Maos
         Retomar();
         POINT p; GetCursorPos(out p);
         if (simular && ultima != null) p = ultima.Value;
+        // Já foi levado até aqui enquanto o cérebro terminava de responder.
+        if (Math.Abs(p.X - x) < 4 && Math.Abs(p.Y - y) < 4) { ultima = p; return; }
         foreach (var q in Caminho(p, x, y, ms))
         {
             if (simular) { ultima = q; if (parar) throw new Parado("parar"); continue; }
@@ -719,8 +746,9 @@ static class Maos
 
     static void Clicar(bool direito, int vezes)
     {
-        Thread.Sleep(simular ? 0 : 180);
+        Thread.Sleep(simular ? 0 : 90);
         Vigiar();
+        Guardar();
         POINT onde; GetCursorPos(out onde);
         if (!simular && Bloqueada(GetAncestor(WindowFromPoint(onde), 2))) throw new Exception("esse programa está bloqueado para o Lume");
         for (int i = 0; i < vezes; i++)

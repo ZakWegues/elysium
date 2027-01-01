@@ -28,7 +28,7 @@ const NAO_ESCREVE = ["Button", "ListItem", "TabItem", "Hyperlink", "CheckBox", "
 import { querAbrir } from "../../actions/sites";
 import { botaoDeConfirmar, depoisNaCena, faltaConfirmar, jaRepetiu, resultadoDaBusca, semConfirmar } from "./jogoAberto";
 import { esconderDados, pedidosDaFicha, porDados } from "./ficha";
-import { juntarPalavras, miraPeloTexto, precisaLer, somarLidos } from "./leitura";
+import { juntarPalavras, miraPeloTexto, precisaLer, situar, somarLidos } from "./leitura";
 import { contaDe } from "./conta";
 import { casaDe, enderecoDeDesafio, enderecoDeLogin, esconderDigitado, foraDeCasa, lerLogin, PREENCHIDO } from "./login";
 
@@ -201,6 +201,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     // Dado da ficha à vista num campo: vira apelido na lista e fica coberto na foto que sai do PC.
     cobrir = [...esconderDados(janela.elementos, d.ficha ?? {}), ...(digitou || d.login ? esconderDigitado(janela.elementos, meus) : [])];
     // Textos soltos vão à parte: servem para ler a tela, não para clicar. O que já é nome de um controle não repete.
+    situar(janela.elementos, janela.tela);
     Object.assign(janela, lidos(janela));
     d.avisar("visto", { titulo: janela.titulo, processo: janela.processo });
     return (atual = janela);
@@ -558,15 +559,15 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     perguntas = 0;
     try {
       if (p.acao.startsWith("clicar")) {
-        await pausa(Math.min(400, d.ms / 2), sinal); // dá tempo de ver o contorno antes de o cursor sair
+        await pausa(Math.min(120, d.ms / 4), sinal); // dá tempo de ver o contorno antes de o cursor sair
         await maos.pedir("clicar", { x: p.x, y: p.y, ms: d.ms, botao: p.acao === "clicar_direito" ? "direito" : "esquerdo", vezes: p.acao === "clicar_duplo" ? 2 : 1 });
-        feito = `${p.acao} em "${p.alvo || nomeNoPonto || "ponto da tela"}"`; mexidos.add(p.alvo || nomeNoPonto);
+        feito = `${p.acao} em "${p.alvo || nomeNoPonto || "ponto da tela"}"${p.perto ? ` [${p.perto}]` : ""}`; mexidos.add(p.alvo || nomeNoPonto);
       } else if (p.acao === "arrastar") {
         await maos.pedir("arrastar", { x: p.x, y: p.y, x2: p.x2, y2: p.y2, ms: d.ms });
         feito = `arrastei "${p.alvo}" até "${p.para}"`;
       } else if (p.acao === "escrever") { if (focado?.senha) await maos.pedir("tecla", { combo: "ctrl+a" }); d.escreveu?.(campoAtual && !focado?.senha && !/\{\{/.test(`${noCampo}${p.texto}`) ? { campo: campoAtual.nome, antes: noCampo } : null); await maos.pedir("escrever", { texto: escrito, ritmo }); if (!focado?.senha) meus.push(escrito.trim()); escreveu = pendente = true; if (focado?.senha) senhaPosta = tentouEntrar = true; feito = focado?.senha ? "escrevi a senha: o campo já está preenchido, falta só entrar" : `escrevi "${p.texto!.slice(0, 80)}"`; }
       else if (p.acao === "tecla") {
-        await pausa(150, sinal);
+        await pausa(Math.min(150, d.ms / 6), sinal);
         await d.semEsc(p.tecla!, () => maos.pedir("tecla", { combo: p.tecla }));
         if (p.tecla!.includes("enter")) escreveu = false;
         feito = `apertei ${p.tecla}`;
@@ -604,7 +605,7 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
     d.avisar("alvo", null);
     // Espera a tela assentar em vez de um tempo fixo.
     if (p.acao !== "escrever" && p.acao !== "esperar") await maos.pedir("assentar", { max: p.acao === "rolar" ? 700 : 1500 });
-    if (p.acao === "escrever") await pausa(250, sinal); // o texto completo fica um instante na tela
+    if (p.acao === "escrever") await pausa(250, sinal); // o texto fica um instante na tela, e a lista da busca tem tempo de mudar
     d.desenhar(null);
     return null;
   }
@@ -731,11 +732,18 @@ export async function rodar(d: OpcoesDaTarefa): Promise<Fim> {
       const inicio = Date.now();
       d.avisar("estado", "Pensando");
       const relogio = setInterval(async () => d.avisar("estado", `Pensando há ${Math.round((Date.now() - inicio) / 1000)} s. ${await d.ocupado()}`.trim()), 4000);
-      let r;
+      let r, indo: Promise<Erro | null> | null = null;
+      // O cursor já vai para o primeiro alvo enquanto o resto da resposta chega. Clicar, só com ela inteira e conferida.
+      const aoMirar = d.mostrar ? undefined : (id: number): void => {
+        const e = agora.janela.elementos.find((x) => x.id === id); if (!e || sinal.aborted) return;
+        d.desenhar({ acao: "clicar", fala: "", arriscado: false, x: e.x, y: e.y, alvo: e.nome, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } });
+        indo = maos.pedir("mover", { x: e.x, y: e.y, ms: d.ms }).then(() => null, (x: Erro) => x);
+      };
       try {
-        const dados = { celular: d.celular, contexto: d.contexto, pedido: semSenhaDita(pedidoAgora), conversa: d.conversa, passos, noFim: / já está no fim/.test(passos.at(-1) ?? ""), janela: { ...agora.janela, elementos: agora.janela.elementos.filter((e) => !((semEfeito.get(e.nome) ?? 0) >= 2)) }, jpg: agora.foto.jpg, icones: await lerIcones(), apelidos: [...(agora.janela.elementos.some((e) => ["Edit", "ComboBox", "Document"].includes(e.tipo)) ? Object.keys(d.ficha ?? {}) : []), ...(d.senha && agora.janela.elementos.some((e) => e.senha) ? ["usuario", "senha"] : [])] };
+        const dados = { aoMirar, celular: d.celular, contexto: d.contexto, pedido: semSenhaDita(pedidoAgora), conversa: d.conversa, passos, noFim: / já está no fim/.test(passos.at(-1) ?? ""), janela: { ...agora.janela, elementos: agora.janela.elementos.filter((e) => !((semEfeito.get(e.nome) ?? 0) >= 2)) }, jpg: agora.foto.jpg, icones: await lerIcones(), apelidos: [...(agora.janela.elementos.some((e) => ["Edit", "ComboBox", "Document"].includes(e.tipo)) ? Object.keys(d.ficha ?? {}) : []), ...(d.senha && agora.janela.elementos.some((e) => e.senha) ? ["usuario", "senha"] : [])] };
         r = await d.pensar(dados, sinal, (t) => lerPassos(t, agora.janela.elementos, d.cena ? (alvo) => jaRepetiu(alvo, passos) : undefined));
         invalidas = 0;
+        const saiu = await (indo as Promise<Erro | null> | null); if (saiu?.parado) throw saiu;
       } catch (err) {
         const e = err as Erro;
         if (!e.invalida || sinal.aborted) throw e;

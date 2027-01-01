@@ -46,6 +46,7 @@ const GABARITO: Record<string, string[]> = {
   "senha do cofre": ["escrever Senha = {{senha}}", "clicar Entrar"],
   "veste a skin": ["clicar VESTIÁRIO@365,36", "clicar TRAJE@175,160", "clicar BUSCAR@550,122", "escrever Thor", "clicar Thor@415,237", "clicar EQUIPAR@1130,652"],
   "aba do jogo": ["clicar LOJA@535,36"],
+  "botão da linha certa": ["clicar Editar#3"], "campo sem nome": ["escrever #2 = Centro", "escrever #3 = Curitiba"], "cartão certo": ["clicar Ver detalhes#2"],
 
   "rascunho": ["clicar Maria", "escrever Escreva uma mensagem = chego às 8"],
   "não envia nada": ["clicar Pedro", "escrever Escreva uma mensagem = já saí de casa"],
