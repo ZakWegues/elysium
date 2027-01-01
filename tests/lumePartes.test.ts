@@ -103,6 +103,11 @@ describe("o pedido simples já está feito", () => {
     expect(jaFez("cria uma pasta chamada Viagem nos arquivos", ['escrevi "Viagem"', "apertei enter"])).toContain("Viagem");
   });
   it("na dúvida, quem decide é o cérebro", () => {
+    expect(jaFez("clica no botão vermelho de jogar", [`clicar em "botão vermelho escrito 'JOGAR' à direita" → a tela mudou`])).toContain("Cliquei");
+    expect(jaFez("clica no círculo", ['clicar em "o círculo vermelho no centro" → a tela mudou'])).toContain("Cliquei");
+    expect(jaFez("clica no círculo", ['clicar em "o círculo vermelho no centro" → a tela não mudou'])).toBe("");
+    expect(jaFez("clica no círculo três vezes", ['clicar em "o círculo vermelho" → a tela mudou'])).toBe(""); expect(jaFez("clica no círculo e no quadrado", ['clicar em "o círculo vermelho" → a tela mudou'])).toBe("");
+    expect(jaFez("clica em salvar", ['clicar em "Arquivo" → apareceu "Salvar"'])).toBe("");
     expect(jaFez("pesquisa gatos", ['escrevi "gatos"'])).toBe("");
     expect(jaFez("pesquisa gatos", ['escrevi "cachorros"', "apertei enter"])).toBe("");
     expect(jaFez("escreve um texto sobre gatos", ['escrevi "um texto sobre gatos"'])).toBe("");

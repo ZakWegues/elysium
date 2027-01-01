@@ -92,6 +92,12 @@ export function jaFez(pedido: string, passos: readonly string[]): string {
   const clique = /^clicar\w* em "([\s\S]+?)" → ([\s\S]*)$/.exec(passos.at(-1) ?? "");
   if (clique && /^(?:abr|clic|entr|acess)\w* (?:n?[oa] )?(?:primeir|segund|terceir|ultim)[oa] (?:resultado|link|video|item|noticia)(?: d[oa]s? (?:resultados?|lista|busca|pesquisa))?$/.test(p) && !/^(?:aceit|recus|rejeit|fech|pular|ok|entendi|agora nao)/.test(semAcento(clique[1])) && !/Abriu mais opções/.test(clique[2])
     && (/janela agora é/.test(clique[2]) || clique[2].split("sumiu ")[1]?.includes(`"${clique[1].slice(0, 40)}"`))) return `Abri "${clique[1]}".`;
+  // "Clica no botão vermelho de jogar": clicou nesse e a tela mudou, acabou. Um segundo clique podia desfazer o primeiro.
+  const so1 = /^(?:clic|apert|toc|toqu)\w* (?:n?[oa]s? |em )(.+)$/.exec(p)?.[1];
+  if (so1 && clique && !/a tela não mudou|Abriu mais opções/.test(clique[2]) && !/ e | depois | ai |\bvezes\b|\bsegur|\b(?:primeir|segund|terceir|quart|ultim|proxim)[oa]\b/.test(` ${so1} `)) {
+    const visto = semAcento(clique[1]), diz = so1.split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(?:botao|icone|tecla|opcao|link|que|com|das?|dos?|para|pra)$/.test(w));
+    if (diz.length && diz.every((w) => visto.includes(w.slice(0, 6)))) return `Cliquei em "${clique[1].slice(0, 80)}".`;
+  }
   const escrito = (t?: string) => /^escrevi "([\s\S]*?)"(?: → |$)/.exec(t ?? "")?.[1] ?? "";
   for (const [r, comEnter, fala] of SIMPLES) {
     const m = r.exec(p);
