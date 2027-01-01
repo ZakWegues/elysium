@@ -5,7 +5,7 @@ import { gabarito } from "../src/services/lume/provasFalsas";
 import { PROVAS, type Prova } from "../src/services/lume/provasLista";
 import type { DadosParaPensar } from "../src/services/lume/tipos";
 import { dividir } from "../src/services/lume/partes";
-import { daParaMandarDaqui, jaFez, lerPassos, motivoParaConfirmar, programaDeRecado, recadoPara, saiuNoVisor } from "../src/services/lume/regras";
+import { daParaMandarDaqui, jaFez, lerPassos, motivoParaConfirmar, programaDeRecado, recadoPara, saiuNoVisor, contaFeita } from "../src/services/lume/regras";
 import { rodar } from "../src/services/lume/tarefa";
 import type { Elemento, Fim, Passo } from "../src/services/lume/tipos";
 import { abrirPagina } from "./apoio/paginaFalsa";
@@ -169,6 +169,9 @@ it("tecla da calculadora: o número da tecla vale mais que o número da lista", 
   const conta = lerPassos({ passos: [...[2, 5, 9].map((n) => ({ acao: "clicar", id: n, alvo: String(n), fala: "" })), { acao: "concluir", fala: "Pronto." }] }, teclas);
   expect(conta.passos.map((p) => p.alvo)).toEqual(["2", "5", "9"]); expect(conta.fim).toBeUndefined();
   expect(saiuNoVisor("Raiz quadrada", ["16,0935"], teclas)).toBe("16,0935"); expect(saiuNoVisor("2", ["2"], teclas)).toBe(""); expect(saiuNoVisor("Igual", ["Erro"], teclas)).toBe("");
+  const raiz = "descubra quanto é a raiz quadrada de 259 por lá";
+  expect(contaFeita(raiz, ["Calculadora", "Limpar", "2", "5", "9", "Raiz quadrada"])).toBe(true); expect(contaFeita(raiz, ["9", "5", "2", "Raiz quadrada"])).toBe(false);
+  expect(contaFeita("12 vezes 8", ["1", "2", "×", "8", "Igual"])).toBe(true); expect(contaFeita("12 vezes 8 e manda pra Ana", ["1", "2", "×", "8", "Igual"])).toBe(false);
   const botoes = [el(1, "Button", "Enviar"), el(2, "Button", "Enviar arquivo")];
   expect(lerPassos({ passos: [{ acao: "clicar", id: 2, alvo: "botão Enviar arquivo", fala: "" }] }, botoes).passos[0].alvo).toBe("Enviar arquivo");
   expect(lerPassos({ passos: [{ acao: "clicar", id: 2, alvo: "", fala: "" }, { acao: "clicar", id: 1, alvo: "", fala: "" }] }, botoes).passos).toHaveLength(1);

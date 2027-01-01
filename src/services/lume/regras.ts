@@ -168,6 +168,13 @@ export const temTeclado = (elementos: Elemento[]): boolean => new Set(elementos.
 export const saiuNoVisor = (tecla: string, novos: readonly string[], elementos: Elemento[]): string =>
   /^(?:=|√|igual|equals|raiz(?: quadrada)?|square root)$/.test(semAcento(tecla).trim()) && temTeclado(elementos) ? novos.find((t) => /^[-−]?\d[\d.,\s]*$/.test(t.trim())) ?? "" : "";
 
+/** As teclas apertadas desde o último Limpar usam os mesmos números do pedido, na mesma ordem, e ele só quer a conta. Pura. */
+export function contaFeita(pedido: string, teclas: readonly string[]): boolean {
+  const p = semAcento(pedido), i = teclas.map((t) => /^(?:limpar|clear|c|ac|ce)$/.test(semAcento(t).trim())).lastIndexOf(true), nums = (t: string): string => (t.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => n.replace(",", ".")).join(" ");
+  const feito = nums(teclas.slice(i + 1).map((t) => t.length === 1 ? t : " ").join(""));
+  return !!feito && feito === nums(p) && !/\b(?:mand|envi|escrev|anot|copi|col[ae]r?\b|pesquis|depois|salv|some|soma|multipli|divid)/.test(p);
+}
+
 /** O id veio de um botão, e nenhum campo está com o cursor: se a tela só tem um campo de escrever, é nele. Pura. */
 function unicoCampo(elementos: Elemento[]): Elemento | undefined {
   const l = elementos.filter((e) => ["Edit", "ComboBox", "Document"].includes(e.tipo)), e = l[0];
