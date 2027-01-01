@@ -314,6 +314,8 @@ describe("Lume: 24/12, o que a bateria achou", () => {
     expect(semPedir(["Excluir tudo"], "limpa essa lista")).toBe(false);
     expect(semPedir(["Comprar agora"], "vê o preço")).toBe(true);
     expect(semPedir(["Fazer pedido"], "pede a pizza")).toBe(false);
+    expect(semPedir(["Acesso geral: Restrito"], "compartilha o trabalho com a ana só pra ler")).toBe(true);
+    expect(semPedir(["Acesso geral: Restrito"], "deixa qualquer pessoa com o link ver")).toBe(false);
     expect(semPedir(["Pagar o boleto da escola até sexta, aviso importante"], "abre o e-mail da escola")).toBe(false);
     expect(semPedir(["Relatório", undefined], "abre o relatório")).toBe(false);
   });

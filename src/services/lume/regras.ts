@@ -13,6 +13,8 @@ const DIFICIL_DE_DESFAZER = /\b(apagar|excluir|deletar|delete|remover|remove|des
 const SEM_VOLTA: [RegExp, RegExp][] = [
   [/^\W*(apagar|excluir|deletar|delete|desinstalar|uninstall|esvaziar|empty|limpar tudo|clear all|redefinir)\b/, /\b(apag|exclu|delet|desinstal|esvazi|redefin|limp|remov|tir[ae]|elimin|zer[ae]|jog(a|ue|ar) fora|som[ei]|sumir)/],
   [/^\W*(comprar|buy|pagar|pay|checkout|fazer pedido|place order|transferir|transfer|pix)\b/, /\b(compr|pag[aou]|pague|checkout|finaliz|ped[ei]\b|(?:faz|faca|fech|conclu)\w* (?:[oa] |um |meu |esse )*pedido|encomend|transf|transfir|pix|doa|doe)/],
+  // Abrir um arquivo para todo mundo, quando ele só falou de uma pessoa.
+  [/^\W*(acesso geral|general access|qualquer pessoa com o link|anyone with the link|publicar na web)\b/, /\b(link|public|todo|todos|todas|qualquer|geral|abert|abr[ae])/],
 ];
 /** O botão apaga ou gasta, e o pedido não falou disso? Pura. */
 export function semPedir(nomes: (string | undefined)[], pedido: string): boolean {

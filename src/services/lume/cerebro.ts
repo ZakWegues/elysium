@@ -309,6 +309,8 @@ async function chamar(elo: Elo, rota: Rota, sistema: string, texto: string, esqu
     console.log(`[lume] ${elo.modelo} respondeu ${r.status} em ${Date.now() - t0} ms`);
     if (r.status === 401 || r.status === 403) throw Object.assign(new Error(`${nome} recusou a chave. Confira em Ajustes, PC, Chaves.`), { chave: true });
     if (r.status === 429) throw Object.assign(new Error(`${nome} está no limite de uso agora.`), { limite: true, pausa: f.esperaMs && pausa });
+    // 503 é o provedor cheio por alguns segundos: vale esperar, como no limite por minuto.
+    if (r.status >= 500 && !local) throw Object.assign(new Error(`${nome} respondeu ${r.status}.`), { limite: true, pausa: 8000 });
     throw new Error(`${nome} respondeu ${r.status}.`);
   }
   const j = (aoChegar ? await emFluxo(r, local, aoChegar).catch((e: Error) => {

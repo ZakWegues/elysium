@@ -50,6 +50,8 @@ const PEDE_RESPOSTA = /\?\s*$|^(o que|qual|quais|quant|quem|onde|quando|por que|
 /** "Me fala o que tem": quem responde "nada" também respondeu. */
 const O_QUE_TEM = /\bo que (?:tem|ha|esta|tinha)\b|\btem (?:algo|alguma coisa)\b/;
 const MENU = /^(?:menu(?: principal)?|abrir (?:o )?menu|mais opcoes|more options)$/;
+/** Compartilhar e convidar: o nome digitado vira gente só com Enter. */
+const CAMPO_DE_GENTE = /\b(?:adicionar|convidar|add|invite) (?:pessoas|participantes|convidados|membros|alunos|people|guests|members)/;
 const PRECISA_ENTER = /\b(mand|envi|respond|pesquis|busc|procur|compartilh|convid)/i;
 
 /** Depois de um clique, um item novo (de menu, de lista) com uma palavra do pedido: talvez falte clicar nele. */
@@ -104,7 +106,7 @@ function diferenca(a: Janela, b: Janela): string {
   if (a.titulo !== b.titulo) sai.push(`janela agora é "${b.titulo.slice(0, 60)}"`);
   for (const [k, e] of depois) {
     const v = antes.get(k); if (!v) continue;
-    if ((v.valor || "") !== (e.valor || "")) sai.push(e.valor ? `${nome(e)} agora tem "${e.valor.slice(0, 40)}"` : `${nome(e)} ficou vazio`);
+    if ((v.valor || "") !== (e.valor || "")) sai.push(e.valor ? `${nome(e)} agora tem "${e.valor.slice(0, 40)}"${CAMPO_DE_GENTE.test(semAcento(e.nome)) ? ". A pessoa só entra depois do enter neste campo; a permissão aparece em seguida" : ""}` : `${nome(e)} ficou vazio`);
     if ((v.estado || "") !== (e.estado || "")) sai.push(`${nome(e)} agora está ${e.estado || `não ${v.estado}`}`);
   }
   const novos = [...depois].filter(([k]) => !antes.has(k)).map(([, e]) => nome(e)), foram = [...antes].filter(([k]) => !depois.has(k)).map(([, e]) => nome(e));

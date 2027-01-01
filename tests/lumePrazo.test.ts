@@ -26,3 +26,9 @@ it("todas no limite: espera a que volta primeiro, avisa em quantos segundos e re
   await vi.advanceTimersByTimeAsync(3000); expect(vistos).toHaveLength(1); cheio = false;
   await vi.advanceTimersByTimeAsync(6000); expect(await r).toBe("ok"); expect(avisos).toEqual([8]); expect(vistos).toHaveLength(2);
 });
+
+it("provedor cheio (503): espera uns segundos e tenta de novo em vez de largar a tarefa", async () => {
+  let vez = 0; vi.stubGlobal("fetch", async () => ++vez === 1 ? new Response("overloaded", { status: 503 }) : new Response(certo));
+  const r = pensar({ pedido: "x", conversa: [], passos: [], janela: { titulo: "", processo: "", elementos: [] }, jpg: "", icones: [], apelidos: [] } as never, new AbortController().signal, () => "ok" as never, { fila: { pensar: [groq], mirar: [] }, rota: () => ({ url: "http://x", chave: "k" }), local: null });
+  await vi.advanceTimersByTimeAsync(9000); expect(await r).toBe("ok"); expect(vez).toBe(2);
+});
