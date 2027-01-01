@@ -187,6 +187,9 @@ async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: strin
         if (sinal.aborted || (e as { invalida?: boolean }).invalida) throw e; erro = e as Error;
         const falta = Math.min(...fila.map((q) => castigo.get(q.elo.modelo) ?? 0)) - Date.now();
         if (!(e as Falha).limite || vez >= 2 || falta > ESPERA_MAXIMA) break;
+        // Espera longa só quando o modelo deste PC não pode assumir: sem placa livre (jogo) ou sem Ollama.
+        const aqui = falta > 5000 && local ? rota(local) : null;
+        if (aqui && !(await quemOcupaGpu()) && await garantirOllama(aqui.url)) break;
         aoEsperar?.(Math.max(1, Math.ceil(falta / 1000)));
         await new Promise<void>((ok) => { const t = setTimeout(ok, Math.max(500, falta + 300)); sinal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
         if (sinal.aborted) throw new Error("parado");

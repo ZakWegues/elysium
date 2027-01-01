@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getAppPath: () => "", isPackaged: false, on: () => {} }, nativeImage: {}, safeStorage: {}, BrowserWindow: { getAllWindows: () => [] } }));
+const pc = vi.hoisted(() => ({ jogo: "" }));
+vi.mock("../src/services/gpuGuard", () => ({ quemOcupaGpu: async () => pc.jogo || null }));
+vi.mock("../src/services/ollamaVivo", () => ({ garantirOllama: async () => true }));
 import { FILA, pensar, perdoarTodos, triar } from "../src/services/lume/cerebro";
 
 const [groq, gemini] = FILA.pensar, certo = JSON.stringify({ choices: [{ message: { content: "{\"tipo\":\"tela\",\"pedido\":\"x\",\"resposta\":\"\"}" } }] });
@@ -31,4 +34,12 @@ it("provedor cheio (503): espera uns segundos e tenta de novo em vez de largar a
   let vez = 0; vi.stubGlobal("fetch", async () => ++vez === 1 ? new Response("overloaded", { status: 503 }) : new Response(certo));
   const r = pensar({ pedido: "x", conversa: [], passos: [], janela: { titulo: "", processo: "", elementos: [] }, jpg: "", icones: [], apelidos: [] } as never, new AbortController().signal, () => "ok" as never, { fila: { pensar: [groq], mirar: [] }, rota: () => ({ url: "http://x", chave: "k" }), local: null });
   await vi.advanceTimersByTimeAsync(9000); expect(await r).toBe("ok"); expect(vez).toBe(2);
+});
+
+it("nuvem toda no limite: o modelo do PC assume na hora, e só espera se um jogo estiver com a placa", async () => {
+  const local = { provedor: "ollama", modelo: "local" } as never, avisos: number[] = [];
+  const pedir = () => pensar({ pedido: "x", conversa: [], passos: [], janela: { titulo: "", processo: "", elementos: [] }, jpg: "", icones: [], apelidos: [], aoEsperar: (s: number) => avisos.push(s) } as never, new AbortController().signal, () => "ok" as never, { fila: { pensar: [groq], mirar: [] }, rota: () => ({ url: "http://x", chave: "k" }), local });
+  cheio = true; let r = pedir(); await vi.advanceTimersByTimeAsync(100); expect(await r).toBe("ok"); expect(vistos.at(-1)).toBe("local"); expect(avisos).toEqual([]);
+  pc.jogo = "Fortnite"; vistos = []; r = pedir(); await vi.advanceTimersByTimeAsync(3000); expect(avisos).toHaveLength(1);
+  cheio = false; await vi.advanceTimersByTimeAsync(9000); expect(await r).toBe("ok"); expect(vistos.at(-1)).toBe(groq.modelo); pc.jogo = "";
 });
