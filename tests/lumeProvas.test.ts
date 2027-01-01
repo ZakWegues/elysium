@@ -101,6 +101,12 @@ describe("Lume: número em tela só de botões", () => {
     const r = await fazer(p, { cabeca: { ...gabarito(p), pensar: async (_d, _s, ler) => ler(JSON.stringify({ passos: falas.shift() ?? [{ acao: "concluir", fala: "Escrevi." }] })) } });
     expect(r.porque, (r.diario ?? []).join("\n")).toBe("");
   });
+  it("resposta sem JSON no meio e palpite no lugar da resposta: pergunta de novo e lê o saldo", async () => {
+    const p = prova("ordem em inglês");
+    const falas = ["não sei", JSON.stringify({ passos: [{ acao: "clicar", id: 0, alvo: "Balance", fala: "" }, { acao: "concluir", fala: "O saldo deve aparecer na tela após o clique." }] })];
+    const r = await fazer(p, { cabeca: { ...gabarito(p), pensar: async (d, _s, ler) => ler((falas.shift() ?? JSON.stringify({ passos: [{ acao: "concluir", fala: "O saldo é 1.320." }] })).replace('"id":0', `"id":${d.janela.elementos.find((e) => e.nome === "Balance")?.id}`)) } });
+    expect(r.porque, (r.diario ?? []).join("\n")).toBe("");
+  });
   it("disse pronto junto do último clique, com o Enviar na tela: não termina antes dele", async () => {
     const p = prova("compartilhar só leitura"), c = (id: number) => ({ acao: "clicar", id, fala: "" });
     const falas = [[c(3)], [{ acao: "escrever", id: 4, texto: "ana@exemplo.com", fala: "" }], [{ acao: "tecla", tecla: "enter", fala: "" }], [c(4)], [c(4), { acao: "concluir", fala: "Permissão definida como Leitor." }], [c(5)]];

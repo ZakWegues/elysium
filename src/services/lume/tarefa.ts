@@ -1,6 +1,6 @@
 // O ciclo de um pedido: olha a tela, pensa, faz, confere o que mudou, olha de novo.
 import { descreverPasso, ordemPara, parecidoCom, type Ensinada, type PassoEnsinado } from "./ensino";
-import { APONTA, campoDeCartao, campoDeNome, contaSemPedir, daParaMandarDaqui, horariosParaEle, jaFez, semPromessa, lerPassos, mensagemNaBusca, motivoParaConfirmar, naoEhConversa, peloNome, programaDeRecado, recadoPara, semAcento, semPedir, semResultado, usaDados } from "./regras";
+import { APONTA, campoDeCartao, campoDeNome, contaSemPedir, daParaMandarDaqui, horariosParaEle, jaFez, semPromessa, soPalpite, lerPassos, mensagemNaBusca, motivoParaConfirmar, naoEhConversa, peloNome, programaDeRecado, recadoPara, semAcento, semPedir, semResultado, usaDados } from "./regras";
 import { entender, iconeCerto } from "./rapido";
 import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, provaDeRobo, trocaInteiro } from "./insistir";
 import type { Pegada } from "./caminhos";
@@ -195,7 +195,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
   // Entrar numa conta: `digitou` = foi ele, com a própria mão; daí em diante os campos não são lidos.
   let digitou = passos.some((x) => x.startsWith("o usuário digitou usuário e senha")), chamadas = 0, verificou = 0, vezesNaTela = 0, tentouEntrar = false, semBotao = false, perdido = 0, semSenha = false, cobrouNada = false, cobrouConfirmar = false;
   const meus: string[] = []; // o que eu mesmo escrevi nos campos
-  let lugar: Lugar = { app: "", tipo: "outro", guia: "" }, procurei = 0, cobrouBotao = false, cobrouResgate = false, robo = 0, travou = 0, pesquisou = "", sabia = "", ultimoClique = "";
+  let lugar: Lugar = { app: "", tipo: "outro", guia: "" }, procurei = 0, cobrouBotao = false, cobrouPalpite = false, cobrouResgate = false, robo = 0, travou = 0, pesquisou = "", sabia = "", ultimoClique = "";
   const enderecos = new Map<string, string>(); // título -> endereço, para o site que não se reconhece pelo título
   /** O texto e os nomes que estão na tela, na ordem em que aparecem. */
   const escritos = (j: Janela): string[] => [...(j.textos ?? []), ...j.elementos.map((e) => e.nome)];
@@ -334,6 +334,10 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
     if (p.acao === "concluir" && cobrouPesquisa < 2 && ficouNaPesquisa(d.pedido, atual.titulo)) {
       cobrouPesquisa++; p.corta = true;
       passos.push("ainda NÃO terminou: isto é só a página de pesquisa. Clique no resultado do site oficial"); return null;
+    }
+    if (p.acao === "concluir" && !cobrouPalpite && soPalpite(p.fala)) {
+      cobrouPalpite = p.corta = true;
+      passos.push("antes de concluir: isso é um palpite do que vai aparecer. Olhe a tela de agora e responda com o que está nela"); return null;
     }
     if (p.acao === "concluir" && semResultado(d.pedido, p.fala)) {
       const c = contaDe(d.pedido); if (c) return { fim: "feito", texto: `${c.mostra} = ${c.valor}.` };
@@ -771,7 +775,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
         else { passos[passos.length - 1] += antes.rolou ? " → já está no fim, não há mais nada para rolar" : antes.alvo && valeu.has(antes.alvo) ? ` → a tela não mudou, porque "${antes.alvo}" já tinha funcionado antes: já está aberto. ${PEDE_RESPOSTA.test(semAcento(d.pedido)) ? `Se não há nada dentro, conclua respondendo que está vazio` : "Se o pedido era isso, conclua"}` : ` → a tela não mudou${avisoPorCima(agora.janela, antes.alvo)}`; parada++; for (const k of [antes.alvo, antes.ponto]) if (k) semEfeito.set(k, (semEfeito.get(k) ?? 0) + 1); }
         const pronto = parada === 0 && !antes.fim ? jaFez(d.pedido, passos) : "";
         if (pronto && !ouvir()) return { fim: "feito", texto: pronto };
-        if (parada === 0 && antes.fim && !surgiu && !semResultado(d.pedido, antes.fim) && !(pendente && PRECISA_ENTER.test(d.pedido) && !NAO_ENVIA.test(d.pedido)) && !ouvir()) {
+        if (parada === 0 && antes.fim && !surgiu && !soPalpite(antes.fim) && !semResultado(d.pedido, antes.fim) && !(pendente && PRECISA_ENTER.test(d.pedido) && !NAO_ENVIA.test(d.pedido)) && !ouvir()) {
           // O "pronto" veio junto do último clique: a mesma conferência de quem conclui numa volta só dele.
           const falta = !cobrouBotao && !d.cena && !desistiu(antes.fim) ? botaoQueFalta(d.pedido, agora.janela.elementos, ultimoClique, mexidos) : "";
           if (!falta) return { fim: "feito", texto: antes.fim };

@@ -179,12 +179,27 @@ export function peloNome(alvo: unknown, elementos: Elemento[]): Elemento | null 
   return null;
 }
 
+/**
+ * O controle do clique. O id manda, menos quando o modelo escreveu outro nome que existe e é um só: em calculadora
+ * e teclado de senha ele troca o número da lista pelo da tecla ("2" com o id 2, que é o "8"). Pura.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function alvoDo(o: any, elementos: Elemento[]): Elemento | null {
+  const porId = o.id == null ? undefined : elementos.find((e) => e.id === Number(o.id)), dito = semAcento(o.alvo).trim(), porNome = peloNome(o.alvo, elementos);
+  if (porId && porNome && dito === semAcento(porNome.nome).trim() && semAcento(porId.nome).trim() !== dito) return porNome;
+  if ((!porId || /^\d$/.test(porId.nome)) && elementos.filter((e) => /^\d$/.test(e.nome)).length > 8) {
+    const n = /\b(?:digit\w*|tecla|botao|numero|clicando (?:em|n[oa])|apert\w+) (?:[oa] |n[oa] )?["'“]?(\d)(?![\d.,]*\d)/.exec(dito || semAcento(o.fala))?.[1], tecla = n && peloNome(n, elementos);
+    if (tecla) return tecla;
+  }
+  return porId ?? porNome;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function lerPasso(o: any, elementos: Elemento[]): Passo {
   if (!o || !ACOES.includes(o.acao)) throw new Error("ação desconhecida");
   const p: Passo = { acao: o.acao, fala: String(o.fala ?? "").trim().slice(0, 1200), arriscado: o.arriscado === true };
   if (p.acao.startsWith("clicar") || p.acao === "arrastar") {
-    const e = (o.id == null ? null : elementos.find((e) => e.id === Number(o.id))) || peloNome(o.alvo, elementos);
+    const e = alvoDo(o, elementos);
     if (e) Object.assign(p, { x: e.x, y: e.y, alvo: e.nome || e.tipo, caixa: { l: e.l, t: e.t, w: e.w, h: e.h }, ...(e.perto ? { perto: e.perto } : {}) });
     else {
       p.procurar = String(o.alvo || o.fala || "").trim().slice(0, 200); p.alvo = p.procurar;
@@ -206,7 +221,8 @@ function lerPasso(o: any, elementos: Elemento[]): Passo {
 export function extrairJson(t: unknown): Record<string, unknown> {
   const s = String(t).replace(/<think>[\s\S]*?<\/think>/g, "");
   const a = s.indexOf("{"), b = s.lastIndexOf("}");
-  if (a < 0 || b < a) throw new Error("resposta sem JSON");
+  // Uma resposta torta não derruba a tarefa: quem pediu pergunta de novo.
+  if (a < 0 || b < a) throw Object.assign(new Error("resposta sem JSON"), { invalida: true });
   return JSON.parse(s.slice(a, b + 1));
 }
 
@@ -250,6 +266,8 @@ export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focad
   return "";
 }
 
+/** "O saldo deve aparecer depois do clique" é palpite, não resposta: falta olhar. Pura. */
+export const soPalpite = (fala: string): boolean => /\bdeve(?:ra)? (?:aparecer|ser exibid\w*|mostrar|abrir|carregar)\b|\b(?:vai|ira) (?:aparecer|ser exibid\w*|carregar)\b/.test(semAcento(fala));
 /** "A raiz de 19 é Erro.": a tela não deu o resultado. "O erro da página é 404" deu. Pura. */
 export const semResultado = (pedido: string, fala: string): boolean =>
   /(?:^|\b(?:e|=|foi|deu|da|mostra|mostrou|apareceu|aparece|ficou|resultado)(?: um)?:? )["'“]?(?:erro|error|nan|indefinid[oa]|undefined)["'”]?[.!]*$/.test(semAcento(fala).trim()) && !/\b(?:err(?:o|ou|ad[oa]|or)|falh\w*|indefinid|nan|undefined)\b/.test(semAcento(pedido));

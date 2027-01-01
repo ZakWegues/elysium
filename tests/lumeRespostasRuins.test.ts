@@ -158,3 +158,14 @@ it("lugar aberto e sem nada dentro: o recado diz para responder que está vazio"
   }));
   expect(recado).toMatch(/Se não há nada dentro/);
 });
+
+it("tecla da calculadora: o número da tecla vale mais que o número da lista", () => {
+  const teclas = ["7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "-", "0"].map((n, i) => el(i + 1, "Button", n)), clique = (o: object) => lerPassos({ passos: [{ acao: "clicar", ...o }] }, teclas).passos[0].alvo;
+  expect(clique({ id: 2, alvo: "2", fala: "" })).toBe("2");
+  expect(clique({ id: 9, alvo: null, fala: "Digitando 2..." })).toBe("2");
+  expect(clique({ id: null, alvo: "botão 5 na linha superior", fala: "Digitando 5..." })).toBe("5");
+  expect(clique({ id: 10, alvo: "2", fala: "Digitando 259" })).toBe("2");
+  expect(clique({ id: 1, alvo: null, fala: "Digitando 259" })).toBe("7");
+  const botoes = [el(1, "Button", "Enviar"), el(2, "Button", "Enviar arquivo")];
+  expect(lerPassos({ passos: [{ acao: "clicar", id: 2, alvo: "botão Enviar arquivo", fala: "" }] }, botoes).passos[0].alvo).toBe("Enviar arquivo");
+});
