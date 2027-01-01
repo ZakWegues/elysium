@@ -80,6 +80,7 @@ describe("Lume: não desistir cedo nem cantar vitória", () => {
     const tela = [el("Permissão: Leitor"), el("Enviar")];
     expect(botaoQueFalta("compartilha com a ana só pra ler", tela, "Leitor")).toBe("Enviar");
     expect(botaoQueFalta("muda a cor", tela, "Azul")).toBe("");
+    expect(botaoQueFalta("compartilha com a ana", [el("Compartilhar"), el("Enviar")], "Leitor", new Set(["Compartilhar", "Leitor"]))).toBe("Enviar");
     expect(botaoQueFalta("escreve oi, mas não envia", tela, "x")).toBe("");
     expect(botaoQueFalta("silencia por uma semana", [el("Cancelar"), el("OK")], "1 semana")).toBe("OK");
     expect(botaoQueFalta("silencia por uma semana", [el("OK")], "OK")).toBe("");

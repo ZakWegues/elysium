@@ -101,6 +101,12 @@ describe("Lume: número em tela só de botões", () => {
     const r = await fazer(p, { cabeca: { ...gabarito(p), pensar: async (_d, _s, ler) => ler(JSON.stringify({ passos: falas.shift() ?? [{ acao: "concluir", fala: "Escrevi." }] })) } });
     expect(r.porque, (r.diario ?? []).join("\n")).toBe("");
   });
+  it("disse pronto junto do último clique, com o Enviar na tela: não termina antes dele", async () => {
+    const p = prova("compartilhar só leitura"), c = (id: number) => ({ acao: "clicar", id, fala: "" });
+    const falas = [[c(3)], [{ acao: "escrever", id: 4, texto: "ana@exemplo.com", fala: "" }], [{ acao: "tecla", tecla: "enter", fala: "" }], [c(4)], [c(4), { acao: "concluir", fala: "Permissão definida como Leitor." }], [c(5)]];
+    const r = await fazer(p, { cabeca: { ...gabarito(p), pensar: async (_d, _s, ler) => ler(JSON.stringify({ passos: falas.shift() ?? [{ acao: "concluir", fala: "Compartilhei com a Ana." }] })) } });
+    expect(r.porque, (r.diario ?? []).join("\n")).toBe("");
+  });
   it("quem manda escrever o número na calculadora do celular chega ao resultado", async () => {
     const [nome, cena, , certo, e] = prova("raiz na calculadora"), p: Prova = [nome, cena, "raiz quadrada de 259 na calculadora", certo, e];
     const r = await fazer(p, { cabeca: obediente(p, ["clicar Calculadora", "clicar Limpar", "escrever  = 259", "clicar Raiz quadrada", "concluir É 16,09."]) });

@@ -33,11 +33,13 @@ const FECHA: [RegExp, RegExp][] = [
   [/^(?:ok|salvar|save|aplicar|apply|confirmar|confirm|concluir|concluido|done|criar|create|definir|salvar alteracoes|save changes)$/, /./],
 ];
 /** Mexeu, mas o botão que faz valer ainda está lá sem ser tocado: o nome dele, ou "". `ultimo`: o último controle clicado. Pura. */
-export function botaoQueFalta(pedido: string, elementos: readonly Elemento[], ultimo: string): string {
+export function botaoQueFalta(pedido: string, elementos: readonly Elemento[], ultimo: string, tocados: ReadonlySet<string> = new Set()): string {
   const p = semAcento(pedido), u = semAcento(ultimo).trim();
   if (/\bn[a]o (?:\S+ )?(?:envi|mand|public|post|salv|confirm)|\bsem (?:envi|salv|public)|rascunho/.test(p) || FECHA.some(([b]) => b.test(u))) return "";
   const l = elementos.filter((e) => e.tipo === "Button" && e.estado !== "desativado" && FECHA.some(([b, dito]) => b.test(semAcento(e.nome).trim()) && dito.test(p)));
-  return l.length === 1 ? l[0].nome : "";
+  // O "Compartilhar" que abriu a janela continua na barra: entre vários, vale o que ele ainda não tocou.
+  const resta = l.length > 1 ? l.filter((e) => !tocados.has(e.nome)) : l;
+  return resta.length === 1 ? resta[0].nome : "";
 }
 
 /** Campo que já vem com um nome de exemplo ("Minha playlist nº 2"): o nome novo entra no lugar, e não grudado. Pura. */

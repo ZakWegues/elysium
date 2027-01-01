@@ -52,6 +52,7 @@ const O_QUE_TEM = /\bo que (?:tem|ha|esta|tinha)\b|\btem (?:algo|alguma coisa)\b
 const MENU = /^(?:menu(?: principal)?|abrir (?:o )?menu|mais opcoes|more options)$/;
 /** Compartilhar e convidar: o nome digitado vira gente só com Enter. */
 const CAMPO_DE_GENTE = /\b(?:adicionar|convidar|add|invite) (?:pessoas|participantes|convidados|membros|alunos|people|guests|members)/;
+const faltaClicar = (falta: string): string => `antes de concluir: "${falta}" ainda está na tela e você não clicou nele. Se a escolha só vale depois dele, confira o que está escolhido e clique; se não tem nada a ver com o pedido, conclua`;
 const PRECISA_ENTER = /\b(mand|envi|respond|pesquis|busc|procur|compartilh|convid)/i;
 
 /** Depois de um clique, um item novo (de menu, de lista) com uma palavra do pedido: talvez falte clicar nele. */
@@ -362,10 +363,10 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
     const fecha = p.acao === "concluir" && !cobrouResgate && !d.celular ? atual.elementos.find((e) => e.tipo === "Button" && e.estado !== "desativado" && resgateGratis(pedidoAgora, e.nome, escritos(atual))?.pode) : null;
     if (fecha) { cobrouResgate = p.corta = true; passos.push(`ainda não acabou: o total é R$ 0,00, então pode clicar em "${fecha.nome}". Só depois disso o jogo é dele`); return null; }
     // "Pronto", com o botão que faz valer ainda na tela: escolher e não confirmar é não ter feito. Lê de novo, porque o "pronto" pode vir junto do último clique.
-    const falta = p.acao === "concluir" && !cobrouBotao && mexidos.size && !d.cena && !desistiu(p.fala) ? botaoQueFalta(d.pedido, (await maos.pedir<Janela>("janela", { ignorar: d.pid })).elementos, ultimoClique) : "";
+    const falta = p.acao === "concluir" && !cobrouBotao && mexidos.size && !d.cena && !desistiu(p.fala) ? botaoQueFalta(d.pedido, (await maos.pedir<Janela>("janela", { ignorar: d.pid })).elementos, ultimoClique, mexidos) : "";
     if (falta) {
       cobrouBotao = p.corta = true;
-      passos.push(`antes de concluir: "${falta}" ainda está na tela e você não clicou nele. Se a escolha só vale depois dele, confira o que está escolhido e clique; se não tem nada a ver com o pedido, conclua`); return null;
+      passos.push(faltaClicar(falta)); return null;
     }
     if (p.acao === "concluir") return { fim: "feito", texto: semPromessa(p.fala) || "Pronto." };
     if (p.acao === "perguntar" && d.senha && !lembrouSenha && /senha/i.test(p.fala) && atual.elementos.some((e) => e.senha)) {
@@ -770,7 +771,12 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
         else { passos[passos.length - 1] += antes.rolou ? " → já está no fim, não há mais nada para rolar" : antes.alvo && valeu.has(antes.alvo) ? ` → a tela não mudou, porque "${antes.alvo}" já tinha funcionado antes: já está aberto. ${PEDE_RESPOSTA.test(semAcento(d.pedido)) ? `Se não há nada dentro, conclua respondendo que está vazio` : "Se o pedido era isso, conclua"}` : ` → a tela não mudou${avisoPorCima(agora.janela, antes.alvo)}`; parada++; for (const k of [antes.alvo, antes.ponto]) if (k) semEfeito.set(k, (semEfeito.get(k) ?? 0) + 1); }
         const pronto = parada === 0 && !antes.fim ? jaFez(d.pedido, passos) : "";
         if (pronto && !ouvir()) return { fim: "feito", texto: pronto };
-        if (parada === 0 && antes.fim && !surgiu && !semResultado(d.pedido, antes.fim) && !(pendente && PRECISA_ENTER.test(d.pedido) && !NAO_ENVIA.test(d.pedido)) && !ouvir()) return { fim: "feito", texto: antes.fim };
+        if (parada === 0 && antes.fim && !surgiu && !semResultado(d.pedido, antes.fim) && !(pendente && PRECISA_ENTER.test(d.pedido) && !NAO_ENVIA.test(d.pedido)) && !ouvir()) {
+          // O "pronto" veio junto do último clique: a mesma conferência de quem conclui numa volta só dele.
+          const falta = !cobrouBotao && !d.cena && !desistiu(antes.fim) ? botaoQueFalta(d.pedido, agora.janela.elementos, ultimoClique, mexidos) : "";
+          if (!falta) return { fim: "feito", texto: antes.fim };
+          cobrouBotao = true; passos.push(faltaClicar(falta));
+        }
       }
       // Travou: primeiro outro caminho, depois o que dizem na internet, e só então pergunta a ele.
       if (parada >= 2 && travou === 0 && !d.cena) {
