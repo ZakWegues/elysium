@@ -26,6 +26,7 @@ export function arquivoDele(titulo: string, pedido: string, contexto: string): b
   if (/\b(?:aqui|ali|ness[ea]|nest[ea]|dess[ea]|embaixo|abaixo|em cima|no (?:final|fim|comeco|inicio)|arquivo|linha|continu\w*|complet\w*|substitu\w*|troc\w*|corrig\w*|no lugar|adicion\w*|acrescent\w*|inser\w*)\b/.test(p)) return false;
   return !semAcento(arquivo).toLowerCase().split(/[^a-z0-9]+/).some((w) => w.length > 2 && p.split(/[^a-z0-9]+/).includes(w));
 }
+const ehCampo = (e: Elemento): boolean => ["Edit", "ComboBox"].includes(e.tipo);
 const NAO_ESCREVE = ["Button", "ListItem", "TabItem", "Hyperlink", "CheckBox", "RadioButton", "MenuItem", "Slider"];
 
 import { querAbrir } from "../../actions/sites";
@@ -195,7 +196,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
   // Entrar numa conta: `digitou` = foi ele, com a própria mão; daí em diante os campos não são lidos.
   let digitou = passos.some((x) => x.startsWith("o usuário digitou usuário e senha")), chamadas = 0, verificou = 0, vezesNaTela = 0, tentouEntrar = false, semBotao = false, perdido = 0, semSenha = false, cobrouNada = false, cobrouConfirmar = false;
   const meus: string[] = []; // o que eu mesmo escrevi nos campos
-  let lugar: Lugar = { app: "", tipo: "outro", guia: "" }, procurei = 0, cobrouBotao = false, cobrouPalpite = false, jaMandou = 0, cobrouResgate = false, robo = 0, travou = 0, pesquisou = "", sabia = "", ultimoClique = "";
+  let lugar: Lugar = { app: "", tipo: "outro", guia: "" }, procurei = 0, cobrouBotao = false, cobrouPalpite = false, jaMandou = 0, /** o que foi com enter a partir de um campo de verdade */ mandei = "", cobrouResgate = false, robo = 0, travou = 0, pesquisou = "", sabia = "", ultimoClique = "";
   const enderecos = new Map<string, string>(); // título -> endereço, para o site que não se reconhece pelo título
   /** O texto e os nomes que estão na tela, na ordem em que aparecem. */
   const escritos = (j: Janela): string[] => [...(j.textos ?? []), ...j.elementos.map((e) => e.nome)];
@@ -496,14 +497,14 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
     if (p.acao === "escrever" && focado && NAO_ESCREVE.includes(focado.tipo) && !CALCULADORA.test((focado.titulo ?? "").trim())) { parada++; passos.push(`não escrevi: o foco está em "${focado.nome}", que não é um campo de texto. Clique no campo antes`); p.corta = true; return null; }
     if (p.acao === "escrever" && focado && soPagina(focado, atual)) { passos.push("não escrevi: nenhum campo está com o cursor. Mande o id do campo junto com o texto"); p.corta = true; return null; }
     // Nenhum campo na tela e o foco na página: o texto se perderia. Avisa uma vez; se ele insistir, é um editor que não se deixa ler.
-    if (p.acao === "escrever" && focado?.tipo === "Document" && !d.cena && !avisouSemCampo && !/^(winword|soffice|notepad)/i.test(focado.processo) && !atual.elementos.some((e) => ["Edit", "ComboBox"].includes(e.tipo))) {
+    if (p.acao === "escrever" && focado?.tipo === "Document" && !d.cena && !avisouSemCampo && !/^(winword|soffice|notepad)/i.test(focado.processo) && !atual.elementos.some(ehCampo)) {
       avisouSemCampo = true; p.corta = true;
       passos.push("não escrevi: não há nenhum campo de texto aberto nesta tela. Abra antes o lugar certo (a conversa, o documento)"); return null;
     }
     if (p.acao === "escrever" && (d.contexto || d.conversa.length) && APONTA.test(semAcento(escrito).trim())) {
       parada++;
       if (semSaber++) { p.corta = true; return fazer({ acao: "perguntar", fala: `O que é "${escrito.trim()}"? Me diga por extenso.`, arriscado: false }, foto); }
-      passos.push(`não escrevi "${escrito}": o usuário quer o que essa palavra quer dizer, que está no que já ficou pronto. Escreva o valor de verdade`); p.corta = true; return null;
+      passos.push(`não escrevi "${escrito}": o usuário quer o que essa palavra quer dizer, que está no que já ficou pronto${d.contexto ? ` (${d.contexto.slice(0, 300)})` : ""}. Escreva o valor de verdade`); p.corta = true; return null;
     }
     if (p.acao === "escrever" && focado && mensagemNaBusca(d.pedido, escrito, focado.nome)) {
       const tem = await programas();
@@ -520,7 +521,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
       passos.push(`não escrevi de novo: "${p.texto!.slice(0, 80)}" já está no campo. Se o pedido era isso, conclua; se falta confirmar, aperte enter`); p.corta = true; parada++; return null;
     }
     // Escreveu, mandou e o campo esvaziou: mandar o mesmo outra vez é mensagem repetida para alguém.
-    if (p.acao === "escrever" && focado && !d.cena && escrito.trim() && meus.includes(escrito.trim()) && !noCampo.trim() && /^(?:apertei (?:ctrl\+)?enter|clicar em "(?:enviar|send)[^"]*") → .*ficou vazio/i.test(ultimo) && PRECISA_ENTER.test(d.pedido) && !/\b(?:vezes|de novo|outra vez|repet\w*|mais)\b/.test(semAcento(d.pedido))) {
+    if (p.acao === "escrever" && focado && !d.cena && escrito.trim() && meus.includes(escrito.trim()) && !noCampo.trim() && (/^(?:apertei (?:ctrl\+)?enter|clicar em "(?:enviar|send)[^"]*") → .*ficou vazio/i.test(ultimo) || mandei === escrito.trim() && /^apertei (?:ctrl\+)?enter → (?!a tela não mudou)/.test(ultimo)) && PRECISA_ENTER.test(d.pedido) && !/\b(?:vezes|de novo|outra vez|repet\w*|mais)\b/.test(semAcento(d.pedido))) {
       if (!/ e | depois /.test(semAcento(pedidoAgora)) || jaMandou++) return { fim: "feito", texto: `Mandei "${p.texto!.slice(0, 120)}".` };
       passos.push(`não escrevi de novo: "${p.texto!.slice(0, 80)}" JÁ foi enviado aqui. Se o pedido era isso, conclua; se falta outra parte, siga para ela`); p.corta = true; return null;
     }
@@ -621,7 +622,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
       else if (p.acao === "tecla") {
         await pausa(Math.min(150, d.ms / 6), sinal);
         await d.semEsc(p.tecla!, () => maos.pedir("tecla", { combo: p.tecla }));
-        if (p.tecla!.includes("enter")) escreveu = false;
+        if (p.tecla!.includes("enter")) { mandei = escreveu && atual.elementos.some(ehCampo) ? meus.at(-1) ?? "" : ""; escreveu = false; }
         feito = `apertei ${p.tecla}`;
       } else if (p.acao === "rolar") { 
         // Com o nome do que procura, rola até ele aparecer, sem perguntar ao cérebro a cada tela.
@@ -776,7 +777,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
         passos[passos.length - 1] += depoisNaCena(antes.alvo ?? "", !!antes.escreveu, ja);
       } else if (antes && antes.fez) {
         const deu = saiuNoVisor(ultimoClique, (agora.janela.textos ?? []).filter((t) => !(antes!.janela.textos ?? []).includes(t)), agora.janela.elementos);
-        if (listaMudou(antes, agora.janela) || mudou(antes, await comFoto())) { parada = 0; semEfeito.clear(); if (antes.igual) valeu.add(antes.igual); if (antes.alvo) valeu.add(antes.alvo); surgiu = novoItem(antes, agora, palavras); passos[passos.length - 1] += deu ? ` → o visor agora mostra ${deu}: é o resultado do que você acabou de apertar. Se responde ao pedido, conclua com ele` : ` → ${diferenca(antes.janela, agora.janela)}${surgiu ? `. Abriu mais opções; "${surgiu}" ainda não foi clicado` : antes.alvo ? ". Funcionou: se era só isso, conclua, sem clicar outra vez" : ""}`; }
+        if (listaMudou(antes, agora.janela) || mudou(antes, await comFoto())) { parada = 0; semEfeito.clear(); if (antes.igual && (antes.janela.elementos.some(ehCampo) || !agora.janela.elementos.some(ehCampo))) valeu.add(antes.igual); /* o campo só abriu agora: o que foi digitado antes se perdeu */ if (antes.alvo) valeu.add(antes.alvo); surgiu = novoItem(antes, agora, palavras); passos[passos.length - 1] += deu ? ` → o visor agora mostra ${deu}: é o resultado do que você acabou de apertar. Se responde ao pedido, conclua com ele` : ` → ${diferenca(antes.janela, agora.janela)}${surgiu ? `. Abriu mais opções; "${surgiu}" ainda não foi clicado` : antes.alvo ? ". Funcionou: se era só isso, conclua, sem clicar outra vez" : ""}`; }
         else if (senhaPosta) { /* bolinhas não mudam a leitura da tela: escrever a senha valeu */ }
         else { passos[passos.length - 1] += antes.rolou ? " → já está no fim, não há mais nada para rolar" : antes.alvo && valeu.has(antes.alvo) ? ` → a tela não mudou, porque "${antes.alvo}" já tinha funcionado antes: já está aberto. ${PEDE_RESPOSTA.test(semAcento(d.pedido)) ? `Se não há nada dentro, conclua respondendo que está vazio` : "Se o pedido era isso, conclua"}` : ` → a tela não mudou${avisoPorCima(agora.janela, antes.alvo)}`; parada++; for (const k of [antes.alvo, antes.ponto]) if (k) semEfeito.set(k, (semEfeito.get(k) ?? 0) + 1); }
         if (deu && contaFeita(pedidoAgora, pegadas.filter((g) => g.acao === "clicar").map((g) => g.nome)) && !ouvir()) return { fim: "feito", texto: `Deu ${deu.trim()}.` };
