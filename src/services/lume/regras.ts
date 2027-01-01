@@ -130,14 +130,16 @@ function conferir(bruto: unknown, elementos: Elemento[], jaFoi?: (alvo: string) 
   while (jaFoi && lista.length > 1 && lista[0]?.acao === "clicar" && lista[0].id == null && jaFoi(String(lista[0].alvo ?? "")) && lista[1]?.acao !== "concluir") lista = lista.slice(1);
   if (!lista.length) throw new Error("resposta sem passos");
   const sai: Passo[] = []; let jaEsta = "";
-  for (const [i, q] of lista.slice(0, 4).entries()) {
+  const teclas = temTeclado(elementos);
+  for (const [i, q] of lista.slice(0, teclas ? 16 : 4).entries()) {
     // Só o primeiro passo pode mexer na tela às cegas; depois dele, só teclado.
     if (sai.length && q?.acao === "concluir") {
       // Fim adiantado: vale se a tela mudar como esperado, e poupa uma chamada só para confirmar.
-      if (sai.some((p) => p.procurar || ["abrir", "rolar", "esperar", "perguntar"].includes(p.acao))) break;
+      if (teclas || sai.some((p) => p.procurar || ["abrir", "rolar", "esperar", "perguntar"].includes(p.acao))) break; // conta: o resultado sai do visor, não da cabeça do modelo
       return { vejo: String(o.vejo ?? "").slice(0, 300), passos: sai, fim: String(q.fala ?? "").trim() || "Pronto." };
     }
-    if (sai.length && !["escrever", "tecla"].includes(q?.acao)) break;
+    // Calculadora e discador são a exceção: apertar uma tecla não muda as outras de lugar.
+    if (sai.length && !["escrever", "tecla"].includes(q?.acao) && !(teclas && q?.acao === "clicar" && sai.every((p) => p.acao === "clicar" && !p.procurar) && alvoDo(q, elementos)?.tipo === "Button")) break;
     let p: Passo;
     try { p = lerPasso(q, elementos); } catch (e) { if (sai.length) break; throw e; }
     // Escrever num campo que não está com o foco: clica nele antes.
@@ -158,6 +160,9 @@ function conferir(bruto: unknown, elementos: Elemento[], jaFoi?: (alvo: string) 
   if (!sai.length) throw Object.assign(new Error(`não escrevi: "${jaEsta}" JÁ está no campo. Se o pedido era isso, conclua dizendo o que ficou lá; se não, siga para o próximo passo`), { jaEsta });
   return { vejo: String(o.vejo ?? "").slice(0, 300), passos: sai };
 }
+
+/** A tela tem as teclas de 0 a 9. Pura. */
+const temTeclado = (elementos: Elemento[]): boolean => new Set(elementos.filter((e) => e.tipo === "Button" && /^\d$/.test(e.nome)).map((e) => e.nome)).size > 8;
 
 /** O id veio de um botão, e nenhum campo está com o cursor: se a tela só tem um campo de escrever, é nele. Pura. */
 function unicoCampo(elementos: Elemento[]): Elemento | undefined {
@@ -187,7 +192,7 @@ export function peloNome(alvo: unknown, elementos: Elemento[]): Elemento | null 
 function alvoDo(o: any, elementos: Elemento[]): Elemento | null {
   const porId = o.id == null ? undefined : elementos.find((e) => e.id === Number(o.id)), dito = semAcento(o.alvo).trim(), porNome = peloNome(o.alvo, elementos);
   if (porId && porNome && dito === semAcento(porNome.nome).trim() && semAcento(porId.nome).trim() !== dito) return porNome;
-  if ((!porId || /^\d$/.test(porId.nome)) && elementos.filter((e) => /^\d$/.test(e.nome)).length > 8) {
+  if ((!porId || /^\d$/.test(porId.nome)) && temTeclado(elementos)) {
     const n = /\b(?:digit\w*|tecla|botao|numero|clicando (?:em|n[oa])|apert\w+) (?:[oa] |n[oa] )?["'“]?(\d)(?![\d.,]*\d)/.exec(dito || semAcento(o.fala))?.[1], tecla = n && peloNome(n, elementos);
     if (tecla) return tecla;
   }

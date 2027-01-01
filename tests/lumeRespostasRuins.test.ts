@@ -166,6 +166,9 @@ it("tecla da calculadora: o número da tecla vale mais que o número da lista", 
   expect(clique({ id: null, alvo: "botão 5 na linha superior", fala: "Digitando 5..." })).toBe("5");
   expect(clique({ id: 10, alvo: "2", fala: "Digitando 259" })).toBe("2");
   expect(clique({ id: 1, alvo: null, fala: "Digitando 259" })).toBe("7");
+  const conta = lerPassos({ passos: [...[2, 5, 9].map((n) => ({ acao: "clicar", id: n, alvo: String(n), fala: "" })), { acao: "concluir", fala: "Pronto." }] }, teclas);
+  expect(conta.passos.map((p) => p.alvo)).toEqual(["2", "5", "9"]); expect(conta.fim).toBeUndefined();
   const botoes = [el(1, "Button", "Enviar"), el(2, "Button", "Enviar arquivo")];
   expect(lerPassos({ passos: [{ acao: "clicar", id: 2, alvo: "botão Enviar arquivo", fala: "" }] }, botoes).passos[0].alvo).toBe("Enviar arquivo");
+  expect(lerPassos({ passos: [{ acao: "clicar", id: 2, alvo: "", fala: "" }, { acao: "clicar", id: 1, alvo: "", fala: "" }] }, botoes).passos).toHaveLength(1);
 });
