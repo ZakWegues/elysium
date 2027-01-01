@@ -69,7 +69,7 @@ export function garantirOllama(base: string, forcar = false): Promise<boolean> {
   if (!enderecoLocal(base)) return responde(base, 1500);
   if (subindo) return subindo;
   subindo = (async () => {
-    if (await responde(base, 1500)) return true;
+    if (await responde(base, 4000)) return true;
     if (!forcar && Date.now() - ultimaTentativa < INTERVALO_TENTATIVAS_MS) return false;
     ultimaTentativa = Date.now();
     // Sozinho (sem o clique): nunca no meio do jogo, e só o servidor escondido.

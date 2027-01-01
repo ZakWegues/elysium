@@ -29,6 +29,7 @@ export function ondeProcurar(elementos: readonly Elemento[], mexidos: ReadonlySe
 const FECHA: [RegExp, RegExp][] = [
   [/^(?:enviar|send|compartilhar|share|convidar|invite)$/, /\b(?:compartilh|envi|mand|convid)/],
   [/^(?:entregar|turn in|hand in)$/, /\bentreg/],
+  [/^(?:exportar|export)$/, /\bexport/],
   [/^(?:publicar|postar|publish|post)$/, /\b(?:public|post)/],
   [/^(?:ok|salvar|save|aplicar|apply|confirmar|confirm|concluir|concluido|done|criar|create|definir|salvar alteracoes|save changes)$/, /./],
 ];
@@ -36,7 +37,7 @@ const FECHA: [RegExp, RegExp][] = [
 export function botaoQueFalta(pedido: string, elementos: readonly Elemento[], ultimo: string, tocados: ReadonlySet<string> = new Set()): string {
   const p = semAcento(pedido), u = semAcento(ultimo).trim();
   if (/\bn[a]o (?:\S+ )?(?:envi|mand|public|post|salv|confirm)|\bsem (?:envi|salv|public)|rascunho/.test(p) || FECHA.some(([b]) => b.test(u))) return "";
-  const l = elementos.filter((e) => e.tipo === "Button" && e.estado !== "desativado" && FECHA.some(([b, dito]) => b.test(semAcento(e.nome).trim()) && dito.test(p)));
+  const l = elementos.filter((e) => e.tipo === "Button" && e.estado !== "desativado" && FECHA.some(([b, dito]) => b.test(semAcento(e.nome).trim()) && dito.test(p)) && !(tocados.has(e.nome) && /^export/i.test(e.nome.trim())));
   // O "Compartilhar" que abriu a janela continua na barra: entre vários, vale o que ele ainda não tocou.
   const resta = l.length > 1 ? l.filter((e) => !tocados.has(e.nome)) : l;
   return resta.length === 1 ? resta[0].nome : "";

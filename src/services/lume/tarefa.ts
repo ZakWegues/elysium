@@ -466,6 +466,8 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
         }
         // Numa busca vai a palavra que se procura, e não o dado da ficha dele.
         if (/\{\{/.test(escrito) && focado && /pesquis|busca|search|procur/.test(semAcento(focado.nome)) && !usaDados(d.pedido.replace(/e-?mail|escola/gi, ""))) { passos.push(`não escrevi: "${focado.nome}" é uma busca. Escreva a palavra que apareceria no que você procura, sem {{ }}`); p.corta = true; return null; }
+        // Dado dele numa mensagem para outra pessoa, sem ele ter pedido: nem chega a oferecer.
+        if (/\{\{/.test(escrito) && focado && /\b(?:mensagem|message|comentario|comment)\b/.test(semAcento(focado.nome)) && !usaDados(d.pedido)) { passos.push("não escrevi: o pedido não fala em mandar os dados dele para ninguém. Faça só o que está em PEDIDO"); p.corta = true; parada++; return null; }
         const r = porDados(escrito, d.ficha ?? {});
         if (r.texto !== escrito && !usaDados(d.pedido)) dadoSolto = `Escrever ${escrito.replace(/[{}]/g, "").trim().slice(0, 60)}, da sua ficha, em "${(focado?.nome || "um campo").slice(0, 60)}"`;
         if (r.falta) { passos.push(`não escrevi: não tenho "${r.falta}" na ficha do usuário. Pergunte a ele`); p.corta = true; return null; }

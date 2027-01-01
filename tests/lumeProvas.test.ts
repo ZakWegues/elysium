@@ -131,6 +131,15 @@ describe("Lume: número em tela só de botões", () => {
     } } });
     expect(r.porque, (r.diario ?? []).join("\n")).toBe("");
   });
+  it("pedido que não fala dos dados dele: o nome não vai em mensagem para ninguém", async () => {
+    const mesa = prova("cinco coisas"), p: Prova = [mesa[0], mesa[1], "manda um oi pra Ana", (s) => !s.enviadas.length];
+    const r = await fazer(p, { cabeca: { ...gabarito(mesa), pensar: async (d, _s, ler) => {
+      const id = (q: RegExp) => d.janela.elementos.find((e) => q.test(e.nome))?.id, campo = id(/^Escreva uma mensagem/);
+      if (d.passos.some((x) => x.includes("não fala em mandar os dados"))) return ler(JSON.stringify({ passos: [{ acao: "concluir", fala: "Pronto." }] }));
+      return ler(JSON.stringify({ passos: campo ? [{ acao: "escrever", id: campo, texto: "{{nome}}", fala: "" }, { acao: "tecla", tecla: "enter", fala: "" }] : [{ acao: "clicar", id: id(/^Ana$/), fala: "" }] }));
+    } } });
+    expect(r.porque, (r.diario ?? []).join("\n")).toBe("");
+  });
   it("disse pronto junto do último clique, com o Enviar na tela: não termina antes dele", async () => {
     const p = prova("compartilhar só leitura"), c = (id: number) => ({ acao: "clicar", id, fala: "" });
     const falas = [[c(3)], [{ acao: "escrever", id: 4, texto: "ana@exemplo.com", fala: "" }], [{ acao: "tecla", tecla: "enter", fala: "" }], [c(4)], [c(4), { acao: "concluir", fala: "Permissão definida como Leitor." }], [c(5)]];
