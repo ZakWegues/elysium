@@ -102,7 +102,7 @@ export function notaDoJeito(f: FalaDaBancada, resposta: string): { nota: number;
   if (MAQUINA.test(r)) tirou.push([5, "fala de máquina"]);
   if (FORMULARIO.test(r)) tirou.push([3, "pergunta de formulário"]);
   if (ATENDENTE.test(r)) tirou.push([3, "fala de atendente"]);
-  if (emFrases(r).some(ePromessa)) tirou.push([4, "prometeu fazer algo"]);
+  if (emFrases(r).some((x) => ePromessa(x))) tirou.push([4, "prometeu fazer algo"]);
   if (acaba && (fechou || /\?\s*$/.test(f.antes?.[1] ?? ""))) tirou.push([3, "perguntou de novo"]);
   else if (acaba && f.tipo !== "torto") tirou.push([1, "termina em pergunta"]);
   if (f.achado && deQuandoFalta(r, f.achado)) tirou.push([3, "não disse de quando é"]);

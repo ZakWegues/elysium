@@ -4,7 +4,7 @@ import { botaoQueFalta, desistiu, ondeProcurar, provaDeRobo, trocaInteiro } from
 import { acharCaminho, caminhoDe, juntarCaminho, limparCaminhos, perguntaParaPesquisar, resumir, type Pegada } from "../src/services/lume/caminhos";
 import { entregasDaFala, pediuEntregas } from "../src/services/lume/escola";
 import { qualPegar } from "../src/services/biblioteca/resgate";
-import { chaveNoCelular, pedeCuidado, semDizerPc } from "../src/services/lume/maosDoCelular";
+import { chaveNoCelular, pedeCuidado, pedeSom, semDizerPc } from "../src/services/lume/maosDoCelular";
 import type { Elemento } from "../src/services/lume/tipos";
 
 const onde = (processo: string, titulo: string, url = "", nomes: string[] = []) => { const l = lugarDe({ processo, titulo, elementos: nomes.map((nome, i) => el(nome, "Button", i)) }, url); return `${l.app}|${l.tipo}`; };
@@ -153,7 +153,9 @@ describe("Lume: escola e jogo grátis", () => {
 
 describe("bateria e calor do celular", () => {
   it("entende o jeito de reclamar, e não confunde com o PC nem com recado", () => {
-    for (const t of ["minha bateria tá acabando rápido", "meu celular tá esquentando", "o que tá gastando minha bateria?", "economiza bateria aí", "meu celular tá lento", "a bateria não dura nada"]) expect(pedeCuidado(t), t).toBe(true);
+    for (const t of ["minha bateria tá acabando rápido", "meu celular tá esquentando", "o que tá gastando minha bateria?", "economiza bateria aí", "meu celular tá lento", "a bateria não dura nada", "ajeita meu celular"]) expect(pedeCuidado(t), t).toBe(true);
+    for (const t of ["meu celular tá com o som meio baixo", "o volume do celular está fraco"]) expect(pedeSom(t), t).toBe(true);
+    for (const t of ["o som do jogo tá baixo", "deixa o som do celular baixo", "o som do pc tá baixo, e o do celular não"]) expect(pedeSom(t), t).toBe(false);
     for (const t of ["meu pc tá esquentando", "manda mensagem que minha bateria tá acabando", "me lembra de trocar a bateria do controle", "liga a economia de bateria do notebook", "abre o YouTube"]) expect(pedeCuidado(t), t).toBe(false);
     expect(chaveNoCelular("meu celular tá esquentando")?.acao).toBe("chave_cuidar");
   });

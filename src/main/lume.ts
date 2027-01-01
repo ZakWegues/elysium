@@ -12,7 +12,7 @@ import { COMO_SOLO, dicaDeJogo, falaDeJogo, jogoDaConversa, jogoDaTela, jogoDoPe
 import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
 import { Saidas } from "../services/lume/saidas";
-import { abrirNoCelular, chaveNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, motivoDoCelular, pedeCuidado, pedeNoPc, perigoNoCelular, pesquisarNoCelular, semDizerCelular, semDizerPc, siteNoPedido, soAbrir, tarefaDoCelular, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
+import { abrirNoCelular, chaveNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, motivoDoCelular, pedeCuidado, pedeNoPc, pedeSom, perigoNoCelular, pesquisarNoCelular, semDizerCelular, semDizerPc, siteNoPedido, soAbrir, tarefaDoCelular, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
 import { ehDaEly, ehTarefaDoLume, parteDaEly } from "../services/lume/ponte";
 import { loginDe } from "../services/lume/login";
 import { acrescimo, comRestricao, contarParada, dividir, emPartes, listaDasPartes, opcoesDaPergunta, paraContinuar, type Feita, type ParteDaLista } from "../services/lume/partes";
@@ -534,6 +534,7 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
   const ultimaTarefa = "falta" in inteiro && !o.celular && lerHistorico()[0]; if (ultimaTarefa && Date.now() - ultimaTarefa.em < 300_000 && podeDesfazer(ultimaTarefa)) return desfazerDoHistorico(ultimaTarefa.id);
   if (!("pedido" in inteiro)) return perguntarQual(pedido, inteiro, o);
   pedido = inteiro.pedido;
+  if (!o.celular && pedeSom(pedido)) return dizerNaHora(pedido, { fim: "feito", texto: "Isso eu arrumo pelo celular. Diga a mesma coisa à Ely ou ao Lume dele." });
   if (!o.celular && pedeCuidado(pedido)) return dizerNaHora(pedido, { fim: "feito", texto: "Isso eu arrumo pelo celular. Diga a mesma coisa ao Lume dele, ou abra Ajustes, Shizuku, e toque em Cuidar agora." });
   const cel = o.celular ?? null, aula = pediuParaEnsinar(pedido), ensinada = aula || cel ? null : acharEnsinada(pedido, ensinadas()), mostrar = !ensinada && pediuSoMostrar(pedido);
   let apontou = "";

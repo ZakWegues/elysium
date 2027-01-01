@@ -19,6 +19,15 @@ describe("promessa sem prova", () => {
     ]) expect(ePromessa(t), t).toBe(false);
   });
 
+  it("dica numerada não é promessa: a lista sai inteira", () => {
+    const lista = "O que eu faria:\n\n1. **Limite de volume ativado**. Desative se estiver.\n2. Som abafado? Limpe a grade.\n- Modo foco com volume ajustado: confira.";
+    expect(semPromessaVazia(lista, "meu celular está com o som baixo")).toBe(lista);
+    let visto = ""; const f = filtroDePromessas((t) => { visto += t; }, "meu celular está com o som baixo");
+    for (const p of lista.match(/.{1,7}/gs)!) f.empurrar(p);
+    f.fim(lista); expect(visto).toBe(lista);
+    expect(semPromessaVazia("1. Abri o Spotify.\n2. Criei o lembrete.", "abre o spotify")).not.toContain("Abri");
+  });
+
   it("a conversa sem ferramenta perde a promessa e diz a verdade", () => {
     expect(semPromessaVazia("Boa escolha! Abri o Spotify pra você.", "abre o spotify")).toBe("Boa escolha! Mas isso eu não cheguei a fazer de verdade. Me pede de novo, dizendo só a ação.");
     expect(semPromessaVazia("Pronto, abri o Spotify.", "abre o spotify")).toMatch(/^Isso eu não cheguei a fazer/);

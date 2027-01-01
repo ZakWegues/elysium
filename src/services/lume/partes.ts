@@ -62,9 +62,30 @@ function pontuar(p: string, ehNome: (nome: string) => boolean): string {
   return nega && /(?:^| )(?:escrev|digit|mand|respond|coment)/.test(n.slice(0, nega.index)) ? `${p.slice(0, nega.index)},${p.slice(nega.index)}` : p;
 }
 
+const MEXER = "((?:abr|entr|acess|clic|apert|toc|fech|minimiz|maximiz|instal)\\w*)(?: ai)?", HESITA = "(?:,? (?:e|eh|hum|ahn?|tipo|sei la|como (?:e )?que (?:e|chama)(?: mesmo)?|la|ai|chamad[oa]))*";
+/** "Abre o negócio, a Play Store": o nome que faltou vem logo depois. "Abre o app, o Spotify" só com a vírgula. */
+const PROCURANDO = new RegExp(`(^|, | e | depois )${MEXER} (?:em |n?(?:[oa]|uma?|aquel[ea]|ess[ea]) )(?:(?:negoci(?:o|nho)|cois(?:a|inha|o)|trem|treco|troco|bagulho|parada|paradinha|esquema)${HESITA}(?:,|\\.{2,})?|(?:app|aplicativo|programa|site|jogo)${HESITA},) (?:\\2 )?(?=n?[oa]s? \\S)`);
+/** "Abre o, a Play Store", "abre, abre a Play Store": começou e recomeçou. */
+const RECOMECOU = new RegExp(`(^|, | e | depois )${MEXER}(?: n?[oa])?(?:\\.{2,}|,)(?: (?:e|eh|hum|ahn?)[,.]*)* (?:\\2 )?(?=n?[oa]s? \\S)`);
+/** O que ele contou antes de pedir: "eu tava vendo um vídeo, abre a Play Store". Não é passo. */
+const CONTOU = /^(?:(?:mano|cara|entao|olha|tipo|ah|oh?),? )*(?:eu (?:to|tava|estou|estava|tinha|vi|falei|achei|acho|fui|ia|recebi|nao (?:sei|consigo|entendi|to|tava))|a gente|hoje|ontem) [^,.;]{3,90}/;
+
+/** Tira da fala o que é só procurar a palavra ou contar o caso antes do pedido. Pura. */
+function semRodeio(p: string): string {
+  let n = semAcento(p); if (n.length !== p.length) return p;
+  for (const r of [PROCURANDO, RECOMECOU]) {
+    const m = r.exec(n); if (!m || ESCREVER.test(n.slice(0, m.index))) continue;
+    p = `${p.slice(0, m.index + m[1].length + m[2].length)} ${p.slice(m.index + m[0].length)}`; n = semAcento(p);
+  }
+  const c = CONTOU.exec(n), pede = c && /^[,.;] (?:(?:ai|entao|agora|por favor|me),? )*(?=(?:abr|fech|minimiz|maximiz)\w* \S)/.exec(n.slice(c[0].length));
+  // Falou "ele" ou "isso": o que contou antes diz quem é, então fica.
+  return c && pede && !/\b(?:el[ea]s?|iss[oa]|ess[ea]s?|nel[ea]|la)\b/.test(n.slice(c[0].length)) ? p.slice(c[0].length + pede[0].length) : p;
+}
+
 /** Corrigiu na própria fala: "abre o Discord, quer dizer, o WhatsApp", "abre o YouTube, não, abre a Twitch". Vale o último. Pura. */
 export function corrigirFala(p: string): string {
-  const n = semAcento(p); if (n.length !== p.length || /["“”]/.test(p)) return p;
+  if (/["“”]/.test(p)) return p; p = semRodeio(p);
+  const n = semAcento(p); if (n.length !== p.length) return p;
   const m = /,? (?:nao,? )*(?:quer dizer|ou melhor|digo|alias|pera(?:i)?|opa|desculpa|errei|na verdade),? (?=\S)|,? nao,? nao,? (?=\S)|, nao,? (?=\S)/.exec(n); if (!m) return p;
   const antes = n.slice(0, m.index), resto = p.slice(m.index + m[0].length).replace(/^n[aã]o,? /i, ""), r = semAcento(resto);
   const de = Math.max(0, ...[...antes.matchAll(/(?:, (?:e |depois )?| e (?:depois )?| depois )(?=\S)/g)].map((x) => x.index + x[0].length)), ordem = antes.slice(de);
@@ -256,6 +277,7 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
   for (let i = 0; i < cortes.length; i++) {
     const m = cortes[i], a = n.slice(inicio, m.index).trim(), depois = m.index + m[0].length, resto = n.slice(depois), forte = FORTE.test(m[0]);
     if (!a || /^\S+$/.test(a) && !listando && !(SOZINHO.test(a) && m[0].includes(","))) continue; // "abre aí o YouTube"
+    if (!partes.length && !/[,.;]/.test(a) && CONTOU.test(a)) continue; // o caso que ele contou vai junto com o pedido
     const atual = listando ? `${listando} ${a}` : a, verbo = ABRIR.test(`${atual} `) ? "abre" : EM_LISTA.exec(`${atual} `)?.[1] ?? "";
     let corta = false, lista = "", negaAgora = false;
     // Num texto ditado, "quero ir mas não posso" é o texto; "mas não envia" é ordem.

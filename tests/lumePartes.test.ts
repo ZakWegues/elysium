@@ -11,6 +11,25 @@ const p = (t: string, programas: string[] = []) => dividir(t, programas).partes;
 const ok = (texto: string): Fim => ({ fim: "feito", texto });
 
 describe("um pedido com várias coisas vira uma lista (24/12)", () => {
+  it("quem fala procura a palavra: 'o negócio, a Play Store' é uma coisa só", () => {
+    const um: [string, string][] = [
+      ["abre o negócio, a Play Store", "abre a Play Store"], ["abre o negócio a Play Store", "abre a Play Store"], ["abre aquele trem lá, o YouTube", "abre o YouTube"],
+      ["abre o app, o Spotify", "abre o Spotify"], ["abre a coisa, como é que é, a Play Store", "abre a Play Store"], ["abre aí o negócio, é, a Play Store", "abre a Play Store"],
+      ["abre o, a Play Store", "abre a Play Store"], ["abre a... a Play Store", "abre a Play Store"], ["abre, abre a Play Store", "abre a Play Store"], ["abre o negócio, abre a Play Store", "abre a Play Store"],
+      ["abre o negócio, tipo, a Play Store", "abre a Play Store"], ["clica no negócio, no botão azul", "clica no botão azul"],
+      ["eu tava vendo um vídeo agora, abre a Play Store", "abre a Play Store"], ["cara, eu não sei o que aconteceu aqui, abre a Play Store", "abre a Play Store"],
+    ];
+    for (const [dito, sai] of um) expect(p(dito), dito).toEqual([sai]);
+    expect(p("abre o negócio, a Play Store, e pesquisa Roblox")).toEqual(["abre a Play Store", "pesquisa Roblox"]);
+  });
+  it("o que é pedido de verdade continua inteiro", () => {
+    expect(p("abre o YouTube, a Play Store")).toEqual(["abre o YouTube", "abre a Play Store"]);
+    expect(p("abre o jogo e a Play Store")).toEqual(["abre o jogo", "abre a Play Store"]);
+    expect(p("escreve que eu vi o negócio, a loja nova")).toEqual(["escreve que eu vi o negócio, a loja nova"]);
+    expect(p("pesquisa o negócio, a empresa do Musk")).toEqual(["pesquisa o negócio, a empresa do Musk"]);
+    // O que ele contou antes faz falta: "ele" é o link.
+    expect(p("eu recebi um link no WhatsApp, abre ele")).toEqual(["eu recebi um link no WhatsApp, abre ele"]);
+  });
   it("abre X, Y e Z", () => {
     expect(p("abre a calculadora, as notas e o navegador")).toEqual(["abre a calculadora", "abre as notas", "abre o navegador"]);
     expect(p("Abre o YouTube e o GitHub")).toEqual(["Abre o YouTube", "abre o GitHub"]);

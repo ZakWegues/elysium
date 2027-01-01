@@ -40,11 +40,14 @@ function bate(re: RegExp, t: string): boolean {
   return !!m && !NEGA.test(t.slice(0, m.index));
 }
 
-/** A frase diz que fez, ou que vai fazer, algo que depende de ferramenta? */
-export function ePromessa(frase: string): boolean {
+/** Dica de lista: "3. Limite de volume ativado" é o nome do que conferir, não algo que ela fez. */
+const daLista = (frase: string, antes = "") => /^\s*([-*•]|\d+[.)])\s/.test(frase) || /^\s*\d+[.)]\s*$/.test(antes);
+
+/** A frase diz que fez, ou que vai fazer, algo que depende de ferramenta? `dica`: é item de lista. */
+export function ePromessa(frase: string, dica = false): boolean {
   const t = semAcento(semAspas(frase)).replace(/[*_`]/g, "").replace(/\s+/g, " ").trim();
   if (!t || CONDICAO.test(t)) return false;
-  return bate(FUTURO, t) || bate(PASSADO, t) || bate(ESTADO, t);
+  return bate(FUTURO, t) || bate(PASSADO, t) || (!dica && bate(ESTADO, t));
 }
 
 /** Para o agente, que só usa isto depois de olhar o PC: "foram fechados" também conta. */
@@ -72,10 +75,10 @@ export const NAO_FIZ = "isso eu não cheguei a fazer de verdade. Me pede de novo
 export function semPromessaVazia(resposta: string, pedido: string, fez = false): string {
   if (vale(pedido, fez)) return resposta;
   let codigo = false, tirou = false;
-  const fica = emFrases(resposta).filter((f) => {
+  const fica = emFrases(resposta).filter((f, i, todas) => {
     const dentro = codigo;
     if ((f.match(/```/g)?.length ?? 0) % 2) codigo = !codigo;
-    if (dentro || codigo || !ePromessa(f)) return true;
+    if (dentro || codigo || !ePromessa(f, daLista(f, todas[i - 1]))) return true;
     tirou = true;
     return false;
   });
@@ -102,7 +105,7 @@ export function filtroDePromessas(repassar: (t: string) => void, pedido: string,
       let pos = 0;
       for (const [i, f] of frases.entries()) {
         const fechou = i < frases.length - 1 || /[.!?…]["')\]]*\s+$|\n\s*$/.test(f);
-        if (fechou) { if (ePromessa(f)) return; pos += f.length; ate(pos); continue; }
+        if (fechou) { if (ePromessa(f, daLista(f, frases[i - 1]))) return; pos += f.length; ate(pos); continue; }
         // A última palavra pode estar pela metade: só passa o que já tem espaço depois.
         const inteiro = f.slice(0, f.search(/\S*$/));
         if (!SUSPEITO.test(semAcento(inteiro))) ate(pos + inteiro.length);
