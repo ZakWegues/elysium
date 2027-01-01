@@ -25,6 +25,11 @@ export function pedidosDaFicha(pergunta: string, ficha: Record<string, string>):
   return Object.keys(ficha).filter((k) => ficha[k] && (TAMBEM[k]?.test(t) || new RegExp(`\\b${k.replace(/_/g, " ").replace(/[^\p{L}\p{N} ]/gu, ".")}\\b`).test(t)));
 }
 
+/** O mesmo para texto solto: o que apareceu na tela ou foi respondido vai para a IA com o apelido no lugar do dado. Pura. */
+export const esconderNoTexto = (texto: string, ficha: Record<string, string>): string =>
+  Object.entries(ficha).filter(([, v]) => v?.trim().length >= 4).sort((a, b) => b[1].length - a[1].length)
+    .reduce((t, [k, v]) => t.replace(new RegExp(v.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), () => `{{${k}}}`), texto);
+
 const plano = (t: string) => semAcento(t).replace(/[^\p{L}\p{N}]/gu, "");
 /**
  * Tira dos campos os valores da ficha (viram o apelido) e devolve os lugares a cobrir na foto.

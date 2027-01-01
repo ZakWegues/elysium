@@ -31,7 +31,7 @@ const NAO_ESCREVE = ["Button", "ListItem", "TabItem", "Hyperlink", "CheckBox", "
 
 import { querAbrir } from "../../actions/sites";
 import { botaoDeConfirmar, depoisNaCena, faltaConfirmar, jaRepetiu, resultadoDaBusca, semConfirmar } from "./jogoAberto";
-import { esconderDados, pedidosDaFicha, porDados } from "./ficha";
+import { esconderDados, esconderNoTexto, pedidosDaFicha, porDados } from "./ficha";
 import { juntarPalavras, miraPeloTexto, precisaLer, situar, somarLidos } from "./leitura";
 import { contaDe } from "./conta";
 import { casaDe, enderecoDeDesafio, enderecoDeLogin, esconderDigitado, foraDeCasa, lerLogin, PREENCHIDO } from "./login";
@@ -818,7 +818,8 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
       try {
         const tapada = tampar(lugar, pedidoAgora); if (!sabia) sabia = (!d.cena && !d.ensinada && d.caminho?.(lugar, d.pedido)) || "";
         const contexto = [d.contexto, d.cena ? "" : situacao(lugar), sabia && `${sabia}`, tapada ? "Esta é uma conversa particular e o pedido é sobre outro app, então o que está nela não foi lido. Use abrir." : ""].filter(Boolean).join("\n");
-        const dados = { aoMirar, aoEsperar: (s: number) => d.avisar("estado", `A IA pediu um tempo. Volto em ${s} s`), celular: d.celular, contexto, pedido: semSenhaDita(pedidoAgora), conversa: d.conversa, passos, noFim: / já está no fim/.test(passos.at(-1) ?? ""), janela: { ...agora.janela, ...(tapada ? { textos: [], titulo: lugar.app } : {}), elementos: tapada ? [] : agora.janela.elementos.filter((e) => !((semEfeito.get(e.nome) ?? 0) >= 2)) }, jpg: tapada ? "" : agora.foto.jpg, icones: await lerIcones(), apelidos: [...(agora.janela.elementos.some((e) => ["Edit", "ComboBox", "Document"].includes(e.tipo) && !/pesquis|busca|search|procur/.test(semAcento(e.nome))) ? Object.keys(d.ficha ?? {}) : []), ...(d.senha && agora.janela.elementos.some((e) => e.senha) ? ["usuario", "senha"] : [])] };
+        const semDado = (t: string) => esconderNoTexto(t, d.ficha ?? {});
+        const dados = { aoMirar, aoEsperar: (s: number) => d.avisar("estado", `A IA pediu um tempo. Volto em ${s} s`), celular: d.celular, contexto: semDado(contexto), pedido: semSenhaDita(pedidoAgora), conversa: d.conversa.map((c) => ({ ...c, texto: semDado(c.texto) })), passos: passos.map(semDado), noFim: / já está no fim/.test(passos.at(-1) ?? ""), janela: { ...agora.janela, titulo: semDado(agora.janela.titulo), textos: agora.janela.textos?.map(semDado), ...(tapada ? { textos: [], titulo: lugar.app } : {}), elementos: tapada ? [] : agora.janela.elementos.filter((e) => !((semEfeito.get(e.nome) ?? 0) >= 2)) }, jpg: tapada ? "" : agora.foto.jpg, icones: await lerIcones(), apelidos: [...(agora.janela.elementos.some((e) => ["Edit", "ComboBox", "Document"].includes(e.tipo) && !/pesquis|busca|search|procur/.test(semAcento(e.nome))) ? Object.keys(d.ficha ?? {}) : []), ...(d.senha && agora.janela.elementos.some((e) => e.senha) ? ["usuario", "senha"] : [])] };
         r = await d.pensar(dados, sinal, (t) => lerPassos(t, agora.janela.elementos, d.cena ? (alvo) => jaRepetiu(alvo, passos) : undefined));
         invalidas = 0;
         const saiu = await (indo as Promise<Erro | null> | null); if (saiu?.parado) throw saiu;

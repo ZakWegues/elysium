@@ -21,7 +21,7 @@ import { enxugar } from "../services/lume/fala";
 import { acharPasta, fazerArquivo } from "../services/lume/fazerArquivo";
 import { desfazerTarefa, guardarTarefa, podeDesfazer, voltaDa, type Escrito, type Registro, type Volta } from "../services/lume/historico";
 import { gravarHistorico, lerHistorico } from "./lumeHistorico";
-import { esconderDados } from "../services/lume/ficha";
+import { esconderDados, esconderNoTexto, porDados } from "../services/lume/ficha";
 import { fazerGesto, gestoDeJanela, paginaDeAjustes, pastaComum, telaDoAjuste } from "../services/lume/janelas";
 import { abrirPrograma, acharPrograma, ehNavegador, NAVEGADORES, programaCitado, type JanelaAberta } from "../services/lume/programas";
 import { appsInstalados, abrirInstalado } from "../actions/appsInstalados";
@@ -739,7 +739,8 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
       const r = partida ? await jogarNaTela(partida, p, narrar) : await rodar(p);
       return dica && r.fim !== "parado" ? { ...r, texto: `${r.texto} Esse jogo eu não treinei: foi uma tentativa.` } : r;
     };
-    r = recusou ? { fim: "parado", texto: "Certo, deixei o jogo na frente. Me peça de novo quando sair dele." } : (await emPartes({ fila: minhaFila, restricao: div.restricao, feitas, sinal: meu.signal, fazer: async (parte, contexto, i) => { fez = {}; const r = await fazer(parte, contexto, i); if (!cel) { const v = voltaDa(parte, r, { arquivo: fez.arquivo, texto: await escritoAgora().catch(() => null) }); if (v) voltas.push(v); } return r; }, antes: d.conversa.filter((c) => c.de === "Lume").map((c) => c.texto).slice(-3), achar: (q, p, t) => acharValor(q, p, t, AbortSignal.any([meu.signal, AbortSignal.timeout(8_000)])), andou: (i, total, parte) => { if (total > 1) mudar({ parte: { de: i + 1, total, texto: parte, lista: listaDasPartes(minhaFila, feitas) } }); } })).fim;
+    r = recusou ? { fim: "parado", texto: "Certo, deixei o jogo na frente. Me peça de novo quando sair dele." } : (await emPartes({ fila: minhaFila, restricao: div.restricao, feitas, sinal: meu.signal, fazer: async (parte, contexto, i) => { fez = {}; const r = await fazer(parte, contexto, i); if (!cel) { const v = voltaDa(parte, r, { arquivo: fez.arquivo, texto: await escritoAgora().catch(() => null) }); if (v) voltas.push(v); } return r; }, antes: d.conversa.filter((c) => c.de === "Lume").map((c) => c.texto).slice(-3), achar: (q, p, t) => acharValor(q, p, esconderNoTexto(t, d.ficha ?? {}), AbortSignal.any([meu.signal, AbortSignal.timeout(8_000)])), andou: (i, total, parte) => { if (total > 1) mudar({ parte: { de: i + 1, total, texto: parte, lista: listaDasPartes(minhaFila, feitas) } }); } })).fim;
+    const aberto = porDados(r.texto, d.ficha ?? {}); if (!aberto.falta) r = { ...r, texto: aberto.texto }; // para ele, o dado; para a IA, o apelido
   } catch (e) {
     const p = e as Error & { parado?: string };
     if (p.parado || meu.signal.aborted) { r = { fim: "parado", texto: p.parado === "toque" ? 'Você mexeu na tela, então parei. Diga "continua" que eu sigo de onde parei.' : "Parei." }; relato = { ...relato, parou: /bloquead/.test(p.message) ? "tela bloqueada" : p.parado === "parar" ? "botão no celular" : p.parado ?? "" }; }

@@ -365,7 +365,7 @@ async function trocarPronome(parte: string, feitas: Feita[], achar?: (palavra: s
   const limpa = semAcento(parte), m = NO_LUGAR.exec(limpa), fonte = feitas.length || /^(?:iss|ist|ess)/.test(m?.[2] ?? "") ? feitas.filter((f) => !falhou(f)).map((f) => f.r.texto) : antes;
   if (!m || !fonte.length || limpa.length !== parte.length) return parte;
   const conta = /resultado|valor|total|isso/.test(m[2]) ? / = (-?[\d.,]*\d)\.?$/.exec((feitas.length ? feitas.filter((f) => !falhou(f) && !ABRIR.test(`${semAcento(f.parte)} `)).at(-1)?.r.texto : antes.at(-1)) ?? "")?.[1] : "";
-  const v = (conta || await achar?.(m[2], parte, fonte.slice(-3).join("\n")).catch(() => "") || "").trim().replace(/^["“']+|["”'.]+$/g, "");
+  const v = (conta || await achar?.(m[2], parte, (feitas.length ? feitas.filter((f) => !falhou(f)).map((f) => `${f.parte} → ${f.r.texto}`) : antes.map((t) => `→ ${t}`)).slice(-3).join("\n")).catch(() => "") || "").trim().replace(/^["“']+|["”'.]+$/g, "");
   if (!v || v.length > 120 || !semAcento(fonte.join("\n")).includes(semAcento(v))) return parte;
   return `${parte.slice(0, m[1].length)}${v}${parte.slice(m[0].length)}`;
 }

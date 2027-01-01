@@ -3,7 +3,7 @@ import assert from "node:assert";
 import { describe, expect, it } from "vitest";
 import { ehTarefaDoLume } from "../src/services/lume/ponte";
 import { fichaParaUsar, limparFicha, limparSenhas, senhaPara } from "../src/services/lume/cofre";
-import { esconderDados } from "../src/services/lume/ficha";
+import { esconderDados, esconderNoTexto } from "../src/services/lume/ficha";
 import { atalho, entender, iconeCerto } from "../src/services/lume/rapido";
 import { campoDeCartao, contaSemPedir, lerPassos, motivoParaConfirmar, semPedir, msDoCursor, usaDados } from "../src/services/lume/regras";
 import { opcaoEsquecida, rodar } from "../src/services/lume/tarefa";
@@ -189,6 +189,7 @@ describe("Lume: dados, senha e bloqueio (24/12)", () => {
   it("campo já preenchido com um dado: vira apelido e é coberto na foto", () => {
     const e: any[] = [{ nome: "Telefone", valor: "(11) 90000-1111", l: 1, t: 2, w: 3, h: 4 }, { nome: "Busca", valor: "gatos", l: 9, t: 9, w: 9, h: 9 }];
     assert.deepEqual(esconderDados(e, { telefone: "11900001111", nome: "Zé" }), [[1, 2, 3, 4]]);
+    assert.equal(esconderNoTexto('texto novo na tela: "Você: beto exemplo (oi)"', { nome: "Beto Exemplo", apelido: "Zé" }), 'texto novo na tela: "Você: {{nome}} (oi)"');
     assert.equal(e[0].valor, "{{telefone}}"); assert.equal(e[1].valor, "gatos");
   });
   it("senha do cofre: escreve sem perguntar, e o valor não aparece em lugar nenhum", async () => {
