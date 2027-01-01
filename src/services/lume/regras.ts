@@ -162,7 +162,11 @@ function conferir(bruto: unknown, elementos: Elemento[], jaFoi?: (alvo: string) 
 }
 
 /** A tela tem as teclas de 0 a 9. Pura. */
-const temTeclado = (elementos: Elemento[]): boolean => new Set(elementos.filter((e) => e.tipo === "Button" && /^\d$/.test(e.nome)).map((e) => e.nome)).size > 8;
+export const temTeclado = (elementos: Elemento[]): boolean => new Set(elementos.filter((e) => e.tipo === "Button" && /^\d$/.test(e.nome)).map((e) => e.nome)).size > 8;
+
+/** Apertou Igual ou Raiz na calculadora: o número que saiu no visor, ou "". Pura. */
+export const saiuNoVisor = (tecla: string, novos: readonly string[], elementos: Elemento[]): string =>
+  /^(?:=|√|igual|equals|raiz(?: quadrada)?|square root)$/.test(semAcento(tecla).trim()) && temTeclado(elementos) ? novos.find((t) => /^[-−]?\d[\d.,\s]*$/.test(t.trim())) ?? "" : "";
 
 /** O id veio de um botão, e nenhum campo está com o cursor: se a tela só tem um campo de escrever, é nele. Pura. */
 function unicoCampo(elementos: Elemento[]): Elemento | undefined {

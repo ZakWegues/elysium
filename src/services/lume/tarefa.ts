@@ -1,6 +1,6 @@
 // O ciclo de um pedido: olha a tela, pensa, faz, confere o que mudou, olha de novo.
 import { descreverPasso, ordemPara, parecidoCom, type Ensinada, type PassoEnsinado } from "./ensino";
-import { APONTA, campoDeCartao, campoDeNome, contaSemPedir, daParaMandarDaqui, horariosParaEle, jaFez, semPromessa, soPalpite, lerPassos, mensagemNaBusca, motivoParaConfirmar, naoEhConversa, peloNome, programaDeRecado, recadoPara, semAcento, semPedir, semResultado, usaDados } from "./regras";
+import { APONTA, campoDeCartao, campoDeNome, contaSemPedir, daParaMandarDaqui, horariosParaEle, jaFez, saiuNoVisor, semPromessa, soPalpite, lerPassos, mensagemNaBusca, motivoParaConfirmar, naoEhConversa, peloNome, programaDeRecado, recadoPara, semAcento, semPedir, semResultado, usaDados } from "./regras";
 import { entender, iconeCerto } from "./rapido";
 import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, provaDeRobo, trocaInteiro } from "./insistir";
 import type { Pegada } from "./caminhos";
@@ -770,7 +770,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
         marcas.forEach((k) => cliquesNaCena.add(k));
         passos[passos.length - 1] += depoisNaCena(antes.alvo ?? "", !!antes.escreveu, ja);
       } else if (antes && antes.fez) {
-        if (listaMudou(antes, agora.janela) || mudou(antes, await comFoto())) { parada = 0; semEfeito.clear(); if (antes.igual) valeu.add(antes.igual); if (antes.alvo) valeu.add(antes.alvo); surgiu = novoItem(antes, agora, palavras); passos[passos.length - 1] += ` → ${diferenca(antes.janela, agora.janela)}${surgiu ? `. Abriu mais opções; "${surgiu}" ainda não foi clicado` : antes.alvo ? ". Funcionou: se era só isso, conclua, sem clicar outra vez" : ""}`; }
+        if (listaMudou(antes, agora.janela) || mudou(antes, await comFoto())) { parada = 0; semEfeito.clear(); if (antes.igual) valeu.add(antes.igual); if (antes.alvo) valeu.add(antes.alvo); surgiu = novoItem(antes, agora, palavras); const visor = saiuNoVisor(ultimoClique, (agora.janela.textos ?? []).filter((t) => !(antes!.janela.textos ?? []).includes(t)), agora.janela.elementos); passos[passos.length - 1] += visor ? ` → o visor agora mostra ${visor}: é o resultado do que você acabou de apertar. Se responde ao pedido, conclua com ele` : ` → ${diferenca(antes.janela, agora.janela)}${surgiu ? `. Abriu mais opções; "${surgiu}" ainda não foi clicado` : antes.alvo ? ". Funcionou: se era só isso, conclua, sem clicar outra vez" : ""}`; }
         else if (senhaPosta) { /* bolinhas não mudam a leitura da tela: escrever a senha valeu */ }
         else { passos[passos.length - 1] += antes.rolou ? " → já está no fim, não há mais nada para rolar" : antes.alvo && valeu.has(antes.alvo) ? ` → a tela não mudou, porque "${antes.alvo}" já tinha funcionado antes: já está aberto. ${PEDE_RESPOSTA.test(semAcento(d.pedido)) ? `Se não há nada dentro, conclua respondendo que está vazio` : "Se o pedido era isso, conclua"}` : ` → a tela não mudou${avisoPorCima(agora.janela, antes.alvo)}`; parada++; for (const k of [antes.alvo, antes.ponto]) if (k) semEfeito.set(k, (semEfeito.get(k) ?? 0) + 1); }
         const pronto = parada === 0 && !antes.fim ? jaFez(d.pedido, passos) : "";
