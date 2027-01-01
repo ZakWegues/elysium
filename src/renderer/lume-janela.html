@@ -132,6 +132,7 @@
   .ensinada-nome, .ensinada li label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; font-size: 14px; }
   .ensinada ol { margin: 10px 0; padding: 0; list-style: none; counter-reset: p; } .ensinada li { display: grid; grid-template-columns: 28px 1fr 44px; align-items: center; min-height: 52px; font-size: 14.5px; counter-increment: p; }
   .ensinada li::before { content: counter(p); color: var(--apagado); font-size: 13px; }
+  .ensinada .aprendidos li { grid-template-columns: 1fr 44px; line-height: 1.35; } .ensinada .aprendidos li::before { content: none; }
   #ajustes .ensinada-apagar { height: 44px; padding: 0 18px; margin-bottom: 14px; border: 1px solid var(--linha); border-radius: 22px; background: none; color: var(--texto); font: inherit; cursor: pointer; }
   .feita { display: grid; grid-template-columns: 144px 1fr auto 44px; align-items: center; gap: 14px; min-height: 104px; padding: 12px 0; border-bottom: 1px solid var(--linha); }
   .feita .foto { width: 144px; height: 81px; border-radius: 14px; object-fit: cover; background: var(--peca); }

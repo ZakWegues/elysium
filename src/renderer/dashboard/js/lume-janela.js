@@ -5,7 +5,7 @@
   // O que o ajustes-lume.js usa do dashboard, aqui na janela.
   let recadoAte = 0;
   Object.assign(window, {
-    nx: { lumeAjustes: window.ely.ajustes, lumeDados: window.ely.dados, lumeSenhas: window.ely.senhas, lumeTarefas: window.ely.tarefas },
+    nx: { lumeAjustes: window.ely.ajustes, lumeDados: window.ely.dados, lumeSenhas: window.ely.senhas, lumeTarefas: window.ely.tarefas, lumeCaminhos: window.ely.caminhos },
     escHtml: (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`),
     ico: (qual) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${qual === "trash" ? '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/>' : '<circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M16 6l3 3"/>'}</svg>`,
     showToast: (t) => { const r = document.getElementById("recado"); r.textContent = t; r.classList.add("ve"); clearTimeout(recadoAte); recadoAte = setTimeout(() => r.classList.remove("ve"), 2200); },

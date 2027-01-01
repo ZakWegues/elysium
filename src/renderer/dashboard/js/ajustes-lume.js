@@ -20,7 +20,12 @@ async function desenharCursorDoLume() {
     <div class="cursor-linha"><span>Cor do cursor</span></div>
     <div class="cursor-cores" role="group" aria-label="Cor do cursor">${CORES_DO_CURSOR.map(([h, n]) => `<button type="button" data-cursor-cor="${h}" style="--c:${h}" aria-label="${n}" title="${n}"></button>`).join("")}
       <label class="outra" title="Outra cor"><input type="color" id="lume-cor-livre" value="${c.lumeCor}" aria-label="Outra cor"></label></div>
-    <label class="lume-fala"><span class="lume-fala-txt">Explicar os jogos em voz alta<small>Por escrito ele sempre explica</small></span><div class="cfg-switch"><input type="checkbox" id="lume-fala-jogo" ${c.lumeFalaNoJogo ? "checked" : ""}><span></span></div></label>`;
+    <label class="lume-fala"><span class="lume-fala-txt">Explicar os jogos em voz alta<small>Por escrito ele sempre explica</small></span><div class="cfg-switch"><input type="checkbox" id="lume-fala-jogo" ${c.lumeFalaNoJogo ? "checked" : ""}><span></span></div></label>
+    <label class="lume-fala"><span class="lume-fala-txt">Pesquisar quando não souber<small>Procura na internet como se faz. Vai só o nome do app e a ação</small></span><div class="cfg-switch"><input type="checkbox" id="lume-pesquisa" ${c.lumePesquisa ? "checked" : ""}><span></span></div></label>
+    <label class="lume-fala"><span class="lume-fala-txt">Aprender com o uso<small>Guarda o caminho que deu certo em cada app, só os nomes dos botões</small></span><div class="cfg-switch"><input type="checkbox" id="lume-aprende" ${c.lumeAprende ? "checked" : ""}><span></span></div></label>
+    <label class="lume-fala"><span class="lume-fala-txt">Pegar o jogo grátis da semana<small>Na Epic, com o PC parado. Só confirma com total R$ 0,00</small></span><div class="cfg-switch"><input type="checkbox" id="lume-resgata" ${c.lumeResgata ? "checked" : ""}><span></span></div></label>
+    <div id="lume-caminhos"></div>`;
+  desenharCaminhosDoLume();
   mostrarCursorDoLume();
 }
 /** Pinta o que está escolhido e faz a setinha andar no mesmo tempo que o cursor de verdade. */
@@ -36,6 +41,22 @@ function mostrarCursorDoLume() {
   seta.dataset.la = indo ? "1" : "";
   seta.animate((indo ? pontas : [...pontas].reverse()).map((left) => ({ left })), { duration: msDaVelocidade(Number(vel.value)), easing: "cubic-bezier(.6,0,.4,1)", fill: "forwards" });
 }
+/** O que ele aprendeu, por app. Apagar um é um toque: ele aprende de novo se der certo outra vez. */
+let caminhosDoLume = [];
+async function desenharCaminhosDoLume(op) {
+  const el = document.getElementById("lume-caminhos"); if (!el) return;
+  const l = caminhosDoLume = await window.nx.lumeCaminhos(op).catch(() => null); if (!l) return;
+  const aberto = el.querySelector("details")?.open;
+  el.innerHTML = l.length ? `<details class="ensinada"${aberto ? " open" : ""}><summary><span>O que ele aprendeu</span><em>${l.length} ${l.length === 1 ? "caminho" : "caminhos"}</em></summary>
+    <ol class="aprendidos">${l.map((c, i) => `<li><span><b>${escHtml(c.app)}</b> ${escHtml(c.passos.join(" › "))}</span><button type="button" class="u-ico" data-caminho="${i}" title="Esquecer" aria-label="Esquecer: ${escHtml(c.pedido)}, em ${escHtml(c.app)}">${ico("trash", "ico-sm")}</button></li>`).join("")}</ol>
+    <button type="button" class="ensinada-apagar" data-caminho="todos">Esquecer tudo</button></details>` : "";
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-caminho]"); if (!b) return;
+  if (b.dataset.caminho !== "todos") { const c = caminhosDoLume[Number(b.dataset.caminho)]; desenharCaminhosDoLume({ apagar: `${c.app}|${c.pedido}` }); }
+  else if (b.dataset.certeza) { desenharCaminhosDoLume({ apagar: "todos" }); showToast("Esqueci tudo."); }
+  else { b.dataset.certeza = "1"; b.textContent = "Toque de novo para esquecer"; }
+});
 async function salvarCursorDoLume(novo) {
   Object.assign(cursorDoLume, novo); mostrarCursorDoLume();
   await window.nx.lumeAjustes(novo).catch(() => showToast("Não consegui salvar."));
@@ -46,6 +67,9 @@ document.addEventListener("input", (e) => {
 document.addEventListener("change", (e) => {
   if (e.target.id === "lume-vel") salvarCursorDoLume({ lumeVelocidade: Number(e.target.value) });
   else if (e.target.id === "lume-fala-jogo") salvarCursorDoLume({ lumeFalaNoJogo: e.target.checked });
+  else if (e.target.id === "lume-aprende") salvarCursorDoLume({ lumeAprende: e.target.checked });
+  else if (e.target.id === "lume-resgata") salvarCursorDoLume({ lumeResgata: e.target.checked });
+  else if (e.target.id === "lume-pesquisa") salvarCursorDoLume({ lumePesquisa: e.target.checked });
   else if (e.target.id === "lume-cor-livre") salvarCursorDoLume({ lumeCor: e.target.value });
 });
 

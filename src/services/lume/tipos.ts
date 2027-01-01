@@ -2,6 +2,8 @@ import type { ACOES } from "./regras";
 import type { Ensinada } from "./ensino";
 import type { Mexido } from "./fazerArquivo";
 import type { Lido } from "./leitura";
+import type { Pegada } from "./caminhos";
+import type { Lugar } from "./lugar";
 
 /** O Lume dentro do ELYSIUM (24/12): os formatos que o motor, as mãos e as telas dividem. */
 
@@ -48,6 +50,8 @@ export interface DadosParaPensar {
   apelidos?: string[];
   /** O alvo do primeiro clique, assim que ele aparece na resposta que ainda está chegando. */
   aoMirar?(id: number): void;
+  /** Todas as IAs no limite: em quantos segundos tenta de novo. */
+  aoEsperar?(segundos: number): void;
 }
 /** O que ele mostrou: clicou no lugar (`clicou`: na tela de verdade, então já foi), ou explicou em palavras. */
 export interface Mostrado { x: number; y: number; nome: string; clicou: boolean }
@@ -98,6 +102,14 @@ export interface OpcoesDaTarefa {
   cena?: boolean;
   /** A tela é a do celular, não a do PC. */
   celular?: boolean;
+  /** Como já deu certo neste app antes, ou "". */
+  caminho?(lugar: Lugar, pedido: string): string;
+  /** Em que app ou site a tarefa está, a cada volta. */
+  aoLugar?(lugar: Lugar): void;
+  /** O fim da tarefa e os botões usados, para lembrar o caminho. */
+  aprender?(pedido: string, pegadas: Pegada[], fim: Fim["fim"]): void;
+  /** O que a internet diz sobre como fazer isso no app, em poucas frases. */
+  pesquisar?(lugar: Lugar, pedido: string): Promise<string | null>;
   /** Mais motivos para perguntar antes, além dos de sempre. */
   perigo?(passo: Passo, nomeNoPonto: string): string;
   /** Só mostrar: marca um passo por vez e espera ele fazer com a própria mão. */

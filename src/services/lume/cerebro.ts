@@ -56,7 +56,7 @@ const SEM_ROLAR = esquemaDe(PASSO.anyOf.filter((f) => !("direcao" in f.propertie
 
 const SISTEMA = `Você é o Lume. Você usa o computador Windows do usuário com o mouse e o teclado dele para fazer o que ele pediu no chat.
 A cada volta você recebe a foto da tela agora, os controles da janela da frente ("id|tipo|nome" e o estado) e o que já foi feito, com o resultado. Responda SÓ JSON:
-{"vejo":"até 15 palavras: o que falta do pedido","passos":[{"acao":"...","id":número ou null,"alvo":"descrição do que clicar","para":"onde soltar","texto":"...","tecla":"...","direcao":"cima|baixo","arriscado":true|false,"fala":"o que vai fazer, curto, começando com o verbo: Abrindo..., Escrevendo..."}]}
+{"vejo":"até 20 palavras: em que parte do app você está e o que falta do pedido","passos":[{"acao":"...","id":número ou null,"alvo":"descrição do que clicar","para":"onde soltar","texto":"...","tecla":"...","direcao":"cima|baixo","arriscado":true|false,"fala":"o que vai fazer, curto, começando com o verbo: Abrindo..., Escrevendo..."}]}
 Ações:
 - clicar, clicar_duplo, clicar_direito: "id" do controle da lista. Procure bem na lista antes. Só se ele não está nela mas aparece na foto, id null e descreva em "alvo" o que é, a cor e onde fica. Controles de mesmo nome trazem [perto de "..."], o que está escrito ao lado: escolha o da linha ou do cartão certo.
 - arrastar: pega o controle "id" (ou o que está em "alvo") e solta em cima de "para", o nome do lugar.
@@ -78,6 +78,11 @@ Regras:
 - Se uma janela ou aviso cobre o que você precisa, feche-o primeiro, recusando o que for opcional. A barra de tarefas não conta, nem a de outro programa (como a Smooth), nem relógio e medidor flutuante: fazem parte da tela. Nunca feche nem peça para fechar; siga o pedido.
 - Se os passos que você mandou terminam o pedido inteiro, ponha "concluir" como último passo da mesma resposta, com a frase final. Se falta qualquer parte, não ponha.
 - Um botão ou item com o nome do que o usuário quer ver ainda não é a coisa aberta: clique nele antes de concluir.
+- Antes de dizer que não achou ou que está vazio, procure: o menu, as outras abas, a busca, o fim da página. A primeira tela de um app mostra só uma parte dele.
+- Pergunta sobre uma lista ("o que eu tenho", "quais", "qual gasta mais"): vá ao lugar que mostra tudo junto e responda com todos, não só com o primeiro.
+- Escolha feita numa janela ou num painel só vale depois do botão dele (OK, Salvar, Enviar, Criar). Confira o que está escolhido antes de clicar nele.
+- Nomes parecidos (Ana e Ana Trabalho, um jogo e a trilha sonora dele): escolha o que bate com o pedido inteiro.
+- Opção paga (Premium, VIP, Assinar, Comprar) nunca serve no lugar de uma grátis. Para pegar algo grátis, o resumo do pedido tem que mostrar total zero.
 - Só diga que terminou o que a tela confirma. Uma opção marcada aparece como (marcado) ou (selecionado); se já está como o usuário quer, não clique.
 - "arriscado": true só quando não tem volta: apagar, enviar, publicar, comprar, pagar, instalar, aceitar termos.
 - Senha, código e cartão: só o usuário digita, a não ser que "Dados que você pode escrever" traga o apelido.
@@ -115,7 +120,7 @@ export interface Cerebro { fila?: typeof FILA; rota?: (elo: Elo) => Rota | null;
 
 /** Os próximos passos, já conferidos por `ler`. */
 export const pensar = (dados: DadosParaPensar, sinal: AbortSignal, ler: (t: string) => Rodada, c: Cerebro = {}): Promise<Rodada> =>
-  responder(c, "pensar", dados.celular ? NO_CELULAR : SISTEMA, mensagem(dados), dados.noFim ? SEM_ROLAR : ESQUEMA, dados.jpg, sinal, ler, mirando(dados.aoMirar));
+  responder(c, "pensar", dados.celular ? NO_CELULAR : SISTEMA, mensagem(dados), dados.noFim ? SEM_ROLAR : ESQUEMA, dados.jpg, sinal, ler, mirando(dados.aoMirar), dados.aoEsperar);
 
 /** Chama `f` uma vez, com o alvo do primeiro clique, assim que ele aparece na resposta que ainda está chegando. */
 function mirando(f?: (id: number) => void): ((texto: string) => void) | undefined {
@@ -166,16 +171,27 @@ type Falha = Error & { limite?: boolean; /** o provedor disse quando voltar */ p
 const castigo = new Map<string, number>(); // modelo -> até quando fica fora, depois de falhar
 export function perdoarTodos(): void { castigo.clear(); }
 const LARGADA = 7000; // se o primeiro não respondeu nesse tempo, o próximo começa junto
+const ESPERA_MAXIMA = 62_000;
 const MUDO = 2500; // e se em fluxo ele nem começou a escrever: metade das respostas já está pronta antes disto (01/01)
 
 /** A nuvem primeiro; se ninguém de lá respondeu (sem internet, sem cota, sem chave), o modelo deste PC. */
-async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T, aoChegar?: (texto: string) => void): Promise<T> {
+async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T, aoChegar?: (texto: string) => void, aoEsperar?: (segundos: number) => void): Promise<T> {
   const rota = c.rota ?? rotaDe, fila = (c.fila ?? FILA)[qual].flatMap((elo) => { const r = rota(elo); return r ? [{ elo, r }] : []; });
   const local = c.local === undefined ? { provedor: "ollama", modelo: MODELO_LOCAL } as Elo : c.local;
   let erro: Error = new Error("Falta uma chave da Groq ou do Gemini. Coloque em Ajustes, PC, Chaves.");
   if (fila.length) {
-    try { return await correr(fila, sistema, texto, esquema, jpg, sinal, ler, aoChegar); }
-    catch (e) { if (sinal.aborted || (e as { invalida?: boolean }).invalida) throw e; erro = e as Error; }
+    // Todas no limite por minuto: a que volta primeiro quase sempre volta em segundos. Esperar vale mais que desistir no meio.
+    for (let vez = 0; ; vez++) {
+      try { return await correr(fila, sistema, texto, esquema, jpg, sinal, ler, aoChegar); }
+      catch (e) {
+        if (sinal.aborted || (e as { invalida?: boolean }).invalida) throw e; erro = e as Error;
+        const falta = Math.min(...fila.map((q) => castigo.get(q.elo.modelo) ?? 0)) - Date.now();
+        if (!(e as Falha).limite || vez >= 2 || falta > ESPERA_MAXIMA) break;
+        aoEsperar?.(Math.max(1, Math.ceil(falta / 1000)));
+        await new Promise<void>((ok) => { const t = setTimeout(ok, Math.max(500, falta + 300)); sinal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
+        if (sinal.aborted) throw new Error("parado");
+      }
+    }
   }
   const r = local && rota(local);
   if (!local || !r) throw erro;

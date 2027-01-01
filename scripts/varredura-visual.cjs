@@ -70,7 +70,7 @@ const LUME = [
   ...["jeito", "dados", "senhas", "tarefas"].map((a) => T("lume-ajustes-" + a, `if (!document.body.classList.contains("ajustando")) document.getElementById("abrir-ajustes").click(); document.querySelector('[data-aba="${a}"]').click();`)),
 ];
 const CAPSULA = [
-  T("capsula", ""), T("capsula-ouvindo", "", { canais: [["voice:state", "listening"], ["voice:parcial", "Abre o boletim da escola"]] }), T("capsula-trabalhando", "", { canais: [["lume:tarefa", TAREFA]] }),
+  T("capsula", ""), T("capsula-ideias", "", { canais: [["lume:sugestoes", { app: "Classroom", pedidos: ["O que eu tenho que entregar?", "Abre a tarefa mais próxima", "Resume o último aviso"] }]] }), T("capsula-ouvindo", "", { canais: [["voice:state", "listening"], ["voice:parcial", "Abre o boletim da escola"]] }), T("capsula-trabalhando", "", { canais: [["lume:tarefa", TAREFA]] }),
   T("capsula-resposta", "", { canais: [["voice:state", "idle"], ["voice:transcript", "Vai chover hoje?"], ["voice:reply", "Vai sim, no fim da tarde. Leve guarda-chuva."]] }), T("capsula-confirmar", "", { canais: [["lume:confirmar", { id: "x", texto: "Posso apagar os 3 arquivos da pasta Trabalhos?" }]] }),
 ].map((t) => ({ ...t, raiz: "body" })); // a cápsula é pequena de propósito: o resto da janela é vazio mesmo
 

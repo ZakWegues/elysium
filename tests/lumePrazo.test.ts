@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getAppPath: () => "", isPackaged: false, on: () => {} }, nativeImage: {}, safeStorage: {}, BrowserWindow: { getAllWindows: () => [] } }));
-import { FILA, perdoarTodos, triar } from "../src/services/lume/cerebro";
+import { FILA, pensar, perdoarTodos, triar } from "../src/services/lume/cerebro";
 
 const [groq, gemini] = FILA.pensar, certo = JSON.stringify({ choices: [{ message: { content: "{\"tipo\":\"tela\",\"pedido\":\"x\",\"resposta\":\"\"}" } }] });
 let cheio = false, vistos: string[] = [];
@@ -18,4 +18,11 @@ it("limite por minuto: a IA rápida volta no prazo que ela mesma deu, não em 65
   cheio = true; await pedir(); expect(vistos).toEqual([groq.modelo, gemini.modelo]);
   cheio = false; vistos = []; vi.setSystemTime(Date.now() + 5000); await pedir(); expect(vistos).toEqual([gemini.modelo]);
   vistos = []; vi.setSystemTime(Date.now() + 3000); await pedir(); expect(vistos).toEqual([groq.modelo]);
+});
+
+it("todas no limite: espera a que volta primeiro, avisa em quantos segundos e responde", async () => {
+  cheio = true; const avisos: number[] = [];
+  const r = pensar({ pedido: "x", conversa: [], passos: [], janela: { titulo: "", processo: "", elementos: [] }, jpg: "", icones: [], apelidos: [], aoEsperar: (s: number) => avisos.push(s) } as never, new AbortController().signal, () => "ok" as never, { fila: { pensar: [groq], mirar: [] }, rota: () => ({ url: "http://x", chave: "k" }), local: null });
+  await vi.advanceTimersByTimeAsync(3000); expect(vistos).toHaveLength(1); cheio = false;
+  await vi.advanceTimersByTimeAsync(6000); expect(await r).toBe("ok"); expect(avisos).toEqual([8]); expect(vistos).toHaveLength(2);
 });

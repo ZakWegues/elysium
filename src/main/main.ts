@@ -133,7 +133,7 @@ import { lerHumor, type Humor } from "../services/humor";
 import { prepararBeats, registrarTocador, somRecente, tocarBeat, tocou } from "../services/vozStudioStream";
 import { abrirCamada, areaDaCamada, avisarAoVivo, criarCamada, enviarAoLume, ligarLumeAoVivo, lumeAoVivo, fecharCamada, camadaAberta, camadaVisivel, mudarAparencia, registrarIpcDoLume } from "./lumeCamada";
 import { fecharOlho, olhar } from "./olhoDoLume";
-import { definirAvisoDaVigia, pararDeVigiar, telaDoPc, tocarNaTela, aoMudarLume, apontarNoLume, atenderNoLume, nomesDoLume, podeRetomar, comecarAEnsinar, ehEnsinada, visitaDoCelular, tarefasEnsinadas, estadoDoLume, historicoDoLume, desfazerDoHistorico, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
+import { definirAvisoDaVigia, pararDeVigiar, telaDoPc, tocarNaTela, aoMudarLume, apontarNoLume, atenderNoLume, nomesDoLume, podeRetomar, comecarAEnsinar, ehEnsinada, visitaDoCelular, tarefasEnsinadas, estadoDoLume, historicoDoLume, desfazerDoHistorico, caminhosDoLume, sugestoesDoLume, pararLume, pedirAoLume, programasDoIniciar, recadoAoLume, responderAoLume } from "./lume";
 import { abrirJanelaDoLume, ehDaJanela, enviarAJanela, porLumeNaAreaDeTrabalho, quandoFecharAJanela } from "./lumeJanela";
 import { falaDele, ouvirAvisos, seguirTarefa } from "../services/lume/aoVivo";
 import { definirLume, ehTarefaDoLume } from "../services/lume/ponte";
@@ -792,6 +792,7 @@ function abrirLume(): boolean {
   if (!hasApiKey()) { pedirChave(); return false; }
   if (!state.is("idle")) { interruptAll(); state.set("idle"); }
   abrirCamada();
+  void sugestoesDoLume().then((s) => { if (camadaAberta()) enviarAoLume("lume:sugestoes", s); });
   uiaHost.aquecer();
   void lembrarJanelaDaFrente();
   return true;
@@ -2191,6 +2192,12 @@ app.on("ready", async () => {
     if (a) { notify(a.titulo, a.corpo); mandarAoCelular("aviso", a.titulo, a.corpo, { push: "reminder" }); registrarFalaDaEly(`${a.titulo}: ${a.corpo}`); }
   };
   aCada(2 * 3_600_000, "jogos-desejos", olharDesejos);
+  // 01/01: o jogo grátis da semana, com o PC parado há 10 minutos, destravado e sem jogo nem tarefa na frente.
+  aCada(10 * 60_000, "jogos-resgate", async () => {
+    if (!getConfig().lumeResgata || powerMonitor.getSystemIdleState(600) !== "idle" || estadoDoLume().trabalhando || state.get() !== "idle" || await emJogo()) return;
+    const a = await (await import("../services/biblioteca/resgate")).pegarGratis(async (url) => { await shell.openExternal(url); await new Promise((ok) => setTimeout(ok, 8000)); });
+    if (a) { notify(a.titulo, a.corpo); mandarAoCelular("aviso", a.titulo, a.corpo, { push: "reminder" }); registrarFalaDaEly(`${a.titulo}: ${a.corpo}`); }
+  });
   // Quem liga o PC por menos de duas horas também fica sabendo.
   setTimeout(() => { void olharDesejos().catch((e) => console.warn("[jogos-desejos]", e)); }, 5 * 60_000);
   // 10/12: memória que se arruma — de madrugada, PC parado, fora de jogo (services/memoriaArrumada.ts).
@@ -2433,10 +2440,10 @@ app.on("ready", async () => {
   const daqui = (e: Electron.IpcMainInvokeEvent) => { if (!ehDaJanela(e.sender) && e.sender !== dashWin?.webContents) throw new Error("Só pelos Ajustes."); };
   const ajustesDoLume = async (novo?: Record<string, unknown>) => {
     const patch: Record<string, unknown> = {};
-    for (const k of ["lumeVelocidade", "lumeCor", "lumeBloqueados", "lumeFalaNoJogo"]) if (novo && typeof novo === "object" && k in novo) patch[k] = novo[k];
+    for (const k of ["lumeVelocidade", "lumeCor", "lumeBloqueados", "lumeFalaNoJogo", "lumeAprende", "lumePesquisa", "lumeResgata"]) if (novo && typeof novo === "object" && k in novo) patch[k] = novo[k];
     if (Object.keys(patch).length) await aplicarConfig(patch as Partial<AppConfig>);
     const c = getConfig();
-    return { lumeVelocidade: c.lumeVelocidade, lumeCor: c.lumeCor, lumeBloqueados: c.lumeBloqueados, lumeFalaNoJogo: c.lumeFalaNoJogo };
+    return { lumeVelocidade: c.lumeVelocidade, lumeCor: c.lumeCor, lumeBloqueados: c.lumeBloqueados, lumeFalaNoJogo: c.lumeFalaNoJogo, lumeAprende: c.lumeAprende, lumePesquisa: c.lumePesquisa, lumeResgata: c.lumeResgata };
   };
   ipcMain.handle("lume:ajustes", (e, novo?: Record<string, unknown>) => { daqui(e); return ajustesDoLume(novo); });
   const dadosDoLume = (novo?: unknown) => {
@@ -2449,6 +2456,7 @@ app.on("ready", async () => {
     if (typeof op?.rodar === "string") { const t = tarefasEnsinadas().find((x) => x.id === op.rodar); if (t) void pedirAoLume(t.nome).then((r) => { if (r.fim !== "feito") notify("Lume", r.texto); }); return { lista: tarefasEnsinadas(), aviso: "" }; }
     return { lista: tarefasEnsinadas(op), aviso: "" };
   });
+  ipcMain.handle("lume:caminhos", (e, op?: { apagar?: unknown }) => { daqui(e); return caminhosDoLume(op); });
   ipcMain.handle("lume:historico", async (e, op?: { apagar?: unknown; desfazer?: unknown }) => {
     daqui(e);
     const aviso = typeof op?.desfazer === "string" ? (await desfazerDoHistorico(op.desfazer)).texto : "";
@@ -2470,7 +2478,7 @@ app.on("ready", async () => {
   if (app.isPackaged && !getConfig().lumeNaAreaDeTrabalho && porLumeNaAreaDeTrabalho()) setOverride({ lumeNaAreaDeTrabalho: true });
   // A ferramenta (Chat, voz, Ao vivo e celular): devolve o que aconteceu para o cérebro contar.
   definirLume({
-    ajustes: ajustesDoLume, dados: dadosDoLume, ensinada: ehEnsinada, nomes: nomesDoLume, celular: (p) => visitaDoCelular(p, peloLume), tarefas: (op) => tarefasEnsinadas(op as { apagar?: unknown } | undefined),
+    ajustes: ajustesDoLume, dados: dadosDoLume, ensinada: ehEnsinada, caminhos: caminhosDoLume, sugestoes: sugestoesDoLume, nomes: nomesDoLume, celular: (p) => visitaDoCelular(p, peloLume), tarefas: (op) => tarefasEnsinadas(op as { apagar?: unknown } | undefined),
     atender: (pedido) => atenderNoLume(pedido, { quieto: true, ely: peloLume }), retoma: podeRetomar,
     usar: (pedido, quieto) => pedirAoLume(pedido, quieto ? { quieto: true } : { aoPerguntar: (t) => { void speak(t).catch(() => {}); } }),
     parar: pararLume, estado: estadoDoLume, recado: recadoAoLume, responder: responderAoLume,

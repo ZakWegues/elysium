@@ -1317,6 +1317,13 @@ const METHODS: Record<string, MethodDef> = {
   "lume.responder": { destructive: true, handler: async (p) => ({ ok: lume().responder((p as { sim?: unknown })?.sim === true) }) },
   "lume.ajustes": { destructive: true, handler: async (p) => lume().ajustes(p && typeof p === "object" && Object.keys(p).length ? p as Record<string, unknown> : undefined) },
   "lume.tarefas": { destructive: true, handler: async (p) => lume().tarefas(p && typeof p === "object" && Object.keys(p).length ? p : undefined) },
+  "lume.caminhos": { destructive: true, handler: async (p) => lume().caminhos((p as { apagar?: unknown } | undefined)?.apagar !== undefined ? { apagar: (p as { apagar: unknown }).apagar } : undefined) },
+  "lume.sugestoes": {
+    handler: async (p) => {
+      const q = (p ?? {}) as { processo?: unknown; titulo?: unknown };
+      return lume().sugestoes(typeof q.processo === "string" && q.processo ? { processo: q.processo.slice(0, 120), titulo: typeof q.titulo === "string" ? q.titulo.slice(0, 120) : "" } : undefined);
+    },
+  },
   "lume.dados": { destructive: true, handler: async (p) => lume().dados((p as { ficha?: unknown } | undefined)?.ficha) },
   // A bateria do Lume em telas de mentira (não mexe no mouse): começa e depois se lê o resultado.
   "lume.provas": {

@@ -12,7 +12,7 @@ import { COMO_SOLO, dicaDeJogo, falaDeJogo, jogoDaConversa, jogoDaTela, jogoDoPe
 import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
 import { Saidas } from "../services/lume/saidas";
-import { abrirNoCelular, chaveNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, motivoDoCelular, pedeNoPc, perigoNoCelular, pesquisarNoCelular, semDizerCelular, siteNoPedido, soAbrir, tarefaDoCelular, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
+import { abrirNoCelular, chaveNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, motivoDoCelular, pedeCuidado, pedeNoPc, perigoNoCelular, pesquisarNoCelular, semDizerCelular, semDizerPc, siteNoPedido, soAbrir, tarefaDoCelular, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
 import { ehDaEly, ehTarefaDoLume, parteDaEly } from "../services/lume/ponte";
 import { loginDe } from "../services/lume/login";
 import { acrescimo, comRestricao, contarParada, dividir, emPartes, listaDasPartes, opcoesDaPergunta, paraContinuar, type Feita, type ParteDaLista } from "../services/lume/partes";
@@ -33,6 +33,11 @@ import { contaDe, contaNaCalculadora } from "../services/lume/conta";
 import { abrir, atalho, entender, pesquisaDireta, temBusca } from "../services/lume/rapido";
 import { msDoCursor } from "../services/lume/regras";
 import { JANELA_DE_ADMINISTRADOR, rodar } from "../services/lume/tarefa";
+import { acharCaminho, caminhoDe, dicaDoCaminho, juntarCaminho, limparCaminhos, perguntaParaPesquisar, type Caminho } from "../services/lume/caminhos";
+import { entregasDaFala, pediuEntregas } from "../services/lume/escola";
+import { criarLembreteComTarefa } from "../actions/memoryActions";
+import { listarPorFiltro } from "../services/tarefas";
+import { ehParticular, lugarDe, sugestoes, type Lugar } from "../services/lume/lugar";
 import { juntarPalavras, type Lido } from "../services/lume/leitura";
 import { paraDeVigiar, pedeVigia, PERGUNTA_DA_VIGIA, perguntaDaVigia, vigiar, type Vigia } from "../services/lume/vigiar";
 import type { Atalho, Elemento, Fim, Foto, Mostrado, OpcoesDaTarefa, Passo } from "../services/lume/tipos";
@@ -213,6 +218,36 @@ export interface OpcoesDoPedido {
 // ── Ensinar e repetir ─────────────────────────────────────────────────────────────────────
 let gravador: MaosDoWindows | null = null, nomeDaAula = "", eventos: Evento[] = [];
 export const ensinadas = (): Ensinada[] => limparEnsinadas(lerCofre("lumeTarefas"));
+/** Os caminhos que deram certo em cada app (01/01): só nomes de botões. Uma memória só para o PC e o celular. */
+const caminhos = (): Caminho[] => limparCaminhos(lerCofre("lumeCaminhos"));
+export function caminhosDoLume(op?: { apagar?: unknown }): { app: string; pedido: string; passos: string[]; vezes: number }[] {
+  if (op?.apagar !== undefined) gravarCofre("lumeCaminhos", op.apagar === "todos" ? [] : caminhos().filter((c) => `${c.app}|${c.pedido}` !== op.apagar));
+  return caminhos().map(({ app, pedido, passos, vezes }) => ({ app, pedido, passos, vezes }));
+}
+/** As entregas lidas na escola, em Hoje e com lembrete. As que já estão lá não repetem. Devolve quantas entraram. */
+function porEmHoje(l: { texto: string; quando: string }[]): number {
+  const limpa = (t: string): string => semAcento(t).replace(/[^a-z0-9]+/g, " ").trim(), tem = new Set(listarPorFiltro("todas").map((t) => limpa(t.texto)));
+  return l.filter((e) => !tem.has(limpa(e.texto)) && criarLembreteComTarefa(e.texto, e.quando, false, !e.quando.includes("T"), { usarPedido: false }).ok).length;
+}
+/** Três pedidos que combinam com o app da frente (ou com o que o celular diz estar aberto). Só pelo nome dele. */
+export async function sugestoesDoLume(noCelular?: { processo: string; titulo: string }): Promise<{ app: string; pedidos: string[] }> {
+  if (estado.trabalhando) return { app: "", pedidos: [] };
+  let j = noCelular ?? null;
+  if (!j) {
+    if (process.platform !== "win32") return { app: "", pedidos: [] };
+    const m = new MaosDoWindows(); m.ligar();
+    try { j = (await m.pedir<{ janelas: JanelaAberta[] }>("janelas", { ignorar: process.pid })).janelas.find((x) => x.frente && !x.bloqueada) ?? null; } catch { /* sem sugestão */ } finally { m.fechar(); }
+  }
+  if (!j) return { app: "", pedidos: [] };
+  const l = lugarDe(j); return { app: l.app, pedidos: sugestoes(l) };
+}
+/** "Como faz isso no app tal", lido da internet e resumido em poucas frases. Vai só o nome do app e a ação. */
+async function comoSeFaz(lugar: Lugar, pedido: string): Promise<string | null> {
+  const pergunta = perguntaParaPesquisar(lugar, pedido); if (!pergunta || ehParticular(lugar) && !lugar.app) return null;
+  const { pesquisarEResponder } = await import("../services/pesquisa");
+  const r = await Promise.race([pesquisarEResponder({ sistema: "Diga em até 3 frases curtas, em português, onde clicar para fazer isso no app: menu, botão e ordem. Sem introdução. Se o material não ensina, responda só: nada.", pergunta, maxTokens: 180 }), new Promise<null>((ok) => setTimeout(ok, 12_000, null))]);
+  const t = r?.texto.replace(/\s+/g, " ").trim() ?? ""; return t.length > 12 && !/^nada\b/i.test(t) ? t.slice(0, 500) : null;
+}
 const guardarEnsinadas = (l: Ensinada[]): Ensinada[] => { const x = limparEnsinadas(l); gravarCofre("lumeTarefas", x); return x; };
 export const ehEnsinada = (texto: string): boolean => !!acharEnsinada(texto, ensinadas());
 
@@ -499,6 +534,7 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
   const ultimaTarefa = "falta" in inteiro && !o.celular && lerHistorico()[0]; if (ultimaTarefa && Date.now() - ultimaTarefa.em < 300_000 && podeDesfazer(ultimaTarefa)) return desfazerDoHistorico(ultimaTarefa.id);
   if (!("pedido" in inteiro)) return perguntarQual(pedido, inteiro, o);
   pedido = inteiro.pedido;
+  if (!o.celular && pedeCuidado(pedido)) return dizerNaHora(pedido, { fim: "feito", texto: "Isso eu arrumo pelo celular. Diga a mesma coisa ao Lume dele, ou abra Ajustes, Shizuku, e toque em Cuidar agora." });
   const cel = o.celular ?? null, aula = pediuParaEnsinar(pedido), ensinada = aula || cel ? null : acharEnsinada(pedido, ensinadas()), mostrar = !ensinada && pediuSoMostrar(pedido);
   let apontou = "";
   if (cel && (aula || mostrar)) return { fim: "erro", texto: "Ensinar e só mostrar funcionam na tela do PC por enquanto. No celular eu faço o pedido direto." };
@@ -573,6 +609,7 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
   };
   let noAparelho: string[] = []; // os apps do celular, quando ele não achou o que foi dito
   const conta = { respostas: 0, invalidas: 0, pontos: 0 }; let relato: { passos: string[]; parou: string } = { passos: [], parou: "" };
+  let seguindo: Caminho | null = null, lugarDoFim: Lugar | null = null;
   let recusou = false, primeiro = 0, r: Fim, narrou = false, livreEm = 0, fotoNoFim: Promise<string | null> = Promise.resolve("");
   /** A explicação do jogo: aqui, na voz da Ely; pedida pelo celular, é ele que fala. */
   const narrar = async (texto: string, esperar: boolean): Promise<void> => {
@@ -599,6 +636,15 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
       pensar: (dados, sinal, ler) => pensar(dados, sinal, (t) => { conta.respostas++; try { return ler(t); } catch (e) { conta.invalidas++; throw e; } }),
       localizar: (...a) => { conta.pontos++; return localizar(...a); },
       relato: (x) => { relato = x; },
+      aoLugar: (l) => { lugarDoFim = l; },
+      caminho: (lugar, pedido) => { if (!cfg.lumeAprende) return ""; const c = acharCaminho(caminhos(), lugar.app, pedido); if (c) seguindo = c; return c ? dicaDoCaminho(c) : ""; },
+      // Seguiu o que sabia e não deu: o app mudou, então esquece.
+      aprender: (pedido, pegadas, fim) => {
+        if (!cfg.lumeAprende) return;
+        const novo = fim === "feito" ? caminhoDe(pedido, pegadas, Date.now()) : null, velho = seguindo; seguindo = null;
+        if (novo) gravarCofre("lumeCaminhos", juntarCaminho(caminhos(), novo)); else if (velho && fim === "erro") gravarCofre("lumeCaminhos", caminhos().filter((c) => c.app !== velho.app || c.pedido !== velho.pedido));
+      },
+      pesquisar: cfg.lumePesquisa ? comoSeFaz : undefined,
       // Mais de um campo, ou um que não dá para ler: melhor não prometer que desfaz.
       escreveu: (q) => { fez.campo = fez.campo === undefined ? q : fez.campo && q?.campo === fez.campo.campo ? fez.campo : null; },
       recados: () => recados.splice(0), mostrar, ensinada, feitos,
@@ -637,6 +683,17 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
       const l = j.elementos.filter((e) => ["Edit", "Document"].includes(e.tipo) && e.nome === c.campo), f = janelas.find((x) => x.frente && !x.bloqueada);
       return l.length === 1 && f ? { h: f.h, processo: f.processo, ...c, depois: l[0].valor ?? "" } : null;
     };
+    const noComputador = async (parte: string, contexto: string, d: OpcoesDaTarefa): Promise<Fim> => {
+      if (process.platform !== "win32") return { fim: "erro", texto: "Não consigo mexer na tela desse computador." };
+      const pc = new MaosDoWindows(); pc.ligar();
+      try {
+        if (ehJogoAberto(await pc.pedir<JanelaCheia>("jogo", { ignorar: process.pid }).catch(() => null))) return { fim: "erro", texto: "O PC está com um jogo aberto, então não mexi nele." };
+        const abrirLa = async (nome: string): Promise<Atalho | null> => (ehNavegador(nome) ? irPara(pc, "https://www.google.com", "Abri o navegador.") : await abrirPrograma({ comPressa: false, nome, programas: await appsInstalados().catch(() => []), maos: pc, pid: process.pid, sinal: meu.signal, lancar: abrirInstalado, esperar: dormir }) ?? abrirSite(pc, nome));
+        const q = entender(parte), b = pesquisaDireta(parte), pronto = b ? await irPara(pc, b.url, `Pesquisei "${b.busca}".`) : q?.abrir && !q.area ? await abrirLa(q.alvo) : null;
+        if (pronto) { d.avisar("passo", { texto: `${pronto.fim.replace(/\.$/, "")} no PC.` }); return { fim: "feito", texto: `${pronto.fim.replace(/\.$/, "")} no PC.` }; }
+        return await rodar({ ...d, pedido: parte, contexto: contexto || undefined, maos: pc, celular: false, perigo: undefined, atalho: async () => null, feitos: undefined, abrir: abrirLa, programas: async () => (await programasDoIniciar()).filter((n) => n.length < 30), lerFoto: (jpg) => lerFoto(pc, jpg) });
+      } finally { pc.fechar(); }
+    };
     const fazer = async (parte: string, contexto: string, i: number): Promise<Fim> => {
       desde = estado.passos.length;
       const entrada = noJogo || mostrar || ensinada ? null : loginDe(parte); if (entrada) comLogin = true;
@@ -649,6 +706,8 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
         return rodar({ ...d, pedido: parte, feitos: i === jaFeitas ? feitos : undefined, login: { nome: entrada.nome, url: entrada.url, direta: entrada.direta && !aberta },
           contexto: [contexto, `O site ${entrada.nome} já está aberto. Falta entrar na conta dele: se não há onde digitar usuário e senha, clique em Entrar (Log in, Sign in). Nunca crie conta nova. Verificação de robô e código de segurança são só com ele.`].filter(Boolean).join("\n") });
       }
+      // "Lê o endereço no WhatsApp e abre no mapa do PC": esta parte é na tela do computador, e o que veio do celular vai junto.
+      if (cel && varias && pedeNoPc(parte) && !ehDaEly(semDizerPc(parte))) return noComputador(semDizerPc(parte), contexto, d);
       if (varias && o.ely && parteDaEly(parte, minhaFila[i - 1], !!cel) && !(cel && (/\b(toca|musica|spotify|playlist|volume)\b/.test(semAcento(parte)) || /relogio/.test(semAcento(minhaFila[i - 1] ?? ""))) && !pedeNoPc(parte))) {
         d.avisar("passo", { texto: parte });
         return o.ely(parte).then((texto): Fim => ({ fim: "feito", texto }), (e: Error): Fim => ({ fim: "erro", texto: e.message }));
@@ -696,6 +755,7 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
     if (!cel && livre) { desenhar(null); protegerCamada(false); devolverJanela(); }
   }
   if (soltas.has(meu)) return r;
+  if (r.fim === "feito" && (lugarDoFim as Lugar | null)?.tipo === "escola" && pediuEntregas(pedido)) { const n = porEmHoje(entregasDaFala(r.texto)); if (n) r = { ...r, texto: `${r.texto} ${n === 1 ? "Coloquei em Hoje, com lembrete." : `Coloquei as ${n} em Hoje, com lembrete.`}` }; }
   r = contarParada(r, pedido, estado.passos.slice(desde).map((p) => p.texto));
   if (narrou && r.fim === "parado") interromperTudo();
   // Quem pediu por voz já ouve o resultado de quem chamou.

@@ -479,6 +479,7 @@
 .ensinada ol { margin: 10px 0; padding: 0; list-style: none; counter-reset: p; }
 .ensinada li { display: grid; grid-template-columns: 28px 1fr 44px; align-items: center; min-height: 52px; font-size: 14.5px; counter-increment: p; }
 .ensinada li::before { content: counter(p); color: var(--text2, inherit); font-size: 13px; }
+.ensinada .aprendidos li { grid-template-columns: 1fr 44px; line-height: 1.35; } .ensinada .aprendidos li::before { content: none; }
 #aj#aj .ensinada-apagar { height: 44px; padding: 0 18px; margin-bottom: 14px; border: 1px solid var(--u-borda, rgba(128,128,150,.25)); border-radius: 14px; background: none; color: var(--text); font: inherit; }
 /* 24/12: o cursor do Lume. A setinha de cima anda no tempo e na cor escolhidos. */
 .cursor-demo { position: relative; height: 72px; border-radius: 18px; background: var(--u-s2); overflow: hidden; margin-bottom: 14px; }

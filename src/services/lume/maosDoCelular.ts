@@ -150,9 +150,13 @@ const CHAVES: [RegExp, string, string][] = [
   [/^(?:localizacao|gps)$/, "local", "a localização"], [/^nfc$/, "nfc", "o NFC"], [/^(?:modo )?(?:escuro|noturno)$|^tema escuro$/, "escuro", "o modo escuro"],
   [/^(?:modo )?(?:economia de (?:bateria|energia)|de economia)$/, "economia", "a economia de bateria"], [/^(?:modo )?(?:nao (?:perturbe|incomode))$/, "silencio", "o Não perturbe"], [/^(?:rotacao(?: automatica)?|giro automatico)$/, "giro", "a rotação automática"],
 ];
+/** "Meu celular tá esquentando", "a bateria do celular acaba rápido": quem olha e arruma é o celular, com o Shizuku. O mesmo filtro do Cuidado.kt. Pura. */
+const CUIDADO = /\b(?:bateria|carga)\b.*\b(?:acab\w*|gast\w*|dura\w*|descarreg\w*|dren\w*|rapido|ruim|econom\w*|indo embora)\b|\b(?:acab\w*|gast\w*|comendo|sugando|econom\w*|poup\w*) .{0,24}\b(?:bateria|carga)\b|\b(?:celular|telefone|aparelho|tele)\b.*\b(?:esquent\w*|quente|ferv\w*|pegando fogo|superaquec\w*|travand\w*|lento|lerdo)\b|\b(?:esquent\w*|esfri\w*) .{0,16}\b(?:celular|telefone|aparelho)\b/;
+export const pedeCuidado = (pedido: string): boolean => { const t = norm(pedido); return t.length < 140 && CUIDADO.test(t) && !/\b(?:pc|computador|notebook|relogio|fone|controle|mouse|teclado)\b|\b(?:lembr\w*|me avis\w*|pesquis\w*|escrev\w*|manda|mensagem)\b/.test(t); };
 /** "Liga o Wi-Fi", "desativa o modo avião", "brilho em 40%": a ordem direta para o Android, ou null. Sem o Shizuku, quem faz é a tela de Configurações. Pura. */
 export function chaveNoCelular(pedido: string): { acao: string; fala: string } | null {
   const t = norm(semDizerCelular(pedido)).replace(/[.!?]+$/, "").replace(/^(?:(?:lume|ei|agora|ai|por favor|pode)[, ]+)+/, "").trim();
+  if (pedeCuidado(pedido)) return { acao: "chave_cuidar", fala: "Olhei o celular. O que achei e o que fiz está no aviso que chegou nele." };
   const b = /^(?:(?:bot|coloc|deix|poe|ponh|mud)\w* )?(?:o )?brilho (?:no|em|a|pra|para) (maximo|talo|minimo|metade|\d{1,3})(?: ?%| por cento)?$/.exec(t);
   if (b) { const n = /^(?:maximo|talo)$/.test(b[1]) ? 100 : b[1] === "minimo" ? 1 : b[1] === "metade" ? 50 : Math.max(1, Math.min(100, Number(b[1]))); return { acao: `chave_brilho_${n}`, fala: `Brilho em ${n}%.` }; }
   const m = /^(?:(lig|ativ|habilit)|deslig|desativ|desabilit|tir)\w* (?:[oa]s? )?(.+)$/.exec(t), c = m && CHAVES.find(([r]) => r.test(m[2]));
@@ -166,6 +170,8 @@ export function siteNoPedido(pedido: string): string | null {
 /** O que se pede a um celular e não a um PC: ligar, chamar um carro, postar. Senão iria para a conversa. Pura. */
 const SO_NO_CELULAR = /^(?:me )?(?:lev\w* (?:pra|para|ate|pro|ao?)\b.+ n[oa] |cham\w* (?:um|uma|o) |ped\w* (?:um|uma|o|a) .+ n[oa] |tir\w* (?:uma? )?(?:selfie|foto)|post\w* |delet\w* |grav\w* (?:a tela|um video|um audio)|faz\w* (?:uma )?(?:chamada|ligacao)|(?:fal|avis|diz)\w* (?:pr[ao]|para|com|[oa]) .+ que )/;
 export const tarefaDoCelular = (pedido: string): boolean => { const q = soAbrir(pedido); return !!siteNoPedido(pedido) || SO_NO_CELULAR.test(norm(pedido)) || !!gestoNoCelular(pedido) || !!chaveNoCelular(pedido) || !!telaDaChave(pedido) || !!q && (/^(?:me )?(?:abr|entr)/.test(norm(pedido)) || nomeConhecido(norm(q))); };
+/** "Pesquisa isso no meu PC" → "pesquisa isso". Pura. */
+export const semDizerPc = (pedido: string): string => pedido.replace(/\s*\b(?:l[áa] )?(?:no|pelo) (?:meu )?(?:pc|computador|notebook)\b/gi, "").replace(/\s+([.,!?])/g, "$1").trim();
 /** O pedido é no outro aparelho: "abre a calculadora no PC". Pura. */
 export const pedeNoPc = (pedido: string): boolean => /\b(?:no|do|pelo) (?:meu )?(?:pc|computador|notebook)\b/.test(norm(pedido));
 /** Null: o APK ainda não sabe, e o cérebro faz do jeito dele. */

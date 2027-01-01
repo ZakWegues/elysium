@@ -51,7 +51,7 @@ class No {
   click() { this.doc.tocar(this, { clientX: 0, clientY: 0 }); }
   getContext() { return new Proxy({}, { get: (_t, k) => (k === "createLinearGradient" ? () => ({ addColorStop() {} }) : () => {}), set: () => true }); }
   get scrollHeight() { this.doc.arrumar(); return this.caixa.h; }
-  get clientHeight() { return H - 100; }
+  get clientHeight() { this.doc.arrumar(); return H - Math.max(100, this.caixa.y); }
   scrollBy(_x: number, y: number) { this.scrollTop = Math.max(0, Math.min(Math.max(0, this.scrollHeight - this.clientHeight), this.scrollTop + y)); this.onscroll?.(); }
   getBoundingClientRect() { this.doc.arrumar(); const { x, y, w, h } = this.caixa; return { x, y, width: w, height: h, left: x, top: y, right: x + w, bottom: y + h }; }
 }

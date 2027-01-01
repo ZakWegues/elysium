@@ -39,6 +39,12 @@ export interface AppConfig {
   lumeVelocidade: number;
   /** Explica em voz alta por que joga assim (por escrito, sempre). */
   lumeFalaNoJogo: boolean;
+  /** O Lume guarda o caminho que deu certo em cada app (só nomes de botões). */
+  lumeAprende: boolean;
+  /** O Lume procura na internet como se faz, quando não acha o caminho num app. */
+  lumePesquisa: boolean;
+  /** Com o PC parado, o Lume pega o jogo grátis da semana na Epic. */
+  lumeResgata: boolean;
   /** O ícone do Lume já foi posto na área de trabalho: se ele apagar, não volta. */
   lumeNaAreaDeTrabalho: boolean;
   /** A cor do cursor enquanto ele trabalha (#rrggbb). */
@@ -306,6 +312,9 @@ export const DEFAULTS: AppConfig = {
   designCentral: "colorido",
   lumeVelocidade: 45,
   lumeFalaNoJogo: true,
+  lumeAprende: true,
+  lumePesquisa: true,
+  lumeResgata: true,
   lumeNaAreaDeTrabalho: false,
   lumeCor: "#f0b955",
   lumeBloqueados: [],
@@ -420,9 +429,9 @@ function loadDefaults(): AppConfig {
 }
 
 // Store seguro no userData. A API key vive aqui.
-const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string; tavilyKey: string; meusDados: string; lumeSenhas: string; lumeTarefas: string }>({
+const store = new Store<{ apiKey: string; overrides: Partial<AppConfig>; serverToken: string; githubToken: string; googleClientId: string; googleClientSecret: string; geminiApiKey: string; openrouterKey: string; tavilyKey: string; meusDados: string; lumeSenhas: string; lumeTarefas: string; lumeCaminhos: string }>({
   name: "elysium-config",
-  defaults: { apiKey: "", overrides: {}, serverToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "", tavilyKey: "", meusDados: "", lumeSenhas: "", lumeTarefas: "" },
+  defaults: { apiKey: "", overrides: {}, serverToken: "", githubToken: "", googleClientId: "", googleClientSecret: "", geminiApiKey: "", openrouterKey: "", tavilyKey: "", meusDados: "", lumeSenhas: "", lumeTarefas: "", lumeCaminhos: "" },
 });
 // 13/12: a Mistral saiu (o plano grátis da API acabou); some a chave que tenha ficado guardada.
 { const s = store as unknown as { get(k: string): unknown; delete(k: string): void }; if (s.get("mistralKey")) s.delete("mistralKey"); }
@@ -775,7 +784,7 @@ export function setApiKey(key: string): void {
 // Migração preguiçosa: o primeiro acesso a um segredo antigo em texto puro o regrava cifrado.
 // Sem cifra disponível (raro), fica como estava — perder a chave seria pior.
 // O `serverToken` NÃO entra: ele já viaja no QR para o celular, e os scripts locais o leem.
-type ChaveSecreta = "apiKey" | "githubToken" | "googleClientSecret" | "geminiApiKey" | "openrouterKey" | "tavilyKey" | "meusDados" | "lumeSenhas" | "lumeTarefas";
+type ChaveSecreta = "apiKey" | "githubToken" | "googleClientSecret" | "geminiApiKey" | "openrouterKey" | "tavilyKey" | "meusDados" | "lumeSenhas" | "lumeTarefas" | "lumeCaminhos";
 const PREFIXO_CIFRA = "enc:v1:";
 
 function cifraDisponivel(): boolean {
@@ -851,10 +860,10 @@ export function setOpenRouterKey(chave: string): void {
 }
 
 /** 24/12: "Meus dados" e as senhas do Lume. Sem a cifra do Windows não guarda: nunca em texto puro. */
-export function lerCofre(qual: "meusDados" | "lumeSenhas" | "lumeTarefas"): unknown {
+export function lerCofre(qual: "meusDados" | "lumeSenhas" | "lumeTarefas" | "lumeCaminhos"): unknown {
   try { return JSON.parse(lerSegredo(qual) || "null"); } catch { return null; }
 }
-export function gravarCofre(qual: "meusDados" | "lumeSenhas" | "lumeTarefas", valor: unknown): void {
+export function gravarCofre(qual: "meusDados" | "lumeSenhas" | "lumeTarefas" | "lumeCaminhos", valor: unknown): void {
   if (!cifraDisponivel()) throw new Error("O Windows não deixou cifrar, então não guardei.");
   store.set(qual, PREFIXO_CIFRA + safeStorage.encryptString(JSON.stringify(valor)).toString("base64"));
 }

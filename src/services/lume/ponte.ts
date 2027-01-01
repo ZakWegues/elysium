@@ -23,6 +23,10 @@ export interface PonteDoLume {
   ajustes(novo?: Record<string, unknown>): Promise<unknown>;
   /** As tarefas que ele ensinou; com `op`, muda antes de ler. */
   tarefas(op?: unknown): unknown;
+  /** O que ele aprendeu usando; com `op.apagar`, esquece antes de ler. */
+  caminhos(op?: { apagar?: unknown }): unknown;
+  /** Três pedidos que combinam com o app aberto. */
+  sugestoes(noCelular?: { processo: string; titulo: string }): Promise<unknown>;
   ensinada(texto: string): boolean;
   /** Nomes que a transcrição precisa acertar: jogos, sites e os programas deste PC. */
   nomes(): string[];

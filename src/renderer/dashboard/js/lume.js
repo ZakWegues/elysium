@@ -965,8 +965,14 @@
     ultimoStatus = ""; estadoEl.textContent = ""; estadoEl.classList.remove("ve");
     palco.classList.remove("fechando");
     void palco.offsetWidth;
+    $("ideias").classList.remove("ve");
     palco.classList.add("aberto");
     adiarFechar();
+  });
+  const ideias = $("ideias");
+  window.ely.ao("lume:sugestoes", (s) => {
+    ideias.replaceChildren(...(s?.pedidos ?? []).slice(0, 3).map((p) => { const b = el("button", "", String(p)); b.type = "button"; b.addEventListener("click", () => { ideias.classList.remove("ve"); perguntar(p); }); return b; }));
+    ideias.classList.toggle("ve", ideias.children.length > 0 && !trabalhando && !resposta);
   });
   window.ely.ao("lume:cursor", (o) => {
     if (!o) return;

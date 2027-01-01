@@ -66,7 +66,7 @@ describe("manual do app (13/12 noite)", () => {
   });
 
   it("toda seção com tela aponta para uma página conhecida", () => {
-    const conhecidas = /^(inicio|chat|hoje|estudo|academia|pc|ajustes|pc\/(monitor|processos|programas|janelas|armazenamento|energia|transferencia|spotify|lembretes|trackpad)|tour|ajustes\/(pc|aparencia|ely|modos|memoria|avisos|pareamento|sobre|lume))$/;
+    const conhecidas = /^(inicio|chat|hoje|estudo|academia|pc|ajustes|pc\/(monitor|processos|programas|janelas|armazenamento|energia|transferencia|spotify|lembretes|trackpad)|tour|ajustes\/(pc|aparencia|ely|modos|memoria|avisos|pareamento|sobre|lume|shizuku))$/;
     for (const s of SECOES) if (s.tela) expect(s.tela).toMatch(conhecidas);
   });
 });
