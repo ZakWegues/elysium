@@ -107,6 +107,14 @@ describe("Lume: número em tela só de botões", () => {
     const r = await fazer(p, { cabeca: { ...gabarito(p), pensar: async (d, _s, ler) => ler((falas.shift() ?? JSON.stringify({ passos: [{ acao: "concluir", fala: "O saldo é 1.320." }] })).replace('"id":0', `"id":${d.janela.elementos.find((e) => e.nome === "Balance")?.id}`)) } });
     expect(r.porque, (r.diario ?? []).join("\n")).toBe("");
   });
+  it("já mandou o oi: não manda outra vez, mesmo que o cérebro insista", async () => {
+    const mesa = prova("cinco coisas"), p: Prova = [mesa[0], mesa[1], "manda um oi pra Ana", (s) => s.enviadas.length === 1];
+    const r = await fazer(p, { cabeca: { ...gabarito(mesa), pensar: async (d, _s, ler) => {
+      const id = (q: RegExp) => d.janela.elementos.find((e) => q.test(e.nome))?.id, campo = id(/^Escreva uma mensagem/);
+      return ler(JSON.stringify({ passos: campo && d.janela.elementos.find((e) => e.id === campo)!.valor ? [{ acao: "tecla", tecla: "enter", fala: "" }] : campo ? [{ acao: "escrever", id: campo, texto: "oi", fala: "" }] : id(/^Ana$/) ? [{ acao: "clicar", id: id(/^Ana$/), fala: "" }] : [{ acao: "abrir", texto: "Mensagens", fala: "" }] }));
+    } } });
+    expect([r.texto, r.porque], (r.diario ?? []).join("\n")).toEqual(['Mandei "oi".', ""]);
+  });
   it("disse pronto junto do último clique, com o Enviar na tela: não termina antes dele", async () => {
     const p = prova("compartilhar só leitura"), c = (id: number) => ({ acao: "clicar", id, fala: "" });
     const falas = [[c(3)], [{ acao: "escrever", id: 4, texto: "ana@exemplo.com", fala: "" }], [{ acao: "tecla", tecla: "enter", fala: "" }], [c(4)], [c(4), { acao: "concluir", fala: "Permissão definida como Leitor." }], [c(5)]];

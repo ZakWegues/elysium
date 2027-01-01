@@ -195,7 +195,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
   // Entrar numa conta: `digitou` = foi ele, com a própria mão; daí em diante os campos não são lidos.
   let digitou = passos.some((x) => x.startsWith("o usuário digitou usuário e senha")), chamadas = 0, verificou = 0, vezesNaTela = 0, tentouEntrar = false, semBotao = false, perdido = 0, semSenha = false, cobrouNada = false, cobrouConfirmar = false;
   const meus: string[] = []; // o que eu mesmo escrevi nos campos
-  let lugar: Lugar = { app: "", tipo: "outro", guia: "" }, procurei = 0, cobrouBotao = false, cobrouPalpite = false, cobrouResgate = false, robo = 0, travou = 0, pesquisou = "", sabia = "", ultimoClique = "";
+  let lugar: Lugar = { app: "", tipo: "outro", guia: "" }, procurei = 0, cobrouBotao = false, cobrouPalpite = false, jaMandou = 0, cobrouResgate = false, robo = 0, travou = 0, pesquisou = "", sabia = "", ultimoClique = "";
   const enderecos = new Map<string, string>(); // título -> endereço, para o site que não se reconhece pelo título
   /** O texto e os nomes que estão na tela, na ordem em que aparecem. */
   const escritos = (j: Janela): string[] => [...(j.textos ?? []), ...j.elementos.map((e) => e.nome)];
@@ -518,6 +518,11 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
     if (p.acao === "escrever" && focado && !focado.senha && escrito.trim().length > 1 && meus.includes(escrito.trim()) && noCampo.trimEnd().endsWith(escrito.trim()) && !/^apertei (?:ctrl\+a|delete|backspace)/.test(ultimo) && !/\b(?:vezes|de novo|outra vez|repet\w*|mais)\b/.test(semAcento(d.pedido))) {
       if (feitoIgual++ && !(pendente && PRECISA_ENTER.test(d.pedido))) return { fim: "feito", texto: `Pronto, ficou escrito "${p.texto!.slice(0, 120)}".` };
       passos.push(`não escrevi de novo: "${p.texto!.slice(0, 80)}" já está no campo. Se o pedido era isso, conclua; se falta confirmar, aperte enter`); p.corta = true; parada++; return null;
+    }
+    // Escreveu, mandou e o campo esvaziou: mandar o mesmo outra vez é mensagem repetida para alguém.
+    if (p.acao === "escrever" && focado && !d.cena && escrito.trim() && meus.includes(escrito.trim()) && !noCampo.trim() && /^(?:apertei (?:ctrl\+)?enter|clicar em "(?:enviar|send)[^"]*") → .*ficou vazio/i.test(ultimo) && PRECISA_ENTER.test(d.pedido) && !/\b(?:vezes|de novo|outra vez|repet\w*|mais)\b/.test(semAcento(d.pedido))) {
+      if (!/ e | depois /.test(semAcento(pedidoAgora)) || jaMandou++) return { fim: "feito", texto: `Mandei "${p.texto!.slice(0, 120)}".` };
+      passos.push(`não escrevi de novo: "${p.texto!.slice(0, 80)}" JÁ foi enviado aqui. Se o pedido era isso, conclua; se falta outra parte, siga para ela`); p.corta = true; return null;
     }
     // Enter atrás de enter num texto só pula linha: ninguém recebe nada.
     if (focado && !d.cena && (/^(?:shift\+)?enter$/.test(p.tecla ?? "") || p.acao === "escrever" && !escrito.trim()) && ["Edit", "Document"].includes(focado.tipo) && /^apertei (?:shift\+)?enter → (?:"[^"]*" agora tem|a tela mudou)/.test(ultimo) && !/\b(?:enter|linhas?|vezes)\b/.test(semAcento(d.pedido))) {
