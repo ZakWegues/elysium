@@ -174,6 +174,21 @@ const LARGADA = 7000; // se o primeiro não respondeu nesse tempo, o próximo co
 const ESPERA_MAXIMA = 62_000;
 const MUDO = 2500; // e se em fluxo ele nem começou a escrever: metade das respostas já está pronta antes disto (01/01)
 
+let abrindo = 0;
+/**
+ * O modelo já está na memória? Se não, manda abrir por fora do pedido e segue sem ele: num disco lento são minutos,
+ * e um pedido cancelado no meio faz a abertura recomeçar do zero (medido em 01/01: 5,2 GB a 30 MB/s).
+ */
+async function jaAberto(url: string, modelo: string): Promise<boolean> {
+  const r = await fetch(`${url}/api/ps`, { signal: AbortSignal.timeout(1500) }).then((x) => x.json() as Promise<{ models?: { name?: string }[] }>).catch(() => null);
+  if (r?.models?.some((m) => m.name === modelo)) return true;
+  if (Date.now() - abrindo > 300_000) {
+    abrindo = Date.now();
+    void fetch(`${url}/api/generate`, { method: "POST", signal: AbortSignal.timeout(300_000), headers: { "content-type": "application/json" }, body: JSON.stringify({ model: modelo, keep_alive: "10m", options: { num_ctx: 8192 } }) }).then((x) => x.text()).catch(() => {});
+  }
+  return false;
+}
+
 /** A nuvem primeiro; se ninguém de lá respondeu (sem internet, sem cota, sem chave), o modelo deste PC. */
 async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T, aoChegar?: (texto: string) => void, aoEsperar?: (segundos: number) => void): Promise<T> {
   const rota = c.rota ?? rotaDe, fila = (c.fila ?? FILA)[qual].flatMap((elo) => { const r = rota(elo); return r ? [{ elo, r }] : []; });
@@ -187,9 +202,9 @@ async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: strin
         if (sinal.aborted || (e as { invalida?: boolean }).invalida) throw e; erro = e as Error;
         const falta = Math.min(...fila.map((q) => castigo.get(q.elo.modelo) ?? 0)) - Date.now();
         if (!(e as Falha).limite || vez >= 2 || falta > ESPERA_MAXIMA) break;
-        // Espera longa só quando o modelo deste PC não pode assumir: sem placa livre (jogo) ou sem Ollama.
+        // Espera longa só quando o modelo deste PC não pode assumir: jogo com a placa, sem Ollama ou ainda abrindo.
         const aqui = falta > 5000 && local ? rota(local) : null;
-        if (aqui && !(await quemOcupaGpu()) && await garantirOllama(aqui.url)) break;
+        if (aqui && !(await quemOcupaGpu()) && await garantirOllama(aqui.url) && await jaAberto(aqui.url, local!.modelo)) break;
         aoEsperar?.(Math.max(1, Math.ceil(falta / 1000)));
         await new Promise<void>((ok) => { const t = setTimeout(ok, Math.max(500, falta + 300)); sinal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
         if (sinal.aborted) throw new Error("parado");

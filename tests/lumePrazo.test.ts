@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getAppPath: () => "", isPackaged: false, on: () => {} }, nativeImage: {}, safeStorage: {}, BrowserWindow: { getAllWindows: () => [] } }));
-const pc = vi.hoisted(() => ({ jogo: "" }));
+const pc = vi.hoisted(() => ({ jogo: "", aberto: false }));
 vi.mock("../src/services/gpuGuard", () => ({ quemOcupaGpu: async () => pc.jogo || null }));
 vi.mock("../src/services/ollamaVivo", () => ({ garantirOllama: async () => true }));
 import { FILA, pensar, perdoarTodos, triar } from "../src/services/lume/cerebro";
@@ -9,7 +9,8 @@ const [groq, gemini] = FILA.pensar, certo = JSON.stringify({ choices: [{ message
 let cheio = false, vistos: string[] = [];
 beforeEach(() => {
   vi.useFakeTimers(); perdoarTodos(); cheio = false; vistos = [];
-  vi.stubGlobal("fetch", async (_u: string, o: { body: string }) => {
+  vi.stubGlobal("fetch", async (u: string, o: { body: string }) => {
+    if (u.endsWith("/api/ps")) return new Response(JSON.stringify({ models: pc.aberto ? [{ name: "local" }] : [] }));
     const { model } = JSON.parse(o.body) as { model: string }; vistos.push(model);
     return model === groq.modelo && cheio ? new Response("Rate limit reached, tokens per minute", { status: 429, headers: { "retry-after": "7" } }) : new Response(certo);
   });
@@ -39,7 +40,10 @@ it("provedor cheio (503): espera uns segundos e tenta de novo em vez de largar a
 it("nuvem toda no limite: o modelo do PC assume na hora, e só espera se um jogo estiver com a placa", async () => {
   const local = { provedor: "ollama", modelo: "local" } as never, avisos: number[] = [];
   const pedir = () => pensar({ pedido: "x", conversa: [], passos: [], janela: { titulo: "", processo: "", elementos: [] }, jpg: "", icones: [], apelidos: [], aoEsperar: (s: number) => avisos.push(s) } as never, new AbortController().signal, () => "ok" as never, { fila: { pensar: [groq], mirar: [] }, rota: () => ({ url: "http://x", chave: "k" }), local });
-  cheio = true; let r = pedir(); await vi.advanceTimersByTimeAsync(100); expect(await r).toBe("ok"); expect(vistos.at(-1)).toBe("local"); expect(avisos).toEqual([]);
+  cheio = true; pc.aberto = true; let r = pedir(); await vi.advanceTimersByTimeAsync(100); expect(await r).toBe("ok"); expect(vistos.at(-1)).toBe("local"); expect(avisos).toEqual([]);
   pc.jogo = "Fortnite"; vistos = []; r = pedir(); await vi.advanceTimersByTimeAsync(3000); expect(avisos).toHaveLength(1);
   cheio = false; await vi.advanceTimersByTimeAsync(9000); expect(await r).toBe("ok"); expect(vistos.at(-1)).toBe(groq.modelo); pc.jogo = "";
+  // Fechado: manda abrir por fora e espera a nuvem, em vez de ficar preso na abertura.
+  cheio = true; pc.aberto = false; vistos = []; perdoarTodos(); r = pedir(); await vi.advanceTimersByTimeAsync(3000); expect(vistos).toEqual([groq.modelo, "local"]); expect(avisos).toHaveLength(2);
+  cheio = false; await vi.advanceTimersByTimeAsync(9000); expect(await r).toBe("ok"); expect(vistos.at(-1)).toBe(groq.modelo);
 });
