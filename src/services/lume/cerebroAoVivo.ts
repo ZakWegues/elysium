@@ -70,13 +70,18 @@ async function umaVez(sistema: string, texto: string, jpg: string, sinal: AbortS
     return await new Promise<string>((ok, nao) => {
       const parar = () => nao(new Error("parado")), prazo = setTimeout(() => nao(new Error("o ao vivo não respondeu a tempo")), 15_000);
       sinal.addEventListener("abort", parar, { once: true });
-      const fim = (f: () => void) => { clearTimeout(prazo); sinal.removeEventListener("abort", parar); f(); };
+      let voz: NodeJS.Timeout | undefined;
+      const fim = (f: () => void) => { clearTimeout(prazo); clearTimeout(voz); sinal.removeEventListener("abort", parar); f(); };
       s.ws.onclose = (e) => fim(() => { const limite = acabou(e); if (limite) esquecerModeloLive(s.modelo, true); nao(Object.assign(new Error(`o ao vivo (${s.modelo}) fechou: ${e.code} ${e.reason}`.slice(0, 200)), { limite })); });
+      const mudo = () => fim(() => nao(Object.assign(new Error("o ao vivo falou em vez de responder"), { falou: true })));
       s.ws.onmessage = async (ev) => {
-        let j: { toolCall?: { functionCalls?: { name: string; args?: unknown }[] }; serverContent?: { turnComplete?: boolean } };
+        let j: { toolCall?: { functionCalls?: { name: string; args?: unknown }[] }; serverContent?: { turnComplete?: boolean; modelTurn?: { parts?: { inlineData?: unknown }[] } } };
         try { j = JSON.parse(typeof ev.data === "string" ? ev.data : await (ev.data as Blob).text()); } catch { return; }
         const c = j.toolCall?.functionCalls?.find((x) => x.name === "responder");
-        if (c) { console.log(`[lume] ${s.modelo} em ${Date.now() - t0} ms${leve ? " (foto leve)" : ""}`); fim(() => ok(JSON.stringify(c.args ?? {}))); } else if (j.serverContent?.turnComplete) fim(() => nao(Object.assign(new Error("o ao vivo falou em vez de responder"), { falou: true })));
+        if (c) { console.log(`[lume] ${s.modelo} em ${Date.now() - t0} ms${leve ? " (foto leve)" : ""}`); fim(() => ok(JSON.stringify(c.args ?? {}))); return; }
+        // Começou a falar: não espera a frase inteira (até 8 s). Meio segundo, para o caso de a função vir logo atrás.
+        if (j.serverContent?.modelTurn?.parts?.some((p) => p.inlineData)) voz ??= setTimeout(mudo, 500);
+        if (j.serverContent?.turnComplete) mudo();
       };
       s.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [...(jpg ? [{ inlineData: { mimeType: "image/jpeg", data: jpg } }] : []), { text: texto }] }], turnComplete: true } }));
     });

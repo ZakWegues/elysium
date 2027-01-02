@@ -12,7 +12,7 @@ class Soquete {
   constructor() { setTimeout(() => this.onopen?.(), 0); }
   send(t: string): void {
     const j = JSON.parse(t); enviados.push(j); if (j.setup) this.modelo = j.setup.model.replace("models/", "");
-    if (!j.setup && fala-- > 0) { setTimeout(() => this.onmessage?.({ data: JSON.stringify({ serverContent: { turnComplete: true } }) }), 0); return; }
+    if (!j.setup && fala-- > 0) { setTimeout(() => this.onmessage?.({ data: JSON.stringify({ serverContent: { modelTurn: { parts: [{ inlineData: { data: "x" } }] } } }) }), 0); return; }
     if (!j.setup && semCota.has(this.modelo)) { setTimeout(() => this.onclose?.({ code: 1011, reason: "You exceeded your current quota" }), 0); return; }
     setTimeout(() => this.onmessage?.({ data: JSON.stringify(j.setup ? { setupComplete: {} } : { toolCall: { functionCalls: [{ name: "responder", args: { vejo: "ao vivo", passos: [] } }] } }) }), 0);
   }
