@@ -783,7 +783,7 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
       const chave = cel ? telaDaChave(parte) : null, troca = cel || noJogo || partida || aprendida || mostrar ? null : telaDoAjuste(parte);
       if (cel && chave) await fazerNoCelular(cel, { acao: chave, fala: "" }, dormir);
       if (troca) { await shell.openExternal(troca); await dormir(900); await m.pedir("assentar", { max: 1500 }); }
-      const queixa = troca ? dicaDaQueixa(parte) : ""; if (queixa) contexto = [contexto, queixa].filter(Boolean).join("\n");
+      const queixa = troca || chave ? dicaDaQueixa(cel ? semDizerCelular(parte) : parte) : ""; if (queixa) contexto = [contexto, queixa].filter(Boolean).join("\n");
       const dica = noJogo || partida || aprendida || mostrar || gestoDeJanela(parte) || /^(?:me )?(?:escrev|digit|anot|mand|respond|envi|pesquis|procur|busc)/.test(semAcento(parte)) ? "" : dicaDeJogo(parte);
       const so = noJogo || cel ? null : gestoDeJanela(parte), trava = so && "alvo" in so && so.alvo ? so.alvo : "";
       if (trava) contexto = [contexto, `Mexa SÓ em "${trava}". Não feche, não minimize e não clique em nenhuma outra janela. Se não achar, conclua dizendo que não achou.`].filter(Boolean).join("\n");

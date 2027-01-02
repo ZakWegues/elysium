@@ -1,7 +1,7 @@
 import { lugarDireto } from "./navegador";
 import type { EstadoDoLume } from "../../main/lume";
 import { pacotesNaLoja } from "../acharApp";
-import { gestoDeJanela, paginaDeAjustes } from "./janelas";
+import { dicaDaQueixa, gestoDeJanela, paginaDeAjustes, telaDoAjuste } from "./janelas";
 import { siteConhecido } from "../../actions/sites";
 import { nomeConhecido } from "./partes";
 import type { Atalho, Fim, Maos, Passo } from "./tipos";
@@ -143,7 +143,10 @@ export function telaDaChave(pedido: string): string | null {
   if (/^(?:aument|abaix|diminu|sob|baix|mud)\w* (?:o )?brilho\b/.test(norm(semDizerCelular(pedido)))) return "ajustes_DISPLAY";
   const m = /^(?:(?:lume|ei|agora|ai|por favor|pode)[, ]+)*(?:lig|deslig|ativ|desativ|habilit|desabilit)\w* (?:o |a )?(.+)$/.exec(norm(semDizerCelular(pedido)).replace(/[.!?]+$/, ""));
   const tela = m && ([[/^wi-?fi$/, "WIFI"], [/^bluetooth$/, "BLUETOOTH"], [/^modo aviao$/, "AIRPLANE_MODE"], [/^(?:localizacao|gps)$/, "LOCATION_SOURCE"], [/^nfc$/, "NFC"], [/^(?:economia de (?:bateria|energia)|modo de economia)$/, "BATTERY_SAVER"], [/^modo escuro$/, "DISPLAY"]] as const).find(([r]) => r.test(m[1]));
-  return tela ? `ajustes_${tela[1]}` : null;
+  if (tela) return `ajustes_${tela[1]}`;
+  // "A letra do celular tá pequena": a mesma página da queixa no PC, no Android.
+  const limpo = semDizerCelular(pedido), pagina = dicaDaQueixa(limpo) ? telaDoAjuste(limpo)!.slice(12) : "", la = /^(?:easeofaccess-display|nightlight|powersleep)$/.test(pagina) ? "DISPLAY" : AJUSTES_DO_ANDROID[pagina];
+  return la ? `ajustes_${la}` : null;
 }
 /** As chaves que o celular vira na hora quando ele liga o Shizuku (01/01). O nome, e como contar o que fez. */
 const CHAVES: [RegExp, string, string][] = [
