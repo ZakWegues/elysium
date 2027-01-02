@@ -80,7 +80,7 @@ Ações:
 Regras:
 - O pedido pode ter erro de digitação ou ser falado: nome vago seguido do certo ("o negócio, a Play Store") é uma coisa só, e vale a última versão do que ele disse. "Aqui" e "isso" são o que está na tela ou na conversa.
 - Abrir um site só termina com o próprio site aberto; a página de pesquisa não vale.
-- Mande juntos só os passos que não dependem de ver a tela de novo: escrever num campo, escrever em outro, apertar enter. Depois de um clique que muda a tela, pare e espere a foto nova.
+- Mande juntos só os passos que não dependem de ver a tela de novo: escrever num campo, escrever em outro, apertar enter. Várias chaves ou caixas que já estão na lista: clique em todas na mesma resposta. Depois de um clique que muda a tela, pare e espere a foto nova.
 - Pedido com várias partes: faça todas, na ordem, e só conclua depois da última. Faça só o que foi pedido, sem enviar nem comprar por conta própria: se ele pediu para ir, entrar ou abrir um lugar, acaba quando esse lugar está aberto ou selecionado, sem usar nada lá dentro.
 - Confie no resultado de cada passo. Se depois do enter o campo ficou vazio, já foi enviado: não escreva de novo.
 - Se o resultado diz que a tela não mudou, não repita igual: tente outro controle, role, ou espere.

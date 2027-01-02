@@ -124,6 +124,8 @@ export function lerPassos(bruto: unknown, elementos: Elemento[], jaFoi?: (alvo: 
   try { return conferir(bruto, elementos, jaFoi); } catch (e) { (e as { invalida?: boolean }).invalida = true; throw e; }
 }
 
+/** Caixa de marcar ou chave de ligar. Pura. */
+const ehChave = (e: Elemento | null | undefined): boolean => !!e && e.estado !== "desativado" && (/^(?:CheckBox|Switch|ToggleButton)$/.test(e.tipo) || /^(?:des)?(?:marcad|ligad)/.test(semAcento(e.estado ?? "")));
 /**
  * Confere a resposta do modelo e devolve os passos que dá para fazer sem olhar a tela de novo.
  * Clique sem id fica com `procurar`: o ponto é achado na foto na hora de clicar.
@@ -147,7 +149,9 @@ function conferir(bruto: unknown, elementos: Elemento[], jaFoi?: (alvo: string) 
       return { vejo: String(o.vejo ?? "").slice(0, 300), passos: sai, fim: String(q.fala ?? "").trim() || "Pronto." };
     }
     // Calculadora e discador são a exceção: apertar uma tecla não muda as outras de lugar.
-    if (sai.length && !["escrever", "tecla"].includes(q?.acao) && !(teclas && q?.acao === "clicar" && sai.every((p) => p.acao === "clicar" && !p.procurar) && alvoDo(q, elementos)?.tipo === "Button")) break;
+    // Três chaves na mesma tela saem de uma vez: mudar uma não tira a outra do lugar, e cada clique ainda confere quem está no ponto.
+    const chaves = q?.acao === "clicar" && ehChave(alvoDo(q, elementos)) && sai.every((p) => p.acao === "clicar" && !p.procurar && ehChave(peloNome(p.alvo, elementos)));
+    if (sai.length && !chaves && !["escrever", "tecla"].includes(q?.acao) && !(teclas && q?.acao === "clicar" && sai.every((p) => p.acao === "clicar" && !p.procurar) && alvoDo(q, elementos)?.tipo === "Button")) break;
     let p: Passo;
     try { p = lerPasso(q, elementos); } catch (e) { if (sai.length) break; throw e; }
     // Escrever num campo que não está com o foco: clica nele antes.

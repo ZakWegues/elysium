@@ -48,3 +48,12 @@ describe("Lume: rolar sabendo o que procura", () => {
     expect(lerPassos({ vejo: "", passos: [{ acao: "escrever", texto: "oi", alvo: "chat do time", fala: "x" }] }, [], () => false).passos).toHaveLength(1);
   });
 });
+
+describe("Lume: várias chaves de uma vez", () => {
+  const caixa = (id: number, nome: string, estado = "marcado"): Elemento => ({ ...campo(id, nome, ""), tipo: "CheckBox", estado }) as Elemento;
+  const botao = { ...campo(9, "Avançado", ""), tipo: "Button" } as Elemento, els = [caixa(1, "Som"), caixa(2, "Vibração"), caixa(3, "Luz", "desativado"), botao], clica = (id: number) => ({ acao: "clicar", id, fala: "x" });
+  it("duas chaves saem juntas; botão que muda a tela espera a foto nova", () => {
+    expect(ordem(els, clica(1), clica(2))).toEqual(["vai Som", "vai Vibração"]);
+    expect(ordem(els, clica(1), clica(9))).toEqual(["vai Som"]); expect(ordem(els, clica(9), clica(1))).toEqual(["vai Avançado"]); expect(ordem(els, clica(1), clica(3))).toEqual(["vai Som"]);
+  });
+});
