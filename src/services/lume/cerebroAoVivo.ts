@@ -24,6 +24,7 @@ export function parametrosDoGemini(e: Esquema): Record<string, unknown> {
 interface Sessao { ws: WebSocket; sistema: string; /** Foto leve: a lista já diz o que há na tela, e a resposta sai em 0,77 s em vez de 1,14 s (02/01). */ leve: boolean; modelo: string; em: number }
 let pronta: Promise<Sessao> | null = null, soltar: NodeJS.Timeout | undefined;
 const GUARDA = 60_000;
+const acabou = (e: { code: number; reason: string }): boolean => /quota|exceeded|1011/i.test(`${e.code} ${e.reason}`);
 
 async function abrir(sistema: string, leve: boolean, funcao: Funcao = RESPONDER): Promise<Sessao> {
   const m = await modeloDoAoVivo(); if (!m) throw new Error("sem modelo ao vivo");
@@ -33,7 +34,7 @@ async function abrir(sistema: string, leve: boolean, funcao: Funcao = RESPONDER)
     ws.onopen = () => ws.send(JSON.stringify({ setup: { model: `models/${m.modelo}`, generationConfig: { responseModalities: ["AUDIO"], temperature: 0, ...(leve ? { mediaResolution: "MEDIA_RESOLUTION_LOW" } : {}) },
       systemInstruction: { parts: [{ text: `${sistema}\nVocê não fala: responda chamando a função "responder" uma vez, e mais nada.` }] }, tools: [{ functionDeclarations: [funcao] }] } }));
     ws.onmessage = () => { clearTimeout(prazo); ok({ ws, sistema, leve, modelo: m.modelo, em: Date.now() }); };
-    ws.onclose = (e) => { clearTimeout(prazo); if (e.code !== 1000) esquecerModeloLive(m.modelo); nao(Object.assign(new Error(`o ao vivo fechou: ${e.code} ${e.reason}`.slice(0, 200)), { limite: /quota|exceeded|1011/i.test(`${e.code} ${e.reason}`) })); };
+    ws.onclose = (e) => { clearTimeout(prazo); const limite = acabou(e); if (e.code !== 1000) esquecerModeloLive(m.modelo, limite); nao(Object.assign(new Error(`o ao vivo (${m.modelo}) fechou: ${e.code} ${e.reason}`.slice(0, 200)), { limite })); };
     ws.onerror = () => {};
   });
 }
@@ -54,21 +55,28 @@ async function pegar(sistema: string, leve: boolean): Promise<Sessao> {
 /** A lista de controles já conta a tela quase toda: a foto pode ir menor. Num jogo ou numa tela só de imagem, não. Pura. */
 export const listaBasta = (texto: string): boolean => (texto.slice(Math.max(0, texto.indexOf("Controles da PÁGINA"))).match(/^\d+\|/gm)?.length ?? 0) >= 6;
 
-/** A resposta no mesmo JSON dos outros cérebros. Sem `esquema`, são os passos do Lume, e a próxima conversa já fica aberta. */
+/** A resposta no mesmo JSON dos outros cérebros. A cota é de cada modelo (02/01): acabou a de um, o próximo responde na hora. */
 export async function pensarAoVivo(sistema: string, texto: string, jpg: string, sinal: AbortSignal, esquema?: unknown): Promise<string> {
-  const leve = !esquema && listaBasta(texto);
+  for (let vez = 0; ; vez++) {
+    try { return await umaVez(sistema, texto, jpg, sinal, esquema); }
+    catch (e) { if (sinal.aborted || vez >= 2 || !(e as { limite?: boolean }).limite || !(await modeloDoAoVivo())) throw e; console.log(`[lume] ${(e as Error).message.slice(0, 120)}; vou para o próximo`); }
+  }
+}
+/** Sem `esquema`, são os passos do Lume, e a próxima conversa já fica aberta. */
+async function umaVez(sistema: string, texto: string, jpg: string, sinal: AbortSignal, esquema?: unknown): Promise<string> {
+  const t0 = Date.now(), leve = !esquema && listaBasta(texto);
   const s = esquema ? await abrir(sistema, false, { name: "responder", description: "É a única forma de responder.", parameters: parametrosDoGemini(esquema as Esquema) }) : await pegar(sistema, leve); if (sinal.aborted) { s.ws.close(1000); throw new Error("parado"); }
   try {
     return await new Promise<string>((ok, nao) => {
       const parar = () => nao(new Error("parado")), prazo = setTimeout(() => nao(new Error("o ao vivo não respondeu a tempo")), 15_000);
       sinal.addEventListener("abort", parar, { once: true });
       const fim = (f: () => void) => { clearTimeout(prazo); sinal.removeEventListener("abort", parar); f(); };
-      s.ws.onclose = (e) => fim(() => nao(Object.assign(new Error(`o ao vivo fechou: ${e.code} ${e.reason}`.slice(0, 200)), { limite: /quota|exceeded/i.test(e.reason) })));
+      s.ws.onclose = (e) => fim(() => { const limite = acabou(e); if (limite) esquecerModeloLive(s.modelo, true); nao(Object.assign(new Error(`o ao vivo (${s.modelo}) fechou: ${e.code} ${e.reason}`.slice(0, 200)), { limite })); });
       s.ws.onmessage = async (ev) => {
         let j: { toolCall?: { functionCalls?: { name: string; args?: unknown }[] }; serverContent?: { turnComplete?: boolean } };
         try { j = JSON.parse(typeof ev.data === "string" ? ev.data : await (ev.data as Blob).text()); } catch { return; }
         const c = j.toolCall?.functionCalls?.find((x) => x.name === "responder");
-        if (c) fim(() => ok(JSON.stringify(c.args ?? {}))); else if (j.serverContent?.turnComplete) fim(() => nao(new Error("o ao vivo falou em vez de responder")));
+        if (c) { console.log(`[lume] ${s.modelo} em ${Date.now() - t0} ms${leve ? " (foto leve)" : ""}`); fim(() => ok(JSON.stringify(c.args ?? {}))); } else if (j.serverContent?.turnComplete) fim(() => nao(new Error("o ao vivo falou em vez de responder")));
       };
       s.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [...(jpg ? [{ inlineData: { mimeType: "image/jpeg", data: jpg } }] : []), { text: texto }] }], turnComplete: true } }));
     });

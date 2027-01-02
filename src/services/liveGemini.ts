@@ -142,10 +142,10 @@ export async function ferramentaPeloCelular(nome: string, args: Record<string, u
   }, ouvido, "celular", true);
 }
 
-/** O modelo recusou (404, sem cota): fica de fora uma hora, e a lista é lida de novo. */
-export function esquecerModeloLive(modelo?: string): void {
-  if (modelo) recusados.set(modelo, Date.now() + 60 * 60_000);
-  cache = null;
+/** O modelo recusou: num 404 fica de fora uma hora e a lista é lida de novo; sem cota, 5 minutos (o limite é por minuto, medido em 02/01), e o próximo entra na hora. */
+export function esquecerModeloLive(modelo?: string, semCota = false): void {
+  if (modelo) recusados.set(modelo, Date.now() + (semCota ? 5 : 60) * 60_000);
+  if (!semCota) cache = null;
 }
 
 /**

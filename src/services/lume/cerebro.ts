@@ -359,7 +359,7 @@ async function chamar(elo: Elo, rota: Rota, sistema: string, texto: string, esqu
   const local = elo.provedor === "ollama", nome = NOME[elo.provedor], t0 = Date.now();
   const prazo = AbortSignal.any([sinal, AbortSignal.timeout(local ? 180000 : 45000)]);
   if (elo.provedor === "aovivo") {
-    try { const t = await pensarAoVivo(sistema, texto, jpg, prazo, esquema === ESQUEMA || esquema === SEM_ROLAR ? undefined : esquema); registrarSucesso(elo.provedor, elo.modelo); console.log(`[lume] ao vivo em ${Date.now() - t0} ms`); return t; }
+    try { const t = await pensarAoVivo(sistema, texto, jpg, prazo, esquema === ESQUEMA || esquema === SEM_ROLAR ? undefined : esquema); registrarSucesso(elo.provedor, elo.modelo); return t; }
     catch (e) { if (sinal.aborted) throw e; console.log(`[lume] ${(e as Error).message} em ${Date.now() - t0} ms`); throw Object.assign(e as Error, { pausa: (e as Falha).limite ? 600_000 : 60_000 }); }
   }
   let url: string, corpo: unknown;

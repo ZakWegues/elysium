@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-vi.mock("../src/services/liveGemini", () => ({ modeloDoAoVivo: async () => ({ chave: "k", modelo: "gemini-live-x" }), esquecerModeloLive: vi.fn() }));
+const fora = vi.hoisted(() => new Set<string>());
+vi.mock("../src/services/liveGemini", () => ({ modeloDoAoVivo: async () => { const modelo = ["gemini-live-x", "gemini-live-y"].find((m) => !fora.has(m)); return modelo ? { chave: "k", modelo } : null; }, esquecerModeloLive: (m: string) => { fora.add(m); } }));
 vi.mock("electron", () => ({ nativeImage: { createFromBuffer: () => ({ resize: () => ({ toJPEG: () => Buffer.from("x") }) }) }, app: { getPath: () => `${process.env.TEMP}/lume-ao-vivo-pensa` } }));
 import { FILA, pensar, perdoarTodos, ver } from "../src/services/lume/cerebro";
 import { parametrosDoGemini } from "../src/services/lume/cerebroAoVivo";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const enviados: any[] = [];
+const enviados: any[] = [], semCota = new Set<string>();
 class Soquete {
-  static OPEN = 1; readyState = 1; onopen: any; onmessage: any; onclose: any; onerror: any;
+  static OPEN = 1; readyState = 1; onopen: any; onmessage: any; onclose: any; onerror: any; modelo = "";
   constructor() { setTimeout(() => this.onopen?.(), 0); }
   send(t: string): void {
-    const j = JSON.parse(t); enviados.push(j);
+    const j = JSON.parse(t); enviados.push(j); if (j.setup) this.modelo = j.setup.model.replace("models/", "");
+    if (!j.setup && semCota.has(this.modelo)) { setTimeout(() => this.onclose?.({ code: 1011, reason: "You exceeded your current quota" }), 0); return; }
     setTimeout(() => this.onmessage?.({ data: JSON.stringify(j.setup ? { setupComplete: {} } : { toolCall: { functionCalls: [{ name: "responder", args: { vejo: "ao vivo", passos: [] } }] } }) }), 0);
   }
   close(): void { this.readyState = 3; }
@@ -18,7 +20,7 @@ class Soquete {
 const rota = () => ({ url: "http://x", chave: "k" }), sinal = () => new AbortController().signal;
 const dados = (jpg: string) => ({ pedido: "clica no círculo", conversa: [], passos: [], janela: { titulo: "", processo: "", elementos: [] }, jpg, icones: [], apelidos: [] }) as never;
 const vistos: string[] = [];
-beforeEach(() => { enviados.length = 0; vistos.length = 0; perdoarTodos(); vi.stubGlobal("WebSocket", Soquete); vi.stubGlobal("fetch", async (_u: string, o: { body: string }) => { vistos.push(JSON.parse(o.body).model); return new Response("cheio", { status: 429 }); }); });
+beforeEach(() => { fora.clear(); semCota.clear(); enviados.length = 0; vistos.length = 0; perdoarTodos(); vi.stubGlobal("WebSocket", Soquete); vi.stubGlobal("fetch", async (_u: string, o: { body: string }) => { vistos.push(JSON.parse(o.body).model); return new Response("cheio", { status: 429 }); }); });
 
 describe("Lume: quem pensa", () => {
   it("sem foto, os de texto vão na frente", async () => {
@@ -29,6 +31,11 @@ describe("Lume: quem pensa", () => {
     const r = await pensar(dados("FOTO"), sinal(), (t) => JSON.parse(t), { rota, local: null } as never) as any;
     expect(r.vejo).toBe("ao vivo"); expect(vistos.filter((m) => FILA.pensar.some((e) => e.soTexto && e.modelo === m))).toEqual([]);
     expect(enviados.find((x) => x.clientContent).clientContent.turns[0].parts[0].inlineData.data).toBe("FOTO");
+  });
+  it("acabou a cota de um modelo ao vivo: o próximo responde na mesma hora", async () => {
+    semCota.add("gemini-live-x");
+    const r = await ver("onde?", { type: "object", properties: {} }, "FOTO", sinal(), true, { rota, local: null } as never) as any;
+    expect(JSON.stringify(r)).toContain("ao vivo"); expect(enviados.filter((x) => x.setup).at(-1).setup.model).toBe("models/gemini-live-y"); expect(vistos).toEqual([]);
   });
   it("o ao vivo também responde outras perguntas, com o esquema delas", async () => {
     await ver("onde?", { type: "object", properties: { x: { type: ["integer", "null"] }, modo: { type: "string", enum: ["a", "b"] } }, required: ["x"] }, "FOTO", sinal(), true, { rota, local: null } as never);
