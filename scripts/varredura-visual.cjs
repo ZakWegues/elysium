@@ -24,6 +24,7 @@ const PAINEL = [
   T("paleta", `abrirPaleta();`), T("paleta-atalhos", `abrirAjudaDeAtalhos();`),
   T("chat-vazio", `switchView("chat"); switchChatMode("ai"); mostrarChatVazio();`),
   T("chat", `switchView("chat"); switchChatMode("ai"); await openConversation("c1", true);`, { comDado: true }),
+  T("chat-mudo", `switchView("chat"); switchChatMode("ai"); await openConversation("c1", true); pintarMudo(true);`, { comDado: true }),
   T("chat-busca", `switchView("chat"); switchChatMode("ai"); await openConversation("c1", true); abrirBuscaNoChat();`, { comDado: true }),
   T("chat-anexos", `switchView("chat"); switchChatMode("ai"); anexosPendentes = [{ nome: "foto-do-quadro-da-aula-de-hoje.png", tipo: "arquivo" }, { nome: "lista.txt", tipo: "texto" }]; desenharAnexos();`),
   T("chat-modos", `switchView("chat"); switchChatMode("ai"); abrirListaModos();`, { raiz: "#modo-pop" }),

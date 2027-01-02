@@ -318,7 +318,7 @@
 }
 #mudo-btn { left: 56px; }
 #conv-btn:hover, #mudo-btn:hover { background: rgba(var(--purple-rgb),0.16); color: var(--purple-bright); }
-#mudo-btn[aria-pressed="true"] { color: var(--red, #ef4444); }
+body.theme-basico #mudo-btn[aria-pressed="true"], body:not(.theme-basico) #mudo-btn[aria-pressed="true"] { color: var(--red); background: color-mix(in srgb, var(--red) 18%, transparent); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
 /* `position` da faixa esta no bloco dela, la em cima. Aqui so o que e do popover. */
 /* Saída do diagnóstico (bloco 97): texto pronto para colar, rolável. */
 #dados-saida {

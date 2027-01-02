@@ -58,11 +58,9 @@ Get-PSDrive -PSProvider FileSystem | ForEach-Object {
   $p = Join-Path $_.Root ('$Recycle.Bin\\' + $sid)
   if (Test-Path -LiteralPath $p) { $s = (Get-ChildItem -LiteralPath $p -Recurse -Force -File | Measure-Object Length -Sum).Sum; if ($s) { $lix += $s } }
 }
-$temp = (Get-ChildItem -LiteralPath $env:TEMP -Recurse -Force -File | Measure-Object Length -Sum).Sum
 $epoca = [datetime]'1970-01-01'
 [ordered]@{
   downloads = [int64](($arqs | Measure-Object Length -Sum).Sum)
-  temp = [int64]$temp
   lixeira = [int64]$lix
   grandes = @($arqs | Sort-Object Length -Descending | Select-Object -First 8 | ForEach-Object {
     [ordered]@{ nome = $_.FullName.Substring($dl.Length + 1); bytes = [int64]$_.Length; em = [int64](($_.LastWriteTimeUtc - $epoca).TotalMilliseconds) }
@@ -70,17 +68,40 @@ $epoca = [datetime]'1970-01-01'
 } | ConvertTo-Json -Compress -Depth 4
 `;
 
+/**
+ * O tamanho de uma pasta inteira, sem seguir atalhos. 02/01: o `Get-ChildItem -Recurse` parava no primeiro
+ * arquivo estranho da pasta temporária e a conta saía zero (eram 6 GB), depois de 22 s. O que não abre fica de fora.
+ */
+export async function somarPasta(raiz: string): Promise<number> {
+  let bytes = 0, lendo = 0;
+  const fila = [raiz];
+  await new Promise<void>((pronto) => {
+    const puxar = (): void => {
+      if (!fila.length && !lendo) { pronto(); return; }
+      while (fila.length && lendo < 16) { lendo++; void ler(fila.pop()!).finally(() => { lendo--; puxar(); }); }
+    };
+    puxar();
+  });
+  return bytes;
+  async function ler(pasta: string): Promise<void> {
+    const itens = await fs.promises.readdir(pasta, { withFileTypes: true }).catch(() => []);
+    for (const i of itens) if (i.isDirectory()) fila.push(path.join(pasta, i.name));
+    const tamanhos = await Promise.all(itens.filter((i) => i.isFile()).map((i) => fs.promises.lstat(path.join(pasta, i.name)).then((s) => s.size, () => 0)));
+    for (const t of tamanhos) bytes += t;
+  }
+}
+
 export async function lerArmazenamento(forcar = false): Promise<Armazenamento> {
   if (!forcar && cache && Date.now() - cache.medidoEm < CACHE_MS) return cache;
   // Duas telas pedindo ao mesmo tempo (PC e celular) esperam a MESMA medição.
   if (emCurso) return emCurso;
   emCurso = (async () => {
-    const [bruto, tel] = await Promise.all([rodarPs(MEDIR, 60_000), getDashboardTelemetry()]);
+    const [bruto, tel, temp] = await Promise.all([rodarPs(MEDIR, 60_000), getDashboardTelemetry(), somarPasta(os.tmpdir())]);
     const j = JSON.parse(bruto || "{}") as Partial<Armazenamento>;
     cache = {
       discos: tel.disks ?? [],
       downloads: Number(j.downloads) || 0,
-      temp: Number(j.temp) || 0,
+      temp,
       lixeira: Number(j.lixeira) || 0,
       grandes: Array.isArray(j.grandes) ? j.grandes : [],
       medidoEm: Date.now(),

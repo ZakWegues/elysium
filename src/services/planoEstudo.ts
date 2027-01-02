@@ -148,6 +148,7 @@ export async function montarPlano(p: PedidoPlano, agora = new Date()): Promise<P
   const hoje = diaLocal(agora);
   const tarefa = p.dia ? null : acharProva(p.materia, listarTarefasTodas(), agora.getTime());
   const dia = p.dia ?? (tarefa?.prazo !== undefined ? diaLocal(new Date(tarefa.prazo)) : undefined);
+  if (!dia && !p.materia.trim()) return { itens: [], prova: null, resumo: "Diga a matéria e a data: \"plano de estudo pra prova de química dia 20\"." };
   if (!dia) return { itens: [], prova: null, resumo: `Não achei a prova de ${p.materia} nas tarefas. Diga a data: "plano de estudo pra prova de ${p.materia} dia 20".` };
   if (dia <= hoje) return { itens: [], prova: { texto: tarefa?.texto ?? `Prova de ${p.materia}`, dia }, resumo: "A prova é hoje (ou já passou) — não dá para montar sessões." };
   const assuntos = p.assuntos.length ? p.assuntos : await assuntosPelaIa(p.materia);

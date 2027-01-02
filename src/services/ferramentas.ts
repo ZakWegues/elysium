@@ -765,7 +765,7 @@ export const FERRAMENTAS: Ferramenta[] = [
     parameters: obj({}),
     executar: async () => {
       const p = await montarPainelHoje();
-      const partes = [p.frase];
+      const partes = [p.frase.replace(/\.$/, "")];
       if (p.clima) partes.push(`Clima: ${p.clima.temperatura}° em ${p.clima.cidade}, ${p.clima.descricao}`);
       if (p.lembretes.length) partes.push(`Lembretes: ${p.lembretes.map(l => l.texto).join(", ")}`);
       if (p.habitos.length) partes.push(`Hábitos: ${p.habitos.map(h => `${h.nome} ${h.feitoHoje ? "feito" : "pendente"}`).join(", ")}`);
