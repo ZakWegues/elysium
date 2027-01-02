@@ -40,7 +40,7 @@ it("a mira sai do pedaço só quando o número já está inteiro, e só para cli
 });
 
 describe("Lume: a resposta que chega aos poucos", () => {
-  const [um, dois] = FILA.pensar, inteira = '{"vejo":"Início","passos":[{"acao":"clicar","id":7,"alvo":"Ação","fala":"Clicando"}]}';
+  const [um, dois] = FILA.pensar.filter((e) => !e.soTexto && e.provedor !== "aovivo"), inteira = '{"vejo":"Início","passos":[{"acao":"clicar","id":7,"alvo":"Ação","fala":"Clicando"}]}';
   const pedaco = (t: string) => `data: ${JSON.stringify({ choices: [{ delta: { content: t } }] })}\n\n`;
   /** Corta os bytes no meio das linhas e das letras com acento, como a rede faz. */
   const fluxo = (texto: string, corta = 11) => { const b = new TextEncoder().encode(texto); return new ReadableStream<Uint8Array>({ start(s) { for (let i = 0; i < b.length; i += corta) s.enqueue(b.slice(i, i + corta)); s.close(); } }); };

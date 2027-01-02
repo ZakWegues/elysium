@@ -5,7 +5,7 @@ vi.mock("../src/services/gpuGuard", () => ({ quemOcupaGpu: async () => pc.jogo |
 vi.mock("../src/services/ollamaVivo", () => ({ garantirOllama: async () => true }));
 import { FILA, listaBasta, pensar, perdoarTodos, triar } from "../src/services/lume/cerebro";
 
-const [groq, gemini] = FILA.pensar, certo = JSON.stringify({ choices: [{ message: { content: "{\"tipo\":\"tela\",\"pedido\":\"x\",\"resposta\":\"\"}" } }] });
+const [groq, gemini] = FILA.pensar.filter((e) => !e.soTexto && e.provedor !== "aovivo"), certo = JSON.stringify({ choices: [{ message: { content: "{\"tipo\":\"tela\",\"pedido\":\"x\",\"resposta\":\"\"}" } }] });
 let cheio = false, vistos: string[] = [];
 beforeEach(() => {
   vi.useFakeTimers(); perdoarTodos(); cheio = false; vistos = [];

@@ -2,7 +2,8 @@ import { semAcento } from "../texto";
 import { siteConhecido } from "../../actions/sites";
 import { emDigitos } from "./conta";
 import { grade, lugarUnico, type Area, type ModoOrganizar } from "../layoutJanelas";
-import type { Atalho, Maos, Passo } from "./tipos";
+import type { Atalho, Focado, Janela, Maos, Passo } from "./tipos";
+import { comandoDoNavegador, NAVEGA, paginaInterna, porZonas, semNavegador, type NoNavegador } from "./navegador";
 import { ehDoPrograma, ehNavegador, type JanelaAberta } from "./programas";
 
 /**
@@ -15,6 +16,8 @@ export type Gesto =
   | { op: "outra_tela"; alvo: string }
   | { op: "lado_a_lado"; alvos: string[]; quantas?: number }
   | { op: "esperar"; ms: number }
+  | { op: "aba"; nome: string; fechar?: true }
+  | NoNavegador
   | { op: "lugar"; alvo: string; modo: ModoOrganizar }
   | { op: "tecla"; combo: string; fala: string; soNavegador: boolean };
 
@@ -57,7 +60,12 @@ export function gestoDeJanela(pedido: string): Gesto | null {
   // "Vai pra terceira aba": o navegador já tem o atalho, de 1 a 8, e o 9 é a última.
   const aba = /^(?:(?:vai|ir|volt\w*|pass\w*|troc\w*|mud\w*|abr\w*) )?(?:(?:n|pr)?a |para a? ?|pra )?(?:(primeir|segund|terceir|quart|quint|sext|setim|oitav|ultim)a aba|aba (?:numero )?([1-8]))$/.exec(emDigitos(t));
   if (aba) { const k = aba[1] ? ORDINAL[aba[1]] : Number(aba[2]); return { op: "tecla", combo: `ctrl+${k}`, fala: k === 9 ? "Fui para a última aba" : `Fui para a aba ${k}`, soNavegador: true }; }
-  for (const [r, combo, fala, soNavegador] of TECLAS) if (r.test(t)) return { op: "tecla", combo, fala, soNavegador };
+  const { resto, qual } = semNavegador(t);
+  for (const [r, combo, fala, soNavegador] of TECLAS) if (r.test(t) || qual && soNavegador && r.test(resto)) return { op: "tecla", combo, fala, soNavegador };
+  const noNavegador = comandoDoNavegador(t); if (noNavegador) return noNavegador;
+  // "Vai pra aba do YouTube", "fecha a aba do YouTube": a aba tem o nome da página.
+  const dela = /^(?:(vai|ir|volt\w*|pass\w*|troc\w*|mud\w*|abr\w*|mostr\w*|fech\w*) )(?:(?:n|pr)?[ao] |para [ao]? ?|pra )?(?:aba|guia) (?:que (?:ta|esta|tem) )?(?:(?:d|n|com )[oae]?s? )?(.{2,40})$/.exec(resto);
+  if (dela && !/^(?:anonima|privada|nova|anterior|proxima|atual|aberta|fechada)/.test(dela[2])) return { op: "aba", nome: dela[2], ...(/^fech/.test(dela[1]) ? { fechar: true as const } : {}) };
   if (/^(?:organiz|arrum)\w* (?:as |minhas |essas )*janelas(?: lado a lado)?$/.test(t)) return { op: "lado_a_lado", alvos: [] };
   let m = /^(?:deix|bot|coloc|poe|ponh|abr|organiz|arrum)\w* (.+?),? lado a lado$/.exec(t) ?? /^divid\w* a tela (?:entre|com) (.+)$/.exec(t);
   const juntos = m && /^(?:(?:os|as) (dois|duas|tres|quatro)|eles|elas|tudo|as janelas)$/.exec(m[1]);
@@ -80,7 +88,6 @@ export function gestoDeJanela(pedido: string): Gesto | null {
 }
 
 const FEITO = { fechar: "Fechei", minimizar: "Minimizei", maximizar: "Maximizei", restaurar: "Restaurei" } as const;
-const NAVEGA = /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/i;
 const lista = (l: string[]): string => (l.length > 1 ? `${l.slice(0, -1).join(", ")} e ${l.at(-1)}` : l[0] ?? "");
 const curto = (j: JanelaAberta): string => (NAVEGA.test(j.processo) ? "o navegador" : (j.titulo.split(/\s[-–—|]\s/).pop() ?? j.titulo).slice(0, 40));
 
@@ -134,6 +141,38 @@ export async function fazerGesto(g: Gesto, o: {
       if (!g.soNavegador && !f) await o.maos.pedir("ativar", { ignorar: o.pid }); // a janela do próprio Lume estava na frente
       await o.maos.pedir("tecla", { combo: g.combo });
       return pronto(`${g.fala}.`);
+    }
+    case "navegador": {
+      const f = todas.find((j) => j.frente) ?? todas[0], serve = (j: JanelaAberta | undefined): j is JanelaAberta => !!j && !j.bloqueada && NAVEGA.test(j.processo) && (!g.qual || j.processo.toLowerCase() === g.qual);
+      if ((g.solto || g.site) && !serve(f) || g.site && !g.site.test(f.titulo)) return null;
+      let j = serve(f) ? f : livres.find(serve);
+      if (!j) {
+        if (!g.abre || !(await o.abrir(g.qual === "msedge" ? "edge" : g.qual ?? "navegador"))) return null;
+        for (let i = 0; i < 10 && !j; i++) { await o.esperar(300); j = (await janelas()).find((x) => x.frente && serve(x)); }
+        if (!j) return null;
+      } else if (!j.frente) await o.maos.pedir("trazer", { h: j.h });
+      // "Abre o histórico", e a página tem um: é o dela.
+      if (g.solto && porZonas(await o.maos.pedir<Janela>("janela", { ignorar: o.pid })).elementos?.some((e) => e.zona === "pagina" && e.tipo !== "Text" && g.solto!.test(semAcento(e.nome).trim()))) return null;
+      if (g.site && ["Edit", "ComboBox"].includes((await o.maos.pedir<Focado>("focado")).tipo)) return null;
+      // O delete tira o que o navegador completa sozinho depois do cursor.
+      for (const t of g.pagina ? ["ctrl+t", `texto:${paginaInterna(j.processo, g.pagina)}`, "delete", "enter"] : g.teclas) {
+        if (t.startsWith("texto:")) await o.maos.pedir("escrever", { texto: t.slice(6), ritmo: 0 }); else await o.maos.pedir("tecla", { combo: t });
+        await o.esperar(t === "ctrl+t" || t === "ctrl+d" || t === "ctrl+f" ? 350 : 90);
+      }
+      return pronto(`${g.fala}.`);
+    }
+    case "aba": {
+      const navs = livres.filter((j) => NAVEGA.test(j.processo)), quer = CASA(g.nome);
+      for (const j of [...navs].sort((a, b) => Number(!!b.frente) - Number(!!a.frente))) {
+        if (!j.frente) { if (!CASA(j.titulo).includes(quer) && navs.length > 1) continue; await o.maos.pedir("trazer", { h: j.h }); await o.esperar(200); }
+        const l = (await o.maos.pedir<Janela>("janela", { ignorar: o.pid })).elementos?.filter((e) => e.tipo === "TabItem") ?? [], e = l.find((x) => CASA(x.nome).startsWith(quer)) ?? l.find((x) => CASA(x.nome).includes(quer));
+        if (!e) continue;
+        if (e.estado !== "selecionado") await o.maos.pedir("clicar", { x: e.x, y: e.y, ms: 0, botao: "esquerdo", vezes: 1 });
+        if (!g.fechar) return pronto(`Fui para a aba "${e.nome.slice(0, 50)}".`);
+        await o.esperar(150); await o.maos.pedir("tecla", { combo: "ctrl+w" });
+        return pronto(`Fechei a aba "${e.nome.slice(0, 50)}".`);
+      }
+      return null;
     }
     case "minimizar_tudo": for (const j of livres) await agir(j, "minimizar"); return pronto(livres.length ? `Minimizei tudo${alem}.` : "Não tinha nenhuma janela aberta.");
     case "fechar_tudo": {

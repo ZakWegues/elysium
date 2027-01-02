@@ -11,6 +11,8 @@ export interface Elemento {
   id: number; tipo: string; nome: string; valor?: string; estado?: string; foco?: boolean; senha?: boolean;
   /** Outro controle tem o mesmo nome, ou este não tem nome: o que está escrito perto, para saber qual é. */
   perto?: string;
+  /** Num navegador: o botão é dele ou da página aberta. */
+  zona?: "navegador" | "pagina";
   x: number; y: number; l: number; t: number; w: number; h: number; coberto?: boolean;
 }
 export interface Janela { titulo: string; processo: string; elementos: Elemento[]; textos?: string[]; /** O tamanho da tela, para dizer onde fica um ícone sem nome. */ tela?: { w: number; h: number }; area?: boolean; bloqueada?: boolean; /** Roda como administrador: o Windows joga fora o clique de um programa comum. */ administrador?: boolean; endereco?: string }

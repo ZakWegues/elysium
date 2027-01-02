@@ -5,6 +5,7 @@ import { registrarUsoGemini } from "../cotaGemini";
 import { anotarLimites, falhaHttp, registrarFalha, registrarSucesso, sobraParaOFundo, voltaDoModelo } from "../cotaProvedores";
 import { quemOcupaGpu } from "../gpuGuard";
 import { garantirOllama } from "../ollamaVivo";
+import { pensarAoVivo } from "./cerebroAoVivo";
 import { TIPO_LIDO } from "./leitura";
 import { extrairJson, miraDoComeco } from "./regras";
 import type { DadosParaPensar, Elemento, Rodada } from "./tipos";
@@ -14,28 +15,29 @@ import type { DadosParaPensar, Elemento, Rodada } from "./tipos";
  * A fila de modelos é a do Lume original (medida em 23/12), chamada com as chaves que já estão no
  * ELYSIUM; o modelo deste PC entra por último, quando nenhum da nuvem respondeu.
  */
-type Provedor = "groq" | "gemini" | "openrouter" | "ollama" | "freellmapi";
-export interface Elo { provedor: Provedor; modelo: string }
+type Provedor = "groq" | "aovivo" | "gemini" | "openrouter" | "ollama" | "freellmapi";
+export interface Elo { provedor: Provedor; modelo: string; /** Não enxerga: só entra quando a lista de botões já conta a tela. */ soTexto?: true }
 export interface Rota { url: string; chave: string }
 
-const NOME: Record<Provedor, string> = { groq: "Groq", gemini: "Gemini", openrouter: "OpenRouter", ollama: "o modelo deste PC", freellmapi: "FreeLLMAPI" };
+const NOME: Record<Provedor, string> = { groq: "Groq", aovivo: "o Gemini ao vivo", gemini: "Gemini", openrouter: "OpenRouter", ollama: "o modelo deste PC", freellmapi: "FreeLLMAPI" };
 export const MODELO_LOCAL = "qwen3.5:9b";
 // O Qwen da Groq decide em 0,8 s, mas erra a mira na imagem; os Gemini Lite levam 2 s e acertam o ponto.
 // Cada Gemini grátis aceita uns 20 pedidos por dia, por isso a fila tem vários.
 const LITES: Elo[] = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3-flash-preview"].map((modelo) => ({ provedor: "gemini", modelo }));
 const RESERVA: Elo = { provedor: "openrouter", modelo: "google/gemma-4-31b-it:free" };
 export const FILA: Record<"pensar" | "mirar", Elo[]> = {
-  pensar: [{ provedor: "groq", modelo: "qwen/qwen3.8-27b" }, ...LITES, RESERVA],
-  mirar: [...LITES, { provedor: "gemini", modelo: "gemini-robotics-er-2-preview" }, RESERVA],
+  // Cada modelo da Groq tem a sua cota por minuto e por dia; os dois que só leem texto dobram o fôlego (02/01).
+  pensar: [{ provedor: "groq", modelo: "qwen/qwen3.8-27b" }, { provedor: "groq", modelo: "openai/gpt-oss-20b", soTexto: true }, { provedor: "aovivo", modelo: "gemini-live" }, { provedor: "groq", modelo: "openai/gpt-oss-120b", soTexto: true }, ...LITES, RESERVA],
+  mirar: [LITES[0], { provedor: "aovivo", modelo: "gemini-live" }, ...LITES.slice(1), { provedor: "gemini", modelo: "gemini-robotics-er-2-preview" }, RESERVA],
 };
 
 /** Para onde vai o pedido de um modelo, ou null quando falta a chave dele. */
 export function rotaDe(elo: Elo): Rota | null {
   const url: Record<Provedor, string> = {
-    groq: "https://api.groq.com/openai/v1", gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
+    groq: "https://api.groq.com/openai/v1", aovivo: "wss:", gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
     openrouter: "https://openrouter.ai/api/v1", freellmapi: "http://127.0.0.1:3001/v1", ollama: getConfig().ollamaBaseUrl,
   };
-  const chave = elo.provedor === "groq" ? getApiKey() : elo.provedor === "gemini" ? getGeminiKey() : elo.provedor === "openrouter" ? getOpenRouterKey() : "";
+  const chave = elo.provedor === "groq" ? getApiKey() : elo.provedor === "gemini" || elo.provedor === "aovivo" ? getGeminiKey() : elo.provedor === "openrouter" ? getOpenRouterKey() : "";
   return chave || elo.provedor === "ollama" ? { url: url[elo.provedor], chave } : null;
 }
 
@@ -104,12 +106,18 @@ const NO_CELULAR = SISTEMA
   .replace("- Se o lugar abriu mas está vazio", "- Escrever numa busca ou dar um nome não confirma nada: mande a tecla enter junto, ou toque no botão de confirmar.\n- Lista com páginas: siga em Próxima até achar ou até acabar o botão.\n- Se o lugar abriu mas está vazio");
 const linha = (e: Elemento): string => `${e.id}|${e.tipo}|${e.nome}${e.perto ? ` [${e.perto}]` : ""}${e.valor ? ` = "${e.valor}"${/^\{\{.*\}\}$/.test(e.valor) ? " (já preenchido com o valor certo)" : ""}` : ""}${e.estado ? ` (${e.estado})` : ""}${e.foco ? " (foco)" : ""}`;
 
+/** Num navegador, o que é dele vem separado do que é da página: os dois costumam ter um "Menu". */
+function controles({ elementos }: DadosParaPensar["janela"]): string {
+  const dele = elementos.filter((e) => e.zona === "navegador"), lista = (l: Elemento[]): string => l.map(linha).join("\n");
+  if (!dele.length || dele.length === elementos.length) return `Controles:\n${lista(elementos) || "(nenhum lido, use a foto)"}`;
+  return `Controles do PRÓPRIO NAVEGADOR (abas, endereço e o menu dele; histórico, downloads e configurações do navegador saem daqui ou de ctrl+h, ctrl+j, alt+f):\n${lista(dele)}\n\nControles da PÁGINA aberta (um "Menu" aqui é do site, nunca do navegador):\n${lista(elementos.filter((e) => e.zona !== "navegador"))}`;
+}
 function mensagem({ pedido, conversa, passos, janela, icones, apelidos, contexto }: DadosParaPensar): string {
   return [
     conversa.length ? `Conversa antes:\n${conversa.map((c) => `${c.de}: ${c.texto}`).join("\n")}` : "",
     `Já feito:\n${passos.length ? passos.slice(-14).map((p, i) => `${i + 1}. ${p}`).join("\n") : "nada ainda"}`,
     icones?.length ? `Ícones na Área de Trabalho: ${icones.join(", ")}` : "",
-    `Janela da frente: ${janela.processo} — ${janela.titulo}\nControles:\n${janela.elementos.map(linha).join("\n") || "(nenhum lido, use a foto)"}`,
+    `Janela da frente: ${janela.processo} — ${janela.titulo}\n${controles(janela)}`,
     janela.elementos.some((e) => e.tipo === TIPO_LIDO) ? `"${TIPO_LIDO}" é o que está escrito na imagem: use o "id" dele para clicar naquele lugar. Campo e ícone sem texto não aparecem na lista.` : "",
     janela.textos?.length ? `Textos na tela (só para ler):\n${janela.textos.join("\n")}` : "",
     apelidos?.length ? `Dados que você pode escrever: ${apelidos.map((a) => `{{${a}}}`).join(", ")}. Escreva o apelido exatamente assim e o programa põe o valor.${
@@ -120,7 +128,7 @@ function mensagem({ pedido, conversa, passos, janela, icones, apelidos, contexto
 }
 
 /** De onde vêm os modelos. Os testes trocam a fila e as rotas; no app vale o padrão. */
-export interface Cerebro { fila?: typeof FILA; rota?: (elo: Elo) => Rota | null; local?: Elo | null; /** Só nas provas: a mesma cena pelo caminho do celular. */ celular?: boolean }
+export interface Cerebro { fila?: typeof FILA; rota?: (elo: Elo) => Rota | null; local?: Elo | null; /** Nas provas de um modelo que só lê texto: nunca manda a foto. */ semFoto?: boolean; /** Só nas provas: a mesma cena pelo caminho do celular. */ celular?: boolean }
 
 /**
  * A lista de botões já conta a tela? Então a foto não vai (02/01): ela é um terço de cada pedido, e a IA rápida só
@@ -136,7 +144,7 @@ export function listaBasta({ pedido, janela, passos }: Pick<DadosParaPensar, "pe
 
 /** Os próximos passos, já conferidos por `ler`. */
 export const pensar = (dados: DadosParaPensar, sinal: AbortSignal, ler: (t: string) => Rodada, c: Cerebro = {}): Promise<Rodada> =>
-  responder(c, "pensar", dados.celular ? NO_CELULAR : SISTEMA, mensagem(dados), dados.noFim ? SEM_ROLAR : ESQUEMA, dados.jpg, sinal, ler, mirando(dados.aoMirar), dados.aoEsperar, !!dados.celular && listaBasta(dados));
+  responder(c, "pensar", dados.celular ? NO_CELULAR : SISTEMA, mensagem(dados), dados.noFim ? SEM_ROLAR : ESQUEMA, dados.jpg, sinal, ler, mirando(dados.aoMirar), dados.aoEsperar, c.semFoto || listaBasta(dados));
 
 /** Chama `f` uma vez, com o alvo do primeiro clique, assim que ele aparece na resposta que ainda está chegando. */
 function mirando(f?: (id: number) => void): ((texto: string) => void) | undefined {
@@ -223,7 +231,12 @@ async function deixarPronto(fila: { elo: Elo }[], local: Elo, r: Rota): Promise<
 
 /** A nuvem primeiro; se ninguém de lá respondeu (sem internet, sem cota, sem chave), o modelo deste PC. */
 async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T, aoChegar?: (texto: string) => void, aoEsperar?: (segundos: number, aqui?: boolean) => void, semFoto = false): Promise<T> {
-  const rota = c.rota ?? rotaDe, fila = (c.fila ?? FILA)[qual].flatMap((elo) => { const r = rota(elo); return r ? [{ elo, r }] : []; });
+  const rota = c.rota ?? rotaDe, fila = (c.fila ?? FILA)[qual].flatMap((elo) => {
+    if (elo.soTexto && jpg && !semFoto) return []; // quem só lê texto não recebe tela que precisa ser vista
+    const r = rota(elo); return r ? [{ elo, r }] : [];
+  });
+  // Sem foto, os que só leem texto vão na frente: respondem em 0,4 s e poupam a cota de quem enxerga.
+  if (!jpg || semFoto) fila.sort((a, b) => Number(!!b.elo.soTexto) - Number(!!a.elo.soTexto));
   const local = c.local === undefined ? { provedor: "ollama", modelo: MODELO_LOCAL } as Elo : c.local;
   let erro: Error = new Error("Falta uma chave da Groq ou do Gemini. Coloque em Ajustes, PC, Chaves.");
   if (fila.length) {
@@ -342,6 +355,10 @@ async function emFluxo(r: Response, local: boolean, aoChegar: (texto: string) =>
 async function chamar(elo: Elo, rota: Rota, sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, aoChegar?: (texto: string) => void): Promise<string> {
   const local = elo.provedor === "ollama", nome = NOME[elo.provedor], t0 = Date.now();
   const prazo = AbortSignal.any([sinal, AbortSignal.timeout(local ? 180000 : 45000)]);
+  if (elo.provedor === "aovivo") {
+    try { const t = await pensarAoVivo(sistema, texto, jpg, prazo, esquema === ESQUEMA || esquema === SEM_ROLAR ? undefined : esquema); registrarSucesso(elo.provedor, elo.modelo); console.log(`[lume] ao vivo em ${Date.now() - t0} ms`); return t; }
+    catch (e) { if (sinal.aborted) throw e; console.log(`[lume] ${(e as Error).message} em ${Date.now() - t0} ms`); throw Object.assign(e as Error, { pausa: (e as Falha).limite ? 600_000 : 60_000 }); }
+  }
   let url: string, corpo: unknown;
   if (local) {
     url = `${rota.url}/api/chat`;
@@ -351,7 +368,7 @@ async function chamar(elo: Elo, rota: Rota, sistema: string, texto: string, esqu
       messages: [{ role: "system", content: sistema }, { role: "user", content: texto, ...(jpg ? { images: [jpg] } : {}) }] };
   } else {
     url = `${rota.url}/chat/completions`;
-    corpo = { model: elo.modelo, ...(aoChegar ? { stream: true } : {}), temperature: 0, max_tokens: sistema === LEITURA ? 900 : 320, ...(elo.provedor === "groq" ? { reasoning_effort: "none" } : {}), messages: [{ role: "system", content: sistema },
+    corpo = { model: elo.modelo, ...(aoChegar ? { stream: true } : {}), temperature: 0, max_tokens: sistema === LEITURA || elo.soTexto ? 900 : 320, ...(elo.provedor === "groq" ? elo.soTexto ? { reasoning_effort: "low", include_reasoning: false } : { reasoning_effort: "none" } : {}), messages: [{ role: "system", content: sistema },
       { role: "user", content: [{ type: "text", text: texto }, ...(jpg ? [{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${jpg}` } }] : [])] }] };
   }
   let r: Response;

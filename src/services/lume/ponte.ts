@@ -1,6 +1,8 @@
 import { jogoDoPedido } from "./jogos/pedido";
 import { pedidoDeArquivo } from "./arquivos";
 import { gestoDeJanela, telaDoAjuste } from "./janelas";
+import { siteConhecido } from "../../actions/sites";
+import { lugarDireto } from "./navegador";
 import { loginDe } from "./login";
 import { contaNaCalc } from "./partes";
 import { pediuParaEnsinar, pediuSoMostrar } from "./ensino";
@@ -81,5 +83,6 @@ export function ehTarefaDoLume(texto: string): boolean {
   if (jogoDoPedido(texto) || pediuParaEnsinar(texto) || pediuSoMostrar(texto) || ponte?.ensinada(texto) || ponte?.retoma(texto)) return true;
   if (SOM_DO_JOGO.test(t) || telaDoAjuste(texto) || pedidoDeArquivo(texto) || loginDe(texto) || contaNaCalc(texto)) return true;
   if (!t || DA_ELY.test(t)) return false;
+  const g = gestoDeJanela(texto); if (g?.op === "navegador" && !g.solto && !g.site || g?.op === "aba" || lugarDireto(texto, "", siteConhecido)) return true;
   return VERBO.test(t) || DO_QUE_SE_VE.test(t) || (NA_TELA.test(t) && /^(o que|qual|quais|quant|tem|le|leia|resume)\b/.test(t));
 }

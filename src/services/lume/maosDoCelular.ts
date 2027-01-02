@@ -1,3 +1,4 @@
+import { lugarDireto } from "./navegador";
 import type { EstadoDoLume } from "../../main/lume";
 import { pacotesNaLoja } from "../acharApp";
 import { gestoDeJanela, paginaDeAjustes } from "./janelas";
@@ -167,6 +168,7 @@ export function chaveNoCelular(pedido: string): { acao: string; fala: string } |
 }
 /** "Entra no site chess.com", "abre o site do Termo": o endereço, ou null. Só o nome ("abre o YouTube") é o app. Pura. */
 export function siteNoPedido(pedido: string): string | null {
+  const lugar = lugarDireto(semDizerCelular(pedido), "", siteConhecido, true); if (lugar) return lugar.url;
   const m = /^(?:me )?(?:abr\w*|entr\w*|acess\w*|vai) (?:n?[oa] |em )?((?:site|pagina) (?:d[oae] )?)?(\S+(?: \S+){0,3})$/.exec(norm(semDizerCelular(pedido)).replace(/[!?.]+$/, ""));
   return m && (m[1] || /^\S+\.(?:com|org|net|br|io|gg|tv|app|me|co|ooo)(?:\.br)?$/.test(m[2])) ? siteConhecido(m[2]) : null;
 }

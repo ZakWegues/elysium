@@ -4,6 +4,7 @@ import { APONTA, campoDeCartao, campoDeNome, contaSemPedir, daParaMandarDaqui, h
 import { entender, iconeCerto } from "./rapido";
 import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, provaDeRobo, trocaInteiro } from "./insistir";
 import type { Pegada } from "./caminhos";
+import { porZonas, zonaErrada } from "./navegador";
 import { ehNavegadorWeb, lugarDe, resgateGratis, situacao, tampar, type Lugar } from "./lugar";
 import type { Atalho, Elemento, Fim, Focado, Foto, Janela, Maos, OpcoesDaTarefa, Passo, Visto } from "./tipos";
 
@@ -222,7 +223,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
     cobrir = [...esconderDados(janela.elementos, d.ficha ?? {}), ...(digitou || d.login ? esconderDigitado(janela.elementos, meus) : [])];
     // Textos soltos vão à parte: servem para ler a tela, não para clicar. O que já é nome de um controle não repete.
     situar(janela.elementos, janela.tela);
-    Object.assign(janela, lidos(janela));
+    Object.assign(janela, lidos(janela)); janela.elementos = porZonas(janela).elementos;
     d.avisar("visto", { titulo: janela.titulo, processo: janela.processo });
     return (atual = janela);
   };
@@ -544,6 +545,11 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
     }
     const porCima = p.acao === "escrever" && focado && !focado.senha && !d.cena && !meus.some((t) => noCampo.includes(t)) && !/^apertei ctrl\+a/.test(ultimo) && trocaInteiro(focado.nome, noCampo, d.pedido);
     let nomeNoPonto = "";
+    const deQuem = p.x == null || d.mostrar ? undefined : atual.elementos.find((e) => e.x === p.x && e.y === p.y)?.zona;
+    if (zonaErrada(d.pedido, p.alvo ?? "", deQuem)) {
+      passos.push(deQuem === "pagina" ? `não cliquei: "${p.alvo}" é do site aberto, e o pedido fala do navegador. No navegador: alt+f abre o menu dele, ctrl+h o histórico, ctrl+j os downloads` : `não cliquei: "${p.alvo}" é do navegador, e o pedido fala do site. Procure na parte da página`);
+      p.corta = true; parada++; return null;
+    }
     if (p.x != null && p.y != null) {
       await d.liberarPonto(p.x, p.y);
       const q = await maos.pedir<{ nome: string; area?: boolean; bloqueada?: boolean }>("ponto", { x: p.x, y: p.y }); nomeNoPonto = q.nome;

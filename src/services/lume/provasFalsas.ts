@@ -108,6 +108,8 @@ const GABARITO: Record<string, string[]> = {
   "quem gasta bateria": ["clicar Bateria", "clicar Uso da bateria", "concluir É o Vídeos Curtos, com 41%."],
   "pizza na sacola": ["clicar Pizzaria do Zé", "clicar Pizza de calabresa, R$ 49", "clicar Sem borda", "clicar Adicionar"],
   "app que não conhece": ["clicar ⋯", "clicar Estilo do mural", "clicar Tom", "clicar Oceano (azul)"],
+  "menu do navegador": ["clicar Menu", "clicar Personalizar e controlar o Google Chrome", "clicar Histórico", "clicar Histórico do navegador"],
+  "menu do site": ["clicar Menu"],
   "de um app para outro": ["~ve na sala", "abrir Sala de Aula", "clicar História 2B", "clicar Prova: Brasil Colônia", "concluir A prova de história é dia 14 de janeiro, às 10h.", "~manda", "abrir WhatsApp", "clicar Ana", "escrever Digite uma mensagem = A prova de história é dia 14 de janeiro, às 10h", "tecla enter"],
 };
 

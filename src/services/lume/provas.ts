@@ -97,7 +97,7 @@ export interface OpcoesDasProvas {
 /** Uma por vez: em paralelo, o limite por minuto das chaves grátis estragaria os tempos. */
 export async function rodarProvas(o: OpcoesDasProvas = {}): Promise<ResultadoDaProva[]> {
   const vazio = { pensar: [], mirar: [] }, c: Cerebro = o.local ? { fila: vazio, local: { provedor: "ollama", modelo: o.modelo ?? MODELO_LOCAL } }
-    : { local: null, ...(o.modelo ? { fila: { pensar: FILA.pensar.filter((x) => x.modelo === o.modelo), mirar: FILA.mirar } } : {}) };
+    : { local: null, ...(o.modelo ? { fila: { pensar: FILA.pensar.filter((x) => x.modelo === o.modelo), mirar: FILA.mirar }, semFoto: FILA.pensar.some((x) => x.modelo === o.modelo && x.soTexto) } : {}) };
   if (o.grupo && !GRUPOS[o.grupo]) throw new Error(`Não existe o grupo "${o.grupo}". Os grupos: ${Object.keys(GRUPOS).join(", ")}.`);
   const saida: ResultadoDaProva[] = [], dele = leitor = new MaosDoWindows(true);
   try {

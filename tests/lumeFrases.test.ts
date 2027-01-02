@@ -160,7 +160,15 @@ volta uma página => tecla alt+esquerda
 desce a página => tecla pagedown
 rola pra baixo => tecla pagedown
 vai pro topo => tecla ctrl+home
-aumenta o zoom => tela aumenta o zoom
+aumenta o zoom => tecla ctrl+mais | tecla ctrl+mais
+entra no histórico do meu chrome => tecla ctrl+h
+abre o chrome e vai no histórico => abre Google Chrome | tecla ctrl+h
+abre o youtube e entra no histórico => site youtube.com | site youtube.com/feed/history
+abre o menu do chrome => tecla alt+f
+abre os downloads do navegador => tecla ctrl+j
+abre os downloads => pasta downloads
+salva essa página nos favoritos => tecla ctrl+d | tecla enter
+bota o zoom em 125% => tecla ctrl+0 | tecla ctrl+mais | tecla ctrl+mais
 
 # Teclado e print
 tira um print => tecla win+printscreen
@@ -170,7 +178,7 @@ copia isso => tecla ctrl+c
 cola aqui => tecla ctrl+v
 seleciona tudo e copia => tecla ctrl+a | tecla ctrl+c
 copia esse texto e cola no bloco de notas => tela copia esse texto | abre Bloco de notas | tecla ctrl+v
-pausa o vídeo => tela pausa o vídeo
+pausa o vídeo => tecla k
 corrige esse texto => tela corrige esse texto
 clica em salvar e depois em fechar => tela clica em salvar e depois em fechar
 

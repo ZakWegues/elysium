@@ -116,3 +116,10 @@ export function seguir(pedido: string, m: Memoria, programas: readonly string[] 
   if (todos.length === 1) return { pedido: junta(outros.flatMap((x) => m.partes.map((q) => q.split(todos[0]).join(x)))) };
   return antes.every((a) => a.verbo === antes[0].verbo) ? { pedido: junta(outros.map((x) => comArtigo(VERBO[antes[0].verbo], x))) } : null;
 }
+/** "Não era isso", "errou", "não era esse, era o do Chrome": o que ele explicou depois, "" se só reclamou, null se não é isso. Pura. */
+export function naoEraIsso(t: string): string | null {
+  const m = /^(?:(?:lume|ely|mano|cara|po|ah|ih|opa),? )*(?:n[aã]o,? )?(?:n[aã]o (?:era|é|foi) (?:iss[oa]|ess[ea]|a[ií]|assim)(?: (?:que eu (?:pedi|queria|disse)|n[aã]o|a[ií]))?|(?:voc[eê] |vc |tu )?(?:errou|fez errado|clicou errado|abriu errado)|(?:t[aá]|est[aá]) errado|lugar errado|bot[aã]o errado)(?:[\s,.;:!]+(.*))?$/i.exec(t.trim());
+  return m ? (m[1] ?? "").replace(/^(?:n[aã]o,? )?(?:(?:eu )?(?:quero|queria|pedi|disse)(?: (?:pra|para))?(?: voc[eê]| vc)? |(?:é|era) (?:pra|para) |(?:é|era) |mas )/i, "").replace(/[.!\s]+$/, "").trim() : null;
+}
+/** A correção já é um pedido que se entende sozinho: "abre o histórico". Pura. */
+export const pedidoInteiro = (t: string): boolean => /^(?:abr[aei]|abrir|entr[aeo]|entrar|vai|ir|clic|apert|fech|pesquis|procur|escrev|digit|toc[aou]|bot[ae]|coloc|mand|cri[ae]|apag|mostr|volt|lig|deslig|aument|diminu|troc|mud)\w*\s+\S/i.test(t.trim());
