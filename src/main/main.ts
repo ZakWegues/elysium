@@ -137,6 +137,10 @@ import { definirAvisoDaVigia, pararDeVigiar, telaDoPc, tocarNaTela, aoMudarLume,
 import { abrirJanelaDoLume, ehDaJanela, enviarAJanela, porLumeNaAreaDeTrabalho, quandoFecharAJanela } from "./lumeJanela";
 import { falaDele, ouvirAvisos, seguirTarefa } from "../services/lume/aoVivo";
 import { definirLume, ehTarefaDoLume } from "../services/lume/ponte";
+import { dicaDaQueixa } from "../services/lume/janelas";
+import { lugarDireto } from "../services/lume/navegador";
+import { vozCurta } from "../services/lume/regras";
+import { siteConhecido } from "../actions/sites";
 import { CAMPOS_DA_FICHA, limparFicha, limparSenhas, lugarDaSenha } from "../services/lume/cofre";
 import { desenharRapido, pediuDesenho } from "../services/desenhoRapido";
 import { listarJanelas } from "../actions/janelas";
@@ -884,12 +888,12 @@ async function peloLume(pedido: string): Promise<string> {
 let pendente: { pedido: string; em: number } | null = null;
 
 /** Fecha o turno de uma ação: memória, resposta e fala. */
-async function responderAcao(pedido: string, fala: string, memoria: string, desfazer?: string): Promise<void> {
+async function responderAcao(pedido: string, fala: string, memoria: string, desfazer?: string, voz = fala): Promise<void> {
   if (!ehDoLume()) { registrarTurnoUsuario(pedido); recordAssistantReply(fala); }
   enviarAoDash("voice:reply", fala);
   if (desfazer) enviarAoDash("chat:extras", { desfazer });
   state.set("speaking");
-  await speak(fala).catch(() => {});
+  await speak(voz).catch(() => {});
 }
 
 /** "Escreve bom dia aqui": cola no campo com o cursor, sem modelo (< 1 s). `false` = não havia campo. */
@@ -913,7 +917,7 @@ async function agirComOLume(pedido: string, meuToken: number): Promise<boolean> 
   const r = await pedirAoLume(pedido, { aoPerguntar: (t) => { void speak(t).catch(() => {}); } });
   if (turnoAtual() !== meuToken) return true;
   if (r.fim === "feito") pendente = null;
-  await responderAcao(pedido, r.texto, `${r.texto}${r.fim === "feito" ? " (feito na tela)" : " (não terminou na tela)"}`);
+  await responderAcao(pedido, r.texto, `${r.texto}${r.fim === "feito" ? " (feito na tela)" : " (não terminou na tela)"}`, undefined, vozCurta(r.texto));
   return true;
 }
 
@@ -1022,7 +1026,7 @@ async function agirDireto(texto: string, meuToken: number, noLume = false): Prom
   if (literal && (camadaAberta() || /\b(aqui|onde (eu )?(estou|to))\b/i.test(pedido)) && await escreverAqui(pedido, literal, meuToken)) return true;
   // "Onde fica…" / "me mostra" e os atalhos (fechar guia, voltar) seguem no guia de tela.
   const pergunta = /\b(onde (fica|esta|eu clico|clico|tem|acho)|me mostra|mostra onde|aponta|como (eu )?(faco|uso|mudo|ativo|desativo|acho|configuro))\b/i.test(semAcento(pedido));
-  if (!pergunta && !atalhoDeTela(pedido) && (noLume ? ehTarefaDoLume(pedido) : literal || pediuParaEscrever(pedido) || pediuAcaoNaTela(pedido))) {
+  if (!pergunta && !atalhoDeTela(pedido) && (noLume ? ehTarefaDoLume(pedido) : literal || pediuParaEscrever(pedido) || pediuAcaoNaTela(pedido) || !!dicaDaQueixa(pedido) || !!lugarDireto(pedido, "", siteConhecido))) {
     if (await agirComOLume(pedido, meuToken)) return true;
   }
   if (camadaAberta() && pediuNaTela(pedido) && await guiarNaTela(pedido, meuToken)) return true;

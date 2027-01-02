@@ -279,7 +279,7 @@ const TROCAS: [RegExp, string][] = [
   [/^(?:o |meu )?microfone (?:nao (?:funciona|ta funcionando|pega)|(?:ta|esta) (?:baixo|muito baixo|alto|ruim|estourando))$/, "sound"],
 ];
 /** Ele reclamou em vez de pedir: o que o cérebro precisa saber para resolver, ou "". Pura. */
-export const dicaDaQueixa = (pedido: string): string => telaDoAjuste(pedido) && /\b(?:ta|tao|esta|estao|tem|fica|nao|demora|dorme|suspende|apaga|desliga|sozinh[ao]s?|demora) /.test(semAcento(pedido)) && !/^(?:des)?(?:lig|ativ|tir|remov|mud|troc)/.test(semAcento(pedido)) ? "Ele está reclamando de um problema. A página que costuma resolver já está aberta: ache o ajuste certo, mude um pouco para o lado que resolve e, no fim, diga o que mudou, de quanto para quanto. Não apague arquivos nem desinstale nada. Se resolver exigir apagar ou desinstalar, só diga o que ocupa mais ou o que dá para desligar." : "";
+export const dicaDaQueixa = (pedido: string): string => telaDoAjuste(pedido) && /\b(?:ta|tao|esta|estao|tem|fica|nao|demora|dorme|suspende|apaga|desliga|sozinh[ao]s?) /.test(semAcento(pedido)) && !/^(?:des)?(?:lig|ativ|tir|remov|mud|troc)/.test(semAcento(pedido)) ? "Ele está reclamando de um problema. A página que costuma resolver já está aberta: ache o ajuste certo, mude um pouco para o lado que resolve e, no fim, diga o que mudou, de quanto para quanto. Não apague arquivos nem desinstale nada. Se resolver exigir apagar ou desinstalar, só diga o que ocupa mais ou o que dá para desligar." : "";
 export function telaDoAjuste(pedido: string): string | null {
   const t = semAcento(pedido).trim().replace(/[.!?]+$/, ""), p = TROCAS.find(([r]) => r.test(t));
   return p ? `ms-settings:${p[1]}` : null;

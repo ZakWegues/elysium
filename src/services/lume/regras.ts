@@ -252,8 +252,29 @@ export function extrairJson(t: unknown): Record<string, unknown> {
  * Por que este passo precisa do ok, ou "" se pode ir direto.
  * ctx: { nomeNoPonto, focado: {nome, processo, tipo}, escreveu }
  */
+/** No fim ele só fala as primeiras frases; o resto fica escrito. Pura. */
+export function vozCurta(texto: string, teto = 170): string {
+  if (texto.length <= teto) return texto;
+  const frases = texto.match(/[^.!?]+(?:[.!?]+(?=\s|$)|[.!?]+(?=\S)[^.!?]*)*[.!?]*/g) ?? [texto];
+  let voz = ""; for (const f of frases) { if (voz && voz.length + f.length > teto) break; voz += f; }
+  return voz.trim();
+}
+
+/** Mexe no PC dele, mas não manda, não compra e não apaga. Se ele mesmo pediu, vai sem perguntar (02/01). */
+const SO_SE_NAO_PEDIU: [RegExp, RegExp][] = [
+  [/\b(?:instalar|install)\b/, /\b(?:instal|baix)/], [/\b(?:aceitar|accept)\b/, /\bac[ei]it/], [/\b(?:permitir|allow|autorizar|authorize)\b/, /\b(?:permit|autoriz|deix|libera)/],
+  [/\b(?:sair da conta|sign out|log ?out)\b/, /\b(?:sai|sair|desloga|desconect)\w* (?:d[aeo]s? )?(?:minha |meu )?(?:conta|login|perfil)/], [/\bencerrar\b/, /\b(?:encerr|fech|termin)/], [/\b(?:redefinir|reset)\b/, /\b(?:redefin|reset)/],
+];
+/** O nome do botão diz exatamente o que ele pediu, e nada no nome manda, compra ou apaga. Pura. */
+export function pediuIsso(nome: string, pedido: string): boolean {
+  const n = semAcento(nome), leve = SO_SE_NAO_PEDIU.filter(([botao]) => botao.test(n)), quer = semAcento(pedido);
+  if (!leve.length || /\bnao\b|\bsem\b/.test(quer) || !leve.every(([, pediu]) => pediu.test(quer))) return false;
+  return !DIFICIL_DE_DESFAZER.test(SO_SE_NAO_PEDIU.reduce((t, [botao]) => t.replace(new RegExp(botao.source, "g"), " "), n));
+}
+
 export function motivoParaConfirmar(p: Passo, ctx: { nomeNoPonto?: string; focado?: Partial<Focado> | null; escreveu?: boolean; pedido?: string }): string {
   const foco = ctx.focado ?? {};
+  if (p.acao === "clicar" && pediuIsso([p.alvo, ctx.nomeNoPonto].filter(Boolean).join(" | "), ctx.pedido ?? "")) return "";
   // O modelo marca como arriscado até dar nome a uma pasta. Onde Enter não manda nada, vale o que o programa sabe.
   if (p.arriscado && !(p.tecla === "enter" && naoEhConversa({ nome: "", processo: "", ...foco } as Focado)) && !["esperar", "concluir", "perguntar", "rolar", "abrir"].includes(p.acao)) return p.fala || "ação difícil de desfazer";
   if (p.acao.startsWith("clicar")) {

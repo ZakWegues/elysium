@@ -3,6 +3,7 @@ import { dicaDaQueixa, telaDoAjuste } from "../src/services/lume/janelas";
 import { telaDaChave } from "../src/services/lume/maosDoCelular";
 import { ehTarefaDoLume } from "../src/services/lume/ponte";
 import { atalho } from "../src/services/lume/rapido";
+import { motivoParaConfirmar, pediuIsso, vozCurta } from "../src/services/lume/regras";
 import type { Elemento } from "../src/services/lume/tipos";
 
 describe("Lume: reclamou, ele acha o ajuste", () => {
@@ -24,4 +25,15 @@ describe("Lume: clica pelo nome incompleto", () => {
     const x = (p: string) => atalho(p, { titulo: "", processo: "chrome", elementos: [dele, seu] }, async () => ({ elementos: [], coberto: false }), []).then((r) => r?.passos[0].x);
     expect(await x("clica em menu")).toBe(11);
   });
+});
+describe("Lume: só confirma o que manda, compra ou apaga", () => {
+  const clica = (alvo: string, pedido: string, arriscado = true) => motivoParaConfirmar({ acao: "clicar", alvo, fala: "Clicando", arriscado } as never, { nomeNoPonto: alvo, pedido });
+  it.each([["Instalar", "instala o Telegram"], ["Aceitar todos", "aceita os cookies"], ["Permitir", "deixa o site usar o microfone"], ["Sair da conta", "sai da minha conta do YouTube"]])("%s: ele pediu, vai direto", (b, p) => { expect(clica(b, p)).toBe(""); });
+  it.each([["Enviar", "manda oi pra Ana"], ["Comprar agora", "compra o jogo"], ["Excluir", "apaga a foto"], ["Instalar e comprar", "instala o jogo"], ["Instalar", "abre o site do jogo"], ["Aceitar", "não aceita os cookies"], ["Permitir e enviar", "permite o microfone"]])("%s: pergunta", (b, p) => { expect(clica(b, p)).not.toBe(""); });
+  it("nome sem nada disso não é caso daqui", () => { expect(pediuIsso("Salvar", "salva o texto")).toBe(false); });
+});
+it("no fim a voz fala só o começo, sem cortar frase; curto sai inteiro", () => {
+  expect(vozCurta("Pronto, abri o histórico.")).toBe("Pronto, abri o histórico.");
+  const v = vozCurta(`Mudei a velocidade do mouse para 6.5 no painel. ${"Também vi outras opções nesta tela. ".repeat(8)}`);
+  expect(v).toMatch(/^Mudei a velocidade do mouse para 6\.5 no painel\. Também/); expect(v.length).toBeLessThanOrEqual(170); expect(v.endsWith(".")).toBe(true);
 });

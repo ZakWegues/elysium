@@ -197,7 +197,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
   // Entrar numa conta: `digitou` = foi ele, com a própria mão; daí em diante os campos não são lidos.
   let digitou = passos.some((x) => x.startsWith("o usuário digitou usuário e senha")), chamadas = 0, verificou = 0, vezesNaTela = 0, tentouEntrar = false, semBotao = false, perdido = 0, semSenha = false, cobrouNada = false, cobrouConfirmar = false;
   const meus: string[] = []; // o que eu mesmo escrevi nos campos
-  let lugar: Lugar = { app: "", tipo: "outro", guia: "" }, procurei = 0, cobrouBotao = false, cobrouPalpite = false, jaMandou = 0, /** o que foi com enter a partir de um campo de verdade */ mandei = "", cobrouResgate = false, robo = 0, travou = 0, pesquisou = "", sabia = "", ultimoClique = "";
+  let lugar: Lugar = { app: "", tipo: "outro", guia: "" }, procurei = 0, cobrouBotao = false, cobrouPalpite = false, jaMandou = 0, /** o que foi com enter a partir de um campo de verdade */ mandei = "", cobrouResgate = false, robo = 0, travou = 0, presoDesde = Date.now(), voltaRapida = 0, pesquisou = "", sabia = "", ultimoClique = "";
   const enderecos = new Map<string, string>(); // título -> endereço, para o site que não se reconhece pelo título
   /** O texto e os nomes que estão na tela, na ordem em que aparecem. */
   const escritos = (j: Janela): string[] => [...(j.textos ?? []), ...j.elementos.map((e) => e.nome)];
@@ -815,13 +815,17 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
         }
       }
       // Travou: primeiro outro caminho, depois o que dizem na internet, e só então pergunta a ele.
+      if (parada < 2 && travou === 0) presoDesde = Date.now();
       if (parada >= 2 && travou === 0 && !d.cena) {
         travou = 1; const l = ondeProcurar(agora.janela.elementos, mexidos, 6);
         if (l.length) passos.push(`esse caminho não está dando certo. Mude de caminho: ainda não abriu ${l.map((n) => `"${n}"`).join(", ")}`);
       }
       if (parada >= 4 && travou < 3 && !d.cena && !d.login) {
         const sabe = travou < 2 ? await pesquisar() : ""; travou = sabe ? 2 : 3; parada = 2; antes = null;
-        if (sabe) passos.push(`pesquisei como se faz. Na internet dizem: ${sabe}. Tente por aí, olhando o que existe nesta tela`);
+        // Uns 20 s por conta própria antes de parar o usuário com pergunta (02/01).
+        const resta = sabe || voltaRapida >= 2 || Date.now() - presoDesde > 20_000 ? [] : ondeProcurar(agora.janela.elementos, mexidos, 6);
+        if (resta.length) { voltaRapida++; travou = 2; passos.push(`ainda não deu. Outro jeito: a pesquisa daqui, o menu, as configurações ou ${resta.map((n) => `"${n}"`).join(", ")}`); }
+        else if (sabe) passos.push(`pesquisei como se faz. Na internet dizem: ${sabe}. Tente por aí, olhando o que existe nesta tela`);
         else {
           const f = await fazer({ acao: "perguntar", fala: `Não achei o caminho${lugar.app ? ` no ${lugar.app}` : ""}. Já tentei ${[...mexidos].filter(Boolean).slice(-3).map((n) => `"${n.slice(0, 30)}"`).join(", ") || "o que estava na tela"}. Onde fica isso?`, arriscado: false }, agora.foto);
           if (f) return f; continue;

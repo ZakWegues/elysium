@@ -75,7 +75,7 @@ Ações:
 - abrir: abre pelo nome um programa, um ícone da Área de Trabalho ou um site ("texto" = nome ou endereço). Use isto em vez de procurar o ícone ou pesquisar o site.
 - rolar: "direcao" cima ou baixo, para ver o que está fora da tela. Se sabe o nome exato do que procura, ponha em "alvo": rola até ele aparecer.
 - esperar: algo ainda carrega.
-- perguntar: falta uma informação que só o usuário tem e sem ela não dá para seguir.
+- perguntar: falta uma informação que só o usuário tem e sem ela não dá para seguir. Dúvida entre opções que dá para desfazer não é motivo: escolha a mais provável e, ao concluir, conte em "fala" qual foi. Na dúvida de para quem mandar, o que comprar ou o que apagar, pergunte.
 - concluir: a tela mostra que o pedido INTEIRO está feito; ou era só uma pergunta (a resposta vai em "fala"); ou não dá para fazer (explique em "fala").
 Regras:
 - O pedido pode ter erro de digitação ou ser falado: nome vago seguido do certo ("o negócio, a Play Store") é uma coisa só, e vale a última versão do que ele disse. "Aqui" e "isso" são o que está na tela ou na conversa.
