@@ -2,7 +2,7 @@
 import { descreverPasso, ordemPara, parecidoCom, type Ensinada, type PassoEnsinado } from "./ensino";
 import { APONTA, campoDeCartao, campoDeNome, contaSemPedir, daParaMandarDaqui, horariosParaEle, jaFez, saiuNoVisor, contaFeita, semPromessa, soPalpite, lerPassos, mensagemNaBusca, motivoParaConfirmar, naoEhConversa, peloNome, programaDeRecado, recadoPara, semAcento, semPedir, semResultado, usaDados } from "./regras";
 import { entender, iconeCerto } from "./rapido";
-import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, mesmoDado, nomesProcurados, provaDeRobo, temNome, trocaInteiro } from "./insistir";
+import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, jaConfirmou, mesmoDado, nomesProcurados, provaDeRobo, temNome, trocaInteiro } from "./insistir";
 import type { Pegada } from "./caminhos";
 import { porZonas, zonaErrada } from "./navegador";
 import { ehNavegadorWeb, lugarDe, resgateGratis, situacao, tampar, type Lugar } from "./lugar";
@@ -199,7 +199,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
   // Entrar numa conta: `digitou` = foi ele, com a própria mão; daí em diante os campos não são lidos.
   let digitou = passos.some((x) => x.startsWith("o usuário digitou usuário e senha")), chamadas = 0, verificou = 0, vezesNaTela = 0, tentouEntrar = false, semBotao = false, perdido = 0, semSenha = false, cobrouNada = false, cobrouConfirmar = false;
   const meus: string[] = []; // o que eu mesmo escrevi nos campos
-  let lugar: Lugar = { app: "", tipo: "outro", guia: "" }, procurei = 0, cobrouBotao = false, cobrouPalpite = false, jaMandou = 0, /** o que foi com enter a partir de um campo de verdade */ mandei = "", cobrouResgate = false, robo = 0, travou = 0, presoDesde = Date.now(), voltaRapida = 0, pesquisou = "", sabia = "", ultimoClique = "";
+  let lugar: Lugar = { app: "", tipo: "outro", guia: "" }, procurei = 0, cobrouBotao = false, cobrouVolta = false, cobrouPalpite = false, jaMandou = 0, /** o que foi com enter a partir de um campo de verdade */ mandei = "", cobrouResgate = false, robo = 0, travou = 0, presoDesde = Date.now(), voltaRapida = 0, pesquisou = "", sabia = "", ultimoClique = "";
   const enderecos = new Map<string, string>(); // título -> endereço, para o site que não se reconhece pelo título
   /** O texto e os nomes que estão na tela, na ordem em que aparecem. */
   const escritos = (j: Janela): string[] => [...(j.textos ?? []), ...j.elementos.map((e) => e.nome)];
@@ -546,6 +546,8 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
       if (!abaNova && noCampo && !noCampo.endsWith("\n") && !/^\s/.test(escrito) && !/\b(continu|complet|substitu|troc|corrig|no lugar)/.test(semAcento(d.pedido)) && !passos.some((x) => /ctrl\+a|^escrevi /.test(x))) escrito = `\n${escrito}`;
     }
     const porCima = p.acao === "escrever" && focado && !focado.senha && !d.cena && !/^apertei ctrl\+a/.test(ultimo) && (mesmoDado(noCampo, escrito, meus) || !meus.some((t) => noCampo.includes(t)) && trocaInteiro(focado.nome, noCampo, d.pedido));
+    const feitoCom = p.acao.startsWith("clicar") && !d.cena && !d.ensinada && !cobrouVolta ? jaConfirmou(p.alvo ?? "", passos, d.pedido) : "";
+    if (feitoCom) { cobrouVolta = p.corta = true; passos.push(`não refiz: você JÁ fez esse caminho e confirmou em "${feitoCom}", e a tela voltou ao começo porque deu certo. Conclua e conte o que fez; só siga se falta outra coisa do pedido`); return null; }
     let nomeNoPonto = "";
     const deQuem = p.x == null || d.mostrar ? undefined : atual.elementos.find((e) => e.x === p.x && e.y === p.y)?.zona;
     if (zonaErrada(d.pedido, p.alvo ?? "", deQuem)) {

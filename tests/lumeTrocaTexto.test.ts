@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mesmoDado, nomesProcurados, temNome } from "../src/services/lume/insistir";
+import { jaConfirmou, mesmoDado, nomesProcurados, temNome } from "../src/services/lume/insistir";
 import { lerPassos } from "../src/services/lume/regras";
 import type { Elemento } from "../src/services/lume/tipos";
 
@@ -55,5 +55,14 @@ describe("Lume: várias chaves de uma vez", () => {
   it("duas chaves saem juntas; botão que muda a tela espera a foto nova", () => {
     expect(ordem(els, clica(1), clica(2))).toEqual(["vai Som", "vai Vibração"]);
     expect(ordem(els, clica(1), clica(9))).toEqual(["vai Som"]); expect(ordem(els, clica(9), clica(1))).toEqual(["vai Avançado"]); expect(ordem(els, clica(1), clica(3))).toEqual(["vai Som"]);
+  });
+});
+
+describe("Lume: não refaz o que já confirmou", () => {
+  const foi = ['clicar em "Família" → janela agora é "Família"', 'clicar em "Silenciar" → apareceu "1 semana"', 'clicar em "OK" → janela agora é "WhatsApp"'];
+  it("voltou ao começo depois do OK: está feito", () => {
+    expect(jaConfirmou("Família", foi, "silencia o grupo da família por uma semana")).toBe("OK");
+    expect(jaConfirmou("Trabalho", foi, "silencia o grupo da família")).toBe(""); expect(jaConfirmou("Família", foi, "silencia a família e arquiva a família")).toBe("");
+    expect(jaConfirmou("Família", foi.slice(0, 2), "silencia o grupo da família")).toBe(""); expect(jaConfirmou("Família", [...foi.slice(0, 2), 'clicar em "OK" → a tela não mudou'], "silencia o grupo da família")).toBe("");
   });
 });

@@ -49,6 +49,12 @@ export function mesmoDado(tem: string, novo: string, meus: readonly string[]): b
   if (!t || t === n) return false;
   return /^[\d\s./:-]+$/.test(t) && /^[\d\s./:-]+$/.test(n) && so(t) === so(n) || meus.some((m) => m.trim() !== n && m.trim() && t === `${m.trim()}${n}`);
 }
+/** Confirmou em "OK", a tela voltou ao começo e ele ia refazer o caminho: o nome do botão que já confirmou, ou "". Pedido com mais de uma parte fica de fora. Pura. */
+export function jaConfirmou(alvo: string, passos: readonly string[], pedido: string): string {
+  const clique = (p: string) => /^clicar(?:_duplo)? em "(.+?)"(?: \[| →|$)/.exec(p)?.[1] ?? "", fim = passos.at(-1) ?? "", ok = clique(fim);
+  if (!alvo || !ok || / → a tela não mudou/.test(fim) || !/^(?:ok|salvar|save|aplicar|apply|confirmar|confirm|concluir|concluido|done|definir)$/.test(semAcento(ok).trim()) || / e |,| depois |\b(?:tambem|cada|todos|todas|vezes|de novo|outr[oa])\b/.test(semAcento(pedido))) return "";
+  return passos.slice(0, -1).some((p) => clique(p) === alvo) ? ok : "";
+}
 /** Campo que já vem com um nome de exemplo ("Minha playlist nº 2"): o nome novo entra no lugar, e não grudado. Pura. */
 export const trocaInteiro = (campo: string, tem: string, pedido: string): boolean =>
   !!tem.trim() && /\b(?:nome|titulo|name|title)\b/.test(semAcento(campo)) && !/\b(?:complet|continu|acrescent|adicion|inclu|no (?:fim|final|comeco))/.test(semAcento(pedido));
