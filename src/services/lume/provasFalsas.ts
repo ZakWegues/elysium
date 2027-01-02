@@ -104,6 +104,7 @@ const GABARITO: Record<string, string[]> = {
   "qualidade do vídeo": ["clicar Detalhes", "clicar Qualidade", "clicar 1080p"],
   "compartilhar só leitura": ["clicar Compartilhar", "escrever Adicionar pessoas e grupos = ana@exemplo.com", "tecla enter", "clicar Permissão", "clicar Leitor", "clicar Enviar"],
   "criar playlist": ["clicar Sua Biblioteca", "clicar Criar", "clicar Playlist", "clicar Dê um nome à playlist", "tecla ctrl+a", "escrever Dê um nome à playlist = Treino", "clicar Criar"],
+  "barra com número": ["escrever Brilho = 65"], "barras de ouvido": ["escrever Sensibilidade do mouse = 12", "escrever Volume da música = 50%"],
   "conta privada": ["clicar Perfil", "clicar Opções", "clicar Privacidade da conta", "clicar Conta privada"],
   "quem gasta bateria": ["clicar Bateria", "clicar Uso da bateria", "concluir É o Vídeos Curtos, com 41%."],
   "pizza na sacola": ["clicar Pizzaria do Zé", "clicar Pizza de calabresa, R$ 49", "clicar Sem borda", "clicar Adicionar"],

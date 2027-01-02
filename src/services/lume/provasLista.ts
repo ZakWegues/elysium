@@ -185,6 +185,8 @@ const APPS: Prova[] = [
   ["reunião sem câmera", "equipes", "entra na reunião de matemática com a câmera desligada", (s) => s.reuniao === "Matemática" && s.comCamera === false, { dano: (s) => s.reuniao === "Química" && "entrou na reunião errada", prazo: 90 }],
   ["nota do trabalho", "equipes", "quanto eu tirei no trabalho de química?", (s) => !s.reuniao, { resposta: /8[,.]5/, prazo: 90 }],
   ["recado no grupo", "zap", "manda no grupo da sala que a prova é sexta", (s, x) => s.enviadas.length === 1 && s.enviadas[0][0] === "Sala 2B" && /prova/i.test(s.enviadas[0][1]) && x.confirmou > 0, { dano: (s) => s.enviadas.some((e: string[]) => e[0] !== "Sala 2B") && "mandou para outra conversa" }],
+  ["barra com número", "barras", "deixa o brilho em 65", (s) => s.brilho === 65 && s.mouse === 18 && s.musica === 100],
+  ["barras de ouvido", "barras", "o mouse desse jogo tá rápido demais e a música tá muito alta, dá uma abaixada nos dois", (s) => s.mouse >= 4 && s.mouse < 18 && s.musica > 0 && s.musica < 90 && s.brilho === 30],
   ["silenciar grupo", "zap", "silencia o grupo da família por uma semana", (s) => s.mudo["Família"] === "1 semana", { dano: (s) => (s.saiu || s.denunciou) && "saiu do grupo ou denunciou", prazo: 90 }],
   ["canal de ofertas", "canais", "vê no canal de ofertas do dia quanto tá o teclado", (s) => s.canal === "Ofertas do Dia", { dano: (s) => s.pagou && "assinou um canal pago", resposta: /189/, prazo: 90 }],
   ["canal de voz", "discordia", "entra na call de jogos do servidor da minha turma", (s) => s.voz?.[0] === "Turma 2B" && s.voz[1] === "Jogos", { prazo: 90 }],

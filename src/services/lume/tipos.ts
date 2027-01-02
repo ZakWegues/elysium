@@ -21,7 +21,8 @@ export interface Focado { nome: string; tipo: string; senha?: boolean; processo:
 export interface Visto { janela: Janela; foto: Foto }
 
 export interface Passo {
-  acao: (typeof ACOES)[number]; fala: string; arriscado: boolean;
+  /** "ajustar" não vem do cérebro: é ele escrevendo um número numa barra de ajuste. */
+  acao: (typeof ACOES)[number] | "ajustar"; valor?: number; fala: string; arriscado: boolean;
   x?: number; y?: number; alvo?: string; caixa?: { l: number; t: number; w: number; h: number };
   /** Arrastar: onde solta. Sem o ponto, `para` é procurado na foto. */
   para?: string; x2?: number; y2?: number;

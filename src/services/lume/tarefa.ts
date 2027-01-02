@@ -627,6 +627,9 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
         await maos.pedir("clicar", { x: p.x, y: p.y, ms: d.ms, botao: p.acao === "clicar_direito" ? "direito" : "esquerdo", vezes: p.acao === "clicar_duplo" ? 2 : 1 });
         feito = `${p.acao} em "${p.alvo || nomeNoPonto || "ponto da tela"}"${p.perto ? ` [${p.perto}]` : ""}`; mexidos.add(p.alvo || nomeNoPonto); ultimoClique = p.alvo || nomeNoPonto;
         pegadas.push({ app: lugar, acao: "clicar", nome: ultimoClique, tipo: atual.elementos.find((e) => e.nome === ultimoClique)?.tipo ?? "" });
+      } else if (p.acao === "ajustar") {
+        const q = await maos.pedir<{ valor?: string }>("ajustar", { x: p.x, y: p.y, valor: p.valor, ms: d.ms });
+        feito = `pus "${p.alvo}" em ${q.valor || p.valor}`;
       } else if (p.acao === "arrastar") {
         await maos.pedir("arrastar", { x: p.x, y: p.y, x2: p.x2, y2: p.y2, ms: d.ms });
         feito = `arrastei "${p.alvo}" até "${p.para}"`;

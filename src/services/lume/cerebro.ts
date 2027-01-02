@@ -104,7 +104,7 @@ const NO_CELULAR = SISTEMA
   .replace(/ Para trocar o que está escrito, .*/, ' Para trocar o que está escrito, tecla "ctrl+a" antes: é a única que existe com ctrl.')
   .replace(/- abrir: .*/, '- abrir: abre pelo nome um app instalado ("texto" = nome). Use isto em vez de procurar o ícone.')
   .replace("- Se o lugar abriu mas está vazio", "- Escrever numa busca ou dar um nome não confirma nada: mande a tecla enter junto, ou toque no botão de confirmar.\n- Lista com páginas: siga em Próxima até achar ou até acabar o botão.\n- Se o lugar abriu mas está vazio");
-const linha = (e: Elemento): string => `${e.id}|${e.tipo}|${e.nome}${e.perto ? ` [${e.perto}]` : ""}${e.valor ? ` = "${e.valor}"${/^\{\{.*\}\}$/.test(e.valor) ? " (já preenchido com o valor certo)" : ""}` : ""}${e.estado ? ` (${e.estado})` : ""}${e.foco ? " (foco)" : ""}`;
+const linha = (e: Elemento): string => `${e.id}|${e.tipo}|${e.nome}${e.perto ? ` [${e.perto}]` : ""}${e.tipo === "Slider" && e.valor ? ` = ${e.valor} (barra: para mudar, escrever com este id e só o número em "texto")` : e.valor ? ` = "${e.valor}"${/^\{\{.*\}\}$/.test(e.valor) ? " (já preenchido com o valor certo)" : ""}` : ""}${e.estado ? ` (${e.estado})` : ""}${e.foco ? " (foco)" : ""}`;
 
 /** Num navegador, o que é dele vem separado do que é da página: os dois costumam ter um "Menu". */
 function controles({ elementos }: DadosParaPensar["janela"]): string {

@@ -214,6 +214,7 @@ static class Maos
             case "arrastar":
                 Mover(I(c, "x", 0), I(c, "y", 0), 300); Arrastar(I(c, "x2", 0), I(c, "y2", 0), I(c, "ms", 600));
                 break;
+            case "ajustar": Mover(I(c, "x", 0), I(c, "y", 0), Math.Min(300, I(c, "ms", 300))); Liberada(); return Ajustar(I(c, "x", 0), I(c, "y", 0), Convert.ToDouble(c["valor"], System.Globalization.CultureInfo.InvariantCulture));
             case "mover": Mover(I(c, "x", 0), I(c, "y", 0), I(c, "ms", 900)); break;
             case "rolar": Retomar(); Liberada(); Guardar(); Rolar(I(c, "passos", -3)); break;
             case "escrever": Retomar(); Liberada(); Escrever(S(c, "texto"), I(c, "ritmo", 14)); break;
@@ -531,6 +532,7 @@ static class Maos
         cache.Add(AutomationElement.BoundingRectangleProperty); cache.Add(AutomationElement.HasKeyboardFocusProperty);
         cache.Add(AutomationElement.IsPasswordProperty); cache.Add(AutomationElement.IsEnabledProperty);
         cache.Add(ValuePattern.Pattern); cache.Add(ValuePattern.ValueProperty);
+        cache.Add(RangeValuePattern.Pattern); cache.Add(RangeValuePattern.ValueProperty); cache.Add(RangeValuePattern.MinimumProperty); cache.Add(RangeValuePattern.MaximumProperty);
         cache.Add(TogglePattern.Pattern); cache.Add(TogglePattern.ToggleStateProperty);
         cache.Add(SelectionItemPattern.Pattern); cache.Add(SelectionItemPattern.IsSelectedProperty);
         AutomationElementCollection todos;
@@ -556,6 +558,7 @@ static class Maos
             try
             {
                 if ((tipo == "Edit" || tipo == "ComboBox") && !e.Cached.IsPassword && e.TryGetCachedPattern(ValuePattern.Pattern, out pat)) valor = (((ValuePattern)pat).Cached.Value ?? "").Replace('\n', ' ').Replace('\r', ' ');
+                if (tipo == "Slider" && e.TryGetCachedPattern(RangeValuePattern.Pattern, out pat)) { var f = ((RangeValuePattern)pat).Cached; valor = Barra(f.Value, f.Minimum, f.Maximum); }
                 if (e.TryGetCachedPattern(TogglePattern.Pattern, out pat)) estado = ((TogglePattern)pat).Cached.ToggleState == ToggleState.On ? "marcado" : "desmarcado";
                 else if (e.TryGetCachedPattern(SelectionItemPattern.Pattern, out pat) && ((SelectionItemPattern)pat).Cached.IsSelected) estado = "selecionado";
             }
@@ -569,6 +572,38 @@ static class Maos
                 if (conta >= max) return;
             }
         }
+    }
+
+    static string Barra(double v, double min, double max)
+    {
+        var c = System.Globalization.CultureInfo.InvariantCulture;
+        return Math.Round(v, 2).ToString(c) + " de " + Math.Round(min, 2).ToString(c) + " a " + Math.Round(max, 2).ToString(c);
+    }
+
+    // Põe uma barra de ajuste (volume, brilho, velocidade) num número. Sobe do ponto até a barra: o meio dela pode ser o botão que corre.
+    static Dictionary<string, object> Ajustar(int x, int y, double valor)
+    {
+        string ficou = null, erro = "não achei a barra nesse lugar";
+        var t = new Thread(delegate()
+        {
+            try
+            {
+                var e = AutomationElement.FromPoint(new System.Windows.Point(x, y)); object pat;
+                for (int i = 0; i < 4 && e != null; i++, e = TreeWalker.ControlViewWalker.GetParent(e))
+                {
+                    if (!e.TryGetCurrentPattern(RangeValuePattern.Pattern, out pat)) continue;
+                    var r = (RangeValuePattern)pat;
+                    if (r.Current.IsReadOnly) { erro = "essa barra só mostra, não dá para mexer nela"; return; }
+                    r.SetValue(Math.Max(r.Current.Minimum, Math.Min(r.Current.Maximum, valor)));
+                    Thread.Sleep(120); ficou = Barra(r.Current.Value, r.Current.Minimum, r.Current.Maximum);
+                    return;
+                }
+            }
+            catch (Exception ex) { erro = "a barra não aceitou: " + ex.Message; }
+        }) { IsBackground = true };
+        t.Start(); t.Join(2500);
+        if (ficou == null) throw new Exception(erro + ". Clique nela e use as setas left e right");
+        return new Dictionary<string, object> { { "valor", ficou } };
     }
 
     // O nome do que está debaixo do ponto, subindo até o botão ou link que o contém.

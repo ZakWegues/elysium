@@ -154,6 +154,12 @@ function conferir(bruto: unknown, elementos: Elemento[], jaFoi?: (alvo: string) 
     if (sai.length && !chaves && !["escrever", "tecla"].includes(q?.acao) && !(teclas && q?.acao === "clicar" && sai.every((p) => p.acao === "clicar" && !p.procurar) && alvoDo(q, elementos)?.tipo === "Button")) break;
     let p: Passo;
     try { p = lerPasso(q, elementos); } catch (e) { if (sai.length) break; throw e; }
+    // Um número numa barra (volume, brilho, velocidade do mouse): vai direto para ele, sem clicar nem arrastar.
+    const barra = p.acao === "escrever" ? alvoDo(q, elementos) : undefined;
+    if (barra?.tipo === "Slider") {
+      const valor = numeroDaBarra(p.texto!, barra.valor ?? ""); if (valor == null) { if (sai.length) break; throw new Error(`"${barra.nome}" é uma barra: em "texto" vai só o número, dentro de ${barra.valor || "0 a 100"}`); }
+      sai.push({ acao: "ajustar", valor, x: barra.x, y: barra.y, alvo: barra.nome, caixa: { l: barra.l, t: barra.t, w: barra.w, h: barra.h }, arriscado: false, fala: p.fala || `Ajustando ${barra.nome}` }); continue;
+    }
     // Escrever num campo que não está com o foco: clica nele antes.
     const dito = p.acao === "escrever" && q.id != null ? elementos.find((e) => e.id === Number(q.id)) : undefined, ehCampo = (e: Elemento) => ["Edit", "ComboBox", "Document"].includes(e.tipo);
     const campo = dito && (ehCampo(dito) ? dito : sai.length ? undefined : unicoCampo(elementos));
@@ -176,6 +182,12 @@ function conferir(bruto: unknown, elementos: Elemento[], jaFoi?: (alvo: string) 
   return { vejo: String(o.vejo ?? "").slice(0, 300), passos: sai };
 }
 
+/** "40" ou "40%" para uma barra que se descreve como "18 de 1 a 20". A porcentagem é do tamanho dela. null = não é número. Pura. */
+export function numeroDaBarra(texto: string, valor: string): number | null {
+  const n = /^\s*(-?\d+(?:[.,]\d+)?)\s*(%?)\s*$/.exec(texto); if (!n) return null;
+  const [, de, ate] = /de (-?[\d.]+) a (-?[\d.]+)/.exec(valor) ?? [], min = Number(de ?? 0), max = Number(ate ?? 100), v = Number(n[1].replace(",", "."));
+  return Math.max(min, Math.min(max, n[2] ? min + (max - min) * v / 100 : v));
+}
 /** A tela tem as teclas de 0 a 9. Pura. */
 export const temTeclado = (elementos: Elemento[]): boolean => new Set(elementos.filter((e) => e.tipo === "Button" && /^\d$/.test(e.nome)).map((e) => e.nome)).size > 8;
 
