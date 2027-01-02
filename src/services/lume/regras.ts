@@ -175,6 +175,8 @@ function conferir(bruto: unknown, elementos: Elemento[], jaFoi?: (alvo: string) 
     if (campo?.valor && campo.valor !== p.texto && /pesquis|busca|procur|search|endere[cç]o|address|url/i.test(campo.nome) && sai.at(-1)?.tecla !== "ctrl+a") {
       sai.push({ acao: "tecla", tecla: "ctrl+a", fala: "Selecionando o texto antigo", arriscado: false });
     }
+    // Foi ao campo só para copiar: sem marcar o texto, o ctrl+c não leva nada (02/01).
+    if (p.tecla === "ctrl+c" && sai.at(-1)?.acao === "clicar" && elementos.some((e) => ehCampo(e) && e.valor && e.nome === sai.at(-1)!.alvo)) sai.push({ acao: "tecla", tecla: "ctrl+a", fala: "Selecionando o texto", arriscado: false });
     sai.push(p);
     if (["abrir", "rolar", "esperar", "perguntar", "concluir"].includes(p.acao)) break;
   }

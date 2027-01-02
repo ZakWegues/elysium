@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { botaoQueFalta, fazFaltaAoLigar, jaConfirmou, mesmoDado, nomesProcurados, temNome } from "../src/services/lume/insistir";
 import { lerPassos } from "../src/services/lume/regras";
 import type { Elemento } from "../src/services/lume/tipos";
+import { dividir } from "../src/services/lume/partes";
 
 const campo = (id: number, nome: string, valor: string, foco = false): Elemento => ({ id, tipo: "Edit", nome, valor, estado: "", foco, x: 50, y: id * 40, l: 0, t: id * 40, w: 100, h: 20 }) as Elemento;
 const ordem = (els: Elemento[], ...passos: unknown[]) => lerPassos({ vejo: "", passos }, els).passos.map((p) => p.tecla ?? (p.acao === "clicar" ? `vai ${p.alvo}` : p.acao));
@@ -79,5 +80,17 @@ describe("Lume: o que não se desliga ao acelerar o PC", () => {
     const l = [c("Discord", "desmarcado"), c("Steam", "marcado"), c("Realtek HD Audio", "marcado")];
     expect(botaoQueFalta("tira o que abre junto", l, "Discord", new Set(["Discord"]))).toBe("Steam");
     expect(botaoQueFalta("desliga o discord", l, "Discord", new Set(["Discord"]))).toBe("");
+  });
+});
+
+describe("Lume: levar um texto de um lugar a outro", () => {
+  it("ctrl+c logo depois de ir ao campo marca o texto antes", () => {
+    const e = { id: 1, tipo: "Edit", nome: "Original", valor: "oi turma", estado: "", foco: false, senha: false, x: 5, y: 5, l: 0, t: 0, w: 9, h: 9 };
+    expect(lerPassos({ passos: [{ acao: "clicar", id: 1, fala: "" }, { acao: "tecla", tecla: "ctrl+c", fala: "" }] }, [e]).passos.map((p) => p.tecla ?? p.acao)).toEqual(["clicar", "ctrl+a", "ctrl+c"]);
+  });
+  it("pegar e colocar na aba é um pedido só; em outro programa, dois", () => {
+    expect(dividir("pega o código que está na aba Pedido e coloca na aba Rastreio").partes).toHaveLength(1);
+    expect(dividir("copia o texto do campo Original e cola no campo Destino").partes).toHaveLength(1);
+    expect(dividir("copia o texto e abre o chrome").partes).toHaveLength(2);
   });
 });

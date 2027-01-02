@@ -59,7 +59,7 @@ export const listaBasta = (texto: string): boolean => (texto.slice(Math.max(0, t
 export async function pensarAoVivo(sistema: string, texto: string, jpg: string, sinal: AbortSignal, esquema?: unknown): Promise<string> {
   for (let vez = 0; ; vez++) {
     try { return await umaVez(sistema, texto, jpg, sinal, esquema); }
-    catch (e) { const { limite, falou } = e as { limite?: boolean; falou?: boolean }; if (sinal.aborted || vez >= 2 || !limite && !falou || !(await modeloDoAoVivo())) throw e; console.log(`[lume] ${(e as Error).message.slice(0, 120)}; ${limite ? "vou para o próximo" : "peço de novo"}`); }
+    catch (e) { const { limite, falou, recusou } = e as { limite?: boolean; falou?: boolean; recusou?: boolean }; if (sinal.aborted || vez >= 2 || !limite && !falou && !recusou || !(await modeloDoAoVivo())) throw e; console.log(`[lume] ${(e as Error).message.slice(0, 120)}; ${limite ? "vou para o próximo" : "peço de novo"}`); }
   }
 }
 /** Sem `esquema`, são os passos do Lume, e a próxima conversa já fica aberta. */
@@ -72,7 +72,7 @@ async function umaVez(sistema: string, texto: string, jpg: string, sinal: AbortS
       sinal.addEventListener("abort", parar, { once: true });
       let voz: NodeJS.Timeout | undefined;
       const fim = (f: () => void) => { clearTimeout(prazo); clearTimeout(voz); sinal.removeEventListener("abort", parar); f(); };
-      s.ws.onclose = (e) => fim(() => { const limite = acabou(e); if (limite) esquecerModeloLive(s.modelo, true); nao(Object.assign(new Error(`o ao vivo (${s.modelo}) fechou: ${e.code} ${e.reason}`.slice(0, 200)), { limite })); });
+      s.ws.onclose = (e) => fim(() => { const limite = acabou(e), recusou = e.code === 1007 || e.code === 1008; if (limite || recusou) esquecerModeloLive(s.modelo, limite); nao(Object.assign(new Error(`o ao vivo (${s.modelo}) fechou: ${e.code} ${e.reason}`.slice(0, 200)), { limite, recusou })); });
       const mudo = () => fim(() => nao(Object.assign(new Error("o ao vivo falou em vez de responder"), { falou: true })));
       s.ws.onmessage = async (ev) => {
         let j: { toolCall?: { functionCalls?: { name: string; args?: unknown }[] }; serverContent?: { turnComplete?: boolean; modelTurn?: { parts?: { inlineData?: unknown }[] } } };

@@ -588,6 +588,9 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
       Object.assign(p, { x: menu.x, y: menu.y, alvo: menu.nome, fala: `Abrindo ${menu.nome}`, caixa: { l: menu.l, t: menu.t, w: menu.w, h: menu.h } }); nomeNoPonto = menu.nome;
       await d.liberarPonto(menu.x, menu.y);
     } else if (p.x != null && Math.max(semEfeito.get(p.alvo ?? "") ?? 0, semEfeito.get(noPonto(p) ?? "") ?? 0) >= 2) {
+      // O pedido era só esse clique, e ele foi dado: conta, em vez de rodar até desistir.
+      const so = /^(?:clic|apert|toc|toqu)\w* (?:em |n[oa]s? |o |a )?(?:bot[a]o )?(?:d[eoa] )?(.+)$/.exec(semAcento(d.pedido).trim().replace(/[.!]+$/, ""))?.[1];
+      if (so && !d.cena && semAcento(p.alvo ?? "").includes(so)) return { fim: "feito", texto: `Cliquei em "${ultimoClique || p.alvo}", mas não vi nada mudar na tela.` };
       passos.push(`não cliquei de novo em "${p.alvo}": já cliquei ${d.cena ? "quatro" : "duas"} vezes e nada mudou. Use OUTRO controle, mesmo que o nome não seja igual ao do pedido`);
       p.corta = true; parada++; return null;
     }

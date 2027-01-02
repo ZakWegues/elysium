@@ -290,6 +290,8 @@ export function dividir(pedido: string, programas: readonly string[] = []): Divi
     else if (NEGA.test(resto) && (!ESCREVER.test(atual) || /^(?:mas )?(?:so )?(?:nao|sem) (?:(?:me|precisa) )?(?:envi|mand|salv|public|post|fech|apert|clic|confirm|apag)/.test(resto))) corta = negaAgora = true;
     else if (VERBO.test(resto) || /^(?:maximiz|minimiz|fech|instal|baix|volt|resum|salv|imprim|esvazi|copi|col[ae]|paus|traduz|desc|sob)\w*(?=[.!]?$|,| e | depois | ai )|^deix\w* [^,;.]*\b(?:lado a lado|esquerda|direita|minimizad[oa]|maximizad[oa]|tocando|segundo plano)\b|^(?:me )?(?:fal|diz|cont|mostr)\w*(?: (?:a resposta|o resultado|o que (?:deu|achou|apareceu)))?[.!?]*$/.test(resto)) {
       const ditado = ESCREVER.test(atual);
+      // "Pega o código da aba Pedido e coloca na aba Rastreio": a segunda metade, sozinha, não diz o que colocar (02/01).
+      if (/^(?:(?:agora|ai) )?(?:peg|copi)\w* \S/.test(atual) && /^(?:coloc|bot|col|poe|ponh|jog|pass|escrev|digit)\w* (?:(?:ele|ela|isso|tudo) )?(?:n[oa]s?|em|pr[oa]|para [oa]) (?:\S+ )?(?:abas?|campo|coluna|celula|caixa|linha|outr[oa])\b/.test(resto)) continue;
       // "Clica em salvar e fechar", "anota que preciso abrir a conta e fechar o contrato": só é outra ordem se a primeira também veio assim ("quero fechar X e abrir Y").
       const solto = !forte && /^[a-z]+[aei]r\b/.test(resto) && !/^[a-z]+[aei]r\b/.test(atual);
       corta = solto ? false : !ditado || (/:/.test(atual) ? /[a-z]/.test(m[0].replace(/\be\b/g, "")) && forte : forte || !FIM_DO_TEXTO.test(resto));
