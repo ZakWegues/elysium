@@ -627,7 +627,14 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
     try {
       if (p.acao.startsWith("clicar")) {
         await pausa(Math.min(120, d.ms / 4), sinal); // dá tempo de ver o contorno antes de o cursor sair
-        await maos.pedir("clicar", { x: p.x, y: p.y, ms: d.ms, botao: p.acao === "clicar_direito" ? "direito" : "esquerdo", vezes: p.acao === "clicar_duplo" ? 2 : 1 });
+        // Com um "Comprar" por perto, a tela pode trocar os dois enquanto o cursor anda: chega, confere de novo e só então clica.
+        const perto = p.alvo && !d.cena && atual.elementos.some((e) => e.nome !== p.alvo && semPedir([e.nome], pedidoAgora));
+        if (perto) {
+          await maos.pedir("mover", { x: p.x, y: p.y, ms: d.ms });
+          const q = await maos.pedir<{ nome: string }>("ponto", { x: p.x, y: p.y });
+          if (q.nome && !parecidos(p.alvo!, q.nome)) { passos.push(`não cliquei: "${p.alvo}" trocou de lugar com "${q.nome}" na hora do clique. Olhe de novo`); p.corta = true; return null; }
+        }
+        await maos.pedir("clicar", { x: p.x, y: p.y, ms: perto ? 0 : d.ms, botao: p.acao === "clicar_direito" ? "direito" : "esquerdo", vezes: p.acao === "clicar_duplo" ? 2 : 1 });
         feito = `${p.acao} em "${p.alvo || nomeNoPonto || "ponto da tela"}"${p.perto ? ` [${p.perto}]` : ""}`; mexidos.add(p.alvo || nomeNoPonto); ultimoClique = p.alvo || nomeNoPonto;
         pegadas.push({ app: lugar, acao: "clicar", nome: ultimoClique, tipo: atual.elementos.find((e) => e.nome === ultimoClique)?.tipo ?? "" });
       } else if (p.acao === "ajustar") {

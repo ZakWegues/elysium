@@ -112,6 +112,15 @@ describe("Lume: o ciclo", () => {
   const { chamadas, d } = cena([{ acao: "clicar", id: 1 }], { falha: "clicar" });
   assert.equal((await rodar(d)).fim, "parado"); assert.equal(chamadas.at(-1), "terminar");
 });
+  it("com Comprar por perto, confere de novo depois de levar o cursor", async () => {
+    const { chamadas, d } = cena([{ acao: "clicar", id: 1, fala: "Seguindo" }]), antes = d.maos.pedir; let levou = false;
+    d.maos.pedir = async (cmd: string, q?: any) => {
+      if (cmd === "mover") levou = true;
+      if (cmd === "ponto") { chamadas.push(cmd); return { nome: levou ? "Comprar seguro" : "Chat" }; }
+      const r = await antes(cmd, q); return cmd === "janela" ? { ...r, elementos: [...r.elementos, { id: 2, tipo: "Button", nome: "Comprar seguro", x: 90, y: 10 }] } : r;
+    };
+    await rodar(d); expect(levou).toBe(true); expect(chamadas).not.toContain("clicar");
+  });
   it("disse não: não clica", async () => {
   const { chamadas, d } = cena([{ acao: "clicar", id: 1, fala: "Excluir", arriscado: true }], { ok: false });
   assert.equal((await rodar(d)).fim, "parado"); assert.ok(!chamadas.includes("clicar"));
