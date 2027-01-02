@@ -35,6 +35,11 @@ const FECHA: [RegExp, RegExp][] = [
 ];
 /** Mexeu, mas o botão que faz valer ainda está lá sem ser tocado: o nome dele, ou "". `ultimo`: o último controle clicado. Pura. */
 export function botaoQueFalta(pedido: string, elementos: readonly Elemento[], ultimo: string, tocados: ReadonlySet<string> = new Set()): string {
+  // "Tira o que abre junto": uma lista inteira, e ele parava no segundo (02/01).
+  if (/\b(?:que|coisas?|programas?|apps?)\b.{0,20}\b(?:abr|inici)\w*/.test(semAcento(pedido)) && elementos.some((e) => e.tipo === "CheckBox" && e.estado === "desmarcado" && tocados.has(e.nome))) {
+    const ligados = elementos.filter((e) => e.tipo === "CheckBox" && e.estado === "marcado" && !tocados.has(e.nome) && !FAZ_FALTA.test(semAcento(e.nome))).map((e) => e.nome);
+    if (ligados.length) return ligados.slice(0, 6).join('", "');
+  }
   const p = semAcento(pedido), u = semAcento(ultimo).trim();
   if (/\bn[a]o (?:\S+ )?(?:envi|mand|public|post|salv|confirm)|\bsem (?:envi|salv|public)|rascunho/.test(p) || FECHA.some(([b]) => b.test(u))) return "";
   const l = elementos.filter((e) => e.tipo === "Button" && e.estado !== "desativado" && FECHA.some(([b, dito]) => b.test(semAcento(e.nome).trim()) && dito.test(p)) && !(tocados.has(e.nome) && /^export/i.test(e.nome.trim())));
@@ -48,6 +53,12 @@ export function mesmoDado(tem: string, novo: string, meus: readonly string[]): b
   const so = (t: string) => (t.match(/\d+/g) ?? []).map(Number).join("/"), t = tem.trim(), n = novo.trim();
   if (!t || t === n) return false;
   return /^[\d\s./:-]+$/.test(t) && /^[\d\s./:-]+$/.test(n) && so(t) === so(n) || meus.some((m) => m.trim() !== n && m.trim() && t === `${m.trim()}${n}`);
+}
+const FAZ_FALTA = /\b(?:realtek|audio|sound|nahimic|dolby|windows security|seguranca do windows|defender|antivirus|avast|kaspersky|nvidia|radeon|amd|intel|synaptics|touchpad|elysium)\b/;
+/** Som, vídeo, teclado e proteção que abrem com o PC: desligar quebra alguma coisa. Só sai se ele disser o nome. Pura. */
+export function fazFaltaAoLigar(alvo: string, estado: string, escritos: string, pedido: string): boolean {
+  const n = semAcento(alvo), m = FAZ_FALTA.exec(n);
+  return !!m && estado === "marcado" && /\b(?:inicializacao|startup)\b/.test(semAcento(escritos)) && !semAcento(pedido).includes(m[0]) && !semAcento(pedido).includes(n.split(" ")[0]);
 }
 /** Confirmou em "OK", a tela voltou ao começo e ele ia refazer o caminho: o nome do botão que já confirmou, ou "". Pedido com mais de uma parte fica de fora. Pura. */
 export function jaConfirmou(alvo: string, passos: readonly string[], pedido: string): string {

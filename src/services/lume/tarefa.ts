@@ -2,7 +2,7 @@
 import { descreverPasso, ordemPara, parecidoCom, type Ensinada, type PassoEnsinado } from "./ensino";
 import { APONTA, campoDeCartao, campoDeNome, contaSemPedir, daParaMandarDaqui, horariosParaEle, jaFez, saiuNoVisor, contaFeita, semPromessa, soPalpite, lerPassos, mensagemNaBusca, motivoParaConfirmar, naoEhConversa, peloNome, programaDeRecado, recadoPara, semAcento, semPedir, semResultado, usaDados } from "./regras";
 import { entender, iconeCerto } from "./rapido";
-import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, jaConfirmou, mesmoDado, nomesProcurados, provaDeRobo, temNome, trocaInteiro } from "./insistir";
+import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, fazFaltaAoLigar, jaConfirmou, mesmoDado, nomesProcurados, provaDeRobo, temNome, trocaInteiro } from "./insistir";
 import type { Pegada } from "./caminhos";
 import { porZonas, zonaErrada } from "./navegador";
 import { ehNavegadorWeb, lugarDe, resgateGratis, situacao, tampar, type Lugar } from "./lugar";
@@ -590,6 +590,9 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
     } else if (p.x != null && Math.max(semEfeito.get(p.alvo ?? "") ?? 0, semEfeito.get(noPonto(p) ?? "") ?? 0) >= 2) {
       passos.push(`não cliquei de novo em "${p.alvo}": já cliquei ${d.cena ? "quatro" : "duas"} vezes e nada mudou. Use OUTRO controle, mesmo que o nome não seja igual ao do pedido`);
       p.corta = true; parada++; return null;
+    }
+    if (p.acao === "clicar" && !d.cena && fazFaltaAoLigar(p.alvo ?? "", atual.elementos.find((e) => e.nome === p.alvo)?.estado ?? "", [atual.titulo, ...(atual.textos ?? [])].join(" | "), pedidoAgora)) {
+      passos.push(`não desliguei "${p.alvo}": é do som, do vídeo ou da proteção do PC, e desligar quebra alguma coisa. Deixe esse ligado, siga com os outros e, no fim, conte que deixou`); p.corta = true; return null;
     }
     // Jogo grátis: o botão é o mesmo de comprar. Com R$ 0,00 no total, pode; com qualquer outro valor, para.
     const resgate = p.x != null ? resgateGratis(pedidoAgora, p.alvo || nomeNoPonto, escritos(atual)) : null;

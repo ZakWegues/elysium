@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jaConfirmou, mesmoDado, nomesProcurados, temNome } from "../src/services/lume/insistir";
+import { botaoQueFalta, fazFaltaAoLigar, jaConfirmou, mesmoDado, nomesProcurados, temNome } from "../src/services/lume/insistir";
 import { lerPassos } from "../src/services/lume/regras";
 import type { Elemento } from "../src/services/lume/tipos";
 
@@ -64,5 +64,20 @@ describe("Lume: não refaz o que já confirmou", () => {
     expect(jaConfirmou("Família", foi, "silencia o grupo da família por uma semana")).toBe("OK");
     expect(jaConfirmou("Trabalho", foi, "silencia o grupo da família")).toBe(""); expect(jaConfirmou("Família", foi, "silencia a família e arquiva a família")).toBe("");
     expect(jaConfirmou("Família", foi.slice(0, 2), "silencia o grupo da família")).toBe(""); expect(jaConfirmou("Família", [...foi.slice(0, 2), 'clicar em "OK" → a tela não mudou'], "silencia o grupo da família")).toBe("");
+  });
+});
+
+describe("Lume: o que não se desliga ao acelerar o PC", () => {
+  it("som e proteção ficam, a não ser que ele diga o nome", () => {
+    const t = "Configurações | Inicialização", p = "tira o que abre junto";
+    expect(fazFaltaAoLigar("Realtek HD Audio", "marcado", t, p)).toBe(true); expect(fazFaltaAoLigar("Windows Security", "marcado", t, p)).toBe(true);
+    expect(fazFaltaAoLigar("Spotify", "marcado", t, p)).toBe(false); expect(fazFaltaAoLigar("Realtek HD Audio", "marcado", t, "tira o realtek da inicialização")).toBe(false);
+    expect(fazFaltaAoLigar("Realtek HD Audio", "desmarcado", t, p)).toBe(false); expect(fazFaltaAoLigar("Realtek HD Audio", "marcado", "Som", p)).toBe(false);
+  });
+  it("parou no meio da lista: diz o que ainda está ligado, menos o que faz falta", () => {
+    const c = (nome: string, estado: string) => ({ id: 1, tipo: "CheckBox", nome, valor: "", estado, foco: false, senha: false, x: 0, y: 0, l: 0, t: 0, w: 1, h: 1 });
+    const l = [c("Discord", "desmarcado"), c("Steam", "marcado"), c("Realtek HD Audio", "marcado")];
+    expect(botaoQueFalta("tira o que abre junto", l, "Discord", new Set(["Discord"]))).toBe("Steam");
+    expect(botaoQueFalta("desliga o discord", l, "Discord", new Set(["Discord"]))).toBe("");
   });
 });
