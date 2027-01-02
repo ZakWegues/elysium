@@ -92,7 +92,7 @@ const recusados = new Map<string, number>();
 
 /** Com quem é a conversa: a Ely (padrão) ou o Lume, no PC ou no celular. */
 export interface QuemFala { lume?: boolean; celular?: boolean }
-export async function modeloDoAoVivo(): Promise<{ chave: string; modelo: string } | null> {
+export async function modeloDoAoVivo(serve: (modelo: string) => boolean = () => true): Promise<{ chave: string; modelo: string } | null> {
   const chave = getGeminiKey();
   if (!chave) return null;
   if (!cache || cache.chave !== chave) {
@@ -103,7 +103,7 @@ export async function modeloDoAoVivo(): Promise<{ chave: string; modelo: string 
       cache = { chave, modelos };
     } catch { return null; }
   }
-  const modelo = cache.modelos.find((m) => (recusados.get(m) ?? 0) < Date.now());
+  const modelo = cache.modelos.find((m) => (recusados.get(m) ?? 0) < Date.now() && serve(m));
   return modelo ? { chave, modelo } : null;
 }
 export async function configDoAoVivo(quem: QuemFala = {}): Promise<{ chave: string; modelo: string; sistema: string; voz: string; ferramentas: ReturnType<typeof declaracoesDoAoVivo> } | null> {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const fora = vi.hoisted(() => new Set<string>());
-vi.mock("../src/services/liveGemini", () => ({ modeloDoAoVivo: async () => { const modelo = ["gemini-live-x", "gemini-live-y"].find((m) => !fora.has(m)); return modelo ? { chave: "k", modelo } : null; }, esquecerModeloLive: (m: string) => { fora.add(m); } }));
+vi.mock("../src/services/liveGemini", () => ({ modeloDoAoVivo: async (serve = (_m: string) => true) => { const modelo = ["gemini-2-velho", "gemini-live-x", "gemini-live-y"].find((m) => !fora.has(m) && serve(m)); return modelo ? { chave: "k", modelo } : null; }, esquecerModeloLive: (m: string) => { fora.add(m); } }));
 vi.mock("electron", () => ({ nativeImage: { createFromBuffer: () => ({ resize: () => ({ toJPEG: () => Buffer.from("x") }) }) }, app: { getPath: () => `${process.env.TEMP}/lume-ao-vivo-pensa` } }));
 import { FILA, pensar, perdoarTodos, ver } from "../src/services/lume/cerebro";
 import { parametrosDoGemini } from "../src/services/lume/cerebroAoVivo";
@@ -42,6 +42,12 @@ describe("Lume: quem pensa", () => {
     fala = 1;
     const r = await pensar(dados("FOTO"), sinal(), (t) => JSON.parse(t), { rota, local: null } as never) as any;
     expect(r.vejo).toBe("ao vivo"); expect(enviados.filter((x) => x.clientContent)).toHaveLength(2);
+  });
+  it("insiste em falar: na terceira já é outro modelo, e o da família 2 nunca entra", async () => {
+    fala = 2;
+    const r = await pensar(dados("FOTO"), sinal(), (t) => JSON.parse(t), { rota, local: null } as never) as any;
+    expect(r.vejo).toBe("ao vivo"); const modelos = enviados.filter((x) => x.setup).map((x) => x.setup.model);
+    expect(modelos).toContain("models/gemini-live-y"); expect(modelos).not.toContain("models/gemini-2-velho");
   });
   it("o ao vivo também responde outras perguntas, com o esquema delas", async () => {
     await ver("onde?", { type: "object", properties: { x: { type: ["integer", "null"] }, modo: { type: "string", enum: ["a", "b"] } }, required: ["x"] }, "FOTO", sinal(), true, { rota, local: null } as never);

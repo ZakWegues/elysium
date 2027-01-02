@@ -26,8 +26,14 @@ let pronta: Promise<Sessao> | null = null, soltar: NodeJS.Timeout | undefined;
 const GUARDA = 60_000;
 const acabou = (e: { code: number; reason: string }): boolean => /quota|exceeded|1011/i.test(`${e.code} ${e.reason}`);
 
+/** Quem insiste em falar em vez de chamar a função sai da vez do Lume por 5 minutos. Só dele: para conversar com a Ely, falar é o certo. */
+const falou2 = new Map<string, number>(), tagarelas = new Map<string, number>();
+/** Os da família 2 são lentos e respondem torto aos passos (02/01: três provas perdidas). */
+const serve = (m: string): boolean => !/gemini-2/.test(m) && (tagarelas.get(m) ?? 0) < Date.now();
+const soFala = (m: string): void => { const n = (falou2.get(m) ?? 0) + 1; falou2.set(m, n); if (n >= 2) { falou2.delete(m); tagarelas.set(m, Date.now() + 5 * 60_000); } };
+
 async function abrir(sistema: string, leve: boolean, funcao: Funcao = RESPONDER): Promise<Sessao> {
-  const m = await modeloDoAoVivo(); if (!m) throw new Error("sem modelo ao vivo");
+  const m = await modeloDoAoVivo(serve); if (!m) throw new Error("sem modelo ao vivo");
   return new Promise((ok, nao) => {
     const ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(m.chave)}`);
     const prazo = setTimeout(() => { ws.close(); nao(new Error("o ao vivo demorou para conectar")); }, 6000);
@@ -59,7 +65,7 @@ export const listaBasta = (texto: string): boolean => (texto.slice(Math.max(0, t
 export async function pensarAoVivo(sistema: string, texto: string, jpg: string, sinal: AbortSignal, esquema?: unknown): Promise<string> {
   for (let vez = 0; ; vez++) {
     try { return await umaVez(sistema, texto, jpg, sinal, esquema); }
-    catch (e) { const { limite, falou, recusou } = e as { limite?: boolean; falou?: boolean; recusou?: boolean }; if (sinal.aborted || vez >= 2 || !limite && !falou && !recusou || !(await modeloDoAoVivo())) throw e; console.log(`[lume] ${(e as Error).message.slice(0, 120)}; ${limite ? "vou para o próximo" : "peço de novo"}`); }
+    catch (e) { const { limite, falou, recusou } = e as { limite?: boolean; falou?: boolean; recusou?: boolean }; if (sinal.aborted || vez >= 3 || !limite && !falou && !recusou || !(await modeloDoAoVivo(serve))) throw e; console.log(`[lume] ${(e as Error).message.slice(0, 120)}; ${limite ? "vou para o próximo" : "peço de novo"}`); }
   }
 }
 /** Sem `esquema`, são os passos do Lume, e a próxima conversa já fica aberta. */
@@ -73,12 +79,12 @@ async function umaVez(sistema: string, texto: string, jpg: string, sinal: AbortS
       let voz: NodeJS.Timeout | undefined;
       const fim = (f: () => void) => { clearTimeout(prazo); clearTimeout(voz); sinal.removeEventListener("abort", parar); f(); };
       s.ws.onclose = (e) => fim(() => { const limite = acabou(e), recusou = e.code === 1007 || e.code === 1008; if (limite || recusou) esquecerModeloLive(s.modelo, limite); nao(Object.assign(new Error(`o ao vivo (${s.modelo}) fechou: ${e.code} ${e.reason}`.slice(0, 200)), { limite, recusou })); });
-      const mudo = () => fim(() => nao(Object.assign(new Error("o ao vivo falou em vez de responder"), { falou: true })));
+      const mudo = () => fim(() => { soFala(s.modelo); nao(Object.assign(new Error("o ao vivo falou em vez de responder"), { falou: true })); });
       s.ws.onmessage = async (ev) => {
         let j: { toolCall?: { functionCalls?: { name: string; args?: unknown }[] }; serverContent?: { turnComplete?: boolean; modelTurn?: { parts?: { inlineData?: unknown }[] } } };
         try { j = JSON.parse(typeof ev.data === "string" ? ev.data : await (ev.data as Blob).text()); } catch { return; }
         const c = j.toolCall?.functionCalls?.find((x) => x.name === "responder");
-        if (c) { console.log(`[lume] ${s.modelo} em ${Date.now() - t0} ms${leve ? " (foto leve)" : ""}`); fim(() => ok(JSON.stringify(c.args ?? {}))); return; }
+        if (c) { falou2.delete(s.modelo); console.log(`[lume] ${s.modelo} em ${Date.now() - t0} ms${leve ? " (foto leve)" : ""}`); fim(() => ok(JSON.stringify(c.args ?? {}))); return; }
         // Começou a falar: não espera a frase inteira (até 8 s). Meio segundo, para o caso de a função vir logo atrás.
         if (j.serverContent?.modelTurn?.parts?.some((p) => p.inlineData)) voz ??= setTimeout(mudo, 500);
         if (j.serverContent?.turnComplete) mudo();
