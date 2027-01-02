@@ -7,10 +7,10 @@ import { motivoParaConfirmar, pediuIsso, vozCurta } from "../src/services/lume/r
 import type { Elemento } from "../src/services/lume/tipos";
 
 describe("Lume: reclamou, ele acha o ajuste", () => {
-  const casos: [string, string][] = [["o mouse tá muito rápido", "mousetouchpad"], ["a letra tá muito pequena", "easeofaccess-display"], ["a tela tá meio amarelada", "nightlight"], ["muita coisa abre sozinha com o pc", "startupapps"], ["meu pc dorme toda hora", "powersleep"], ["meu disco tá quase cheio", "storagesense"], ["meu microfone tá baixo", "sound"]];
+  const casos: [string, string][] = [["o mouse tá muito rápido", "mousetouchpad"], ["a letra tá muito pequena", "easeofaccess-display"], ["a tela tá meio amarelada", "nightlight"], ["muita coisa abre sozinha com o pc", "startupapps"], ["meu pc dorme toda hora", "powersleep"], ["meu disco tá quase cheio", "storagesense"], ["meu microfone tá baixo", "sound"], ["o pc tá sem som", "sound"], ["o som não sai", "sound"], ["o bluetooth não conecta", "bluetooth"], ["a tela ficou esticada", "display"], ["o teclado tá trocando as letras", "regionlanguage"], ["a hora tá errada", "dateandtime"]];
   it.each(casos)("%s", (q, pagina) => { expect(telaDoAjuste(q)).toBe(`ms-settings:${pagina}`); expect(dicaDaQueixa(q)).toContain("reclamando"); expect(ehTarefaDoLume(q)).toBe(true); });
   it("no celular abre a tela do Android", () => { expect(telaDaChave("a letra tá muito pequena")).toBe("ajustes_DISPLAY"); expect(telaDaChave("a letra do celular tá muito pequena")).toBe("ajustes_DISPLAY"); });
-  it("pedido e conversa não viram queixa", () => { expect(dicaDaQueixa("liga o bluetooth")).toBe(""); for (const t of ["a tela tá linda", "meu pc é bom", "o mouse quebrou"]) expect(telaDoAjuste(t), t).toBeNull(); });
+  it("pedido e conversa não viram queixa", () => { expect(dicaDaQueixa("liga o bluetooth")).toBe(""); for (const t of ["a tela tá linda", "meu pc é bom", "o mouse quebrou", "a hora não passa", "meu teclado é novo"]) expect(telaDoAjuste(t), t).toBeNull(); });
 });
 describe("Lume: clica pelo nome incompleto", () => {
   const e = (nome: string, zona?: Elemento["zona"], tipo = "Button"): Elemento => ({ id: 1, tipo, nome, valor: "", estado: "", foco: false, x: nome.length, y: 5, l: 0, t: 0, w: 9, h: 9, ...(zona ? { zona } : {}) }) as Elemento;

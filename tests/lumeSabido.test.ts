@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from "vitest";
 import { caminhoDireto, type Caminho } from "../src/services/lume/caminhos";
+import { menuNoCelular } from "../src/services/lume/navegador";
 import { rodar } from "../src/services/lume/tarefa";
 
 const c = (pedido: string, passos: string[]): Caminho => ({ app: "Rede", pedido, passos, em: 1, vezes: 1 });
@@ -29,6 +30,13 @@ describe("Lume: o caminho que já sabe", () => {
   it("aperta os botões sem chamar a IA", async () => {
     const t = cena(["Menu", "Privacidade"]), r = await rodar(t.d);
     expect(t.clicou).toEqual(["Menu", "Privacidade"]); expect(t.pensou()).toBe(0); expect(r).toEqual({ fim: "feito", texto: "Pronto: Menu, Privacidade." });
+  });
+  it("no celular o menu do Chrome: abre o app, aceita o nome que o botão tiver, e não confunde com o da página", async () => {
+    expect(menuNoCelular("abre o histórico do meu Chrome", "Início")).toEqual(["abrir:Chrome", "Mais opções|Personalizar e controlar o Google Chrome|Mais", "Histórico"]);
+    expect(menuNoCelular("entra nas configurações do navegador, por favor", "Chrome")?.at(-1)).toBe("Configurações");
+    for (const q of ["abre o histórico", "abre o histórico do YouTube", "abre o menu do cardápio", "abre o histórico do navegador"]) expect(menuNoCelular(q, "Cantina"), q).toBeNull();
+    const t = cena(["abrir:Rede", "Opções|Menu", "Privacidade"]), r = await rodar({ ...t.d, abrir: async () => ({ passos: [], fim: "Abri.", feito: "abri o app Rede" }) } as never);
+    expect(t.clicou).toEqual(["Menu", "Privacidade"]); expect(t.pensou()).toBe(0); expect(r.texto).toBe("Pronto: Menu, Privacidade.");
   });
   it("o botão sumiu, ou é uma chave já ligada: a IA assume dali", async () => {
     const a = cena(["Menu", "Segurança"]); await rodar(a.d); expect(a.clicou).toEqual(["Menu"]); expect(a.pensou()).toBeGreaterThan(0);

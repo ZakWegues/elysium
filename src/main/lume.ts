@@ -24,7 +24,7 @@ import { acharPasta, fazerArquivo } from "../services/lume/fazerArquivo";
 import { desfazerTarefa, guardarTarefa, podeDesfazer, voltaDa, type Escrito, type Registro, type Volta } from "../services/lume/historico";
 import { gravarHistorico, lerHistorico } from "./lumeHistorico";
 import { esconderDados, esconderNoTexto, porDados } from "../services/lume/ficha";
-import { lugarDireto } from "../services/lume/navegador";
+import { menuNoCelular, lugarDireto } from "../services/lume/navegador";
 import { dicaDaQueixa, fazerGesto, gestoDeJanela, paginaDeAjustes, pastaComum, telaDoAjuste } from "../services/lume/janelas";
 import { abrirPrograma, acharPrograma, ehNavegador, NAVEGADORES, programaCitado, type JanelaAberta } from "../services/lume/programas";
 import { appsInstalados, abrirInstalado } from "../actions/appsInstalados";
@@ -660,7 +660,7 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
       relato: (x) => { relato = x; },
       aoLugar: (l) => { lugarDoFim = l; },
       caminho: (lugar, pedido) => { if (!cfg.lumeAprende) return ""; const c = acharCaminho(caminhos(), lugar.app, pedido); if (c) seguindo = c; return c ? dicaDoCaminho(c) : ""; },
-      caminhoPronto: (lugar, pedido) => { const c = cfg.lumeAprende && !o.outroJeito ? acharCaminho(caminhos(), lugar.app, pedido) : null, l = c && caminhoDireto(c, pedido); if (l) seguindo = c; return l; },
+      caminhoPronto: (lugar, pedido, processo) => { const menu = cel && !o.outroJeito ? menuNoCelular(semDizerCelular(pedido), processo) : null; if (menu) return menu; const c = cfg.lumeAprende && !o.outroJeito ? acharCaminho(caminhos(), lugar.app, pedido) : null, l = c && caminhoDireto(c, pedido); if (l) seguindo = c; return l; },
       // Seguiu o que sabia e não deu: o app mudou, então esquece.
       aprender: (pedido, pegadas, fim) => {
         if (!cfg.lumeAprende) return;

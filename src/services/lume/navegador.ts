@@ -88,6 +88,19 @@ export function comandoDoNavegador(t: string): NoNavegador | null {
   return acha ? { op: "navegador", teclas: ["ctrl+f", `texto:${acha[1]}`, "enter"], fala: `Procurei "${acha[1]}" na página` } : null;
 }
 
+/** No Android não há atalho de teclado: o que é do Chrome está no menu dele. */
+const NO_MENU: [RegExp, string][] = [
+  [/^historico/, "Histórico"], [/^(?:downloads?|arquivos baixados)$/, "Downloads|Transferências"], [/^(?:favoritos|sites (?:salvos|favoritos))$/, "Favoritos"], [/^(?:configurac(?:ao|oes)|ajustes)$/, "Configurações"],
+  [/^(?:guia|aba) (?:anonima|privada)$/, "Nova guia anônima"], [/^(?:guias|abas) recentes$/, "Guias recentes"],
+];
+/** "O histórico do Chrome", no celular → os toques, na ordem; "|" separa nomes que o mesmo botão pode ter. Pura. */
+export function menuNoCelular(pedido: string, naFrente: string): string[] | null {
+  const { resto, qual } = semNavegador(semAcento(pedido).trim().replace(/[.!?]+$/, "").replace(/(?:,? (?:ai|agora|por favor|pra mim))+$/, "")), aberto = /^(?:google )?chrome$|android\.chrome/i.test(naFrente);
+  if (!qual || !(/chrome/.test(qual) || /navegador|browser/.test(qual) && aberto)) return null;
+  const item = NO_MENU.find(([r]) => r.test(resto.replace(new RegExp(`^${IR}`), "")))?.[1];
+  return item ? [...(aberto ? [] : ["abrir:Chrome"]), "Mais opções|Personalizar e controlar o Google Chrome|Mais", item] : null;
+}
+
 /** O endereço de uma página interna, no navegador dele. Pura. */
 export function paginaInterna(processo: string, pagina: NonNullable<NoNavegador["pagina"]>): string {
   const p = processo.toLowerCase();
@@ -138,6 +151,9 @@ const LUGARES: Record<string, [RegExp, string, string][]> = {
   "shopee.com.br": [[/^carrinho/, "/cart", "carrinho da Shopee"], [/^(?:compras|pedidos)/, "/user/purchase", "suas compras na Shopee"]],
   "open.spotify.com": [[/^(?:musicas )?curtidas/, "/collection/tracks", "músicas curtidas"]],
   "chess.com": [[/^(?:puzzles?|problemas|taticas)/, "/puzzles", "problemas do Chess.com"], [/^(?:contra o )?(?:computador|bots?)/, "/play/computer", "partida contra o computador"], [/^analise/, "/analysis", "análise do Chess.com"]],
+  "twitch.tv": [[/^(?:seguindo|(?:canais|lives) (?:que (?:eu )?sigo|seguid[oa]s))/, "/directory/following", "canais que você segue"]],
+  "linkedin.com": [[/^(?:vagas|empregos)/, "/jobs/", "vagas do LinkedIn"], [/^mensagens/, "/messaging/", "mensagens do LinkedIn"], [/^notificac/, "/notifications/", "notificações do LinkedIn"]],
+  "reddit.com": [[/^(?:mais )?popular(?:es)?/, "/r/popular/", "populares do Reddit"], [/^notificac/, "/notifications", "notificações do Reddit"]],
   "lichess.org": [[/^(?:puzzles?|problemas)/, "/training", "problemas do Lichess"], [/^analise/, "/analysis", "análise do Lichess"]],
 };
 /** A Steam e a Epic abrem direto no lugar pelo endereço delas. */

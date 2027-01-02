@@ -744,16 +744,19 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
 
   /** O que já deu certo antes, sem chamar a IA. Parou de bater com a tela: ela assume dali, sabendo o que já foi feito. */
   async function seguirSabido(botoes: string[], v: Visto): Promise<Fim | null> {
+    const abertos: string[] = [];
     for (let i = 0; i < botoes.length; i++) {
-      const acha = () => v.janela.elementos.filter((e) => e.tipo !== "Text" && semAcento(e.nome).trim() === semAcento(botoes[i]).trim());
+      if (botoes[i].startsWith("abrir:")) { const app = botoes[i].slice(6), f = await fazer({ acao: "abrir", texto: app, fala: `Abrindo ${app}`, arriscado: false }, v.foto); if (f) return f; if (/^não /.test(passos.at(-1) ?? "")) return null; v = await olhar(); continue; }
+      const nomes = [botoes[i], ...botoes[i].split("|")].map((n) => semAcento(n).trim()), doPrograma = nomes.length > 2;
+      const acha = () => v.janela.elementos.filter((e) => e.tipo !== "Text" && nomes.includes(semAcento(e.nome).trim()) && !(doPrograma && e.zona === "pagina"));
       let l = acha(); for (let vez = 0; i && !l.length && vez < 3; vez++) { await pausa(400, sinal); v = await olhar(); l = acha(); }
       // Dois iguais, ou uma chave que talvez já esteja como ele quer: aí é preciso pensar.
       if (sinal.aborted || v.janela.bloqueada || l.length !== 1 || l[0].estado || l[0].tipo === "CheckBox") return null;
       const e = l[0], f = await fazer({ acao: "clicar", fala: `Clicando em "${e.nome}"`, arriscado: false, x: e.x, y: e.y, alvo: e.nome, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } }, v.foto);
       if (f) return f; if (/^não /.test(passos.at(-1) ?? "") || ouvir()) return null;
-      const antes = v; v = await olhar(); if (!listaMudou(antes, v.janela) && !mudou(antes, v)) { passos[passos.length - 1] += " → a tela não mudou"; return null; }
+      abertos.push(e.nome); const antes = v; v = await olhar(); if (!listaMudou(antes, v.janela) && !mudou(antes, v)) { passos[passos.length - 1] += " → a tela não mudou"; return null; }
     }
-    return { fim: "feito", texto: `Pronto: ${botoes.join(", ")}.` };
+    return { fim: "feito", texto: `Pronto: ${abertos.join(", ")}.` };
   }
 
   try {
@@ -772,7 +775,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
       if (!d.login && robo < 2 && agora.janela.elementos.length < 25 && provaDeRobo(escritos(agora.janela))) { robo++; const f = await comEle("Continuar, depois que você provar na tela que não é um robô", "Certo, parei na verificação de robô. Essa é só com você."); if (f) return f; continue; }
       if (d.login) { const f = await cuidarDoLogin(agora); if (f === "olhar") { if (chamadas + verificou < 6) volta = Math.min(volta, MAX_VOLTAS - 6); continue; } if (f) return f; }
       else if (volta === 0 && !d.ensinada) roteiro = await d.atalho(agora.janela, d.pedido);
-      const sabido = volta === 0 && !roteiro && !d.ensinada && !d.cena && !d.login && !d.mostrar && !passos.length ? d.caminhoPronto?.(lugar, d.pedido) : null;
+      const sabido = volta === 0 && !roteiro && !d.ensinada && !d.cena && !d.login && !d.mostrar && !passos.length ? d.caminhoPronto?.(lugar, d.pedido, agora.janela.processo) : null;
       if (sabido) { const f = await seguirSabido(sabido, await comFoto()); if (f) return f; if (passos.length) continue; }
       if (roteiro) {
         if (roteiro.feito) { d.avisar("passo", { texto: roteiro.feito, alvo: null }); passos.push(roteiro.feito); }
