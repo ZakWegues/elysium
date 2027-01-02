@@ -1,7 +1,7 @@
 import { lugarDireto } from "./navegador";
 import type { EstadoDoLume } from "../../main/lume";
 import { pacotesNaLoja } from "../acharApp";
-import { dicaDaQueixa, gestoDeJanela, paginaDeAjustes, telaDoAjuste } from "./janelas";
+import { dicaDaQueixa, gestoDeJanela, soAQueixa, paginaDeAjustes, telaDoAjuste } from "./janelas";
 import { siteConhecido } from "../../actions/sites";
 import { nomeConhecido } from "./partes";
 import type { Atalho, Fim, Maos, Passo } from "./tipos";
@@ -112,15 +112,59 @@ const GESTOS: [RegExp, string, string][] = [
   [/^(?:aument\w*|sob\w*) (?:o )?(?:volume|som)$/, "volume_mais", "Aumentei o volume."],
   [/^(?:diminu\w*|abaix\w*|baix\w*) (?:o )?(?:volume|som)$/, "volume_menos", "Abaixei o volume."],
   [/^(?:silenci\w*|mut\w*|tir\w* o som)(?: (?:o )?(?:celular|som|volume))?$|^(?:deix|bot|coloc|poe)\w* (?:o celular )?(?:no|em) (?:mudo|silencioso)$/, "volume_zero", "Tirei o som da mídia."],
+  // 02/01: vão pelo Android, sem foto. Um APK mais velho responde que não sabe, e o cérebro faz do jeito dele.
+  [/^(?:divid\w*|separ\w*) (?:a )?tela(?: (?:em|no) (?:dois|duas|meio))?$|^(?:abr\w*|lig\w*) (?:a )?tela dividida$/, "dividir", "Dividi a tela."],
+  [/^(?:abr\w*|mostr\w*) (?:o )?menu (?:de )?(?:desligar|energia)$/, "energia", "Abri o menu de desligar."],
+  [/^(?:volt\w*|vai) (?:pro|para o|ao) (?:app|aplicativo) (?:anterior|de antes)$|^troc\w* de (?:app|aplicativo)$/, "app_anterior", "Voltei para o app de antes."],
+  [/^(?:paus\w*|par\w*) (?:a |o )?(?:musica|video|audio|som|podcast)$|^paus\w*$/, "midia_pausar", "Pausei."],
+  [/^(?:continu\w*|volt\w* a tocar|solt\w*|retom\w*|desp\w*) (?:a |o )?(?:musica|video|audio|podcast)$/, "midia_tocar", "Voltou a tocar."],
+  [/^(?:(?:pass\w*|pul\w*|toc\w*|vai)(?: (?:pra|para a|a))? )?proxima musica$|^(?:pass\w*|pul\w*) (?:a |essa |de )?musica$/, "midia_proxima", "Passei a música."],
+  [/^(?:volt\w* (?:a )?musica|(?:(?:toc\w*|volt\w*)(?: (?:pra|para a|a))? )?musica (?:anterior|de antes))$/, "midia_anterior", "Voltei a música."],
 ];
+/** "Alarme pras 7 e meia", "timer de 10 minutos": o app Relógio já com ele marcado. Recebe o texto sem acento. Pura. */
+export function alarmeNoCelular(t: string): { acao: string; fala: string } | null {
+  const c = /^(?:(?:bot|coloc|marc|cri|lig|poe|ponh|inici|comec|faz)\w* )?(?:um |o )?(?:timer|temporizador|cronometro) (?:de |pra |para |por |em )?(\d{1,3}|um|uma|meia) ?(segundo|seg|minuto|min|hora)s?(?: e (meia|meio))?$/.exec(t);
+  if (c) {
+    const n = /^uma?$/.test(c[1]) ? 1 : c[1] === "meia" ? 0.5 : Number(c[1]), s = Math.round((n + (c[3] ? 0.5 : 0)) * (c[2].startsWith("h") ? 3600 : c[2].startsWith("m") ? 60 : 1));
+    return s > 0 && s <= 86_400 ? { acao: `timer_${s}`, fala: `Timer de ${s % 60 ? `${s} segundos` : s % 3600 ? `${s / 60} minuto${s === 60 ? "" : "s"}` : `${s / 3600} hora${s === 3600 ? "" : "s"}`} ligado.` } : null;
+  }
+  const a = /^(?:(?:bot|coloc|marc|cri|lig|poe|ponh)\w* )?(?:um |o )?(?:alarme|despertador) (?:pra |pras |para |para as |as |das )(?:as )?(\d{1,2})(?:(?::|h| e )(\d{2}|meia))?(?: ?h(?:oras?)?)?(?: (?:da |de )?(manha|tarde|noite|madrugada))?$|^(?:me )?acord\w* (?:as |pras )(\d{1,2})(?:(?::|h| e )(\d{2}|meia))?(?: ?h(?:oras?)?)?(?: (?:da |de )?(manha|tarde|noite|madrugada))?$/.exec(t);
+  if (!a) return null;
+  const min = (a[2] ?? a[5]) === "meia" ? 30 : Number(a[2] ?? a[5] ?? 0), parte = a[3] ?? a[6]; let h = Number(a[1] ?? a[4]);
+  if ((parte === "tarde" || parte === "noite") && h < 12) h += 12;
+  return h < 24 && min < 60 ? { acao: `alarme_${String(h).padStart(2, "0")}${String(min).padStart(2, "0")}`, fala: `Alarme marcado para ${h}:${String(min).padStart(2, "0")}.` } : null;
+}
 const AJUSTES_DO_ANDROID: Record<string, string> = {
+  "network-vpn": "VPN", "network-mobilehotspot": "WIRELESS", quiethours: "ZEN_MODE", easeofaccess: "ACCESSIBILITY", "easeofaccess-magnifier": "ACCESSIBILITY", "easeofaccess-highcontrast": "ACCESSIBILITY", "easeofaccess-colorfilter": "ACCESSIBILITY", "privacy-location": "LOCATION_SOURCE", about: "DEVICE_INFO",
+  developers: "APPLICATION_DEVELOPMENT", signinoptions: "SECURITY", lockscreen: "SECURITY", typing: "INPUT_METHOD", nightlight: "NIGHT_DISPLAY", project: "CAST", "display-advanced": "DISPLAY",
   bluetooth: "BLUETOOTH", "network-wifi": "WIFI", "network-status": "WIRELESS", sound: "SOUND", display: "DISPLAY", "personalization-background": "DISPLAY", "personalization-colors": "DISPLAY", powersleep: "BATTERY_SAVER", storagesense: "INTERNAL_STORAGE",
   windowsupdate: "SYSTEM_UPDATE", notifications: "ALL_APPS_NOTIFICATION", appsfeatures: "APPLICATION", defaultapps: "MANAGE_DEFAULT_APPS", dateandtime: "DATE", regionlanguage: "LOCALE", privacy: "PRIVACY",
 };
+/** O que só um celular tem nas configurações. */
+const SO_DO_ANDROID: [RegExp, string, string][] = [
+  [/^(?:uso de )?dados(?: moveis)?$|^internet movel$/, "DATA_USAGE", "dados móveis"], [/^nfc$|^(?:pagamento )?(?:por )?aproximacao$/, "NFC", "NFC"], [/^(?:espelhar|espelhamento|transmitir|transmissao)(?: (?:de |a )?tela)?$/, "CAST", "espelhar a tela"],
+  [/^roaming$/, "DATA_ROAMING", "roaming"], [/^contas?$/, "SYNC", "contas"], [/^(?:chip|sim|operadora)$/, "NETWORK_OPERATOR", "operadora"], [/^(?:seguranca|senha|digital|desbloqueio)$/, "SECURITY", "segurança"], [/^legendas?$/, "CAPTIONING", "legendas"],
+  [/^(?:tela inicial padrao|launcher)$/, "HOME", "tela inicial"], [/^(?:rotacao|girar a tela)$/, "AUTO_ROTATE", "rotação da tela"], [/^(?:economia de )?bateria$/, "BATTERY_SAVER", "bateria"], [/^(?:sobre o telefone|versao do android)$/, "DEVICE_INFO", "informações do celular"],
+];
+/** A queixa que só faz sentido num celular: a tela certa, e o que olhar nela. Pura. */
+const QUEIXAS_DO_CELULAR: [RegExp, string, string][] = [
+  [/^(?:o |meu )?(?:(?:celular|telefone|armazenamento) )?(?:(?:ta|esta) )?(?:muito |quase )?(?:cheio|sem (?:espaco|memoria|armazenamento))$/, "INTERNAL_STORAGE", "o que ocupa mais espaço: conte os três maiores e pergunte o que pode sair. Não apague nada sozinho"],
+  [/^(?:a )?bateria (?:(?:ta |esta )?(?:acabando|acaba|descarregando|descarrega|gastando|indo)|(?:ta |esta )?durando|dura) ?(?:muito )?(?:rapido|pouco|rapida)?$/, "BATTERY_SAVER", "ligue a economia de bateria e veja quais apps gastam mais; conte quais são"],
+  [/^(?:a )?tela (?:(?:ta |esta |fica )?(?:girando|gira|virando|vira)(?: sozinha| toda hora)*|nao (?:gira|vira))$/, "AUTO_ROTATE", "a chave de girar automaticamente: girando sozinha, desligue; não gira, ligue"],
+  [/^(?:os |meus )?dados(?: moveis)? (?:(?:tao|estao) )?(?:acabando|acabaram|acabam|acabou)(?: rapido| muito rapido)?$/, "DATA_USAGE", "quais apps gastaram mais dados e a economia de dados, que pode ser ligada"],
+  [/^(?:o |meu )?(?:celular|telefone) (?:(?:ta|esta|fica) )?(?:muito |meio )?(?:lento|travando|lerdo)$/, "INTERNAL_STORAGE", "se o espaço está quase cheio, que é o que mais deixa um celular lento; conte o que achou"],
+  [/^(?:o )?(?:gps|mapa|maps|localizacao) (?:(?:ta|esta) )?(?:errad[oa]|nao (?:funciona|acha|pega)|perdid[oa])$/, "LOCATION_SOURCE", "se a localização está ligada e se a precisão do Google está ligada"],
+  [/^(?:o )?teclado (?:(?:ta|esta|fica) )?(?:pequeno|grande|trocando as letras|corrigindo (?:errado|tudo)|em ingles)$/, "INPUT_METHOD", "o teclado em uso: entre nele e mexa em altura, correção ou idioma, conforme a queixa"],
+];
+export function queixaDoCelular(pedido: string): { tela: string; dica: string } | null {
+  const t = soAQueixa(pedido), q = QUEIXAS_DO_CELULAR.find(([r]) => r.test(t) || r.test(norm(semDizerCelular(t)))); // "a bateria do celular" e "o celular tá cheio"
+  return q ? { tela: q[1], dica: `Isto é uma queixa, não um pedido de informação: resolva. Nesta tela, olhe: ${q[2]}.` } : null;
+}
 /** "Tira um print", "liga a lanterna", "abre as configurações de Wi-Fi": a ordem para o Android, ou null. Pura. */
 export function gestoNoCelular(pedido: string): { acao: string; fala: string } | null {
   const t = norm(semDizerCelular(pedido)).replace(/[.!?]+$/, "").replace(/^(?:(?:lume|ei|agora|ai|por favor|pode)[, ]+)+/, "").replace(/(?:,? (?:ai|agora|por favor|pra mim))+$/, "").trim();
   const g = GESTOS.find(([r]) => r.test(t)); if (g) return { acao: g[1], fala: g[2] };
+  const hora = alarmeNoCelular(t); if (hora) return hora;
   // Fechar um app, no celular, é sair dele. "Fecha o aviso" é outra coisa: só com nome de app.
   const sai = /^(?:fech\w*|sai|sair) (?:(?:o|a|do|da) )?(.+)$/.exec(t); if (sai && nomeConhecido(sai[1])) return { acao: "inicio", fala: "Fui para a tela inicial." };
   // Reels, Shorts e TikTok trocam de vídeo rolando.
@@ -132,6 +176,8 @@ export function gestoNoCelular(pedido: string): { acao: string; fala: string } |
   if (igual?.op === "tecla" && /^page/.test(igual.combo)) return { acao: igual.combo === "pageup" ? "rolar_cima" : "rolar_baixo", fala: `${igual.fala}.` };
   const v = /^(?:(?:bot|coloc|deix|poe|ponh)\w* )?(?:o )?(?:volume|som) (?:no|em|a|pra|para) (maximo|talo|ultimo|metade|\d{1,3})(?: ?%| por cento)?$/.exec(t);
   if (v) { const n = /^(?:maximo|talo|ultimo)$/.test(v[1]) ? 100 : v[1] === "metade" ? 50 : Math.min(100, Number(v[1])); return { acao: `volume_${n}`, fala: `Volume em ${n}%.` }; }
+  const nela = /^(?:abr\w*|vai (?:em|na|nas|pra|para)|entr\w* (?:em|na|nas)) (?:as? |os? )?(?:configurac(?:ao|oes)|ajustes?|opcoes) (?:de |do |da |dos |das )(.+)$/.exec(t), so = nela && SO_DO_ANDROID.find(([r]) => r.test(nela[1]));
+  if (so) return { acao: `ajustes_${so[1]}`, fala: `Abri as configurações de ${so[2]}.` };
   const p = /^(?:abr\w*|vai (?:em|na|nas|pra|para)|entr\w* (?:em|na|nas)) /.test(t) ? paginaDeAjustes(t.replace(/^(?:abr\w*|vai \S+|entr\w* \S+) /, "")) : null, tela = p && AJUSTES_DO_ANDROID[p.uri.slice(12)];
   return tela ? { acao: `ajustes_${tela}`, fala: `Abri as configurações de ${p!.nome}.` } : null;
 }
@@ -144,6 +190,7 @@ export function telaDaChave(pedido: string): string | null {
   const m = /^(?:(?:lume|ei|agora|ai|por favor|pode)[, ]+)*(?:lig|deslig|ativ|desativ|habilit|desabilit)\w* (?:o |a )?(.+)$/.exec(norm(semDizerCelular(pedido)).replace(/[.!?]+$/, ""));
   const tela = m && ([[/^wi-?fi$/, "WIFI"], [/^bluetooth$/, "BLUETOOTH"], [/^modo aviao$/, "AIRPLANE_MODE"], [/^(?:localizacao|gps)$/, "LOCATION_SOURCE"], [/^nfc$/, "NFC"], [/^(?:economia de (?:bateria|energia)|modo de economia)$/, "BATTERY_SAVER"], [/^modo escuro$/, "DISPLAY"]] as const).find(([r]) => r.test(m[1]));
   if (tela) return `ajustes_${tela[1]}`;
+  const q = queixaDoCelular(pedido); if (q) return `ajustes_${q.tela}`;
   // "A letra do celular tá pequena": a mesma página da queixa no PC, no Android.
   const limpo = semDizerCelular(pedido), pagina = dicaDaQueixa(limpo) ? telaDoAjuste(limpo)!.slice(12) : "", la = /^(?:easeofaccess-display|nightlight|powersleep)$/.test(pagina) ? "DISPLAY" : AJUSTES_DO_ANDROID[pagina];
   return la ? `ajustes_${la}` : null;

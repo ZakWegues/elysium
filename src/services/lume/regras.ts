@@ -134,6 +134,8 @@ function conferir(bruto: unknown, elementos: Elemento[], jaFoi?: (alvo: string) 
   let lista = Array.isArray(o?.passos) ? o.passos : o?.acao ? [o] : [];
   // No menu de um jogo ele recomeça o plano do início: o clique que já foi repetido dá a vez ao seguinte.
   while (jaFoi && lista.length > 1 && lista[0]?.acao === "clicar" && lista[0].id == null && jaFoi(String(lista[0].alvo ?? "")) && lista[1]?.acao !== "concluir") lista = lista.slice(1);
+  // Num jogo não há campo para ganhar o foco: sem clicar na busca antes, o texto não vai para lugar nenhum (02/01).
+  if (jaFoi && lista[0]?.acao === "escrever" && /\b(?:busc|pesquis|search|lupa|procur)/.test(semAcento(lista[0].alvo ?? ""))) lista = [{ acao: "clicar", alvo: lista[0].alvo, fala: "Clicando na busca" }, ...lista];
   if (!lista.length) throw new Error("resposta sem passos");
   const sai: Passo[] = []; let jaEsta = "";
   const teclas = temTeclado(elementos);

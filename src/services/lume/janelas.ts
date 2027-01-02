@@ -296,7 +296,7 @@ const TROCAS: [RegExp, string][] = [
   [/^(?:a )?(?:tela|imagem|monitor) (?:ta |esta |fica )?(?:piscando|tremendo|travando|lent[ao]|com pouco hz|em 60 ?hz)$/, "display-advanced"],
 ];
 /** "Mano, ajeita o mouse que tá muito rápido aí" → "o mouse tá muito rápido". Pura. */
-function soAQueixa(pedido: string): string {
+export function soAQueixa(pedido: string): string {
   let t = semAcento(pedido).trim().replace(/[.!?]+$/, "").replace(/[,;]+/g, " ").replace(/\s+/g, " ");
   const PEDE = "(?:ajeit|arrum|resolv|consert|corrig|melhor|regul)\\w*";
   t = t.replace(/^(?:(?:lume|ely|ei|mano|cara|po|olha|opa|oi|tipo|entao|aqui|e que|por favor|acho que|parece que) )+/, "");

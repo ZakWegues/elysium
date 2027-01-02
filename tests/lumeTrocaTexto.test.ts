@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mesmoDado } from "../src/services/lume/insistir";
+import { mesmoDado, nomesProcurados, temNome } from "../src/services/lume/insistir";
 import { lerPassos } from "../src/services/lume/regras";
 import type { Elemento } from "../src/services/lume/tipos";
 
@@ -31,5 +31,20 @@ describe("Lume: foto leve", () => {
     expect(listaBasta(`Controles:\n${l(8)}`)).toBe(true); expect(listaBasta(`Controles:\n${l(3)}`)).toBe(false);
     expect(listaBasta(`Controles do PRÓPRIO NAVEGADOR:\n${l(9)}\n\nControles da PÁGINA aberta:\n${l(1)}`)).toBe(false);
     expect(listaBasta("Controles:\n(nenhum lido, use a foto)")).toBe(false);
+  });
+});
+
+describe("Lume: rolar sabendo o que procura", () => {
+  it("tira o nome da fala ou do pedido, menos o que já está na tela", () => {
+    expect(nomesProcurados("Rolando a lista para encontrar a Zilda.", "abre o contato da zilda", ["Ana", "Bruno"])).toEqual(["zilda"]);
+    expect(nomesProcurados("Rolando", "abre a conversa da Ana Clara", ["Mariana", "Ana"])).toEqual(["ana clara"]);
+    expect(nomesProcurados("Rolando a lista", "abre o contato da Zilda", ["Zilda Souza"])).toEqual([]);
+    expect(nomesProcurados("Rolando para ver mais", "rola a tela", [])).toEqual([]);
+    expect(temNome("mariana | ana paula", "ana")).toBe(true); expect(temNome("mariana", "ana")).toBe(false);
+  });
+  it("no jogo, escrever na busca clica nela antes", () => {
+    const r = lerPassos({ vejo: "", passos: [{ acao: "escrever", texto: "Thor", alvo: "campo BUSCAR... no alto", fala: "x" }] }, [], () => false);
+    expect(r.passos.map((p) => p.acao)).toEqual(["clicar", "escrever"]); expect(r.passos[0].procurar).toBe("campo BUSCAR... no alto");
+    expect(lerPassos({ vejo: "", passos: [{ acao: "escrever", texto: "oi", alvo: "chat do time", fala: "x" }] }, [], () => false).passos).toHaveLength(1);
   });
 });

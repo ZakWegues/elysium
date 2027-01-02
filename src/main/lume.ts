@@ -12,7 +12,7 @@ import { COMO_SOLO, dicaDeJogo, falaDeJogo, jogoDaConversa, jogoDaTela, jogoDoPe
 import { acharEnsinada, descreverPasso, juntarEventos, limparEnsinadas, pediuParaEnsinar, pediuSoMostrar, type Ensinada, type Evento } from "../services/lume/ensino";
 import { MaosDoWindows } from "../services/lume/maos";
 import { Saidas } from "../services/lume/saidas";
-import { abrirNoCelular, chaveNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, motivoDoCelular, pedeCuidado, pedeNoPc, pedeSom, perigoNoCelular, pesquisarNoCelular, semDizerCelular, semDizerPc, siteNoPedido, soAbrir, tarefaDoCelular, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
+import { abrirNoCelular, chaveNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, motivoDoCelular, pedeCuidado, pedeNoPc, pedeSom, perigoNoCelular, pesquisarNoCelular, queixaDoCelular, semDizerCelular, semDizerPc, siteNoPedido, soAbrir, tarefaDoCelular, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
 import { ehDaEly, ehTarefaDoLume, parteDaEly } from "../services/lume/ponte";
 import { abrirConversa, conversaPedida, limparContatos, musicaPedida, tocarNoSpotify } from "../services/lume/diretoNoCelular";
 import * as spotify from "../services/spotify";
@@ -783,7 +783,7 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
       const chave = cel ? telaDaChave(parte) : null, troca = cel || noJogo || partida || aprendida || mostrar ? null : telaDoAjuste(parte);
       if (cel && chave) await fazerNoCelular(cel, { acao: chave, fala: "" }, dormir);
       if (troca) { await shell.openExternal(troca); await dormir(900); await m.pedir("assentar", { max: 1500 }); }
-      const queixa = troca || chave ? dicaDaQueixa(cel ? semDizerCelular(parte) : parte, !!cel) : ""; if (queixa) contexto = [contexto, queixa].filter(Boolean).join("\n");
+      const queixa = troca || chave ? (cel && queixaDoCelular(parte)?.dica) || dicaDaQueixa(cel ? semDizerCelular(parte) : parte, !!cel) : ""; if (queixa) contexto = [contexto, queixa].filter(Boolean).join("\n");
       const dica = noJogo || partida || aprendida || mostrar || gestoDeJanela(parte) || /^(?:me )?(?:escrev|digit|anot|mand|respond|envi|pesquis|procur|busc)/.test(semAcento(parte)) ? "" : dicaDeJogo(parte);
       const so = noJogo || cel ? null : gestoDeJanela(parte), trava = so && "alvo" in so && so.alvo ? so.alvo : "";
       if (trava) contexto = [contexto, `Mexa SÓ em "${trava}". Não feche, não minimize e não clique em nenhuma outra janela. Se não achar, conclua dizendo que não achou.`].filter(Boolean).join("\n");

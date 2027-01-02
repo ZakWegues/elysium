@@ -43,15 +43,24 @@ export function botaoQueFalta(pedido: string, elementos: readonly Elemento[], ul
   return resta.length === 1 ? resta[0].nome : "";
 }
 
-/** Campo que já vem com um nome de exemplo ("Minha playlist nº 2"): o nome novo entra no lugar, e não grudado. Pura. */
 /** "5/3/2027" e "05/03/2027", ou dois textos que ele mesmo grudou: o novo entra no lugar do velho. Pura. */
 export function mesmoDado(tem: string, novo: string, meus: readonly string[]): boolean {
   const so = (t: string) => (t.match(/\d+/g) ?? []).map(Number).join("/"), t = tem.trim(), n = novo.trim();
   if (!t || t === n) return false;
   return /^[\d\s./:-]+$/.test(t) && /^[\d\s./:-]+$/.test(n) && so(t) === so(n) || meus.some((m) => m.trim() !== n && m.trim() && t === `${m.trim()}${n}`);
 }
+/** Campo que já vem com um nome de exemplo ("Minha playlist nº 2"): o nome novo entra no lugar, e não grudado. Pura. */
 export const trocaInteiro = (campo: string, tem: string, pedido: string): boolean =>
   !!tem.trim() && /\b(?:nome|titulo|name|title)\b/.test(semAcento(campo)) && !/\b(?:complet|continu|acrescent|adicion|inclu|no (?:fim|final|comeco))/.test(semAcento(pedido));
+
+/** "Rolando para achar a Zilda": os nomes que ele procura e que ainda não estão na tela. Com eles a rolagem segue sozinha até aparecer. Pura. */
+export function nomesProcurados(fala: string, pedido: string, naTela: readonly string[]): string[] {
+  const tela = semAcento(naTela.join(" | ")), sai = new Set<string>();
+  for (const t of [fala, pedido]) for (const m of t.trim().matchAll(/(?<=\S\s+|["“'])\p{Lu}[\p{L}\d]{2,}(?: \p{Lu}[\p{L}\d]+)*/gu)) { const n = semAcento(m[0]); if (!temNome(tela, n)) sai.add(n); }
+  return [...sai];
+}
+/** O nome inteiro, e não um pedaço de outro: "Ana" não está em "Mariana". Os dois já sem acento. Pura. */
+export const temNome = (onde: string, nome: string): boolean => new RegExp(`(?<![a-z0-9])${nome}(?![a-z0-9])`).test(onde);
 
 const ROBO = /\bnao (?:sou|e) (?:um )?robo\b|\bnot a robot\b|\b(?:verif\w+|confirm\w+) (?:que |se )?(?:voce e|you are) (?:um )?human|\bsou human[oa]\b|\b(?:resolva|complete|solve) [^|]{0,30}captcha/;
 /** "Não sou um robô", fora do rodapé: isso é só com ele. Pura. */

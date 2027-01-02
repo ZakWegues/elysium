@@ -2,7 +2,7 @@
 import { descreverPasso, ordemPara, parecidoCom, type Ensinada, type PassoEnsinado } from "./ensino";
 import { APONTA, campoDeCartao, campoDeNome, contaSemPedir, daParaMandarDaqui, horariosParaEle, jaFez, saiuNoVisor, contaFeita, semPromessa, soPalpite, lerPassos, mensagemNaBusca, motivoParaConfirmar, naoEhConversa, peloNome, programaDeRecado, recadoPara, semAcento, semPedir, semResultado, usaDados } from "./regras";
 import { entender, iconeCerto } from "./rapido";
-import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, mesmoDado, provaDeRobo, trocaInteiro } from "./insistir";
+import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, mesmoDado, nomesProcurados, provaDeRobo, temNome, trocaInteiro } from "./insistir";
 import type { Pegada } from "./caminhos";
 import { porZonas, zonaErrada } from "./navegador";
 import { ehNavegadorWeb, lugarDe, resgateGratis, situacao, tampar, type Lugar } from "./lugar";
@@ -636,17 +636,17 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
         feito = `apertei ${p.tecla}`;
       } else if (p.acao === "rolar") { 
         // Com o nome do que procura, rola até ele aparecer, sem perguntar ao cérebro a cada tela.
-        let achou = false, vezes = 0, tela = "";
+        const nomes = nomesProcurados(p.fala ?? "", d.pedido, [...atual.elementos.map((e) => e.nome), ...(atual.textos ?? [])]); let achou = false, vezes = 0, tela = "", visto = "";
         do {
           await maos.pedir("rolar", { passos: p.passos }); vezes++;
-          if (!p.ate) break;
+          if (!p.ate && !nomes.length) break;
           await maos.pedir("assentar", { max: 500 });
           const j = await maos.pedir<Janela>("janela", { ignorar: d.pid }), nova = retrato(j);
-          achou = !!peloNome(p.ate, j.elementos ?? []);
+          visto = nomes.find((n) => (j.elementos ?? []).some((e) => temNome(semAcento(e.nome), n))) ?? ""; achou = !!visto || !!p.ate && !!peloNome(p.ate, j.elementos ?? []);
           if (nova === tela) break; // chegou ao fim
           tela = nova;
         } while (!achou && vezes < 12 && !sinal.aborted);
-        feito = `rolei ${vezes}x para ${(p.passos ?? 0) > 0 ? "cima" : "baixo"}${p.ate ? (achou ? `, "${p.ate}" apareceu` : `, "${p.ate}" não apareceu`) : ""}`;
+        feito = `rolei ${vezes}x para ${(p.passos ?? 0) > 0 ? "cima" : "baixo"}${p.ate || nomes.length ? (achou ? `, "${visto || p.ate}" apareceu` : `, "${nomes[0] ?? p.ate}" não apareceu`) : ""}`;
       }
       else {
         // Acaba assim que a tela muda; se ela segue se mexendo, a paciência é o dobro.
@@ -854,7 +854,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
         const semDado = (t: string) => esconderNoTexto(t, d.ficha ?? {});
         const dados = { aoMirar, aoEsperar: (s: number, aqui?: boolean) => d.avisar("estado", aqui ? `A cota grátis acabou. Vou usar a IA do PC, que é mais lenta: abre em até 2 minutos (${s} s)` : `Esperando a vez na IA grátis: ${s} s`), celular: d.celular, contexto: semDado(contexto), pedido: semSenhaDita(pedidoAgora), conversa: d.conversa.map((c) => ({ ...c, texto: semDado(c.texto) })), passos: passos.map(semDado), noFim: / já está no fim/.test(passos.at(-1) ?? ""), janela: { ...agora.janela, titulo: semDado(agora.janela.titulo), textos: agora.janela.textos?.map(semDado), ...(tapada ? { textos: [], titulo: lugar.app } : {}), elementos: tapada ? [] : agora.janela.elementos.filter((e) => !((semEfeito.get(e.nome) ?? 0) >= 2)) }, jpg: tapada ? "" : agora.foto.jpg, icones: await lerIcones(), apelidos: [...(agora.janela.elementos.some((e) => ["Edit", "ComboBox", "Document"].includes(e.tipo) && !/pesquis|busca|search|procur/.test(semAcento(e.nome))) ? Object.keys(d.ficha ?? {}) : []), ...(d.senha && agora.janela.elementos.some((e) => e.senha) ? ["usuario", "senha"] : [])] };
         r = await d.pensar(dados, sinal, (t) => lerPassos(t, agora.janela.elementos, d.cena ? (alvo) => jaRepetiu(alvo, passos) : undefined));
-        invalidas = 0;
+        invalidas = 0; if (d.cena && r.passos.length > 1 && r.passos[1].acao === "escrever" && /a busca está pronta/.test(passos.at(-1) ?? "")) r.passos.shift();
         const saiu = await (indo as Promise<Erro | null> | null); if (saiu?.parado) throw saiu;
       } catch (err) {
         const e = err as Erro;

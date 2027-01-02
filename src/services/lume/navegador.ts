@@ -137,22 +137,26 @@ export function zonaErrada(pedido: string, alvo: string, zona: Zona | undefined)
 // ── Lugares dentro dos sites ───────────────────────────────────────────────────────────────
 const LUGARES: Record<string, [RegExp, string, string][]> = {
   "youtube.com": [[/^historico/, "/feed/history", "histórico do YouTube"], [/^inscric(?:ao|oes)/, "/feed/subscriptions", "inscrições do YouTube"], [/^(?:videos )?(?:curtidos|que (?:eu )?curti)/, "/playlist?list=LL", "vídeos curtidos"], [/^(?:assistir|ver) (?:mais tarde|depois)/, "/playlist?list=WL", "Assistir mais tarde"], [/^(?:playlists|biblioteca)/, "/feed/playlists", "playlists do YouTube"], [/^shorts/, "/shorts", "Shorts"], [/^(?:estudio|studio|meu canal)/, "https://studio.youtube.com", "YouTube Studio"]],
-  "mail.google.com": [[/^(?:enviados|e-?mails enviados)/, "/mail/u/0/#sent", "e-mails enviados"], [/^rascunhos/, "/mail/u/0/#drafts", "rascunhos"], [/^spam/, "/mail/u/0/#spam", "spam"], [/^lixeira/, "/mail/u/0/#trash", "lixeira do Gmail"], [/^(?:favoritos|com estrela|estrelados)/, "/mail/u/0/#starred", "e-mails com estrela"], [/^(?:e-?mail novo|novo e-?mail|escrever)/, "/mail/?view=cm&fs=1", "um e-mail novo"], [/^(?:nao lidos|e-?mails nao lidos)/, "/mail/u/0/#search/is%3Aunread", "e-mails não lidos"]],
-  "drive.google.com": [[/^recentes/, "/drive/recent", "arquivos recentes do Drive"], [/^compartilhados/, "/drive/shared-with-me", "compartilhados comigo"], [/^lixeira/, "/drive/trash", "lixeira do Drive"], [/^(?:favoritos|com estrela)/, "/drive/starred", "arquivos com estrela"]],
-  "classroom.google.com": [[/^(?:pendentes|pendencias|(?:tarefas|atividades) pendentes|o que falta|a fazer|tarefas|atividades)/, "/u/0/a/not-turned-in/all", "pendentes do Classroom"], [/^(?:entregues|concluidas|(?:tarefas|atividades) (?:entregues|feitas|concluidas))/, "/u/0/a/turned-in/all", "atividades entregues"], [/^(?:atrasadas|(?:tarefas|atividades) atrasadas)/, "/u/0/a/missing/all", "atividades atrasadas"]],
+  "mail.google.com": [[/^(?:configurac|ajustes)/, "/mail/u/0/#settings/general", "configurações do Gmail"], [/^(?:importantes|e-?mails importantes)/, "/mail/u/0/#imp", "e-mails importantes"], [/^todos os e-?mails/, "/mail/u/0/#all", "todos os e-mails"], [/^(?:enviados|e-?mails enviados)/, "/mail/u/0/#sent", "e-mails enviados"], [/^rascunhos/, "/mail/u/0/#drafts", "rascunhos"], [/^spam/, "/mail/u/0/#spam", "spam"], [/^lixeira/, "/mail/u/0/#trash", "lixeira do Gmail"], [/^(?:favoritos|com estrela|estrelados)/, "/mail/u/0/#starred", "e-mails com estrela"], [/^(?:e-?mail novo|novo e-?mail|escrever)/, "/mail/?view=cm&fs=1", "um e-mail novo"], [/^(?:nao lidos|e-?mails nao lidos)/, "/mail/u/0/#search/is%3Aunread", "e-mails não lidos"]],
+  "drive.google.com": [[/^(?:armazenamento|espaco)/, "/drive/quota", "espaço usado no Drive"], [/^recentes/, "/drive/recent", "arquivos recentes do Drive"], [/^compartilhados/, "/drive/shared-with-me", "compartilhados comigo"], [/^lixeira/, "/drive/trash", "lixeira do Drive"], [/^(?:favoritos|com estrela)/, "/drive/starred", "arquivos com estrela"]],
+  "classroom.google.com": [[/^(?:calendario|agenda)/, "/u/0/calendar/this-week/course/all", "agenda do Classroom"], [/^(?:pendentes|pendencias|(?:tarefas|atividades) pendentes|o que falta|a fazer|tarefas|atividades)/, "/u/0/a/not-turned-in/all", "pendentes do Classroom"], [/^(?:entregues|concluidas|(?:tarefas|atividades) (?:entregues|feitas|concluidas))/, "/u/0/a/turned-in/all", "atividades entregues"], [/^(?:atrasadas|(?:tarefas|atividades) atrasadas)/, "/u/0/a/missing/all", "atividades atrasadas"]],
   "instagram.com": [[/^(?:direct|mensagens|dms?|conversas)/, "/direct/inbox/", "mensagens do Instagram"], [/^explorar/, "/explore/", "Explorar"], [/^reels/, "/reels/", "Reels"]],
   "x.com": [[/^(?:mensagens|dms?)/, "/messages", "mensagens do X"], [/^notificac/, "/notifications", "notificações do X"], [/^(?:itens )?salvos/, "/i/bookmarks", "itens salvos"], [/^explorar/, "/explore", "Explorar"]],
   "tiktok.com": [[/^mensagens/, "/messages", "mensagens do TikTok"], [/^explorar/, "/explore", "Explorar"], [/^seguindo/, "/following", "Seguindo"]],
   "facebook.com": [[/^marketplace/, "/marketplace", "Marketplace"], [/^grupos/, "/groups", "grupos"], [/^amigos/, "/friends", "amigos"], [/^(?:mensagens|conversas)/, "/messages", "mensagens do Facebook"], [/^notificac/, "/notifications", "notificações do Facebook"]],
   "github.com": [[/^notificac/, "/notifications", "notificações do GitHub"], [/^issues/, "/issues", "issues"], [/^(?:prs?|pull requests?)/, "/pulls", "pull requests"], [/^(?:estrelas|favoritos)/, "/stars", "estrelas do GitHub"], [/^(?:repositorio novo|novo repositorio)/, "/new", "um repositório novo"], [/^(?:configurac|ajustes)/, "/settings/profile", "configurações do GitHub"]],
-  "netflix.com": [[/^(?:minha )?lista/, "/browse/my-list", "sua lista da Netflix"]],
+  "netflix.com": [[/^(?:conta|assinatura|plano)/, "/account", "sua conta da Netflix"], [/^(?:minha )?lista/, "/browse/my-list", "sua lista da Netflix"]],
   "mercadolivre.com.br": [[/^(?:compras|pedidos)/, "https://myaccount.mercadolivre.com.br/my_purchases/list", "suas compras no Mercado Livre"], [/^favoritos/, "https://myaccount.mercadolivre.com.br/bookmarks/list", "favoritos do Mercado Livre"], [/^carrinho/, "/gz/cart", "carrinho do Mercado Livre"], [/^ofertas/, "/ofertas", "ofertas do Mercado Livre"]],
-  "amazon.com.br": [[/^(?:pedidos|compras)/, "/gp/css/order-history", "seus pedidos na Amazon"], [/^carrinho/, "/gp/cart/view.html", "carrinho da Amazon"], [/^(?:lista de desejos|desejos)/, "/hz/wishlist/ls", "lista de desejos"]],
+  "amazon.com.br": [[/^ofertas/, "/deals", "ofertas da Amazon"], [/^(?:pedidos|compras)/, "/gp/css/order-history", "seus pedidos na Amazon"], [/^carrinho/, "/gp/cart/view.html", "carrinho da Amazon"], [/^(?:lista de desejos|desejos)/, "/hz/wishlist/ls", "lista de desejos"]],
   "shopee.com.br": [[/^carrinho/, "/cart", "carrinho da Shopee"], [/^(?:compras|pedidos)/, "/user/purchase", "suas compras na Shopee"]],
-  "open.spotify.com": [[/^(?:musicas )?curtidas/, "/collection/tracks", "músicas curtidas"]],
+  "open.spotify.com": [[/^(?:conta|assinatura|plano)/, "https://www.spotify.com/account/overview/", "sua conta do Spotify"], [/^(?:musicas )?curtidas/, "/collection/tracks", "músicas curtidas"]],
   "chess.com": [[/^(?:puzzles?|problemas|taticas)/, "/puzzles", "problemas do Chess.com"], [/^(?:contra o )?(?:computador|bots?)/, "/play/computer", "partida contra o computador"], [/^analise/, "/analysis", "análise do Chess.com"]],
   "twitch.tv": [[/^(?:seguindo|(?:canais|lives) (?:que (?:eu )?sigo|seguid[oa]s))/, "/directory/following", "canais que você segue"]],
-  "linkedin.com": [[/^(?:vagas|empregos)/, "/jobs/", "vagas do LinkedIn"], [/^mensagens/, "/messaging/", "mensagens do LinkedIn"], [/^notificac/, "/notifications/", "notificações do LinkedIn"]],
+  "linkedin.com": [[/^(?:meu )?perfil/, "/in/me/", "seu perfil do LinkedIn"], [/^(?:vagas|empregos)/, "/jobs/", "vagas do LinkedIn"], [/^mensagens/, "/messaging/", "mensagens do LinkedIn"], [/^notificac/, "/notifications/", "notificações do LinkedIn"]],
+  "play.google.com": [[/^assinaturas/, "/store/account/subscriptions", "assinaturas da Play Store"], [/^(?:historico|compras|pedidos)/, "/store/account/orderhistory", "compras da Play Store"], [/^jogos/, "/store/games", "jogos da Play Store"]],
+  "myaccount.google.com": [[/^seguranca/, "/security", "segurança da conta Google"], [/^(?:dispositivos|aparelhos)/, "/device-activity", "aparelhos com a sua conta Google"], [/^(?:dados|privacidade)/, "/data-and-privacy", "dados e privacidade da conta Google"]],
+  "discord.com": [[/^(?:amigos|mensagens|conversas|dms?)/, "/channels/@me", "amigos e conversas do Discord"]],
+  "aliexpress.com": [[/^(?:compras|pedidos)/, "https://www.aliexpress.com/p/order/index.html", "seus pedidos no AliExpress"], [/^carrinho/, "https://www.aliexpress.com/p/shoppingcart/index.html", "carrinho do AliExpress"]],
   "reddit.com": [[/^(?:mais )?popular(?:es)?/, "/r/popular/", "populares do Reddit"], [/^notificac/, "/notifications", "notificações do Reddit"]],
   "lichess.org": [[/^(?:puzzles?|problemas)/, "/training", "problemas do Lichess"], [/^analise/, "/analysis", "análise do Lichess"]],
 };
@@ -161,6 +165,8 @@ const NO_PC: [RegExp, [RegExp, string, string][]][] = [
   [/^steam$/, [[/^(?:biblioteca|(?:meus )?jogos)/, "steam://open/games", "biblioteca da Steam"], [/^(?:downloads?|transferencias)/, "steam://open/downloads", "downloads da Steam"], [/^(?:amigos|conversas|chat)/, "steam://open/friends", "amigos da Steam"], [/^(?:configurac|ajustes)/, "steam://open/settings", "configurações da Steam"], [/^loja/, "steam://store", "loja da Steam"]]],
   [/^epic(?: ?games?)?(?: store)?$/, [[/^(?:biblioteca|(?:meus )?jogos)/, "com.epicgames.launcher://library", "biblioteca da Epic"], [/^loja/, "com.epicgames.launcher://store", "loja da Epic"]]],
 ];
+/** Lugares de quem também é um app: "abre a Play Store" segue abrindo o app, e só um canto dela vai pelo endereço. */
+const CASAS_SO_DAQUI: [RegExp, string][] = [[/^(?:google )?play(?: ?store)?$/, "https://play.google.com"], [/^(?:minha )?conta (?:do )?google$/, "https://myaccount.google.com"], [/^ali ?express$/, "https://aliexpress.com"], [/^discord$/, "https://discord.com"]];
 /** O que se cria já no lugar certo. */
 const NOVOS: [RegExp, string, string][] = [[/^(?:documento|texto|google docs?)/, "https://docs.new", "um documento novo"], [/^planilha/, "https://sheets.new", "uma planilha nova"], [/^(?:apresentacao|slides?)/, "https://slides.new", "uma apresentação nova"], [/^formulario/, "https://forms.new", "um formulário novo"], [/^(?:reuniao|chamada)/, "https://meet.new", "uma reunião nova"]];
 
@@ -168,6 +174,9 @@ const NOVOS: [RegExp, string, string][] = [[/^(?:documento|texto|google docs?)/,
 export function lugarDireto(pedido: string, anterior = "", casaDe: (nome: string) => string | null = () => null, noCelular = false): { url: string; nome: string } | null {
   const t = semAcento(pedido).trim().replace(/[.!?]+$/, "").replace(/^(?:(?:lume|ei|agora|ai|por favor|pode|me|mano)[, ]+)+/, "").replace(/(?: (?:ai|agora|por favor|pra mim))+$/, "");
   if (!t || t.length > 70) return null;
+  // "Como eu chego no Parque Ibirapuera": o Maps já com a rota. Chamar carro é outra coisa.
+  const rota = /^(?:(?:mostr|trac|ve|v[eê]|abr|faz|calcul)\w* )?(?:a |uma |o )?(?:rota|trajeto|como (?:e que )?(?:eu )?(?:chego|chegar|faco pra chegar|faz pra chegar|vou)|quanto tempo (?:leva|demora|da) (?:daqui )?(?:pra chegar|ate)?) ?(?:daqui )?(?:ate (?:o |a )?|pra |pro |para (?:o |a )?|n[oa] |em |ao? )(.{3,60})$/.exec(t);
+  if (rota && !/\b(?:uber|99|taxi|final|pagina|site|tela|configurac\w*|pasta|nivel|chefe|missao)\b/.test(rota[1])) { const onde = rota[1].replace(/ (?:no|pelo) (?:google )?maps$/, ""); return { url: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(onde)}`, nome: `a rota até ${onde}` }; }
   const novo = /^(?:cri|abr|comec|inici|faz)\w* (?:um |uma )?(?:(?:nov[oa]) )?(.+?)(?: (?:nov[oa]|em branco))?(?: n[oa] (?:google(?: docs?| drive| planilhas| meet| apresentacoes)?|docs|drive|meet))?$/.exec(t);
   if (novo && /\b(?:nov[oa]|em branco)\b/.test(t) && /\b(?:google|docs|drive|meet|planilhas)\b/.test(t)) { const n = NOVOS.find(([r]) => r.test(novo[1])); if (n) return { url: n[1], nome: n[2] }; }
   const semVerbo = t.replace(new RegExp(`^${IR}`), ""); if (semVerbo === t && !anterior && !/ (?:d[oa]|n[oa]) /.test(t)) return null;
@@ -175,9 +184,9 @@ export function lugarDireto(pedido: string, anterior = "", casaDe: (nome: string
   const tentativas: [string, string][] = [...partes.map((m): [string, string] => [semVerbo.slice(0, m.index), m[1]]), ...(antes && !partes.length ? [[semVerbo, antes] as [string, string]] : [])];
   for (const [coisa, site] of tentativas) {
     const pc = noCelular ? null : NO_PC.find(([r]) => r.test(site))?.[1].find(([r]) => r.test(coisa)); if (pc) return { url: pc[1], nome: pc[2] };
-    const casa = nomeDeSite(site) && casaDe(site); if (!casa) continue;
+    const casa = nomeDeSite(site) && casaDe(site) || CASAS_SO_DAQUI.find(([r]) => r.test(site))?.[1]; if (!casa) continue;
     const host = new URL(casa).hostname.replace(/^www\./, ""), l = LUGARES[host]?.find(([r]) => r.test(coisa));
-    if (l && coisa.split(" ").length <= 5) return { url: l[1].startsWith("http") ? l[1] : `https://${/^(?:mail|drive|classroom|open)\./.test(host) || host === "x.com" || host === "github.com" || host === "lichess.org" ? host : `www.${host}`}${l[1]}`, nome: l[2] };
+    if (l && coisa.split(" ").length <= 5) return { url: l[1].startsWith("http") ? l[1] : `https://${/^(?:mail|drive|classroom|open|play|myaccount)\./.test(host) || host === "x.com" || host === "discord.com" || host === "github.com" || host === "lichess.org" ? host : `www.${host}`}${l[1]}`, nome: l[2] };
   }
   return null;
 }
