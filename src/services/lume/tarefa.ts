@@ -2,7 +2,7 @@
 import { descreverPasso, ordemPara, parecidoCom, type Ensinada, type PassoEnsinado } from "./ensino";
 import { APONTA, campoDeCartao, campoDeNome, contaSemPedir, daParaMandarDaqui, horariosParaEle, jaFez, saiuNoVisor, contaFeita, semPromessa, soPalpite, lerPassos, mensagemNaBusca, motivoParaConfirmar, naoEhConversa, peloNome, programaDeRecado, recadoPara, semAcento, semPedir, semResultado, usaDados } from "./regras";
 import { entender, iconeCerto } from "./rapido";
-import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, provaDeRobo, trocaInteiro } from "./insistir";
+import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, mesmoDado, provaDeRobo, trocaInteiro } from "./insistir";
 import type { Pegada } from "./caminhos";
 import { porZonas, zonaErrada } from "./navegador";
 import { ehNavegadorWeb, lugarDe, resgateGratis, situacao, tampar, type Lugar } from "./lugar";
@@ -414,7 +414,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
       return null;
     }
     if (p.procurar) {
-      const achado = d.cena && p.acao === "clicar" ? resultadoDaBusca(p.procurar, passos) || faltaConfirmar(p.procurar, passos, d.pedido) : "";
+      const achado = d.cena && p.acao === "clicar" ? resultadoDaBusca(p.procurar, passos, d.pedido) || faltaConfirmar(p.procurar, passos, d.pedido) : "";
       if (achado) Object.assign(p, { procurar: achado, alvo: achado, fala: /confirmar/.test(achado) ? "Confirmando a escolha" : "Clicando no resultado da busca" });
       d.avisar("estado", `Procurando na imagem: ${p.procurar}`);
       const onde = await mirar(p.procurar, foto);
@@ -519,7 +519,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
       passos.push(`não escrevi: isto não é uma conversa, e o recado é para ${para}. Abra antes o programa de mensagens e a conversa${tem ? `. Instalados: ${tem}` : ""}. Se não há por onde mandar, pergunte`); p.corta = true; return null;
     }
     const campoAtual = focado && atual.elementos.find((e) => ["Edit", "Document"].includes(e.tipo) && e.nome === focado.nome), noCampo = campoAtual?.valor ?? "", ultimo = [...passos].reverse().find((x) => !/^(?:não (?:apertei|escrevi de novo)|esse caminho|pesquisei|Perguntei)/.test(x)) ?? "";
-    if (p.acao === "escrever" && focado && !focado.senha && escrito.trim().length > 1 && meus.includes(escrito.trim()) && noCampo.trimEnd().endsWith(escrito.trim()) && !/^apertei (?:ctrl\+a|delete|backspace)/.test(ultimo) && !/\b(?:vezes|de novo|outra vez|repet\w*|mais)\b/.test(semAcento(d.pedido))) {
+    if (p.acao === "escrever" && focado && !focado.senha && escrito.trim().length > 1 && meus.includes(escrito.trim()) && noCampo.trimEnd().endsWith(escrito.trim()) && !mesmoDado(noCampo, escrito, meus) && !/^apertei (?:ctrl\+a|delete|backspace)/.test(ultimo) && !/\b(?:vezes|de novo|outra vez|repet\w*|mais)\b/.test(semAcento(d.pedido))) {
       if (feitoIgual++ && !(pendente && PRECISA_ENTER.test(d.pedido))) return { fim: "feito", texto: `Pronto, ficou escrito "${p.texto!.slice(0, 120)}".` };
       passos.push(`não escrevi de novo: "${p.texto!.slice(0, 80)}" já está no campo. Se o pedido era isso, conclua; se falta confirmar, aperte enter`); p.corta = true; parada++; return null;
     }
@@ -543,7 +543,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
     if (p.acao === "escrever" && focado && /^(notepad|winword|wordpad|soffice)/i.test(focado.processo) && !focado.senha) {
       if (!abaNova && noCampo && !noCampo.endsWith("\n") && !/^\s/.test(escrito) && !/\b(continu|complet|substitu|troc|corrig|no lugar)/.test(semAcento(d.pedido)) && !passos.some((x) => /ctrl\+a|^escrevi /.test(x))) escrito = `\n${escrito}`;
     }
-    const porCima = p.acao === "escrever" && focado && !focado.senha && !d.cena && !meus.some((t) => noCampo.includes(t)) && !/^apertei ctrl\+a/.test(ultimo) && trocaInteiro(focado.nome, noCampo, d.pedido);
+    const porCima = p.acao === "escrever" && focado && !focado.senha && !d.cena && !/^apertei ctrl\+a/.test(ultimo) && (mesmoDado(noCampo, escrito, meus) || !meus.some((t) => noCampo.includes(t)) && trocaInteiro(focado.nome, noCampo, d.pedido));
     let nomeNoPonto = "";
     const deQuem = p.x == null || d.mostrar ? undefined : atual.elementos.find((e) => e.x === p.x && e.y === p.y)?.zona;
     if (zonaErrada(d.pedido, p.alvo ?? "", deQuem)) {

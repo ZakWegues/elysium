@@ -1,3 +1,4 @@
+import { COMO_RESOLVER } from "./guias";
 import { semAcento } from "../texto";
 import { siteConhecido } from "../../actions/sites";
 import { emDigitos } from "./conta";
@@ -248,6 +249,13 @@ export async function fazerGesto(g: Gesto, o: {
 
 /** "Configurações de bluetooth" → a página certa do Windows. Lista fechada. */
 const PAGINAS: [RegExp, string, string][] = [
+  [/vpn/, "network-vpn", "VPN"], [/(?:ponto de acesso|hotspot|roteador)(?: movel)?/, "network-mobilehotspot", "ponto de acesso"], [/proxy/, "network-proxy", "proxy"], [/ethernet|cabo de rede/, "network-ethernet", "rede por cabo"],
+  [/modo (?:de )?jogo/, "gaming-gamemode", "Modo de Jogo"], [/(?:xbox )?game bar|barra de jogos/, "gaming-gamebar", "Game Bar"], [/(?:placa de video|graficos|gpu)/, "display-advancedgraphics", "gráficos"], [/(?:taxa de atualizacao|hz|hertz)(?: da tela| do monitor)?/, "display-advanced", "taxa de atualização"],
+  [/touchpad/, "devices-touchpad", "touchpad"], [/nao incomodar|assistente de foco|foco/, "quiethours", "Não incomodar"], [/multitarefas?|areas de trabalho/, "multitasking", "multitarefa"], [/area de transferencia/, "clipboard", "área de transferência"],
+  [/acessibilidade/, "easeofaccess", "acessibilidade"], [/lupa/, "easeofaccess-magnifier", "Lupa"], [/(?:ponteiro|cursor)(?: do mouse)?/, "easeofaccess-mousepointer", "ponteiro do mouse"], [/(?:alto )?contraste/, "easeofaccess-highcontrast", "contraste"], [/filtros? de cor(?:es)?/, "easeofaccess-colorfilter", "filtros de cor"],
+  [/tela de bloqueio/, "lockscreen", "tela de bloqueio"], [/menu iniciar/, "personalization-start", "menu Iniciar"], [/fontes/, "fonts", "fontes"], [/(?:opcoes|formas) de entrada|senha do (?:pc|windows)|impressao digital/, "signinoptions", "opções de entrada"],
+  [/(?:sobre|informacoes) ?(?:o |do )?(?:pc|computador)/, "about", "informações do PC"], [/recuperacao/, "recovery", "recuperação"], [/ativacao/, "activation", "ativação"], [/localizacao/, "privacy-location", "localização"], [/camera/, "privacy-webcam", "permissão da câmera"], [/permiss(?:ao|oes) do microfone/, "privacy-microphone", "permissão do microfone"],
+  [/reproducao automatica|autoplay/, "autoplay", "reprodução automática"], [/encontrar (?:meu )?dispositivo/, "findmydevice", "Encontrar meu dispositivo"], [/desenvolvedor(?:es)?/, "developers", "desenvolvedores"], [/projecao|projetar/, "project", "projeção"], [/solucao de problemas|solucionador/, "troubleshoot", "solução de problemas"],
   [/bluetooth|dispositivos/, "bluetooth", "Bluetooth"], [/wi-?fi/, "network-wifi", "Wi-Fi"], [/rede|internet/, "network-status", "rede"], [/som|audio|volume|microfone/, "sound", "som"],
   [/papel de parede|fundo|plano de fundo/, "personalization-background", "papel de parede"], [/cores|modo escuro|tema/, "personalization-colors", "cores"], [/luz noturna/, "nightlight", "luz noturna"], [/tela|video|monitor|brilho|resolucao/, "display", "tela"],
   [/bateria|energia/, "powersleep", "energia"], [/armazenamento|disco/, "storagesense", "armazenamento"], [/atualizac|(?:windows )?update/, "windowsupdate", "atualizações"], [/notificac/, "notifications", "notificações"],
@@ -282,11 +290,24 @@ const TROCAS: [RegExp, string][] = [
   [/^(?:a )?(?:tela|imagem|resolucao) (?:ta |esta |ficou )(?:muito |meio )?(?:esticad|embacad|borrad|cortad|estranh|errad)\w*$/, "display"],
   [/^(?:o |meu )?teclado (?:ta |esta |ficou )?(?:trocando (?:as )?(?:letras|teclas)|errado|desconfigurado|em ingles|sem acento)$/, "regionlanguage"],
   [/^(?:a )?(?:hora|data)(?: do (?:pc|computador|windows))? (?:ta|esta|ficou) (?:errad|atrasad|adiantad)\w*$/, "dateandtime"],
+  [/^(?:o |meu )?wi-?fi (?:do (?:pc|computador) )?(?:nao (?:conecta|funciona|ta (?:conectando|funcionando|pegando)|pega|aparece)|(?:ta |fica )?(?:caindo|cai|desconectando)(?: toda hora)?|(?:ta|esta) (?:ruim|fraco))$/, "network-wifi"],
+  [/^(?:a |minha )?(?:internet|rede|conexao)(?: do (?:pc|computador))? (?:nao (?:funciona|ta funcionando|pega)|(?:ta |esta |fica |ficou )?(?:muito )?(?:caindo|cai|lenta|ruim|fora)(?: toda hora)?)$|^(?:to |estou |fiquei )?sem internet$/, "network-status"],
+  [/^(?:o )?(?:windows|pc|computador) (?:fica |ta |esta )?(?:atualizando|reiniciando|reinicia)(?: sozinho| toda hora| do nada)+$/, "windowsupdate"],
+  [/^(?:a )?(?:tela|imagem|monitor) (?:ta |esta |fica )?(?:piscando|tremendo|travando|lent[ao]|com pouco hz|em 60 ?hz)$/, "display-advanced"],
 ];
+/** "Mano, ajeita o mouse que tá muito rápido aí" → "o mouse tá muito rápido". Pura. */
+function soAQueixa(pedido: string): string {
+  let t = semAcento(pedido).trim().replace(/[.!?]+$/, "").replace(/[,;]+/g, " ").replace(/\s+/g, " ");
+  const PEDE = "(?:ajeit|arrum|resolv|consert|corrig|melhor|regul)\\w*";
+  t = t.replace(/^(?:(?:lume|ely|ei|mano|cara|po|olha|opa|oi|tipo|entao|aqui|e que|por favor|acho que|parece que) )+/, "");
+  t = t.replace(new RegExp(`(?: (?:ai|mano|cara|po|viu|por favor|pra mim|agora|hoje|demais da conta|me ajuda|da um jeito|tem como|pode|consegue|isso|ela|ele|${PEDE}))+$`), "");
+  const m = new RegExp(`^(?:(?:tem como|pode|consegue|me ajuda a|da pra|da um jeito em|da um jeito n[oa]|me ajuda com) )*(?:${PEDE} )?(?:isso )?((?:o|a|os|as|meu|minha) .+?) (?:que|porque|pois) ((?:ta|tao|esta|estao|fica|ficou|nao|cai|demora) .+)$`).exec(t);
+  return m ? `${m[1]} ${m[2]}` : t;
+}
 /** Ele reclamou em vez de pedir: o que o cérebro precisa saber para resolver, ou "". Pura. */
-export const dicaDaQueixa = (pedido: string): string => telaDoAjuste(pedido) && /\b(?:ta|tao|esta|estao|tem|fica|ficou|nao|demora|dorme|suspende|apaga|desliga|sozinh[ao]s?) /.test(semAcento(pedido)) && !/^(?:des)?(?:lig|ativ|tir|remov|mud|troc)/.test(semAcento(pedido)) ? "Ele está reclamando de um problema. A página que costuma resolver já está aberta: ache o ajuste certo, mude um pouco para o lado que resolve e, no fim, diga o que mudou, de quanto para quanto. Não apague arquivos nem desinstale nada. Se resolver exigir apagar ou desinstalar, só diga o que ocupa mais ou o que dá para desligar." : "";
+export const dicaDaQueixa = (pedido: string, celular = false): string => telaDoAjuste(pedido) && /\b(?:sem internet$|(?:ta|tao|esta|estao|tem|fica|ficou|nao|demora|dorme|suspende|apaga|desliga|cai|reinicia|sozinh[ao]s?) )/.test(soAQueixa(pedido)) && !/^(?:des)?(?:lig|ativ|tir|remov|mud|troc)/.test(soAQueixa(pedido)) ? "Ele está reclamando de um problema. A página que costuma resolver já está aberta: ache o ajuste certo, mude um pouco para o lado que resolve e, no fim, diga o que mudou, de quanto para quanto. Não apague arquivos nem desinstale nada. Se resolver exigir apagar ou desinstalar, só diga o que ocupa mais ou o que dá para desligar." + (!celular && COMO_RESOLVER[telaDoAjuste(pedido)!.slice(12)] ? ` Nesta página, olhe: ${COMO_RESOLVER[telaDoAjuste(pedido)!.slice(12)]}.` : "") : "";
 export function telaDoAjuste(pedido: string): string | null {
-  const t = semAcento(pedido).trim().replace(/[.!?]+$/, ""), p = TROCAS.find(([r]) => r.test(t));
+  const t = semAcento(pedido).trim().replace(/[.!?]+$/, ""), q = soAQueixa(pedido), p = TROCAS.find(([r]) => r.test(t) || r.test(q));
   return p ? `ms-settings:${p[1]}` : null;
 }
 const PASTAS: [RegExp, string, string][] = [[/downloads?/, "downloads", "Downloads"], [/documentos/, "documents", "Documentos"], [/(?:minhas )?(?:imagens|fotos)/, "pictures", "Imagens"], [/(?:meus )?videos/, "videos", "Vídeos"], [/(?:minhas )?musicas/, "music", "Músicas"]];

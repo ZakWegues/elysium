@@ -66,6 +66,9 @@ describe("o ciclo dentro do jogo", () => {
   it("logo depois de escrever, qualquer clique que não seja o achado vai para o resultado", () => {
     const p = ['clicar em "botão TRAJE" → confira', 'clicar em "botão BUSCAR" → a busca está pronta, mesmo', 'escrevi "Thor" → escrito. NÃO'];
     expect(resultadoDaBusca("botão TRAJE na lista lateral", p)).toMatch(/quadro escrito "Thor"/);
+    const direto = ['clicar em "bloco TRAJE" → confira na foto se funcionou', 'escrevi "Thor" → escrito. NÃO'];
+    expect(resultadoDaBusca("primeiro bloco da grade, onde está escrito Recruta", direto, "entra no vestiário e equipa a skin do Thor")).toMatch(/quadro escrito "Thor"/);
+    expect(resultadoDaBusca("botão ENVIAR", direto, "manda Thor no chat")).toBe("");
     expect(resultadoDaBusca("quadro azul 'THOR'", p)).toBe("");
     expect(resultadoDaBusca("botão TRAJE na lista lateral", [...p, 'não achei "o quadro escrito "Thor" na lista de resultados, não o campo de busca" na foto'])).toBe("");
   });

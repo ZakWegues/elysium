@@ -44,6 +44,12 @@ export function botaoQueFalta(pedido: string, elementos: readonly Elemento[], ul
 }
 
 /** Campo que já vem com um nome de exemplo ("Minha playlist nº 2"): o nome novo entra no lugar, e não grudado. Pura. */
+/** "5/3/2027" e "05/03/2027", ou dois textos que ele mesmo grudou: o novo entra no lugar do velho. Pura. */
+export function mesmoDado(tem: string, novo: string, meus: readonly string[]): boolean {
+  const so = (t: string) => (t.match(/\d+/g) ?? []).map(Number).join("/"), t = tem.trim(), n = novo.trim();
+  if (!t || t === n) return false;
+  return /^[\d\s./:-]+$/.test(t) && /^[\d\s./:-]+$/.test(n) && so(t) === so(n) || meus.some((m) => m.trim() !== n && m.trim() && t === `${m.trim()}${n}`);
+}
 export const trocaInteiro = (campo: string, tem: string, pedido: string): boolean =>
   !!tem.trim() && /\b(?:nome|titulo|name|title)\b/.test(semAcento(campo)) && !/\b(?:complet|continu|acrescent|adicion|inclu|no (?:fim|final|comeco))/.test(semAcento(pedido));
 

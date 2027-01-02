@@ -153,9 +153,12 @@ function conferir(bruto: unknown, elementos: Elemento[], jaFoi?: (alvo: string) 
     const campo = dito && (ehCampo(dito) ? dito : sai.length ? undefined : unicoCampo(elementos));
     const pronto = !!campo?.valor && campo.valor === p.texto; // já está escrito
     if (pronto) { jaEsta = p.texto!; if (lista[i + 1]?.acao !== "tecla") continue; }
+    // "Seleciona tudo" e depois "escreve no campo": ir ao campo entre os dois desmarcaria o texto, e o novo grudava no velho (02/01).
+    const marcou = campo && sai.at(-1)?.tecla === "ctrl+a" ? sai.pop()! : null;
     const jaNoCampo = campo && (sai.length ? sai.at(-1)!.alvo === campo.nome : campo.foco);
     if (campo && !jaNoCampo) sai.push({ ...lerPasso({ acao: "clicar", id: campo.id, fala: `Indo no campo ${campo.nome}` }, elementos) });
-    if (pronto) continue;
+    if (marcou) sai.push(marcou);
+    if (pronto && !marcou) continue;
     // Campo de busca ou de endereço com texto antigo: troca em vez de grudar. Nos outros, quem decide é o cérebro, para não apagar nada seu.
     if (campo?.valor && campo.valor !== p.texto && /pesquis|busca|procur|search|endere[cç]o|address|url/i.test(campo.nome) && sai.at(-1)?.tecla !== "ctrl+a") {
       sai.push({ acao: "tecla", tecla: "ctrl+a", fala: "Selecionando o texto antigo", arriscado: false });

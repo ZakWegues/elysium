@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dicaDaQueixa, telaDoAjuste } from "../src/services/lume/janelas";
+import { dicaDaQueixa, paginaDeAjustes, telaDoAjuste } from "../src/services/lume/janelas";
 import { telaDaChave } from "../src/services/lume/maosDoCelular";
 import { ehTarefaDoLume } from "../src/services/lume/ponte";
 import { atalho } from "../src/services/lume/rapido";
@@ -9,6 +9,13 @@ import type { Elemento } from "../src/services/lume/tipos";
 describe("Lume: reclamou, ele acha o ajuste", () => {
   const casos: [string, string][] = [["o mouse tá muito rápido", "mousetouchpad"], ["a letra tá muito pequena", "easeofaccess-display"], ["a tela tá meio amarelada", "nightlight"], ["muita coisa abre sozinha com o pc", "startupapps"], ["meu pc dorme toda hora", "powersleep"], ["meu disco tá quase cheio", "storagesense"], ["meu microfone tá baixo", "sound"], ["o pc tá sem som", "sound"], ["o som não sai", "sound"], ["o bluetooth não conecta", "bluetooth"], ["a tela ficou esticada", "display"], ["o teclado tá trocando as letras", "regionlanguage"], ["a hora tá errada", "dateandtime"]];
   it.each(casos)("%s", (q, pagina) => { expect(telaDoAjuste(q)).toBe(`ms-settings:${pagina}`); expect(dicaDaQueixa(q)).toContain("reclamando"); expect(ehTarefaDoLume(q)).toBe(true); });
+  it.each([["mano, ajeita o mouse que tá muito rápido aí", "mousetouchpad"], ["ajeita a letra que tá pequena demais", "easeofaccess-display"], ["o bluetooth não conecta, me ajuda", "bluetooth"], ["cara, a internet tá muito lenta, resolve isso", "network-status"], ["tem como arrumar o teclado que tá trocando as letras?", "regionlanguage"], ["tô sem internet", "network-status"], ["o wifi fica caindo toda hora", "network-wifi"], ["a tela fica piscando", "display-advanced"], ["o windows fica reiniciando sozinho", "windowsupdate"]])("do jeito que ele fala: %s", (q, pagina) => {
+    expect(telaDoAjuste(q)).toBe(`ms-settings:${pagina}`); expect(dicaDaQueixa(q)).toMatch(/reclamando.*Nesta página, olhe: /); expect(dicaDaQueixa(q, true)).not.toContain("Nesta página");
+  });
+  it("mais páginas pelo nome, e nada de roubar o que é do app aberto", () => {
+    for (const [q, u] of [["configurações de vpn", "network-vpn"], ["configurações do modo de jogo", "gaming-gamemode"], ["configurações da taxa de atualização", "display-advanced"], ["as configurações da tela de bloqueio", "lockscreen"], ["configurações de acessibilidade", "easeofaccess"], ["configurações de tela", "display"], ["configurações de programas padrão", "defaultapps"]]) expect(paginaDeAjustes(q)?.uri, q).toBe(`ms-settings:${u}`);
+    for (const q of ["configurações da conta", "configurações de legendas", "configurações de privacidade do Instagram"]) expect(paginaDeAjustes(q), q).toBeNull();
+  });
   it("no celular abre a tela do Android", () => { expect(telaDaChave("a letra tá muito pequena")).toBe("ajustes_DISPLAY"); expect(telaDaChave("a letra do celular tá muito pequena")).toBe("ajustes_DISPLAY"); });
   it("pedido e conversa não viram queixa", () => { expect(dicaDaQueixa("liga o bluetooth")).toBe(""); for (const t of ["a tela tá linda", "meu pc é bom", "o mouse quebrou", "a hora não passa", "meu teclado é novo"]) expect(telaDoAjuste(t), t).toBeNull(); });
 });

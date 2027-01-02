@@ -1,3 +1,4 @@
+import { SO_DELE } from "./guias";
 import { semAcento } from "./regras";
 import type { Janela } from "./tipos";
 
@@ -159,6 +160,12 @@ Canva|desenho|canva
 Figma|desenho|figma
 Photoshop|desenho|photoshop
 GIMP|desenho|\\bgimp
+OBS Studio|video|^obs(?:32|64)?$|obs studio
+NVIDIA|ajustes|nvidia app|geforce experience
+Painel da NVIDIA|ajustes|nvcplui|painel de controle da nvidia
+Gerenciador de Tarefas|ajustes|taskmgr|gerenciador de tarefas
+Painel de Controle|ajustes|^painel de controle$|^control$
+Mixer de volume|ajustes|sndvol
 Blender|desenho|blender
 CapCut|desenho|capcut|lemon\\.lvoverseas
 Premiere|desenho|premiere
@@ -184,19 +191,6 @@ Strava|saude|strava
 Mi Fitness|saude|mi fitness|xiaomi\\.wearable|mi\\.health
 Google Fit|saude|google fit|apps\\.fitness
 `.trim().split("\n").map((l) => { const [app, tipo, ...r] = l.split("|"); return { app, tipo: tipo as Tipo, como: new RegExp(r.join("|")) }; });
-
-/** O que só vale naquele app, além do jeito do tipo dele. */
-const SO_DELE: Record<string, string> = {
-  "Google Sala de Aula": "Pendentes fica no menu de três risquinhos.",
-  "Microsoft Teams": "A barra do lado tem Atividade, Chat, Equipes, Tarefas (ou Atribuições) e Calendário. Nota de trabalho: Tarefas, depois Devolvidas ou Concluídas. Reunião: Calendário, depois Ingressar.",
-  "Discord": "Os servidores são as bolinhas da esquerda, muitas só com as iniciais do nome. Canal com # é de texto; call é canal de voz, e entrar nele já conecta.",
-  "Steam": "Instalar fica na BIBLIOTECA. Gráficos e idioma de um jogo ficam em Propriedades (engrenagem) ou dentro do próprio jogo.",
-  "Epic Games": "No fim do pedido o botão é Fazer pedido. Se pedir para marcar termos novos ou provar que não é robô, pare e chame ele.",
-  "Telegram": "A busca do alto acha canais, grupos e pessoas. Canal com VIP ou pago é outro.",
-  "WhatsApp": "Grupo e pessoa podem ter nomes parecidos. Silenciar pede a duração e só vale depois do OK.",
-  "Configurações": "No celular: Bateria, depois Uso da bateria, mostra o gasto de cada app.",
-  "Google Docs": "Depois de pôr a pessoa em Compartilhar, troque a permissão ao lado antes de Enviar.",
-};
 
 const NAVEGADOR = /^(?:chrome|msedge|firefox|brave|opera|vivaldi|arc|zen|com\.android\.chrome|com\.brave\.browser|org\.mozilla\.firefox|com\.microsoft\.emmx|com\.opera\.browser|com\.sec\.android\.app\.sbrowser|com\.mi\.globalbrowser)$/i;
 export const ehNavegadorWeb = (processo: string): boolean => NAVEGADOR.test(processo.trim());

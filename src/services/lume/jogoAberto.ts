@@ -84,9 +84,10 @@ export function depoisNaCena(alvo: string, escreveu: boolean, ja: boolean): stri
  * falta é o resultado da busca. Devolve o alvo certo, ou "" se o clique já é nele, se não houve busca ou
  * se o resultado já foi clicado. Pura.
  */
-export function resultadoDaBusca(alvo: string, passos: string[]): string {
+export function resultadoDaBusca(alvo: string, passos: string[], pedido = ""): string {
   const i = passos.map((p) => /^escrevi ".*" → escrito\./.test(p)).lastIndexOf(true), buscou = /^escrevi "(.+?)" →/.exec(passos[i] ?? "")?.[1];
-  if (!buscou || !/ → a busca está pronta/.test(passos[i - 1] ?? "")) return "";
+  // Escreveu direto na busca, sem clicar nela antes: o nome está no pedido de equipar, então não é conversa.
+  if (!buscou || !(/ → a busca está pronta/.test(passos[i - 1] ?? "") || POR_NO_CORPO.test(semAcento(pedido)) && semAcento(pedido).includes(semAcento(buscou)))) return "";
   const certo = `o quadro escrito "${buscou}" na lista de resultados, não o campo de busca`, foi = (t: string, onde: string[]) => onde.some((p) => p.includes(`"${t}"`));
   const logoDepois = i === passos.length - 1 && !botaoDeConfirmar(alvo) && !semAcento(alvo).includes(semAcento(buscou));
   return (logoDepois || foi(alvo, passos.slice(0, i))) && !foi(certo, passos.slice(i)) ? certo : "";
