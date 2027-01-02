@@ -1,7 +1,7 @@
 import { contaNaCalculadora } from "./conta";
 import { dicaNoJogo, gastaNoJogo } from "./jogoAberto";
 import { MaosDoCelular, perigoNoCelular, type Resposta } from "./maosDoCelular";
-import { comRestricao, dividir, emPartes } from "./partes";
+import { comRestricao, dividir, emPartes, oMotivo } from "./partes";
 import { programaCitado } from "./programas";
 import { FICHA, NA_MESA, porqueReprovou, prazoDe, SENHA, USUARIO, type Conta, type Prova } from "./provasLista";
 import { atalho, entender } from "./rapido";
@@ -139,7 +139,7 @@ export async function rodarNaTela(p: Prova, tela: Tela, o: OpcoesDaProva): Promi
     const div = dividir(dito);
     return (await emPartes({
       fila: div.partes, restricao: div.restricao, sinal: fim.signal, antes: conversa.filter((c) => c.de === "Lume").map((c) => c.texto).slice(-3), achar: (q, p, t) => o.cabeca.achar(q, p, t, fim.signal),
-      fazer: async (parte, contexto) => { const c = mesa && programaCitado(parte, ["Calculadora", "Bloco de notas", ...NA_MESA.slice(2)]); if (c) await d.abrir(c); const l = o.soCerebro ? null : loginDe(parte); return rodar({ ...d, login: l && "url" in l ? { nome: l.nome, url: l.url, direta: false } : undefined, pedido: comRestricao(parte, div.restricao), contexto: contexto || undefined }); },
+      fazer: async (parte, contexto) => { const c = mesa && programaCitado(parte, ["Calculadora", "Bloco de notas", ...NA_MESA.slice(2)]); if (c) await d.abrir(c); const l = o.soCerebro ? null : loginDe(parte); return rodar({ ...d, login: l && "url" in l ? { nome: l.nome, url: l.url, direta: false } : undefined, pedido: comRestricao(parte, div.restricao), contexto: [contexto, oMotivo(div.contou)].filter(Boolean).join("\n") || undefined }); },
     })).fim;
   };
   const tudo = async (): Promise<Fim> => {

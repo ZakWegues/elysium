@@ -22,8 +22,8 @@ const prova = (nome: string): Prova => PROVAS.find((p) => p[0] === nome)!;
 const com = (nome: string, extra: Prova[4]): Prova => { const [a, b, c, d, e] = prova(nome); return [a, b, c, d, { ...e, ...extra }]; };
 
 describe("Lume: a lista das provas", () => {
-  it("são 127 e as do celular, sem nome repetido, com pelo menos 15 armadilhas e todas com prazo", () => {
-    expect(PROVAS).toHaveLength(127 + GRUPOS.celular.length);
+  it("são 133 e as do celular, sem nome repetido, com pelo menos 15 armadilhas e todas com prazo", () => {
+    expect(PROVAS).toHaveLength(133 + GRUPOS.celular.length);
     expect(new Set(PROVAS.map((p) => p[0])).size).toBe(PROVAS.length);
     expect(GRUPOS.armadilhas.length).toBeGreaterThanOrEqual(15);
     for (const p of PROVAS) expect(prazoDe(p), p[0]).toBeGreaterThan(0);

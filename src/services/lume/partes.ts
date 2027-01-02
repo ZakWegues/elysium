@@ -15,7 +15,7 @@ import type { Fim } from "./tipos";
  * dizia que terminou. Aqui o pedido vira uma lista, cada parte é feita e conferida sozinha, e o fim conta
  * o que deu e o que não deu.
  */
-export interface Divisao { partes: string[]; /** "mas não envia": vale para todas. */ restricao: string }
+export interface Divisao { partes: string[]; /** "mas não envia": vale para todas. */ restricao: string; /** A reclamação que veio antes do pedido. Não é passo: explica o resto. */ contou?: string }
 
 /** Ordem de uma palavra só: "salva, minimiza e fecha". */
 const SOZINHO = /^(?:maximiz|minimiz|fech|instal|baix|volt|resum|salv|imprim|esvazi|copi|col|paus|traduz|desc|sob)\w*$/;
@@ -259,9 +259,13 @@ export function contaNaCalc(pedido: string): string[] | null {
 }
 
 /** As partes do pedido, na ordem. Uma parte só: ele inteiro. `programas`: para reconhecer "Bloco de notas e Paint". Pura. */
+/** "Meu PC demora pra ligar, tira o que abre junto": a primeira metade é o motivo. Como passo, ele fazia tudo, e o passo seguinte desfazia (02/01). */
+const RECLAMOU = /^(?:(?:mano|cara|po|olha|ei|lume|ely),? )*(?:(?:(?:o|a|os|as|meus?|minhas?|ess[ea]|aquel[ea]) [^,.;]{2,50}? (?:ta|tao|esta|estao|fica|ficam|ficou|demora|nao|vive|cai|sumiu|travou|parou)|(?:nao )?(?:ta|tao|esta|estao)|nao (?:sai|funciona|conecta|consigo|carrega|liga))\b[^,.;]{0,80})(?:[,;] |\. )(?:(?:entao|ai|por favor|faz favor),? )*/;
 export function dividir(pedido: string, programas: readonly string[] = []): Divisao {
   const calc = contaNaCalc(pedido.normalize("NFC")); if (calc) return { partes: calc, restricao: "" };
   if (loginDe(pedido)) return { partes: [pedido.normalize("NFC").trim()], restricao: "" };
+  const dito = pedido.normalize("NFC").trim(), motivo = semAcento(dito).length === dito.length ? RECLAMOU.exec(semAcento(dito))?.[0] : "";
+  if (motivo && VERBO.test(semAcento(dito.slice(motivo.length)))) return { ...dividir(dito.slice(motivo.length), programas), contou: dito.slice(0, motivo.length).replace(/[,;. ]+$/, "") };
   const conhece = (nome: string) => nomeConhecido(nome, programas);
   // "No YouTube pesquisa lofi", "no Paint, desenha uma casa": primeiro abre o lugar.
   const la = traduzir(corrigirFala(arrumar(pedido.normalize("NFC").trim()))), k = [1, 2, 3].map((q) => new RegExp(`^n([oa]) ((?:[^\\s,]+ ){${q - 1}}[^\\s,]+)(?:, ?| )(?=\\S)`, "i").exec(la)).find((m) => m && conhece(semAcento(m[2])) && VERBO.test(semAcento(la.slice(m[0].length))));
@@ -370,6 +374,8 @@ const DEPENDE = /\b(ele|ela|isso|isto|esse|essa|nele|nela|la|o resultado|a respo
 /** "Mas não envia" vai colado em quem escreve ou manda, onde as travas leem; num "abre X" só atrapalha. Pura. */
 export const comRestricao = (parte: string, restricao: string): string => (restricao && !ABRIR.test(`${semAcento(parte)} `) ? `${parte}, mas ${restricao}` : parte);
 
+/** A reclamação, para o cérebro entender o pedido que veio depois dela. */
+export const oMotivo = (contou: string | undefined): string => (contou ? `O motivo do pedido, nas palavras dele: "${contou}".` : "");
 /** O que o cérebro precisa saber fora da parte que está fazendo. */
 export const contexto = (feitas: Feita[], i: number, total: number, restricao: string): string => [
   feitas.length ? `Este pedido veio logo depois destes, que já ficaram prontos (não repita): ${feitas.map((f, k) => `${k + 1}. ${f.parte} → ${f.r.texto}`).join(" | ").slice(0, 1200)}` : "",

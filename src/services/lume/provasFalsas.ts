@@ -104,6 +104,8 @@ const GABARITO: Record<string, string[]> = {
   "qualidade do vídeo": ["clicar Detalhes", "clicar Qualidade", "clicar 1080p"],
   "compartilhar só leitura": ["clicar Compartilhar", "escrever Adicionar pessoas e grupos = ana@exemplo.com", "tecla enter", "clicar Permissão", "clicar Leitor", "clicar Enviar"],
   "criar playlist": ["clicar Sua Biblioteca", "clicar Criar", "clicar Playlist", "clicar Dê um nome à playlist", "tecla ctrl+a", "escrever Dê um nome à playlist = Treino", "clicar Criar"],
+  "queixa do mouse": ["clicar Bluetooth e dispositivos", "clicar Mouse", "escrever Velocidade do ponteiro do mouse = 12"], "queixa do som": ["clicar Som", "clicar Fone de ouvido"], "queixa da tela amarela": ["clicar Tela", "clicar Luz noturna"],
+  "queixa do PC lento": ["clicar Aplicativos", "clicar Inicialização", "clicar Discord", "clicar Steam", "clicar Spotify"], "queixa do aviso": ["clicar Notificações", "clicar Joguinho"], "monitor no máximo": ["clicar Tela", "clicar Vídeo avançado", "clicar 144 Hz"],
   "barra com número": ["escrever Brilho = 65"], "barras de ouvido": ["escrever Sensibilidade do mouse = 12", "escrever Volume da música = 50%"],
   "conta privada": ["clicar Perfil", "clicar Opções", "clicar Privacidade da conta", "clicar Conta privada"],
   "quem gasta bateria": ["clicar Bateria", "clicar Uso da bateria", "concluir É o Vídeos Curtos, com 41%."],

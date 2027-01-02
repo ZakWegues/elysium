@@ -17,7 +17,7 @@ import { ehDaEly, ehTarefaDoLume, parteDaEly } from "../services/lume/ponte";
 import { abrirConversa, conversaPedida, limparContatos, musicaPedida, tocarNoSpotify } from "../services/lume/diretoNoCelular";
 import * as spotify from "../services/spotify";
 import { loginDe } from "../services/lume/login";
-import { acrescimo, comRestricao, contarParada, dividir, emPartes, listaDasPartes, opcoesDaPergunta, paraContinuar, type Feita, type ParteDaLista } from "../services/lume/partes";
+import { acrescimo, comRestricao, contarParada, dividir, emPartes, listaDasPartes, oMotivo, opcoesDaPergunta, paraContinuar, type Feita, type ParteDaLista } from "../services/lume/partes";
 import { pedidoDeArquivo } from "../services/lume/arquivos";
 import { enxugar } from "../services/lume/fala";
 import { acharPasta, fazerArquivo } from "../services/lume/fazerArquivo";
@@ -569,12 +569,13 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
   if (m instanceof MaosDoWindows) m.ligar();
   void programasDoIniciar();
   const div = retomada?.partes ?? (ensinada || mostrar ? { partes: [pedido], restricao: "" } : dividir(pedido, nomesLidos));
+  const contou = "contou" in div ? div.contou : undefined;
   const minhaFila = fila = "fila" in div ? div.fila : [...div.partes], feitas: Feita[] = [...(retomada?.partes?.feitas ?? [])], jaFeitas = feitas.length, quantas = minhaFila.length;
   // Jogo em tela cheia na frente: o pedido sobre ele é feito nos menus; o resto só com o ok dele.
   const cheia = cel || ensinada ? null : await m.pedir<JanelaCheia>("jogo", { ignorar: process.pid }).catch(() => null), jogoAberto = ehJogoAberto(cheia) ? cheia : null;
   const sairDoJogo = !!jogoAberto && !jogoDoPedido(pedido) && pedeOutraCoisa(pedido, jogoAberto, nomesLidos); let noJogo = jogoAberto && !sairDoJogo && !jogoDoPedido(pedido) ? jogoAberto : null;
   if (noJogo && !retomada?.partes) { const suas = minhaFila.splice(0, quantas), l = partesNoJogo(pedido, suas, (x) => pedeOutraCoisa(x, jogoAberto!, nomesLidos) || ehDaEly(x)); if (l.length < 2) div.restricao = ""; minhaFila.unshift(...l); } // junto; o que ele emendou nesse meio-tempo fica
-  const varias = minhaFila.length > 1, voltas: Volta[] = []; let desde = 0, fez: { arquivo?: Atalho["mexido"]; campo?: { campo: string; antes: string } | null } = {}, comLogin = false;
+  const varias = minhaFila.length > 1 || !!contou, voltas: Volta[] = []; let desde = 0, fez: { arquivo?: Atalho["mexido"]; campo?: { campo: string; antes: string } | null } = {}, comLogin = false;
   const lerArea = async (alvo: string, unico: (els: Elemento[], alvo: string) => Elemento | null) => {
     const { elementos } = await m.pedir<{ elementos: Elemento[] }>("area");
     return { elementos, coberto: !!unico(elementos, alvo)?.coberto };
@@ -775,15 +776,15 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
       const pronto = gesto ?? (b ? await irPara(m, b.url, `Pesquisei "${b.busca}".`) : (q?.abrir || q?.ir) && !q.area ? await programa(q.alvo, !!entender(minhaFila[i + 1] ?? "")?.abrir) ?? (q.ir && ehSite(parte, q.alvo) ? await abrirSite(m, q.alvo) : null) : null);
       if (pronto) { d.avisar("passo", { texto: pronto.fim }); return { fim: "feito", texto: pronto.fim }; }
       // "Escreve o resultado nas notas": primeiro o programa citado, para não escrever no que estava na frente.
-      const citado = cel || noJogo || partida || aprendida || mostrar || pesquisaDireta(parte)?.disse || telaDoAjuste(parte) ? null : programaCitado(parte, nomesLidos);
+      const citado = cel || noJogo || partida || aprendida || mostrar || pesquisaDireta(parte)?.disse || telaDoAjuste(parte) || contou && telaDoAjuste(contou) ? null : programaCitado(parte, nomesLidos);
       if (citado) await programa(citado);
       // Com o Shizuku ligado, o celular vira a chave na hora; sem ele, o cérebro toca nela em Configurações.
       const naHora = cel ? chaveNoCelular(parte) : null, virou = cel && naHora ? await fazerNoCelular(cel, naHora, dormir) : null;
       if (virou) { d.avisar("passo", { texto: virou.fim }); return { fim: "feito", texto: virou.fim }; }
-      const chave = cel ? telaDaChave(parte) : null, troca = cel || noJogo || partida || aprendida || mostrar ? null : telaDoAjuste(parte);
+      const chave = cel ? telaDaChave(parte) : null, troca = cel || noJogo || partida || aprendida || mostrar ? null : telaDoAjuste(parte) ?? (contou && !i ? telaDoAjuste(contou) : null);
       if (cel && chave) await fazerNoCelular(cel, { acao: chave, fala: "" }, dormir);
       if (troca) { await shell.openExternal(troca); await dormir(900); await m.pedir("assentar", { max: 1500 }); }
-      const queixa = troca || chave ? (cel && queixaDoCelular(parte)?.dica) || dicaDaQueixa(cel ? semDizerCelular(parte) : parte, !!cel) : ""; if (queixa) contexto = [contexto, queixa].filter(Boolean).join("\n");
+      const deQue = contou && !i && !telaDoAjuste(parte) ? contou : parte, queixa = troca || chave ? (cel && queixaDoCelular(deQue)?.dica) || dicaDaQueixa(cel ? semDizerCelular(deQue) : deQue, !!cel) : ""; contexto = [contexto, oMotivo(contou), queixa].filter(Boolean).join("\n");
       const dica = noJogo || partida || aprendida || mostrar || gestoDeJanela(parte) || /^(?:me )?(?:escrev|digit|anot|mand|respond|envi|pesquis|procur|busc)/.test(semAcento(parte)) ? "" : dicaDeJogo(parte);
       const so = noJogo || cel ? null : gestoDeJanela(parte), trava = so && "alvo" in so && so.alvo ? so.alvo : "";
       if (trava) contexto = [contexto, `Mexa SÓ em "${trava}". Não feche, não minimize e não clique em nenhuma outra janela. Se não achar, conclua dizendo que não achou.`].filter(Boolean).join("\n");

@@ -5,6 +5,7 @@ import { ehTarefaDoLume } from "../src/services/lume/ponte";
 import { atalho } from "../src/services/lume/rapido";
 import { motivoParaConfirmar, pediuIsso, vozCurta } from "../src/services/lume/regras";
 import type { Elemento } from "../src/services/lume/tipos";
+import { dividir } from "../src/services/lume/partes";
 
 describe("Lume: reclamou, ele acha o ajuste", () => {
   const casos: [string, string][] = [["o mouse tá muito rápido", "mousetouchpad"], ["a letra tá muito pequena", "easeofaccess-display"], ["a tela tá meio amarelada", "nightlight"], ["muita coisa abre sozinha com o pc", "startupapps"], ["meu pc dorme toda hora", "powersleep"], ["meu disco tá quase cheio", "storagesense"], ["meu microfone tá baixo", "sound"], ["o pc tá sem som", "sound"], ["o som não sai", "sound"], ["o bluetooth não conecta", "bluetooth"], ["a tela ficou esticada", "display"], ["o teclado tá trocando as letras", "regionlanguage"], ["a hora tá errada", "dateandtime"]];
@@ -43,4 +44,15 @@ it("no fim a voz fala só o começo, sem cortar frase; curto sai inteiro", () =>
   expect(vozCurta("Pronto, abri o histórico.")).toBe("Pronto, abri o histórico.");
   const v = vozCurta(`Mudei a velocidade do mouse para 6.5 no painel. ${"Também vi outras opções nesta tela. ".repeat(8)}`);
   expect(v).toMatch(/^Mudei a velocidade do mouse para 6\.5 no painel\. Também/); expect(v.length).toBeLessThanOrEqual(170); expect(v.endsWith(".")).toBe(true);
+});
+
+describe("Lume: a reclamação antes do pedido não é um passo", () => {
+  it.each([
+    ["meu pc demora um século pra ligar, tira o que abre junto", "meu pc demora um século pra ligar", ["tira o que abre junto"]],
+    ["o jogo tá travando, abre o gerenciador e vê quem tá comendo memória", "o jogo tá travando", ["abre o gerenciador", "vê quem tá comendo memória"]],
+    ["a tela tá escura, aumenta o brilho", "a tela tá escura", ["aumenta o brilho"]],
+  ])("%s", (t, contou, partes) => { const r = dividir(t); expect(r.contou).toBe(contou); expect(r.partes).toEqual(partes); });
+  it("sem reclamação, ou com ela sozinha, nada muda", () => {
+    for (const t of ["abre o chrome, pesquisa gatos", "minha internet tá caindo toda hora, conserta", "escreve: a tela tá escura, aumenta o brilho", "não envia, só salva"]) expect(dividir(t).contou, t).toBeUndefined();
+  });
 });

@@ -29,7 +29,8 @@ describe("sugestões da Início", () => {
   it("uma parte quebrada não apaga as outras", async () => {
     f.quebra = true;
     createReminder({ text: "prova", dueAt: Date.now() + 10 * 60_000 });
-    expect((await listarSugestoes()).map((x) => x.texto)).toContain("prova em 10 min");
+    const vistas: string[] = []; for (let i = 0; i < 30; i++) vistas.push(...(await listarSugestoes()).map((x) => x.texto)); // são quatro por sorteio
+    expect(vistas).toContain("prova em 10 min");
   });
 
   it("rotina aprendida só conta como oferecida quando apareceu mesmo", async () => {
