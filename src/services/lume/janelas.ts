@@ -40,6 +40,17 @@ const TECLAS: [RegExp, string, string, boolean][] = [
   [/^col[ae]r?(?: (?:aqui|ai|o print|a imagem))?$/, "ctrl+v", "Colei", false],
   [/^(?:vai |sob\w* |rol\w* )?(?:pro |para o |ate o )?(?:topo|(?:comeco|inicio) (?:da pagina|do site)|topo (?:da pagina|do site))$/, "ctrl+home", "Fui para o topo", false],
   [/^(?:vai |desc\w* |rol\w* )?(?:pro |para o |ate o )?(?:fim|final) (?:da pagina|do site)$/, "ctrl+end", "Fui para o fim", false],
+  [/^refa(?:z|ca)(?: isso| o que (?:eu )?desfiz)?$/, "ctrl+y", "Refiz", false],
+  [/^recort\w*(?: (?:iss[oa]|a selecao|o (?:texto )?selecionado))?$/, "ctrl+x", "Recortei", false],
+  [/^(?:abr\w* (?:a )?(?:tela|janela) de impressao|imprim\w* (?:iss[oa]|(?:a |essa |esta )?pagina|(?:o |esse |este )?documento))$/, "ctrl+p", "Abri a impressão: confira e aperte Imprimir", false],
+  [/^(?:abr|mostr)\w* (?:o )?historico d[ae] (?:area de transferencia|copia|(?:o )?que (?:eu )?copiei)$|^(?:mostr\w*|ver?|abr\w*) (?:tudo )?(?:o )?que (?:eu )?copiei$/, "win+v", "Abri o que você copiou", false],
+  [/^(?:tir|faz)\w* (?:um )?print (?:de )?(?:so )?(?:uma |um |d[ae]ss?[ea] )?(?:parte|pedaco|area)(?: da tela)?$|^(?:recort\w* (?:a |um pedaco da )tela|abr\w* (?:a )?ferramenta de captura)$/, "win+shift+s", "Arraste para escolher o pedaço da tela", false],
+  [/^(?:mostr\w*|abr\w*|ver?) (?:todas )?(?:as |minhas )?janelas(?: abertas)?$|^(?:abr\w* )?(?:a )?visao de tarefas$/, "win+tab", "Mostrei as janelas abertas", false],
+  [/^(?:abr|mostr)\w* (?:as |minhas )?notificac(?:oes|ao)$/, "win+n", "Abri as notificações", false],
+  [/^abr\w* (?:o painel|as configurac(?:oes|ao)|os ajustes) rapid[oa]s?$/, "win+a", "Abri o painel rápido", false],
+  [/^(?:volt\w* (?:pra|para a) (?:janela|tela) (?:anterior|de antes)|troc\w* de janela)$/, "alt+tab", "Voltei para a janela de antes", false],
+  [/^(?:aperta|aperte|apertar|da um|tecla) (?:o |a )?(?:tecla )?esc$/, "esc", "Apertei Esc", false],
+  [/^(?:aperta|aperte|apertar|da um|tecla) (?:o |a )?(?:tecla )?tab$/, "tab", "Apertei Tab", false],
 ];
 const ESTA = /^(?:(?:a |essa |esta )?janela|iss[oa]|isto|est[ae]|ess[ae]|el[ae]|(?:a )?janela del[ae]|(?:a |essa )?janela (?:atual|da frente|aberta))$/;
 const VERBOS: [RegExp, "fechar" | "minimizar" | "maximizar" | "restaurar"][] = [[/^(?:fech|encerr)\w* /, "fechar"], [/^minimiz\w* /, "minimizar"], [/^maximiz\w* /, "maximizar"], [/^restaur\w* /, "restaurar"]];
@@ -257,7 +268,18 @@ const TROCAS: [RegExp, string][] = [
   [/^(?:mud|troc|coloc)\w* (?:o |um )?(?:papel de parede|plano de fundo|fundo da area de trabalho)(?: novo)?$/, "personalization-background"], [/^(?:mud|troc|aument|diminu)\w* a resolucao(?: da tela| do monitor)?$/, "display"], [/^(?:aument|diminu|abaix|sob|baix)\w* o brilho(?: da tela| do monitor)?$/, "display"],
   [/^(?:des)?(?:lig|ativ)\w* (?:as )?notificac(?:ao|oes)$/, "notifications"], [/^(?:mud|troc)\w* (?:a saida|o aparelho|a entrada) de (?:som|audio)(?: (?:pr[oa]|para [oa]) .+)?$/, "sound"], [/^(?:aument|diminu|abaix|sob|baix|mut|tir)\w* o (?:volume|som) d[oa] (?!pc\b|computador|celular|musica|spotify|jogo|video|youtube|site)[a-z0-9 ]{3,25}$/, "apps-volume"],
   [/^(?:tir|remov)\w* (?:o |a )?.{2,30} d[ao]s? (?:inicializacao|programas que iniciam)$|^(?:nao deix\w*|impe\w*) (?:o |a )?.{2,30} (?:abrir|iniciar) (?:com o|junto com o) (?:pc|windows|computador)$/, "startupapps"], [/^(?:mud|troc)\w* o (?:navegador|programa) padrao$/, "defaultapps"],
+  // "Tá ruim": a reclamação já diz qual ajuste resolve.
+  [/^(?:o |meu )?mouse (?:ta|esta|anda) (?:muito |meio |bem )?(?:rapido|lento|sensivel|devagar)(?: demais)?$|^(?:aument|diminu)\w* a (?:velocidade|sensibilidade) do mouse$/, "mousetouchpad"],
+  [/^(?:a |as |essas |o )?(?:letras?|fontes?|texto|tudo)(?: d[oa] (?:pc|windows|tela))? (?:ta|tao|esta|estao) (?:muito |meio |bem )?(?:pequen|grand)\w*(?: demais)?$|^(?:aument|diminu)\w* (?:a letra|o texto|a fonte)(?: do (?:pc|windows|computador))?$/, "easeofaccess-display"],
+  [/^(?:a )?(?:tela|imagem) (?:ta|esta) (?:muito |meio )?(?:amarel|laranj)\w*$/, "nightlight"],
+  [/^(?:tem |ta vindo |recebo )(?:muita|notificac(?:ao|oes) demais)(?: notificac(?:ao|oes))?$/, "notifications"],
+  [/^(?:tem )?(?:muit[ao]s? )(?:coisas?|programas?|apps?) (?:abr\w*|inici\w*) (?:sozinh[ao]s? )?(?:com|junto com|quando (?:eu )?lig\w*) o (?:pc|windows|computador)$|^(?:o |meu )?(?:pc|computador|windows) (?:demora|ta demorando) (?:muito )?(?:pra|para) (?:ligar|iniciar)$/, "startupapps"],
+  [/^(?:o |meu )?(?:pc|computador) (?:ta |fica |esta )?(?:dormindo|suspendendo|dorme|suspende)(?: sozinho| toda hora| rapido| muito rapido)+$|^(?:a )?tela (?:ta )?(?:apaga|apagando|desliga|desligando)(?: sozinha| toda hora| rapido| muito rapido)+$/, "powersleep"],
+  [/^(?:o |meu )?(?:disco|hd|ssd|pc|computador) (?:ta|esta) (?:muito |quase )?(?:cheio|sem espaco)$/, "storagesense"],
+  [/^(?:o |meu )?microfone (?:nao (?:funciona|ta funcionando|pega)|(?:ta|esta) (?:baixo|muito baixo|alto|ruim|estourando))$/, "sound"],
 ];
+/** Ele reclamou em vez de pedir: o que o cérebro precisa saber para resolver, ou "". Pura. */
+export const dicaDaQueixa = (pedido: string): string => telaDoAjuste(pedido) && /\b(?:ta|tao|esta|estao|tem|fica|nao|demora|dorme|suspende|apaga|desliga) /.test(semAcento(pedido)) && !/^(?:des)?(?:lig|ativ|tir|remov|mud|troc)/.test(semAcento(pedido)) ? "Ele está reclamando de um problema. A página que costuma resolver já está aberta: ache o ajuste certo, mude um pouco para o lado que resolve e, no fim, diga o que mudou, de quanto para quanto. Não apague arquivos nem desinstale nada. Se resolver exigir apagar ou desinstalar, só diga o que ocupa mais ou o que dá para desligar." : "";
 export function telaDoAjuste(pedido: string): string | null {
   const t = semAcento(pedido).trim().replace(/[.!?]+$/, ""), p = TROCAS.find(([r]) => r.test(t));
   return p ? `ms-settings:${p[1]}` : null;

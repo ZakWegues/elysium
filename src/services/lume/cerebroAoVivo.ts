@@ -41,6 +41,8 @@ function guardar(sistema: string): void {
   const p = pronta = abrir(sistema); p.catch(() => { if (pronta === p) pronta = null; });
   clearTimeout(soltar); soltar = setTimeout(() => { if (pronta === p) { pronta = null; void p.then((s) => s.ws.close(1000), () => {}); } }, GUARDA); soltar.unref?.();
 }
+/** A tarefa vai começar: a conversa já fica aberta. Não gasta nada se ninguém usar. */
+export const aquecerAoVivo = (sistema: string): void => { if (!pronta) guardar(sistema); };
 async function pegar(sistema: string): Promise<Sessao> {
   const p = pronta; pronta = null;
   const s = p && await p.catch(() => null);

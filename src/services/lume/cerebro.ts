@@ -5,7 +5,7 @@ import { registrarUsoGemini } from "../cotaGemini";
 import { anotarLimites, falhaHttp, registrarFalha, registrarSucesso, sobraParaOFundo, voltaDoModelo } from "../cotaProvedores";
 import { quemOcupaGpu } from "../gpuGuard";
 import { garantirOllama } from "../ollamaVivo";
-import { pensarAoVivo } from "./cerebroAoVivo";
+import { aquecerAoVivo, pensarAoVivo } from "./cerebroAoVivo";
 import { TIPO_LIDO } from "./leitura";
 import { extrairJson, miraDoComeco } from "./regras";
 import type { DadosParaPensar, Elemento, Rodada } from "./tipos";
@@ -141,6 +141,9 @@ export function listaBasta({ pedido, janela, passos }: Pick<DadosParaPensar, "pe
     && !/n[aã]o mudou|n[aã]o (?:achei|cliquei|consegui)|inv[aá]lida/.test(passos.slice(-2).join(" "))
     && !/\b(?:foto|imagem|figura|cor|desenho|video|mapa|jogo|v[eê]|veja|olha|descrev\w*|o que (?:tem|aparece|esta|é|e))\b/i.test(pedido);
 }
+
+/** Um pedido acabou de chegar e vai precisar de pensar. */
+export const aquecerCerebro = (celular: boolean): void => { if (getGeminiKey() && !volta({ provedor: "aovivo", modelo: "gemini-live" })) aquecerAoVivo(celular ? NO_CELULAR : SISTEMA); };
 
 /** Os próximos passos, já conferidos por `ler`. */
 export const pensar = (dados: DadosParaPensar, sinal: AbortSignal, ler: (t: string) => Rodada, c: Cerebro = {}): Promise<Rodada> =>

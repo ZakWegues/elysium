@@ -10,7 +10,7 @@ vi.mock("../src/services/gpuGuard", () => ({ quemOcupaGpu: async () => "" }));
 vi.mock("../src/services/pesquisa", () => ({ acharNaWeb: async () => [] }));
 vi.mock("../src/actions/appsInstalados", async (o) => ({ ...(await o<object>()), appsInstalados: async () => [] }));
 vi.mock("../src/services/acharApp", async (o) => ({ ...(await o<object>()), pacotesNaLoja: async () => [] }));
-vi.mock("../src/services/lume/cerebro", () => ({ localizar: async () => null, ver: null, acharValor: async () => "", triar: async (o: { pedido: string }) => ({ tipo: "conversa", pedido: o.pedido, resposta: "Oi." }),
+vi.mock("../src/services/lume/cerebro", () => ({ aquecerCerebro() {}, localizar: async () => null, ver: null, acharValor: async () => "", triar: async (o: { pedido: string }) => ({ tipo: "conversa", pedido: o.pedido, resposta: "Oi." }),
   pensar: async (dados: { janela: { elementos: { valor?: string }[] }; passos: string[] }, _s: unknown, ler: (t: string) => unknown) => { v.dados.push(JSON.parse(JSON.stringify(dados))); return ler(JSON.stringify(v.pensar.shift() ?? { acao: "concluir", fala: "Pronto." })); } }));
 import { estadoDoLume, pararLume, responderAoLume, visitaDoCelular } from "../src/main/lume";
 import { loginDe, lerLogin } from "../src/services/lume/login";
@@ -267,8 +267,8 @@ it("parou no meio: conta até onde chegou e o que faltou; o registro diz quem pa
   const f = new Fone(); f.tela = { titulo: "Notas secretas", els: [{ tipo: "Edit", nome: "Campo Particular" }] };
   v.pensar = [{ passos: [{ acao: "clicar", id: 1, fala: "Clicando no campo" }, { acao: "escrever", texto: "texto particular", fala: "Escrevendo" }] }, { passos: [] }, { acao: "clicar", alvo: "botão roxo", fala: "Procurando" }];
   const passo = f.ordem.bind(f); f.ordem = (c, d) => { if (v.dados.length > 2 && c === "janela") f.velho = { erro: "você mexeu na tela", parado: "toque" }; return passo(c, d); };
-  const t = await f.pedir("preenche o campo e salva o cadastro do jeito certo");
-  expect(t).toMatch(/Você mexeu na tela.*continua/);
+  const pediu: string[] = []; const t = await f.pedir("preenche o campo e salva o cadastro do jeito certo", (motivo) => { pediu.push(motivo); responderAoLume(false); });
+  expect(pediu).toEqual(["Continuar de onde parei. Pausei porque você mexeu na tela"]); expect(t).toMatch(/Certo, parei aqui.*continua/);
   const l = registro.filter((x) => x.includes("[lume]") && x.includes("parou:")).join("\n");
   expect(l).toContain("parou: toque"); expect(l).toMatch(/3 respostas, 1 inválida, 1 busca de ponto/); expect(l).toContain("escrever");
   expect(registro.join("\n")).not.toMatch(/particular|secretas|roxo|cadastro/i);

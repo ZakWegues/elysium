@@ -170,6 +170,15 @@ abre os downloads => pasta downloads
 salva essa página nos favoritos => tecla ctrl+d | tecla enter
 bota o zoom em 125% => tecla ctrl+0 | tecla ctrl+mais | tecla ctrl+mais
 
+# Teclas do Windows e queixas
+refaz => tecla ctrl+y
+mostra o que eu copiei => tecla win+v
+tira um print de uma parte da tela => tecla win+shift+s
+mostra as janelas abertas => tecla win+tab
+abre as notificações => tecla win+n
+troca de janela => tecla alt+tab
+aperta esc => tecla esc
+
 # Teclado e print
 tira um print => tecla win+printscreen
 printa a tela => tecla win+printscreen
@@ -583,7 +592,7 @@ vi.mock("../src/main/config", () => ({ getConfig: () => ({ lumeBloqueados: [], l
 vi.mock("../src/main/fala", () => ({ estaFalando: () => false, falar: async () => {}, interromperTudo: () => {} }));
 vi.mock("../src/main/lumeCamada", () => ({ abrirCamada: () => {}, areaDaCamada: () => null, enviarAoLume: () => {}, protegerCamada: () => {} }));
 vi.mock("../src/main/lumeJanela", () => ({ abrirJanelaDoLume: () => {}, devolverJanela: () => {}, recolherJanela: () => {} }));
-vi.mock("../src/services/lume/cerebro", () => ({ pensar: null, localizar: null, ver: null, acharValor: async () => "", triar: async (o: { pedido: string }) => { v.fez.push("pensa"); return { tipo: "conversa", pedido: o.pedido, resposta: "Oi." }; } }));
+vi.mock("../src/services/lume/cerebro", () => ({ aquecerCerebro() {}, pensar: null, localizar: null, ver: null, acharValor: async () => "", triar: async (o: { pedido: string }) => { v.fez.push("pensa"); return { tipo: "conversa", pedido: o.pedido, resposta: "Oi." }; } }));
 vi.mock("../src/services/lume/jogos/jogar", () => ({ jogar: async (q: { jogo: string; ensinar: boolean }) => { v.fez.push(`joga ${q.jogo}${q.ensinar ? " ensinando" : ""}`); return { fim: "feito", texto: "Joguei." }; } }));
 vi.mock("../src/services/lume/maos", () => ({ MaosDoWindows: class {
   ligar(): void {} fechar(): void {}

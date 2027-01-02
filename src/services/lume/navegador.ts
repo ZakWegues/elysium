@@ -7,7 +7,7 @@ import type { Elemento, Janela } from "./tipos";
  * aberto nele também tem um botão "Menu". Aqui ficam o que é de cada um e o que se faz nele pelo teclado,
  * sem foto nem cérebro.
  */
-export const NAVEGA = /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/i;
+export const NAVEGA = /^(chrome|msedge|firefox|brave|opera|vivaldi|arc|edge|samsung internet)$/i;
 const NOMES = "chrome|edge|brave|firefox|opera|vivaldi|navegador|browser";
 const PROCESSO: Record<string, string> = { edge: "msedge" };
 

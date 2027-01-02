@@ -12,7 +12,7 @@ vi.mock("../src/services/gemini", () => ({ modelosGemini: async () => ({ flash: 
 const { callChat, callChatComFerramentas } = await import("../src/services/llm");
 
 const pedido = { provider: "ollama" as const, model: "qwen2.5:7b", messages: [{ role: "user" as const, content: "oi" }], temperature: 0, maxTokens: 10 };
-
+
 import { zerarCotas } from "../src/services/cotaProvedores";
 describe("rotinas do Ollama no Gemini (24/10)", () => {
   beforeEach(() => { chave = "chave-de-teste"; cfg.ollamaReserva = false; vi.unstubAllGlobals(); zerarCotas(); });

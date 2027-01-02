@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../src/services/liveGemini", () => ({ modeloDoAoVivo: async () => ({ chave: "k", modelo: "gemini-live-x" }), esquecerModeloLive: vi.fn() }));
-vi.mock("electron", () => ({ nativeImage: { createFromBuffer: () => ({ resize: () => ({ toJPEG: () => Buffer.from("x") }) }) }, app: { getPath: () => "." } }));
+vi.mock("electron", () => ({ nativeImage: { createFromBuffer: () => ({ resize: () => ({ toJPEG: () => Buffer.from("x") }) }) }, app: { getPath: () => `${process.env.TEMP}/lume-ao-vivo-pensa` } }));
 import { FILA, pensar, perdoarTodos, ver } from "../src/services/lume/cerebro";
 import { parametrosDoGemini } from "../src/services/lume/cerebroAoVivo";
 

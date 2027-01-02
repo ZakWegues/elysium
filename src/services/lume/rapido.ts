@@ -1,5 +1,6 @@
 // Pedidos simples ("abre a pasta X", "clica em Y") viram passos na hora, sem esperar o cérebro.
 import { acharNome } from "../acharApp";
+import { zonaDoPedido } from "./navegador";
 import type { Atalho, Elemento, Janela, Passo } from "./tipos";
 
 export type LerArea = (alvo: string, unico: (els: Elemento[], alvo: string) => Elemento | null) => Promise<{ elementos: Elemento[]; coberto: boolean }>;
@@ -13,7 +14,7 @@ export function entender(pedido: string): { alvo: string; area: boolean; abrir: 
   t = t.replace(/^(?:troc|mud|pass)\w* (?:de janela )?(?:pr[ao]|para) (?:o |a )?(?:(?:janela|tela) d[oa] )?(?!proxim|outr|aba|esquerd|direit)/, "volta pra ").replace(/^(?:traz|traga|coloc\w*|bot\w*|poe) (.+) (?:pra|para a|na) frente$/, "volta pra $1");
   const area = NA_AREA.test(t);
   t = t.replace(NA_AREA, "");
-  const m = t.match(/^(abre|abrir|abra|entra|entrar|entre|clica|clicar|clique|acessa|acessar|vai|ir|volta|voltar|volte) (.+)$/);
+  const m = t.match(/^(abre|abrir|abra|entra|entrar|entre|clica|clicar|clique|aperta|aperte|seleciona|selecione|acessa|acessar|vai|ir|volta|voltar|volte) (.+)$/);
   if (!m) return null;
   let alvo = m[2].replace(/^(?:so|apenas|somente) /, "").replace(/^(?:em|no|na|nos|nas|pras?|para|pros?|ate|ao|a|o|as|os) /, "").replace(/^(?:em|as?|os?) /, "")
     .replace(/^(?:pasta|botao|aba|parte|icone|programa|aplicativo|app|arquivo|link|pagina|tela|menu|opcao|jogo) (?:(?:do|da|de|dos|das|chamad[oa]) )?/, "").trim();
@@ -61,6 +62,12 @@ const unico = (els: Elemento[], alvo: string): Elemento | null => {
   const iguais = els.filter((e) => limpo(e.nome) === alvo || limpo(semExtensao(e.nome)) === alvo);
   return iguais.length === 1 ? iguais[0] : null; // dois com o mesmo nome: quem decide é o cérebro
 };
+/** "Clica em exportar" e o botão é "Exportar relatório": vale quando só um tem todas as palavras ditas. */
+function quaseIgual(els: Elemento[], alvo: string): Elemento | null {
+  const ditas = alvo.split(" ").filter((w) => w.length > 2 && !/^(?:botao|link|icone|opcao|aba|item)$/.test(w)); if (!ditas.length || ditas.join("").length < 4) return null;
+  const l = els.filter((e) => e.tipo !== "Text" && e.nome.length < 60 && !e.perto && ditas.every((w) => limpo(e.nome).split(" ").includes(w)));
+  return l.length === 1 ? l[0] : null;
+}
 const clique = (e: Elemento, acao: Passo["acao"], fala: string): Passo => ({ acao, fala, arriscado: false, x: e.x, y: e.y, alvo: e.nome, caixa: { l: e.l, t: e.t, w: e.w, h: e.h } });
 
 /** Os passos prontos e a frase do fim, ou null. `lerArea` lê os ícones da Área de Trabalho. */
@@ -68,7 +75,9 @@ export async function atalho(pedido: string, janela: Janela, lerArea: LerArea, p
   const q = entender(pedido);
   if (!q || q.ir && /^volt/.test(limpo(pedido))) return null; // "volta" num botão "Voltar" quem decide é o cérebro
   if (!q.area) {
-    const e = unico(janela.elementos.filter((e) => !["Edit", "Document"].includes(e.tipo)), q.alvo);
+    // No navegador, sem dizer de quem é, o botão é o da página.
+    const zona = zonaDoPedido(pedido), botoes = janela.elementos.filter((e) => !["Edit", "Document"].includes(e.tipo)), daqui = botoes.filter((e) => !e.zona || e.zona === (zona || "pagina"));
+    const e = unico(daqui, q.alvo) ?? (zona ? null : unico(botoes, q.alvo)) ?? (q.abrir || q.ir ? null : quaseIgual(daqui, q.alvo));
     const duplo = e && q.abrir && janela.processo === "explorer" && ["ListItem", "DataItem"].includes(e.tipo);
     if (e) return { passos: [clique(e, duplo ? "clicar_duplo" : "clicar", `Vou clicar em ${e.nome}`)], fim: `Cliquei em "${e.nome}".` };
   }

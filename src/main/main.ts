@@ -2066,6 +2066,8 @@ app.on("ready", async () => {
     avisoDeSom = p;
   };
   setTimeout(() => { void conferirSom(); }, 8_000);
+  // A primeira Hoje depois de abrir levava 8 s: o clima, a agenda e as tarefas já ficam prontos (02/01).
+  setTimeout(() => { void import("../services/hoje").then((h) => h.montarPainelHoje()).catch(() => {}); }, 12_000);
   aCada(180_000, "som", () => conferirSom());
   app.on("browser-window-created", (_e, w) => {
     w.on("session-end", () => { if (!appQuitting) { appQuitting = true; fecharSessao("desligando"); void avisarEncerramento("desligando"); } });

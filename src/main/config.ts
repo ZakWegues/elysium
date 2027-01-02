@@ -312,7 +312,7 @@ export const DEFAULTS: AppConfig = {
   lumeDesign: "galatico",
   designInicio: "colorido",
   designCentral: "colorido",
-  lumeVelocidade: 45,
+  lumeVelocidade: 75,
   lumeFalaNoJogo: true,
   lumeAprende: true,
   lumePesquisa: true,

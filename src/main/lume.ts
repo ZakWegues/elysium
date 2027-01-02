@@ -5,7 +5,7 @@ import { fichaParaUsar, limparFicha, limparSenhas, senhaPara } from "../services
 import { quemOcupaGpu } from "../services/gpuGuard";
 import { emJogo } from "../services/modoJogo";
 import { dicaNoJogo, ehJogoAberto, gastaNoJogo, mandouTirar, partesNoJogo, pedeOutraCoisa, type JanelaCheia } from "../services/lume/jogoAberto";
-import { acharValor, localizar, pensar, triar, ver } from "../services/lume/cerebro";
+import { aquecerCerebro, acharValor, localizar, pensar, triar, ver } from "../services/lume/cerebro";
 import { jogar, type OpcoesDoJogo } from "../services/lume/jogos/jogar";
 import { abrirFoto, folha, motor, pedaco } from "../services/lume/jogos/olhos";
 import { COMO_SOLO, dicaDeJogo, falaDeJogo, jogoDaConversa, jogoDaTela, jogoDoPedido, naoAbraOutra, NOME_DO_JOGO, querSolo, VALE_PONTOS, type NomeDoJogo } from "../services/lume/jogos/pedido";
@@ -25,7 +25,7 @@ import { desfazerTarefa, guardarTarefa, podeDesfazer, voltaDa, type Escrito, typ
 import { gravarHistorico, lerHistorico } from "./lumeHistorico";
 import { esconderDados, esconderNoTexto, porDados } from "../services/lume/ficha";
 import { lugarDireto } from "../services/lume/navegador";
-import { fazerGesto, gestoDeJanela, paginaDeAjustes, pastaComum, telaDoAjuste } from "../services/lume/janelas";
+import { dicaDaQueixa, fazerGesto, gestoDeJanela, paginaDeAjustes, pastaComum, telaDoAjuste } from "../services/lume/janelas";
 import { abrirPrograma, acharPrograma, ehNavegador, NAVEGADORES, programaCitado, type JanelaAberta } from "../services/lume/programas";
 import { appsInstalados, abrirInstalado } from "../actions/appsInstalados";
 import { acharNome } from "../services/acharApp";
@@ -564,6 +564,7 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
     protegerCamada(true); // a camada não entra na foto que vai para o cérebro
     ligarEsc();
   }
+  if (!ensinada && !ehObvio(pedido)) aquecerCerebro(!!cel);
   const m = maos = cel ?? prontas ?? new MaosDoWindows(); prontas = cel ? prontas : null;
   if (m instanceof MaosDoWindows) m.ligar();
   void programasDoIniciar();
@@ -733,12 +734,12 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
       if (r?.fim === "feito") d.avisar("passo", { texto: r.texto });
       return r;
     };
-    /** Ele pegou o mouse: pausa, e só segue depois do sim (02/01). */
+    /** Ele pegou o mouse (ou encostou na tela do celular): pausa, e só segue depois do sim (02/01). */
     const comPausa = async (p: OpcoesDaTarefa): Promise<Fim> => {
-      for (let t = p; ;) {
+      for (let t = p, vez = 0; ; vez++) {
         const de = estado.passos.length, r = await rodar(t);
-        if (cel || r.fim !== "parado" || relato.parou !== "mouse" || meu.signal.aborted) return r;
-        if (!(await d.confirmar("Continuar de onde parei. Pausei porque você mexeu no mouse"))) return meu.signal.aborted ? r : { fim: "parado", texto: "Certo, parei aqui." };
+        if (r.fim !== "parado" || relato.parou !== (cel ? "toque" : "mouse") || meu.signal.aborted || vez && estado.passos.length === de) return r;
+        if (!(await d.confirmar(`Continuar de onde parei. Pausei porque você mexeu ${cel ? "na tela" : "no mouse"}`))) return meu.signal.aborted ? r : { fim: "parado", texto: "Certo, parei aqui." };
         t = { ...t, feitos: [...(t.feitos ?? []), ...estado.passos.slice(de).map((x) => x.texto)].slice(-14) };
       }
     };
@@ -782,6 +783,7 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
       const chave = cel ? telaDaChave(parte) : null, troca = cel || noJogo || partida || aprendida || mostrar ? null : telaDoAjuste(parte);
       if (cel && chave) await fazerNoCelular(cel, { acao: chave, fala: "" }, dormir);
       if (troca) { await shell.openExternal(troca); await dormir(900); await m.pedir("assentar", { max: 1500 }); }
+      const queixa = troca ? dicaDaQueixa(parte) : ""; if (queixa) contexto = [contexto, queixa].filter(Boolean).join("\n");
       const dica = noJogo || partida || aprendida || mostrar || gestoDeJanela(parte) || /^(?:me )?(?:escrev|digit|anot|mand|respond|envi|pesquis|procur|busc)/.test(semAcento(parte)) ? "" : dicaDeJogo(parte);
       const so = noJogo || cel ? null : gestoDeJanela(parte), trava = so && "alvo" in so && so.alvo ? so.alvo : "";
       if (trava) contexto = [contexto, `Mexa SÓ em "${trava}". Não feche, não minimize e não clique em nenhuma outra janela. Se não achar, conclua dizendo que não achou.`].filter(Boolean).join("\n");
