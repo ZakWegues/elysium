@@ -36,7 +36,7 @@ import { contaDe, contaNaCalculadora } from "../services/lume/conta";
 import { abrir, atalho, entender, pesquisaDireta, temBusca } from "../services/lume/rapido";
 import { msDoCursor } from "../services/lume/regras";
 import { JANELA_DE_ADMINISTRADOR, rodar } from "../services/lume/tarefa";
-import { acharCaminho, caminhoDe, dicaDoCaminho, juntarCaminho, limparCaminhos, perguntaParaPesquisar, type Caminho } from "../services/lume/caminhos";
+import { acharCaminho, caminhoDireto, caminhoDe, dicaDoCaminho, juntarCaminho, limparCaminhos, perguntaParaPesquisar, type Caminho } from "../services/lume/caminhos";
 import { entregasDaFala, pediuEntregas } from "../services/lume/escola";
 import { criarLembreteComTarefa } from "../actions/memoryActions";
 import { listarPorFiltro } from "../services/tarefas";
@@ -659,6 +659,7 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
       relato: (x) => { relato = x; },
       aoLugar: (l) => { lugarDoFim = l; },
       caminho: (lugar, pedido) => { if (!cfg.lumeAprende) return ""; const c = acharCaminho(caminhos(), lugar.app, pedido); if (c) seguindo = c; return c ? dicaDoCaminho(c) : ""; },
+      caminhoPronto: (lugar, pedido) => { const c = cfg.lumeAprende && !o.outroJeito ? acharCaminho(caminhos(), lugar.app, pedido) : null, l = c && caminhoDireto(c, pedido); if (l) seguindo = c; return l; },
       // Seguiu o que sabia e não deu: o app mudou, então esquece.
       aprender: (pedido, pegadas, fim) => {
         if (!cfg.lumeAprende) return;

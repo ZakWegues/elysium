@@ -107,6 +107,8 @@ export interface OpcoesDaTarefa {
   celular?: boolean;
   /** Como já deu certo neste app antes, ou "". */
   caminho?(lugar: Lugar, pedido: string): string;
+  /** Os botões que já resolveram este mesmo pedido aqui, para apertar sem pensar. */
+  caminhoPronto?(lugar: Lugar, pedido: string): string[] | null;
   /** Em que app ou site a tarefa está, a cada volta. */
   aoLugar?(lugar: Lugar): void;
   /** O fim da tarefa e os botões usados, para lembrar o caminho. */

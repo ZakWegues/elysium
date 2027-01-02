@@ -49,6 +49,16 @@ export function acharCaminho(l: readonly Caminho[], app: string, pedido: string)
   const daqui = l.filter((x) => x.app === app).map((c) => ({ c, n: parecido(resumir(pedido, c.passos), c.pedido) })).sort((a, b) => b.n - a.n || b.c.vezes - a.c.vezes);
   return daqui[0]?.n >= 0.75 ? daqui[0].c : null;
 }
+const ENCHIMENTO = new Set("lume ely por favor pra para pro meu minha meus minhas que uma uns com isso esse essa aqui agora dele dela quero queria pode voce mano cara nos nas dos das app aplicativo tela".split(" "));
+/**
+ * Os botões para apertar sem pensar, ou null (02/01): só quando o pedido não tem nenhuma palavra que o caminho não
+ * conheça (um nome, uma cor) e nenhum passo depende do que está na tela. Pura.
+ */
+export function caminhoDireto(c: Caminho, pedido: string): string[] | null {
+  const sabe = new Set([...c.pedido.split(" "), ...c.passos.flatMap(palavras)]);
+  if (/\?\s*$|\b(?:nao|sem|menos|exceto)\b/.test(semAcento(pedido)) || /\d/.test(pedido) || c.passos.length > 6 || new Set(c.passos).size !== c.passos.length || c.passos.some((p) => p.startsWith("("))) return null;
+  return palavras(pedido).every((w) => sabe.has(w) || ENCHIMENTO.has(w)) ? c.passos : null;
+}
 export const limparCaminhos = (x: unknown): Caminho[] => (Array.isArray(x) ? x : []).filter((c): c is Caminho => !!c && typeof c.app === "string" && typeof c.pedido === "string" && Array.isArray(c.passos) && c.passos.every((p: unknown) => typeof p === "string")).map((c) => ({ app: c.app.slice(0, 60), pedido: c.pedido.slice(0, 120), passos: c.passos.slice(0, 12).map((p) => p.slice(0, 32)), em: Number(c.em) || 0, vezes: Math.max(1, Number(c.vezes) || 1) })).slice(0, MAX);
 export const dicaDoCaminho = (c: Caminho): string => `Você já fez isso neste app antes, e funcionou assim: ${c.passos.join(" > ")}. Siga por aí se a tela bater; se não bater, ignore.`;
 
