@@ -1,7 +1,8 @@
+import * as os from "node:os";
 import { nativeImage } from "electron";
 import { getApiKey, getConfig, getGeminiKey, getOpenRouterKey } from "../../main/config";
 import { registrarUsoGemini } from "../cotaGemini";
-import { anotarLimites, falhaHttp, modeloBloqueado, registrarFalha, registrarSucesso } from "../cotaProvedores";
+import { anotarLimites, falhaHttp, registrarFalha, registrarSucesso, sobraParaOFundo, voltaDoModelo } from "../cotaProvedores";
 import { quemOcupaGpu } from "../gpuGuard";
 import { garantirOllama } from "../ollamaVivo";
 import { TIPO_LIDO } from "./leitura";
@@ -121,9 +122,20 @@ function mensagem({ pedido, conversa, passos, janela, icones, apelidos, contexto
 /** De onde vêm os modelos. Os testes trocam a fila e as rotas; no app vale o padrão. */
 export interface Cerebro { fila?: typeof FILA; rota?: (elo: Elo) => Rota | null; local?: Elo | null; /** Só nas provas: a mesma cena pelo caminho do celular. */ celular?: boolean }
 
+/**
+ * A lista de botões já conta a tela? Então a foto não vai (02/01): ela é um terço de cada pedido, e a IA rápida só
+ * aceita uns dois pedidos com foto por minuto. Com ícone sem nome, pergunta sobre o que se vê ou passo que não deu, vai. Pura.
+ */
+export function listaBasta({ pedido, janela, passos }: Pick<DadosParaPensar, "pedido" | "janela" | "passos">): boolean {
+  const botoes = janela.elementos.filter((e) => e.tipo !== "Text"), mudos = botoes.filter((e) => !e.nome || /^bot[aã]o sem nome$/i.test(e.nome)).length;
+  return botoes.length - mudos >= 6 && mudos <= botoes.length * 0.2 && !janela.elementos.some((e) => e.tipo === TIPO_LIDO)
+    && !/n[aã]o mudou|n[aã]o (?:achei|cliquei|consegui)|inv[aá]lida/.test(passos.slice(-2).join(" "))
+    && !/\b(?:foto|imagem|figura|cor|desenho|video|mapa|jogo|v[eê]|veja|olha|descrev\w*|o que (?:tem|aparece|esta|é|e))\b/i.test(pedido);
+}
+
 /** Os próximos passos, já conferidos por `ler`. */
 export const pensar = (dados: DadosParaPensar, sinal: AbortSignal, ler: (t: string) => Rodada, c: Cerebro = {}): Promise<Rodada> =>
-  responder(c, "pensar", dados.celular ? NO_CELULAR : SISTEMA, mensagem(dados), dados.noFim ? SEM_ROLAR : ESQUEMA, dados.jpg, sinal, ler, mirando(dados.aoMirar), dados.aoEsperar);
+  responder(c, "pensar", dados.celular ? NO_CELULAR : SISTEMA, mensagem(dados), dados.noFim ? SEM_ROLAR : ESQUEMA, dados.celular && listaBasta(dados) ? "" : dados.jpg, sinal, ler, mirando(dados.aoMirar), dados.aoEsperar);
 
 /** Chama `f` uma vez, com o alvo do primeiro clique, assim que ele aparece na resposta que ainda está chegando. */
 function mirando(f?: (id: number) => void): ((texto: string) => void) | undefined {
@@ -175,6 +187,14 @@ const castigo = new Map<string, number>(); // modelo -> até quando fica fora, d
 export function perdoarTodos(): void { castigo.clear(); }
 const LARGADA = 7000; // se o primeiro não respondeu nesse tempo, o próximo começa junto
 const ESPERA_MAXIMA = 62_000;
+/** Quando este modelo pode ser chamado de novo (0: já). Cumprido o descanso que ele pediu aqui, ganha uma chance. */
+function volta({ provedor, modelo }: Elo): number {
+  const c = castigo.get(modelo); if (c === undefined) return voltaDoModelo(provedor, modelo);
+  if (c > Date.now()) return c;
+  castigo.delete(modelo); return 0;
+}
+const dorme = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((ok) => { const t = setTimeout(ok, ms); sinal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
+const ABERTURA = 240_000;
 const MUDO = 2500; // e se em fluxo ele nem começou a escrever: metade das respostas já está pronta antes disto (01/01)
 
 let abrindo = 0;
@@ -192,24 +212,36 @@ async function jaAberto(url: string, modelo: string): Promise<boolean> {
   return false;
 }
 
+/** A nuvem está no fim: já vai abrindo o modelo deste PC, para ele não esperar o disco no meio de uma tarefa. Com jogo aberto ou pouca memória, não. */
+async function deixarPronto(fila: { elo: Elo }[], local: Elo, r: Rota): Promise<void> {
+  const livres = fila.filter((q) => !volta(q.elo));
+  if (livres.length > 1 || livres.length === 1 && sobraParaOFundo(livres[0].elo.provedor, livres[0].elo.modelo)) return;
+  if (os.freemem() < 4e9 || await quemOcupaGpu() || !(await garantirOllama(r.url))) return;
+  await jaAberto(r.url, local.modelo);
+}
+
 /** A nuvem primeiro; se ninguém de lá respondeu (sem internet, sem cota, sem chave), o modelo deste PC. */
-async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T, aoChegar?: (texto: string) => void, aoEsperar?: (segundos: number) => void): Promise<T> {
+async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T, aoChegar?: (texto: string) => void, aoEsperar?: (segundos: number, aqui?: boolean) => void): Promise<T> {
   const rota = c.rota ?? rotaDe, fila = (c.fila ?? FILA)[qual].flatMap((elo) => { const r = rota(elo); return r ? [{ elo, r }] : []; });
   const local = c.local === undefined ? { provedor: "ollama", modelo: MODELO_LOCAL } as Elo : c.local;
   let erro: Error = new Error("Falta uma chave da Groq ou do Gemini. Coloque em Ajustes, PC, Chaves.");
   if (fila.length) {
     // Todas no limite por minuto: a que volta primeiro quase sempre volta em segundos. Esperar vale mais que desistir no meio.
     for (let vez = 0; ; vez++) {
-      try { return await correr(fila, sistema, texto, esquema, jpg, sinal, ler, aoChegar); }
+      try {
+        const v = await correr(fila, sistema, texto, esquema, jpg, sinal, ler, aoChegar), r = local && rota(local);
+        if (local && r) void deixarPronto(fila, local, r).catch(() => {});
+        return v;
+      }
       catch (e) {
         if (sinal.aborted || (e as { invalida?: boolean }).invalida) throw e; erro = e as Error;
-        const falta = Math.min(...fila.map((q) => castigo.get(q.elo.modelo) ?? 0)) - Date.now();
+        const falta = Math.min(...fila.map((q) => volta(q.elo))) - Date.now();
         if (!(e as Falha).limite || vez >= 2 || falta > ESPERA_MAXIMA) break;
         // Espera longa só quando o modelo deste PC não pode assumir: jogo com a placa, sem Ollama ou ainda abrindo.
         const aqui = falta > 5000 && local ? rota(local) : null;
         if (aqui && !(await quemOcupaGpu()) && await garantirOllama(aqui.url) && await jaAberto(aqui.url, local!.modelo)) break;
         aoEsperar?.(Math.max(1, Math.ceil(falta / 1000)));
-        await new Promise<void>((ok) => { const t = setTimeout(ok, Math.max(500, falta + 300)); sinal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
+        await dorme(Math.max(500, falta + 300), sinal);
         if (sinal.aborted) throw new Error("parado");
       }
     }
@@ -219,6 +251,12 @@ async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: strin
   const quem = await quemOcupaGpu();
   if (quem) throw new Error(`${erro.message} O modelo deste PC também não dá agora: ${quem} está usando a placa de vídeo.`);
   if (!(await garantirOllama(r.url))) throw erro;
+  // Sem a nuvem, vale esperar o modelo daqui abrir: pedir antes estourava o prazo e recomeçava a abertura.
+  for (const fim = Date.now() + ABERTURA; fila.length && !(await jaAberto(r.url, local.modelo));) {
+    if (sinal.aborted) throw new Error("parado");
+    if (Date.now() > fim) throw erro;
+    aoEsperar?.(Math.round((Date.now() - abrindo) / 1000), true); await dorme(2000, sinal);
+  }
   return ler(await chamar(local, r, paraOPc(sistema), texto, esquema, jpg, sinal, aoChegar));
 }
 
@@ -227,8 +265,9 @@ async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: strin
  * que `ler` aceita.
  */
 function correr<T>(fila: { elo: Elo; r: Rota }[], sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T, aoChegar?: (texto: string) => void): Promise<T> {
-  const agora = Date.now(), livre = (e: Elo) => !((castigo.get(e.modelo) ?? 0) > agora) && !modeloBloqueado(e.provedor, e.modelo);
-  const bons = fila.filter((q) => livre(q.elo)), nomes = bons.length ? bons : fila;
+  const nomes = fila.filter((q) => !volta(q.elo));
+  // Chamar quem acabou de recusar só gasta tempo (02/01: 30 recusas em três minutos).
+  if (!nomes.length) return Promise.reject(Object.assign(new Error("A cota grátis das IAs acabou por enquanto."), { limite: true }));
   const fim = new AbortController(), tudo = AbortSignal.any([sinal, fim.signal]);
   return new Promise<T>((sim, nao) => {
     let i = 0, vivos = 0, acabou = false, ultimo: Falha | undefined, relogio: NodeJS.Timeout | undefined;
@@ -329,7 +368,7 @@ async function chamar(elo: Elo, rota: Rota, sistema: string, texto: string, esqu
     if (elo.provedor === "gemini") registrarUsoGemini("texto", elo.modelo, r.status, t);
     console.log(`[lume] ${elo.modelo} respondeu ${r.status} em ${Date.now() - t0} ms`);
     if (r.status === 401 || r.status === 403) throw Object.assign(new Error(`${nome} recusou a chave. Confira em Ajustes, PC, Chaves.`), { chave: true });
-    if (r.status === 429) throw Object.assign(new Error(`${nome} está no limite de uso agora.`), { limite: true, pausa: f.esperaMs && pausa });
+    if (r.status === 429) throw Object.assign(new Error(`${nome} está no limite de uso agora.`), { limite: true, pausa });
     // 503 é o provedor cheio por alguns segundos: vale esperar, como no limite por minuto.
     if (r.status >= 500 && !local) throw Object.assign(new Error(`${nome} respondeu ${r.status}.`), { limite: true, pausa: 8000 });
     throw new Error(`${nome} respondeu ${r.status}.`);

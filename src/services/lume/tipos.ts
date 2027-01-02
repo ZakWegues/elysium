@@ -51,7 +51,8 @@ export interface DadosParaPensar {
   /** O alvo do primeiro clique, assim que ele aparece na resposta que ainda está chegando. */
   aoMirar?(id: number): void;
   /** Todas as IAs no limite: em quantos segundos tenta de novo. */
-  aoEsperar?(segundos: number): void;
+  /** `aqui`: é o modelo deste PC abrindo, há tantos segundos. */
+  aoEsperar?(segundos: number, aqui?: boolean): void;
 }
 /** O que ele mostrou: clicou no lugar (`clicou`: na tela de verdade, então já foi), ou explicou em palavras. */
 export interface Mostrado { x: number; y: number; nome: string; clicou: boolean }

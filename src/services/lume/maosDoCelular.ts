@@ -85,7 +85,7 @@ export const semDizerCelular = (t: string): string => t.replace(/\s*\b(?:aqui )?
 
 /** "Abre o WhatsApp", e só isso: vai direto, sem pensar. Pura. */
 export function soAbrir(pedido: string): string {
-  const t = semDizerCelular(pedido).replace(/[.!?]+$/, ""), m = /^(?:(?:ei|oi|lume|por favor|pode|agora),? )*(?:abre|abra|abrir|entra n[oa]|entre n[oa]|(?:volta|vai) (?:pr[oa]|para [oa])) (?:para mim |pra mim )?(?:(?:o|a|os|as) )?(?:(?:app|aplicativo) (?:do|da|de)? ?)?([^,;:]{2,40})$/i.exec(t);
+  const t = semDizerCelular(pedido).replace(/[.!?]+$/, ""), m = /^(?:(?:ei|oi|lume|por favor|pode|agora),? )*(?:abre|abra|abrir|entra n[oa]|entre n[oa]|(?:volta|vai) (?:n[oa]|pr[oa]|para [oa])) (?:para mim |pra mim )?(?:(?:o|a|os|as) )?(?:(?:app|aplicativo) (?:do|da|de)? ?)?([^,;:]{2,40})$/i.exec(t);
   return m && m[1].trim().split(/\s+/).length <= 4 && !/\b(e|depois|para|pra|com|que|proxim\w+|conversa|aba|pagina|site|perfil|configurac\w+ d\w)\b/.test(norm(m[1])) ? m[1].trim() : "";
 }
 

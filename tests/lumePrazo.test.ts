@@ -3,7 +3,7 @@ vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getAppPath: () => "
 const pc = vi.hoisted(() => ({ jogo: "", aberto: false }));
 vi.mock("../src/services/gpuGuard", () => ({ quemOcupaGpu: async () => pc.jogo || null }));
 vi.mock("../src/services/ollamaVivo", () => ({ garantirOllama: async () => true }));
-import { FILA, pensar, perdoarTodos, triar } from "../src/services/lume/cerebro";
+import { FILA, listaBasta, pensar, perdoarTodos, triar } from "../src/services/lume/cerebro";
 
 const [groq, gemini] = FILA.pensar, certo = JSON.stringify({ choices: [{ message: { content: "{\"tipo\":\"tela\",\"pedido\":\"x\",\"resposta\":\"\"}" } }] });
 let cheio = false, vistos: string[] = [];
@@ -46,4 +46,28 @@ it("nuvem toda no limite: o modelo do PC assume na hora, e só espera se um jogo
   // Fechado: manda abrir por fora e espera a nuvem, em vez de ficar preso na abertura.
   cheio = true; pc.aberto = false; vistos = []; perdoarTodos(); r = pedir(); await vi.advanceTimersByTimeAsync(3000); expect(vistos).toEqual([groq.modelo, "local"]); expect(avisos).toHaveLength(2);
   cheio = false; await vi.advanceTimersByTimeAsync(9000); expect(await r).toBe("ok"); expect(vistos.at(-1)).toBe(groq.modelo);
+});
+
+it("todos sem cota: não chama de novo quem já recusou, e abre o modelo do PC antes de pedir a ele", async () => {
+  const local = { provedor: "ollama", modelo: "local" } as never, outro = { provedor: "openrouter", modelo: "outro" } as never, avisos: [number, boolean | undefined][] = []; let abriu = false; vistos = [];
+  vi.stubGlobal("fetch", async (u: string, o: { body: string }) => {
+    if (u.endsWith("/api/ps")) return new Response(JSON.stringify({ models: abriu ? [{ name: "local" }] : [] }));
+    const { model } = JSON.parse(o.body) as { model: string }; vistos.push(u.endsWith("/api/generate") ? "abrir" : model);
+    if (u.endsWith("/api/generate")) { setTimeout(() => { abriu = true; }, 30_000); return new Response("{}"); }
+    return model === "local" ? new Response(JSON.stringify({ message: { content: "{}" } })) : new Response('{"error":"quota GenerateRequestsPerDayPerProject"}', { status: 429 });
+  });
+  const pedir = () => pensar({ pedido: "x", conversa: [], passos: [], janela: { titulo: "", processo: "", elementos: [] }, jpg: "", icones: [], apelidos: [], aoEsperar: (s: number, aqui?: boolean) => avisos.push([s, aqui]) } as never, new AbortController().signal, () => "ok" as never, { fila: { pensar: [groq, outro], mirar: [] }, rota: () => ({ url: "http://x", chave: "k" }), local });
+  vi.setSystemTime(Date.now() + 3_600_000); perdoarTodos();
+  let r = pedir(); await vi.advanceTimersByTimeAsync(40_000); expect(await r).toBe("ok");
+  expect(vistos).toEqual([groq.modelo, "outro", "abrir", "local"]); expect(avisos.every((a) => a[1])).toBe(true);
+  vistos = []; r = pedir(); await vi.advanceTimersByTimeAsync(100); expect(await r).toBe("ok"); expect(vistos).toEqual(["local"]);
+});
+
+it("no celular a foto só vai quando a lista de botões não conta a tela", () => {
+  const e = (nome: string) => ({ id: 1, tipo: "Button", nome, x: 0, y: 0, l: 0, t: 0, w: 9, h: 9 }), cheia = ["Início", "Buscar", "Biblioteca", "Criar", "Perfil", "Ajustes", "Sair"].map(e);
+  const d = (pedido: string, elementos = cheia, passos: string[] = []) => listaBasta({ pedido, passos, janela: { titulo: "", processo: "", elementos } });
+  expect(d("abre a biblioteca")).toBe(true);
+  expect(d("o que tem nessa foto")).toBe(false); expect(d("abre a biblioteca", cheia.slice(0, 3))).toBe(false);
+  expect(d("abre a biblioteca", [...cheia, e("botão sem nome"), e("botão sem nome"), e("botão sem nome")])).toBe(false);
+  expect(d("abre a biblioteca", cheia, ["cliquei em X (a tela não mudou)"])).toBe(false);
 });

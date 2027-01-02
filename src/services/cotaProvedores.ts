@@ -85,6 +85,12 @@ export function modeloBloqueado(provedor: string, modelo: string, agora = Date.n
   return fora(chave(provedor, modelo)) || fora(chave(provedor, CONTA));
 }
 
+/** Quando o modelo volta para a fila (ms do relógio). 0: está nela. */
+export function voltaDoModelo(provedor: string, modelo: string, agora = Date.now()): number {
+  const ate = Math.max(bloqueios.get(chave(provedor, modelo))?.ate ?? 0, bloqueios.get(chave(provedor, CONTA))?.ate ?? 0);
+  return ate > agora ? ate : 0;
+}
+
 /** 25/12: quem está fora só de castigo (não por cota), do que volta primeiro ao último. */
 export function deCastigo(agora = Date.now()): { provedor: string; modelo: string }[] {
   return [...bloqueios].filter(([k, b]) => b.castigo && b.ate > agora && (bloqueios.get(chave(k.split("/")[0], CONTA))?.ate ?? 0) <= agora)

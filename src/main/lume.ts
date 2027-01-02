@@ -14,6 +14,8 @@ import { MaosDoWindows } from "../services/lume/maos";
 import { Saidas } from "../services/lume/saidas";
 import { abrirNoCelular, chaveNoCelular, fazerNoCelular, gestoNoCelular, MaosDoCelular, motivoDoCelular, pedeCuidado, pedeNoPc, pedeSom, perigoNoCelular, pesquisarNoCelular, semDizerCelular, semDizerPc, siteNoPedido, soAbrir, tarefaDoCelular, telaDaChave, type Entrega, type Resposta } from "../services/lume/maosDoCelular";
 import { ehDaEly, ehTarefaDoLume, parteDaEly } from "../services/lume/ponte";
+import { abrirConversa, conversaPedida, limparContatos, musicaPedida, tocarNoSpotify } from "../services/lume/diretoNoCelular";
+import * as spotify from "../services/spotify";
 import { loginDe } from "../services/lume/login";
 import { acrescimo, comRestricao, contarParada, dividir, emPartes, listaDasPartes, opcoesDaPergunta, paraContinuar, type Feita, type ParteDaLista } from "../services/lume/partes";
 import { pedidoDeArquivo } from "../services/lume/arquivos";
@@ -695,6 +697,23 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
         return await rodar({ ...d, pedido: parte, contexto: contexto || undefined, maos: pc, celular: false, perigo: undefined, atalho: async () => null, feitos: undefined, abrir: abrirLa, programas: async () => (await programasDoIniciar()).filter((n) => n.length < 30), lerFoto: (jpg) => lerFoto(pc, jpg) });
       } finally { pc.fechar(); }
     };
+    /** Conversa no WhatsApp e música no Spotify: feito na hora, sem IA. Null: é outra coisa, ou a tela não é a que se conhece. */
+    const semPensar = async (parte: string, i: number): Promise<Fim | null> => {
+      if (!cel || noJogo || mostrar || ensinada || feitos && i === jaFeitas || pedeNoPc(parte)) return null;
+      const antes = minhaFila.slice(0, i), quem = conversaPedida(parte, antes), musica = quem ? "" : musicaPedida(parte, antes); if (!quem && !musica) return null;
+      const avisar = (texto: string) => d.avisar("passo", { texto }), contatos = limparContatos(lerCofre("lumeContatos"));
+      await cel.pedir("comecar", { cor: d.cor, bloqueados: d.bloqueados, quieto: 0 });
+      const r = await (quem
+        ? abrirConversa(cel, quem, { avisar, dormir, contatos, perguntar: d.perguntar, guardar: (q, salvo) => { try { gravarCofre("lumeContatos", { ...contatos, [q]: salvo }); } catch { /* sem a cifra do Windows, pergunta de novo */ } } })
+        : tocarNoSpotify(cel, musica, {
+            ligado: spotify.isConnected(),
+            achar: async (q) => { const c = /\b(?:playlist|[aá]lbum|disco|podcast)\b/i.test(q) ? await spotify.acharColecao(q) : null; if (c) return { uri: c.uri, nome: c.nome }; const f = await spotify.acharFaixa(q); return f ? { uri: f.uri, nome: f.artist ? `${f.track}, de ${f.artist}` : f.track } : null; },
+            tocar: (uri) => spotify.tocarNo("celular", uri.startsWith("spotify:track:") ? uri : { contexto: uri }),
+          }, { avisar, dormir }, /spotify/i.test(parte))
+      ).catch((e: Error & { parado?: string }) => { if (e.parado || meu.signal.aborted) throw e; console.warn("[lume] o caminho sem IA não deu:", e.message); return null; });
+      if (r?.fim === "feito") d.avisar("passo", { texto: r.texto });
+      return r;
+    };
     const fazer = async (parte: string, contexto: string, i: number): Promise<Fim> => {
       desde = estado.passos.length;
       const entrada = noJogo || mostrar || ensinada ? null : loginDe(parte); if (entrada) comLogin = true;
@@ -707,6 +726,7 @@ async function pedir(pedido: string, o: OpcoesDoPedido): Promise<Fim> {
         return rodar({ ...d, pedido: parte, feitos: i === jaFeitas ? feitos : undefined, login: { nome: entrada.nome, url: entrada.url, direta: entrada.direta && !aberta },
           contexto: [contexto, `O site ${entrada.nome} já está aberto. Falta entrar na conta dele: se não há onde digitar usuário e senha, clique em Entrar (Log in, Sign in). Nunca crie conta nova. Verificação de robô e código de segurança são só com ele.`].filter(Boolean).join("\n") });
       }
+      const pronta = await semPensar(parte, i); if (pronta) return pronta;
       // "Lê o endereço no WhatsApp e abre no mapa do PC": esta parte é na tela do computador, e o que veio do celular vai junto.
       if (cel && varias && pedeNoPc(parte) && !ehDaEly(semDizerPc(parte))) return noComputador(semDizerPc(parte), contexto, d);
       if (varias && o.ely && parteDaEly(parte, minhaFila[i - 1], !!cel) && !(cel && (/\b(toca|musica|spotify|playlist|volume)\b/.test(semAcento(parte)) || /relogio/.test(semAcento(minhaFila[i - 1] ?? ""))) && !pedeNoPc(parte))) {

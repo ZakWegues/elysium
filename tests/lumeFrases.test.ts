@@ -450,7 +450,7 @@ fala pra ana que eu vou me atrasar => tela fala pra ana que eu vou me atrasar
 avisa o joão que a aula foi cancelada => tela avisa o joão que a aula foi cancelada
 abre o zap e manda "tô chegando, abre a porta e deixa a luz acesa" pra mãe => abre WhatsApp | tela manda "tô chegando, abre a porta e deixa a luz acesa" pra mãe
 abre a conversa do joão => tela abre a conversa do joão
-abre o whatsapp entra na conversa da ana e manda oi => abre WhatsApp | tela entra na conversa da ana | tela manda oi
+abre o whatsapp entra na conversa da ana e manda oi => abre WhatsApp | conversa Ana | tela manda oi
 manda no grupo que eu não vou e que depois explico => tela manda no grupo que eu não vou e que depois explico
 escreve oi no zap pra ana sem mandar => tela escreve oi no zap pra ana sem mandar
 manda pra mãe: compra pão, leva o cachorro e fecha a porta => tela manda pra mãe: compra pão, leva o cachorro e fecha a porta
@@ -477,7 +477,10 @@ abre o insta e curte a primeira foto => abre Instagram | tela curte a primeira f
 abre a câmera e tira uma foto => abre Câmera | tela tira uma foto
 tira um print e manda pra ana => faz print | tela manda pra ana
 abre o relógio e coloca um alarme às 7 => abre Relógio | tela coloca um alarme às 7
-abre o spotify e toca anitta => abre Spotify | tela toca anitta
+abre o spotify e toca anitta => abre Spotify | site open.spotify.com/search/anitta | toca anitta
+abre o whatsapp no contato do meu pai e depois abre o spotify e coloca lonely day => abre WhatsApp | conversa Pai | abre Spotify | site open.spotify.com/search/lonely%20day | toca lonely day
+abre a conversa da ana no whatsapp e depois coloca a música aerials no spotify => abre WhatsApp | conversa Ana | site open.spotify.com/search/aerials | toca aerials
+vai no zap, abre o contato do meu pai, depois abre o spotify, pesquisa lonely day e dá play => abre WhatsApp | conversa Pai | abre Spotify | site open.spotify.com/search/lonely%20day | toca lonely day
 liga a lanterna por 10 segundos => faz lanterna | espera 10 | faz sem_lanterna
 liga a lanterna e desliga depois de 5 segundos => faz lanterna | espera 5 | faz sem_lanterna
 abaixa o brilho e bloqueia a tela => ajuste DISPLAY | tela abaixa o brilho | faz bloquear
@@ -595,6 +598,7 @@ vi.mock("../src/services/lume/tarefa", () => ({ rodar: async (d: { pedido: strin
   d.avisar("passo", { texto: a.fim }); return { fim: "feito", texto: a.fim };
 } }));
 
+import { Celular } from "./celularDeMentira";
 import { acharNome } from "../src/services/acharApp";
 import { atenderNoLume, aoMudarLume, ehEnsinada, estadoDoLume, podeRetomar, recadoAoLume, responderAoLume, visitaDoCelular } from "../src/main/lume";
 import { definirLume, ehDaEly, type PonteDoLume } from "../src/services/lume/ponte";
@@ -607,6 +611,8 @@ const APELIDOS: Record<string, string> = { zap: "WhatsApp", zapzap: "WhatsApp", 
 /** O mesmo jeito de achar do APK: apelido, nome igual, nome dentro do que foi dito, uma letra trocada. */
 const noAparelho = (dito: string): string | undefined => APELIDOS[dito.toLowerCase()] ?? acharNome(dito, APPS) ?? APPS.find((a) => ` ${dito.toLowerCase()} `.includes(` ${a.toLowerCase()} `));
 
+/** As telas do WhatsApp e do Spotify, para o que ele faz lá sem IA. */
+let fone = new Celular(["Pai", "Ana", "Ana Trabalho"]);
 const ely = async (p: string): Promise<string> => { v.fez.push(`ely ${p}`); return "Feito."; };
 const aoPerguntar = (): void => { v.fez.push("pergunta"); setTimeout(() => { const e = estadoDoLume(); if (e.pergunta) recadoAoLume(e.opcoes?.[0] ?? "faz do jeito que achar melhor"); else responderAoLume(true); }, 0); };
 let vistos = 0;
@@ -620,16 +626,22 @@ async function noCelular(pedido: string): Promise<void> {
   const c = await visitaDoCelular({ comecar: pedido, decidir: true }, ely);
   if ("lume" in c) { v.fez.push(ehDaEly(pedido) || pedeNoPc(pedido) ? `ely ${pedido}` : "pensa"); return; }
   if (!("id" in c)) throw new Error(JSON.stringify(c));
-  let respostas: Resposta[] = [];
+  let respostas: Resposta[] = []; fone = new Celular(["Pai", "Ana", "Ana Trabalho"]);
   for (let i = 0; i < 400; i++) {
     const e = await visitaDoCelular({ id: c.id, respostas }) as Entrega;
     respostas = e.cmds.map(({ n, cmd, dados }) => {
       const url = String(dados.url ?? ""), nome = String(dados.nome ?? ""), acao = String(dados.acao ?? "");
-      if (cmd === "abrir" && url) { abriuUrl(url); return { n, ok: { aberto: "Chrome" } }; }
-      if (cmd === "abrir") { const a = noAparelho(nome); if (a) v.fez.push(`abre ${a}`); return { n, ok: a ? { aberto: a } : { instalados: APPS } }; }
+      if (cmd === "abrir" && url) { abriuUrl(url); return { n, ok: url.includes("spotify") ? fone.agora(cmd, dados) : { aberto: "Chrome" } }; }
+      if (cmd === "abrir") { const a = noAparelho(nome); if (a) { v.fez.push(`abre ${a}`); fone.agora(cmd, { nome: a }); } return { n, ok: a ? { aberto: a } : { instalados: APPS } }; }
       // Sem o Shizuku, o Android não deixa virar a chave: o Lume abre a tela dela.
       if (cmd === "sistema" && acao.startsWith("chave_") && !v.shizuku) return { n, ok: { feito: false } };
       if (cmd === "sistema") { v.fez.push(acao.startsWith("ajustes_") ? `ajuste ${acao.slice(8)}` : `faz ${acao}`); return { n, ok: { feito: true } }; }
+      if (["janela", "escrever", "tecla", "clicar"].includes(cmd)) {
+        const antes = [fone.tela, fone.tocando], ok = fone.agora(cmd, dados);
+        if (cmd === "clicar" && fone.tela !== antes[0] && !["lista", "busca"].includes(fone.tela)) v.fez.push(`conversa ${fone.tela}`);
+        if (fone.tocando !== antes[1]) v.fez.push(`toca ${fone.tocando}`);
+        return { n, ok };
+      }
       if (cmd === "rolar") v.fez.push(`rola ${Number(dados.passos) > 0 ? "cima" : "baixo"}`);
       return { n, ok: {} };
     });
