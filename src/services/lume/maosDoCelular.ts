@@ -160,7 +160,7 @@ export const pedeCuidado = (pedido: string): boolean => { const t = norm(pedido)
 export function chaveNoCelular(pedido: string): { acao: string; fala: string } | null {
   const t = norm(semDizerCelular(pedido)).replace(/[.!?]+$/, "").replace(/^(?:(?:lume|ei|agora|ai|por favor|pode)[, ]+)+/, "").trim();
   if (pedeCuidado(pedido)) return { acao: "chave_cuidar", fala: "Olhei o celular. O que achei e o que fiz está no aviso que chegou nele." };
-  const b = /^(?:(?:bot|coloc|deix|poe|ponh|mud)\w* )?(?:o )?brilho (?:no|em|a|pra|para) (maximo|talo|minimo|metade|\d{1,3})(?: ?%| por cento)?$/.exec(t);
+  const b = /^(?:(?:bot|coloc|deix|poe|ponh|mud)\w* )?(?:o )?brilho (?:n[oa]|em|a|pra|para) (maximo|talo|minimo|metade|\d{1,3})(?: ?%| por cento)?$/.exec(t);
   if (b) { const n = /^(?:maximo|talo)$/.test(b[1]) ? 100 : b[1] === "minimo" ? 1 : b[1] === "metade" ? 50 : Math.max(1, Math.min(100, Number(b[1]))); return { acao: `chave_brilho_${n}`, fala: `Brilho em ${n}%.` }; }
   const m = /^(?:(lig|ativ|habilit)|deslig|desativ|desabilit|tir)\w* (?:[oa]s? )?(.+)$/.exec(t), c = m && CHAVES.find(([r]) => r.test(m[2]));
   return c ? { acao: `chave_${c[1]}_${m[1] ? 1 : 0}`, fala: `${m[1] ? "Liguei" : "Desliguei"} ${c[2]}.` } : null;

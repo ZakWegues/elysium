@@ -115,8 +115,10 @@ export async function sintetizarVozGemini(
   if (!chave || !texto.trim()) return null;
   const busca = o.busca ?? fetch;
   const nome = vozGeminiValida(voz);
+  // O prazo é da fala inteira: um por modelo dobrava o silêncio (01/01: 14 s até a voz de reserva).
+  const sinal = AbortSignal.timeout(o.prazoMs ?? 12_000);
   for (const modelo of modelosLivres()) {
-    const sinal = AbortSignal.timeout(o.prazoMs ?? 12_000);
+    if (sinal.aborted) break;
     const cabecalhos = { "x-goog-api-key": chave, "Content-Type": "application/json" };
     try {
       let r = await busca(`${BASE}/interactions`, {

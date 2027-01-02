@@ -26,6 +26,7 @@ import { porApp } from "./nomeDoApp";
 import { clipboard } from "electron";
 import { listAll } from "./scheduler";
 import { getDashboardTelemetry, getTopProcesses } from "../actions/systemInfo";
+import { naHora } from "./naHora";
 import { getAllPresets } from "./presetsStore";
 import { conversaParaContinuar, listSessions } from "./chatSessionsStore";
 import { getConfig } from "../main/config";
@@ -76,6 +77,9 @@ function textoDeEspera(min: number): string {
  * Monta o conjunto de candidatas. Cada fonte é isolada num try: uma leitura que falha —
  * Spotify deslogado, Ollama fora, disco não enumerado — não pode zerar a lista inteira.
  */
+/** As duas leituras lentas (PowerShell): vale a última, e a nova vem por trás. */
+const pcNaHora = naHora(() => getDashboardTelemetry(), 60_000, 10 * 60_000), processosNaHora = naHora(getTopProcesses, 60_000, 5 * 60_000);
+
 async function candidatas(): Promise<Sugestao[]> {
   const c: Sugestao[] = [];
   // As fontes rodam em PARALELO (02/10): em fila, telemetria (~2,4 s) + processos (~2 s) +
@@ -105,7 +109,7 @@ async function candidatas(): Promise<Sugestao[]> {
   });
 
   await tentar(async () => {
-    const t = await getDashboardTelemetry();
+    const t = await pcNaHora();
     const disco = (t.disks ?? [])[0];
     if (disco && (disco.usedPct ?? 0) >= 88) {
       c.push({
@@ -145,7 +149,7 @@ async function candidatas(): Promise<Sugestao[]> {
   });
 
   await tentar(async () => {
-    const procs = await getTopProcesses();
+    const procs = await processosNaHora();
     // 07/12: o programa de verdade, com as partes somadas ("Google Chrome", não "chrome#2").
     const pesado = porApp(procs, "cpu")[0];
     if (pesado && pesado.cpu >= 35) {

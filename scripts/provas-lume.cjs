@@ -12,6 +12,7 @@
  *   --modelo nome     outro modelo do Ollama
  *   --sem-ia gabarito|obediente|parado|espera   um cérebro de mentira, que não usa a placa de vídeo
  *   --so-cerebro      sem o caminho rápido
+ *   --celular         a mesma cena pelo caminho do celular
  */
 const { app } = require("electron");
 const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
@@ -27,7 +28,7 @@ app.whenReady().then(async () => {
   if (falso && !CABECAS[falso]) throw new Error(`--sem-ia: ${Object.keys(CABECAS).join(", ")}`);
   if (fotos) fs.mkdirSync(fotos, { recursive: true });
   const nomes = valor("nomes") ?? (args[0]?.startsWith("--") ? undefined : args[0]);
-  const r = await rodarProvas({ local: true, grupo, modelo: valor("modelo"), nomes: nomes?.split(","), cabeca: CABECAS[falso], soCerebro: args.includes("--so-cerebro"),
+  const r = await rodarProvas({ local: true, grupo, modelo: valor("modelo"), nomes: nomes?.split(","), cabeca: CABECAS[falso], soCerebro: args.includes("--so-cerebro"), celular: args.includes("--celular"),
     aoVer: fotos && ((nome, volta, jpg) => fs.writeFileSync(path.join(fotos, `${nome.replace(/[^\p{L}\p{N}]+/gu, "-")}-${String(volta).padStart(2, "0")}.jpg`), Buffer.from(jpg, "base64"))),
     aoFim: (p) => {
       console.log(`${p.ok ? "OK   " : "FALHA"} ${p.nome} | ${(p.ms / 1000).toFixed(1)}s, ${p.voltas} voltas, ${(p.msPorVolta / 1000).toFixed(1)}s/volta | ${p.fim}: ${p.texto}`);

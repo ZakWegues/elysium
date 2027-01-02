@@ -11,11 +11,25 @@ vi.mock("../src/services/tts", () => ({
   dividirEmFrases: (t: string) => t.split("|").filter(Boolean),
 }));
 
+const cfg = { elyMuda: false };
+vi.mock("../src/main/config", () => ({ getConfig: () => cfg }));
+
 const fala = await import("../src/main/fala");
 const solta = async () => { pendentes.shift()?.(); await new Promise(r => setTimeout(r, 0)); };
 
 describe("fila de fala (bloco 203)", () => {
   beforeEach(() => { fala.interromperTudo(); tocadas.length = 0; pendentes.length = 0; });
+
+  it("no mudo nem gera o áudio; só o que foi pedido com um toque fala", async () => {
+    cfg.elyMuda = true;
+    try {
+      await fala.falar("um|dois");
+      expect(ordem.filter((x) => /um|dois/.test(x))).toEqual([]);
+      void fala.falar("ouvir", undefined, true);
+      await new Promise(r => setTimeout(r, 0));
+      expect(tocadas).toEqual(["ouvir"]);
+    } finally { cfg.elyMuda = false; }
+  });
 
   it("toca os pedaços em ordem e resolve no último", async () => {
     let fim = false;

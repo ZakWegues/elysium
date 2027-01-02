@@ -1480,7 +1480,7 @@ aoInterromperFala(() => { interruptAll(); state.set("idle"); });
 ipcMain.on("tts:falar", (_e, texto: unknown) => {
   if (typeof texto !== "string" || !texto.trim()) return;
   interruptAll();
-  void speak(texto.slice(0, 4000)).catch(() => {});
+  void speak(texto.slice(0, 4000), undefined, true).catch(() => {});
 });
 
 ipcMain.on("tts:stop", () => {
@@ -1530,7 +1530,7 @@ ipcMain.handle("config:set-reserva-key", async (_e, qual: unknown, chave: unknow
 ipcMain.handle("cerebro:status", () => ({ chaves: { openrouter: !!getOpenRouterKey(), tavily: !!getTavilyKey() }, ...resumoDosProvedores() }));
 // 26/10: Ajustes → Voz — a amostra toca a voz escolhida agora (já gravada pelo change do campo) e
 // a cota do dia (uso por modelo; limites aprendidos dos 429).
-ipcMain.handle("voz:amostra", () => { interruptAll(); void speak("Oi! Eu sou a Ely. Assim fica a minha voz — gostou?"); return true; });
+ipcMain.handle("voz:amostra", () => { interruptAll(); void speak("Oi! Eu sou a Ely. Assim fica a minha voz — gostou?", undefined, true); return true; });
 ipcMain.handle("gemini:cota", () => resumoDaCota());
 
 ipcMain.handle("config:set-api-key", (_e, key: string) => {
@@ -1617,6 +1617,8 @@ async function aplicarConfig(patchBruto: Partial<AppConfig>): Promise<void> {
   if (patch.climaCidade !== undefined || patch.climaLat !== undefined || patch.climaLon !== undefined) {
     limparCacheClima();
   }
+
+  if (patch.elyMuda && !prev.elyMuda) calar();
 
   if (patch.shortcut && patch.shortcut !== prev.shortcut) {
     // Fase 23.2: só o atalho que mudou — o unregisterAll derrubava também o de seleção.

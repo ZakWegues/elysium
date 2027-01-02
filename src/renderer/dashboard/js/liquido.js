@@ -22,7 +22,7 @@ const LQ_PAINEIS = [
 // Botões e chips: o mesmo domo, e a mola de apertar (js/mola.js).
 const LQ_BOTOES = [
   "#topbar button:not(#nav-lume)", "#topbar #status-badge", ".save-btn:not(#aj *)", ".send-btn", ".mic-btn", "#preset-btn",
-  "#conv-btn", ".pop-form-acoes button", "#home-btn-personalizar", "#pc-reler", ".hoje-botoes button",
+  "#conv-btn", "#mudo-btn", ".pop-form-acoes button", "#home-btn-personalizar", "#pc-reler", ".hoje-botoes button",
   ".home-chips span", ".modo-chip", ".home-clima-chip", ".gp-chips > *", ".clima-chips > *",
 ].join(", ");
 // Lentes (marcadas com data-lq-perfil; perfil "gota"): o seletor da barra segurado.

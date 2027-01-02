@@ -114,6 +114,7 @@ body.barra-nuvio #layout[data-view="ajustes"] > #drawer-right { padding: var(--f
    dentro) em vez de deixar uma faixa vazia separada. */
 body.barra-nuvio #chat-mode-tabs { top: 0; height: calc(52px + var(--fb-t)); padding-top: var(--fb-t); padding-left: calc(16px + var(--fb-l)); padding-right: calc(16px + var(--fb-r)); }
 body.barra-nuvio #conv-btn { top: calc(10px + var(--fb-t)); left: calc(16px + var(--fb-l)); }
+body.barra-nuvio #mudo-btn { top: calc(10px + var(--fb-t)); left: calc(56px + var(--fb-l)); }
 /* O de presets é o par do de conversas, no outro canto: sem isto ele ficou embaixo do × da janela
    quando o topo perdeu a faixa (05/11). */
 body.barra-nuvio #preset-btn { top: calc(8px + var(--fb-t)); right: calc(16px + var(--fb-r)); }
@@ -218,7 +219,7 @@ body.barra-nuvio #viewtabs.segurando { cursor: grabbing; }
 /* ── Vidro dos botões, chips e ilhas (04/11, receita da Glisse) ──
    Tinta escura translúcida, desfoque baixo (a lente de js/liquido.js é que faz o vidro), aro
    interno de meio pixel e sombra curta. Botão só de ícone é círculo; com texto, pílula. */
-#topbar button, #topbar #status-badge, #conv-btn, .chat-switch, .chat-bolha,
+#topbar button, #topbar #status-badge, #conv-btn, #mudo-btn, .chat-switch, .chat-bolha,
 .home-chips span, .clima-chips > *, .home-clima-chip, .gp-chips > *, .modo-chip,
 .save-btn, .send-btn, .mic-btn, #preset-btn, .pop-form-acoes button, #home-btn-personalizar, #pc-reler, .hoje-botoes button {
   background: rgba(var(--glass-ink, 22,22,26), 0.62);
@@ -227,7 +228,7 @@ body.barra-nuvio #viewtabs.segurando { cursor: grabbing; }
   box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.12), 0 1px 3px rgba(0,0,0,0.25);
   border-radius: 999px;
 }
-#topbar button:hover, #conv-btn:hover, .chat-bolha:hover, .gp-chips > *:hover, .modo-chip:hover,
+#topbar button:hover, #conv-btn:hover, #mudo-btn:hover, .chat-bolha:hover, .gp-chips > *:hover, .modo-chip:hover,
 .save-btn:hover, .send-btn:hover, .mic-btn:hover, #preset-btn:hover, .pop-form-acoes button:hover,
 #home-btn-personalizar:hover, #pc-reler:hover, .hoje-botoes button:hover {
   background: rgba(var(--purple-rgb), 0.18);
@@ -236,7 +237,7 @@ body.barra-nuvio #viewtabs.segurando { cursor: grabbing; }
 /* Os de ação ficam com a cor do tema, como os "filled" da Glisse. */
 .save-btn, .send-btn, .mic-btn.active, #preset-btn[aria-expanded="true"] { background: rgba(var(--purple-rgb), 0.32); color: var(--purple-bright); }
 /* Botões do topo das telas sem bolha: quadrado de canto suave. */
-#conv-btn { border-radius: 10px; }
+#conv-btn, #mudo-btn { border-radius: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
   /* "Movimento: sempre" nos Ajustes vence o Windows (como no resto do app). */
@@ -288,7 +289,7 @@ body.barra-encolhida #vtab-hover { opacity: 0; }
 .home-card:hover, .hoje-painel:hover { border-color: rgba(var(--purple-rgb), 0.28); }
 
 /* Aperto e foco nos botões de vidro. */
-#nav-recolher, #topbar-acoes #nav-busca, #topbar-acoes .nav-ico, #conv-btn, .chat-bolha, .gp-chips > *, .modo-chip {
+#nav-recolher, #topbar-acoes #nav-busca, #topbar-acoes .nav-ico, #conv-btn, #mudo-btn, .chat-bolha, .gp-chips > *, .modo-chip {
   transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), background 160ms var(--mov-curva), border-color 160ms var(--mov-curva);
 }
 /* O aperto dos botões de vidro é a mola de js/mola.js (cresce e estica); o `transform` de

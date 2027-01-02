@@ -49,10 +49,10 @@ body.theme-basico #viewtabs::before { background: var(--border); }
 body.theme-basico .vtab:not(.active) { color: var(--muted); }
 body.theme-basico:not(.icones-coloridos) .vtab.active { color: var(--letra-acesa); }
 body.theme-basico #vtab-thumb { background: rgba(var(--purple-rgb), 0.16); box-shadow: none; }
-body.theme-basico :is(#topbar button, #topbar #status-badge, #conv-btn, .chat-switch, .chat-bolha, .home-chips span, .clima-chips > *, .home-clima-chip, .gp-chips > *, .modo-chip, #preset-btn, .pop-form-acoes button, #home-btn-personalizar, #pc-reler, .hoje-botoes button) {
+body.theme-basico :is(#topbar button, #topbar #status-badge, #conv-btn, #mudo-btn, .chat-switch, .chat-bolha, .home-chips span, .clima-chips > *, .home-clima-chip, .gp-chips > *, .modo-chip, #preset-btn, .pop-form-acoes button, #home-btn-personalizar, #pc-reler, .hoje-botoes button) {
   background: var(--surface); border: 1px solid var(--border); backdrop-filter: none; box-shadow: none;
 }
-body.theme-basico :is(#topbar button, #conv-btn, .chat-bolha, .modo-chip, #preset-btn, #home-btn-personalizar, #pc-reler, .hoje-botoes button):hover { background: color-mix(in srgb, var(--text) 8%, var(--surface)); }
+body.theme-basico :is(#topbar button, #conv-btn, #mudo-btn, .chat-bolha, .modo-chip, #preset-btn, #home-btn-personalizar, #pc-reler, .hoje-botoes button):hover { background: color-mix(in srgb, var(--text) 8%, var(--surface)); }
 body.theme-claro #viewtabs { box-shadow: 0 4px 18px rgba(0,0,0,0.10); }
 body.theme-basico #topbar :is(#nav-busca, #nav-busca *) { color: var(--muted); }
 body.theme-claro #topbar #status-badge:not(.listening):not(.processing):not(.speaking):not(.error) { color: var(--muted); -webkit-text-fill-color: currentColor; text-shadow: none; opacity: 1; }

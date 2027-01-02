@@ -52,6 +52,7 @@ export const AJUSTES_REMOTOS: GrupoRemoto[] = [
       { chave: "vozGemini", rotulo: "Voz do Gemini", tipo: "select", opcoes: VOZES_GEMINI.map((v) => [v, v] as [string, string]) },
       { chave: "voice", rotulo: "Voz da Microsoft", tipo: "select", opcoes: [["pt-BR-ThalitaMultilingualNeural", "Thalita"], ["pt-BR-FranciscaNeural", "Francisca"], ["pt-BR-AntonioNeural", "Antonio"]] },
       { chave: "velocidadeFala", rotulo: "Velocidade da fala", tipo: "faixa", min: -10, max: 10, passo: 1, unidade: "%" },
+      { chave: "elyMuda", rotulo: "Ely no mudo no PC", tipo: "bool" },
       { chave: "falaAntecipada", rotulo: "Começar a falar antes de terminar", tipo: "bool" },
       { chave: "vozBaixaDeNoite", rotulo: "Falar mais baixo à noite", tipo: "bool" },
       { chave: "palavraDeAtivacao", rotulo: "Acordar ao ouvir “Ely” (no PC)", tipo: "bool" },

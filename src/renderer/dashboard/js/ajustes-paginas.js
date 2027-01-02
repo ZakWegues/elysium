@@ -27,7 +27,7 @@ const PAGINAS_AJUSTES = [
       { aba: "conversa", titulo: "Sem censura", campos: ["semCensura", "semCensuraSoLocal"] },
       { aba: "conversa", avancado: true, campos: ["chatHistoryTurns", "chatIdleResetMs"] },
       { aba: "voz", titulo: "Quem fala", campos: ["vozProvedor", "vozGemini", "voice", "voiceStudioVoz", "_amostra"] },
-      { aba: "voz", titulo: "Jeito de falar", campos: ["velocidadeFala", "falaAntecipada", "vozBaixaDeNoite"] },
+      { aba: "voz", titulo: "Jeito de falar", campos: ["elyMuda", "velocidadeFala", "falaAntecipada", "vozBaixaDeNoite"] },
       { aba: "voz", titulo: "Cota", campos: ["_cota"], aoAbrir: () => desenharCota() },
       { aba: "ouvir", titulo: "Chamar a Ely", campos: ["palavraDeAtivacao", "continuarConversa", "somDeEscuta"] },
       { aba: "ouvir", titulo: "Interromper", campos: ["interromperFalando", "interromperComQualquerFala"] },

@@ -7,6 +7,7 @@ import { listarListas } from "./listas";
 import { listarHabitos, listarMetas, resumirHabito, type HabitoResumo, type Meta } from "./habitos";
 import { listarRotinas, proximoDisparo } from "./rotinas";
 import { verificarSaude } from "./saude";
+import { naHora } from "./naHora";
 import { listarTarefas, type Tarefa } from "./tarefas";
 import { callChat } from "./llm";
 import { getApiKey } from "../main/config";
@@ -185,7 +186,7 @@ export function fatosDoDia(p: Omit<PainelHoje, "frase" | "geradoEm" | "ideia" | 
 }
 
 /** 25/12: o Hoje inteiro esperava a frase (até três modelos de 8 s). Passou disto, vai a fixa e a do modelo fica para a próxima vez. */
-const ESPERA_DA_FRASE_MS = 5_000;
+const ESPERA_DA_FRASE_MS = 250;
 
 export async function fraseHumana(p: Omit<PainelHoje, "frase" | "geradoEm" | "ideia" | "novidades" | "elysium" | "amanha" | "ocultos" | "acompanhamentos">, reserva: string, tratamento: string, agora: Date, esperaMs = ESPERA_DA_FRASE_MS): Promise<string> {
   const fatos = fatosDoDia(p, agora);
@@ -242,10 +243,11 @@ async function gerarFraseHumana(fatos: string[], reserva: string, tratamento: st
   }
 }
 
+const saudeNaHora = naHora(() => verificarSaude(), 60_000, 15 * 60_000);
 export async function montarPainelHoje(agora = new Date()): Promise<PainelHoje> {
   const [clima, alertas] = await Promise.all([
     seguro(() => climaAgora(), null),
-    seguro(async () => (await verificarSaude()).filter(i => i.nivel !== "ok").map(i => ({ titulo: i.titulo, detalhe: i.detalhe, nivel: i.nivel })), [] as PainelHoje["alertas"]),
+    seguro(async () => (await saudeNaHora()).filter(i => i.nivel !== "ok").map(i => ({ titulo: i.titulo, detalhe: i.detalhe, nivel: i.nivel })), [] as PainelHoje["alertas"]),
   ]);
   const limite = fimDoDia(agora);
   const tarefas = await seguro(() => listarTarefas(), [] as Tarefa[]);
@@ -291,7 +293,7 @@ export async function montarPainelHoje(agora = new Date()): Promise<PainelHoje> 
   // voltou em 20/12 (Fase 4, escolha dele), numa linha do "Para hoje".
   const [frase, ideia, elysium] = await Promise.all([
     fraseHumana(base, reserva, tratamento, agora),
-    seguro(() => ideiaDoDia(fatos, false, agora), null),
+    seguro(() => ideiaDoDia(fatos, false, agora, ESPERA_DA_FRASE_MS), null),
     cardElysium(),
   ]);
   return { ...base, frase, ideia, elysium, novidades: novidadesEmCache(agora), amanha: meuAmanha(tarefas, clima, agora), ocultos: cfg.hojeOcultos ?? [], acompanhamentos: pendentesDeAcompanhamento(agora.getTime()), paraHoje: await seguro(async () => ({ ...montarParaHoje(agora), jogo: await noPrazo(ultimoJogo(), 1500, null) }), undefined), meuDia: await seguro(() => meuDia(), null), atividade: await seguro(() => atividadeDeHoje(agora), [] as ItemDeAtividade[]), geradoEm: Date.now() };

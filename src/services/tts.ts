@@ -312,7 +312,7 @@ async function falaGemini(limpo: string, humor?: Humor): Promise<Buffer | null> 
   const guardado = cacheMp3.get(chave);
   if (guardado) return guardado;
   const t0 = Date.now();
-  const r = await sintetizarVozGemini(limpo, voz, estilo, { prazoMs: 7000 }).catch(() => null);
+  const r = await sintetizarVozGemini(limpo, voz, estilo, { prazoMs: 5500 }).catch(() => null);
   if (!r) { marcarGeminiLento("não respondeu"); return null; }
   console.log(`[TTS] Gemini ${r.modelo} (${voz}) em ${Date.now() - t0} ms`);
   cacheMp3.set(chave, r.wav);
@@ -325,8 +325,12 @@ export async function sintetizarAudio(texto: string, humor?: Humor): Promise<{ a
   if (usarVozGemini()) {
     const limpo = cleanTextForSpeech(texto);
     if (!limpo) throw new Error("nada para falar");
-    const wav = await falaGemini(limpo, humor);
+    // Passou de 3 s: a do Edge já vai ficando pronta, para entrar na hora se esta não vier.
+    let reserva: Promise<Buffer> | null = null;
+    const t = setTimeout(() => { reserva = sintetizarMp3(texto, humor); reserva.catch(() => {}); }, 3000);
+    const wav = await falaGemini(limpo, humor).finally(() => clearTimeout(t));
     if (wav) return { audio: wav, tipo: "audio/wav" };
+    if (reserva) return { audio: await (reserva as Promise<Buffer>), tipo: "audio/mpeg" };
   }
   return { audio: await sintetizarMp3(texto, humor), tipo: "audio/mpeg" };
 }

@@ -22,7 +22,7 @@
    movimento nenhum": 1px de subida em 120ms e resposta, nao bounce. */
 .theme-rich .top-btn:hover, .theme-rich .send-btn:hover, .theme-rich .mic-btn:hover,
 .theme-rich .media-btn:hover, .theme-rich .save-btn:hover, .theme-rich .sort-btn:hover,
-.theme-rich #conv-btn:hover, .theme-rich #preset-btn:hover, .theme-rich .widget-order-btn:hover:not(:disabled) {
+.theme-rich #conv-btn:hover, .theme-rich #mudo-btn:hover, .theme-rich #preset-btn:hover, .theme-rich .widget-order-btn:hover:not(:disabled) {
   transform: translateY(-1px);
 }
 .theme-rich .top-btn:active, .theme-rich .send-btn:active, .theme-rich .mic-btn:active,

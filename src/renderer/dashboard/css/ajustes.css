@@ -308,7 +308,7 @@
    Mesmo formato do popover de presets; a diferença é a âncora, que aqui é pela esquerda. */
 #conv-pop { transform-origin: top left; }
 #conv-pop::before { left: 14px; right: auto; }
-#conv-btn {
+#conv-btn, #mudo-btn {
   position: absolute; left: 16px; top: 10px; /* (52 - 32) / 2 */
   width: 32px; height: 32px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
@@ -316,7 +316,9 @@
   transition: background var(--mov-micro) var(--mov-curva), color var(--mov-micro) var(--mov-curva),
               transform var(--mov-micro) var(--mov-curva);
 }
-#conv-btn:hover { background: rgba(var(--purple-rgb),0.16); color: var(--purple-bright); }
+#mudo-btn { left: 56px; }
+#conv-btn:hover, #mudo-btn:hover { background: rgba(var(--purple-rgb),0.16); color: var(--purple-bright); }
+#mudo-btn[aria-pressed="true"] { color: var(--red, #ef4444); }
 /* `position` da faixa esta no bloco dela, la em cima. Aqui so o que e do popover. */
 /* Saída do diagnóstico (bloco 97): texto pronto para colar, rolável. */
 #dados-saida {

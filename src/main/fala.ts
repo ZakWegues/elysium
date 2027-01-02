@@ -1,4 +1,5 @@
 import { synthesize, cancelSpeak, dividirEmFrases, preSintetizar } from "../services/tts";
+import { getConfig } from "./config";
 import type { Humor } from "../services/humor";
 
 /**
@@ -55,8 +56,9 @@ export function calar(): void {
   avisar(false);
 }
 
-/** Enfileira. Resolve quando o ÚLTIMO pedaço desta fala termina (ou é interrompido). */
-export function falar(texto: string, humor?: Humor): Promise<void> {
+/** Enfileira. No mudo não fala (nem gera o áudio), a não ser que o dono tenha tocado em Ouvir (`pedida`). Resolve quando o ÚLTIMO pedaço desta fala termina (ou é interrompido). */
+export function falar(texto: string, humor?: Humor, pedida = false): Promise<void> {
+  if (!pedida && getConfig().elyMuda) return Promise.resolve();
   const pedacos = dividirEmFrases(texto);
   if (!pedacos.length) return Promise.resolve();
   return new Promise((resolve) => {

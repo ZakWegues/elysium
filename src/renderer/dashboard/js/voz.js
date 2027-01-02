@@ -508,3 +508,22 @@ document.getElementById("view-inicio")?.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-media]");
   if (btn) window.nx.mediaControl(btn.dataset.media);
 });
+
+// ── A Ely no mudo ────────────────────────────────
+// Responde só por escrito e o áudio nem é gerado. O "Ouvir" da bolha continua falando.
+const mudoBtn = document.getElementById("mudo-btn");
+function pintarMudo(mudo) {
+  if (!mudoBtn) return;
+  mudoBtn.setAttribute("aria-pressed", String(!!mudo));
+  mudoBtn.title = mudo ? "A Ely está no mudo. Toque para ela voltar a falar" : "Calar a Ely";
+  mudoBtn.querySelector("use").setAttribute("href", mudo ? "#i-volume-x" : "#i-volume");
+}
+// Também muda em Ajustes e pelo celular: relê ao voltar para a janela.
+const lerMudo = () => window.nx.getConfig().then((c) => pintarMudo(c.elyMuda)).catch(() => {});
+mudoBtn?.addEventListener("click", async () => {
+  const mudo = mudoBtn.getAttribute("aria-pressed") !== "true";
+  try { await window.nx.setConfig({ elyMuda: mudo }); pintarMudo(mudo); showToast(mudo ? "Ely no mudo. Ela responde só por escrito." : "A Ely voltou a falar."); }
+  catch { showToast("Não consegui salvar.", true); }
+});
+window.addEventListener("focus", lerMudo);
+lerMudo();

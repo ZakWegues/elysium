@@ -107,6 +107,8 @@ const AJUSTES = [
         dica: "As três vozes brasileiras do Edge; é a reserva quando o Gemini falha. Se a escolhida falhar no serviço da Microsoft, vai a Francisca." },
       { chave: "velocidadeFala", rotulo: "Velocidade da fala", tipo: "faixa", min: -10, max: 10, passo: 1, unidade: "%",
         dica: "0 é o normal de cada voz. Por cima disso ela já fala um pouco mais devagar à noite e quando você parece cansado, e mais rápido quando você está com pressa." },
+      { chave: "elyMuda", rotulo: "Ely no mudo", tipo: "bool",
+        dica: "Ela responde só por escrito, e o áudio nem é gerado. O botão “Ouvir” de cada mensagem continua falando." },
       { chave: "falaAntecipada", rotulo: "Começar a falar antes de terminar", tipo: "bool",
         dica: "Na conversa por voz, ela fala a primeira frase assim que fica pronta, sem esperar a resposta inteira. Se a fala picotar, desligue." },
       { chave: "somDeEscuta", rotulo: "Bipe ao ouvir", tipo: "bool",
@@ -477,7 +479,7 @@ document.addEventListener("change", async (e) => {
   // aparência é o tipo de coisa que faz parecer que não funcionou.
   if (chave === "movimento") document.documentElement.dataset.movimento = String(valor);
   if (chave === "vidroLiquido") aplicarVidroLiquido(String(valor));
-  try { await window.nx.setConfig({ [chave]: valor }); cfgAtual[chave] = valor; esconderSemUso(); desenharHub(); showToast("Salvo."); }
+  try { await window.nx.setConfig({ [chave]: valor }); cfgAtual[chave] = valor; if (chave === "elyMuda") pintarMudo(valor); esconderSemUso(); desenharHub(); showToast("Salvo."); }
   catch { showToast("Não consegui salvar."); }
 });
 

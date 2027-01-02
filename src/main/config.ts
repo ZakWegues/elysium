@@ -163,6 +163,8 @@ export interface AppConfig {
   falaAntecipada: boolean;
   /** Fase 19: velocidade da fala, de −10 a +10 (por cento, por cima do ajuste de cada voz). */
   velocidadeFala: number;
+  /** 02/01: a Ely no mudo: nada é falado sozinho e o áudio nem é gerado. "Ouvir" continua. */
+  elyMuda: boolean;
   /** 19/10: enquanto a Ely fala, o reconhecedor offline escuta "Ely", "para", "chega"… para cortar. */
   interromperFalando: boolean;
   /** 19/10: qualquer fala corta a Ely (só faz sentido com fone — na caixa de som ela se ouviria). */
@@ -377,6 +379,7 @@ export const DEFAULTS: AppConfig = {
   somDeEscuta: true,
   falaAntecipada: true,
   velocidadeFala: 0,
+  elyMuda: false,
   interromperFalando: true,
   interromperComQualquerFala: false,
   continuarConversa: true,
