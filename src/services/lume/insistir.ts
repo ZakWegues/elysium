@@ -60,6 +60,13 @@ export function fazFaltaAoLigar(alvo: string, estado: string, escritos: string, 
   const n = semAcento(alvo), m = FAZ_FALTA.exec(n);
   return !!m && estado === "marcado" && /\b(?:inicializacao|startup)\b/.test(semAcento(escritos)) && !semAcento(pedido).includes(m[0]) && !semAcento(pedido).includes(n.split(" ")[0]);
 }
+/** "Pega o código na aba Pedido e coloca na Rastreio": ele voltava para reler o que já tinha visto. O que havia lá, ou "". Pura. */
+export function jaViuLa(alvo: string, cliques: readonly string[], passos: readonly string[], pedido: string): string {
+  if (!/\b(?:peg|copi|lev|transfer)\w* \S/.test(semAcento(pedido)) || cliques.length < 2 || cliques.at(-1) === alvo || cliques.at(-2) !== alvo) return "";
+  return [...passos].reverse().map((p) => (p.startsWith(`clicar em "${alvo}"`) ? /texto novo na tela: (".+?")(?:\. |$)/.exec(p)?.[1] ?? "" : "")).find(Boolean) ?? "";
+}
+/** Pediu para copiar e colar, e ele foi colar sem ter copiado: cola o que estava lá antes. Pura. */
+export const semCopiar = (tecla: string, passos: readonly string[], pedido: string): boolean => tecla === "ctrl+v" && /\bcopi[ae]/.test(semAcento(pedido)) && !passos.some((p) => /ctrl\+[cx]/.test(p));
 /** Confirmou em "OK", a tela voltou ao começo e ele ia refazer o caminho: o nome do botão que já confirmou, ou "". Pedido com mais de uma parte fica de fora. Pura. */
 export function jaConfirmou(alvo: string, passos: readonly string[], pedido: string): string {
   const clique = (p: string) => /^clicar(?:_duplo)? em "(.+?)"(?: \[| →|$)/.exec(p)?.[1] ?? "", fim = passos.at(-1) ?? "", ok = clique(fim);

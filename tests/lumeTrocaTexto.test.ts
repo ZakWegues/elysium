@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botaoQueFalta, fazFaltaAoLigar, jaConfirmou, mesmoDado, nomesProcurados, temNome } from "../src/services/lume/insistir";
+import { botaoQueFalta, fazFaltaAoLigar, jaConfirmou, jaViuLa, semCopiar, mesmoDado, nomesProcurados, temNome } from "../src/services/lume/insistir";
 import { lerPassos } from "../src/services/lume/regras";
 import type { Elemento } from "../src/services/lume/tipos";
 import { dividir } from "../src/services/lume/partes";
@@ -92,5 +92,10 @@ describe("Lume: levar um texto de um lugar a outro", () => {
     expect(dividir("pega o código que está na aba Pedido e coloca na aba Rastreio").partes).toHaveLength(1);
     expect(dividir("copia o texto do campo Original e cola no campo Destino").partes).toHaveLength(1);
     expect(dividir("copia o texto e abre o chrome").partes).toHaveLength(2);
+  });
+  it("não volta para reler o que já viu, nem cola sem copiar", () => {
+    const passos = ['clicar em "Pedido" → texto novo na tela: "Pedido enviado", "Código do pedido: BR4471X". Funcionou: se era só isso, conclua', 'clicar em "Rastreio" → apareceu "Código de rastreio"'], p = "pega o código que está na aba Pedido e coloca na aba Rastreio";
+    expect(jaViuLa("Pedido", ["Pedido", "Rastreio"], passos, p)).toContain("BR4471X"); expect(jaViuLa("Ajuda", ["Pedido", "Rastreio"], passos, p)).toBe(""); expect(jaViuLa("Pedido", ["Pedido", "Rastreio"], passos, "abre a aba Pedido")).toBe("");
+    expect(semCopiar("ctrl+v", [], "copia o texto e cola no Destino")).toBe(true); expect(semCopiar("ctrl+v", ["apertei ctrl+c"], "copia o texto e cola no Destino")).toBe(false); expect(semCopiar("ctrl+v", [], "cola aqui")).toBe(false);
   });
 });

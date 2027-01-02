@@ -2,7 +2,7 @@
 import { descreverPasso, ordemPara, parecidoCom, type Ensinada, type PassoEnsinado } from "./ensino";
 import { APONTA, campoDeCartao, campoDeNome, contaSemPedir, daParaMandarDaqui, horariosParaEle, jaFez, saiuNoVisor, contaFeita, semPromessa, soPalpite, lerPassos, mensagemNaBusca, motivoParaConfirmar, naoEhConversa, peloNome, programaDeRecado, recadoPara, semAcento, semPedir, semResultado, usaDados } from "./regras";
 import { entender, iconeCerto } from "./rapido";
-import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, fazFaltaAoLigar, jaConfirmou, mesmoDado, nomesProcurados, provaDeRobo, temNome, trocaInteiro } from "./insistir";
+import { botaoQueFalta, buscaVazia, desistiu, ondeProcurar, fazFaltaAoLigar, jaConfirmou, jaViuLa, semCopiar, mesmoDado, nomesProcurados, provaDeRobo, temNome, trocaInteiro } from "./insistir";
 import type { Pegada } from "./caminhos";
 import { porZonas, zonaErrada } from "./navegador";
 import { ehNavegadorWeb, lugarDe, resgateGratis, situacao, tampar, type Lugar } from "./lugar";
@@ -569,6 +569,9 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
         p.acao = "clicar_duplo"; // na Área de Trabalho um clique só seleciona
       }
     }
+    if (p.acao === "tecla" && semCopiar(p.tecla!, passos, d.pedido)) { passos.push('não colei: você ainda não copiou. Clique no campo de onde vem o texto, mande ctrl+a e ctrl+c, e só então vá ao destino; ou escreva o texto direto no destino, se ele já aparece na lista'); p.corta = true; return null; }
+    const la = p.acao === "clicar" && !d.cena && p.alvo ? jaViuLa(p.alvo, cliques, passos, d.pedido) : "";
+    if (la) { passos.push(`não voltei para "${p.alvo}": você já viu o que tem lá: ${la}. Use isso agora: escreva no campo desta tela o que o pedido quer`); p.corta = true; return null; }
     if (p.acao.startsWith("clicar") && !d.cena && p.alvo) {
       cliques.push(p.alvo);
       if (emVaivem(cliques)) {
