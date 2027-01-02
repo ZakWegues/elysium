@@ -115,6 +115,8 @@ function diferenca(a: Janela, b: Janela): string {
   const novos = [...depois].filter(([k]) => !antes.has(k)).map(([, e]) => nome(e)), foram = [...antes].filter(([k]) => !depois.has(k)).map(([, e]) => nome(e));
   if (novos.length) sai.push(`apareceu ${novos.slice(0, 4).join(", ")}`);
   if (foram.length) sai.push(`sumiu ${foram.slice(0, 3).join(", ")}`);
+  const ordem = [...depois].find(([k, e]) => !antes.has(k) && /[▲▼↑↓]$/.test(e.nome.trim()))?.[1].nome.trim(), cresce = /[▲↑]$/.test(ordem ?? "");
+  if (ordem) sai.unshift(`a lista ficou em ordem de "${ordem.slice(0, -1).trim()}", ${cresce ? "do menor para o maior (A a Z)" : "do maior para o menor (Z a A)"}. Se era essa a ordem do pedido, conclua; clicar de novo inverte`);
   const lidos = (b.textos ?? []).filter((t) => !(a.textos ?? []).includes(t)).slice(0, 3);
   if (lidos.length) sai.push(`texto novo na tela: ${lidos.map((t) => `"${t}"`).join(", ")}`);
   return sai.slice(0, 5).join("; ") || "a tela mudou";
@@ -626,7 +628,7 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
       } else if (p.acao === "arrastar") {
         await maos.pedir("arrastar", { x: p.x, y: p.y, x2: p.x2, y2: p.y2, ms: d.ms });
         feito = `arrastei "${p.alvo}" até "${p.para}"`;
-      } else if (p.acao === "escrever") { if (focado?.senha || porCima) await maos.pedir("tecla", { combo: "ctrl+a" }); pegadas.push({ app: lugar, acao: "escrever", nome: "", tipo: "" }); d.escreveu?.(campoAtual && !focado?.senha && !/\{\{/.test(`${noCampo}${p.texto}`) ? { campo: campoAtual.nome, antes: noCampo } : null); await maos.pedir("escrever", { texto: escrito, ritmo }); if (!focado?.senha) meus.push(escrito.trim()); escreveu = pendente = true; if (focado?.senha) senhaPosta = tentouEntrar = true; feito = focado?.senha ? "escrevi a senha: o campo já está preenchido, falta só entrar" : `escrevi "${p.texto!.slice(0, 80)}"`; }
+      } else if (p.acao === "escrever") { cobrouBotao = false; if (focado?.senha || porCima) await maos.pedir("tecla", { combo: "ctrl+a" }); pegadas.push({ app: lugar, acao: "escrever", nome: "", tipo: "" }); d.escreveu?.(campoAtual && !focado?.senha && !/\{\{/.test(`${noCampo}${p.texto}`) ? { campo: campoAtual.nome, antes: noCampo } : null); await maos.pedir("escrever", { texto: escrito, ritmo }); if (!focado?.senha) meus.push(escrito.trim()); escreveu = pendente = true; if (focado?.senha) senhaPosta = tentouEntrar = true; feito = focado?.senha ? "escrevi a senha: o campo já está preenchido, falta só entrar" : `escrevi "${p.texto!.slice(0, 80)}"`; }
       else if (p.acao === "tecla") {
         await pausa(Math.min(150, d.ms / 6), sinal);
         await d.semEsc(p.tecla!, () => maos.pedir("tecla", { combo: p.tecla }));
@@ -857,6 +859,9 @@ async function ciclo(d: OpcoesDaTarefa, pegadas: Pegada[]): Promise<Fim> {
       } catch (err) {
         const e = err as Erro;
         if (!e.invalida || sinal.aborted) throw e;
+        // O texto está certo, mas falta o "Salvar" que o pedido queria: clica nele em vez de dar por feito.
+        const falta = e.jaEsta && !cobrouBotao && !d.cena ? botaoQueFalta(d.pedido, agora.janela.elementos, ultimoClique, mexidos) : "";
+        if (falta) { cobrouBotao = true; passos.push(faltaClicar(falta)); antes = null; continue; }
         if (e.jaEsta && (invalidas || passos.some((p) => p.startsWith(`escrevi "${e.jaEsta!.slice(0, 80)}"`)))) return { fim: "feito", texto: e.jaEsta.includes("{{") ? "Pronto, os campos já estão com os seus dados." : `Pronto, ficou escrito "${e.jaEsta.slice(0, 120)}".` };
         if (++invalidas >= 3) return { fim: "erro", texto: "O cérebro respondeu coisas que não entendi três vezes seguidas. Tente outro modelo em Cérebro." };
         passos.push(e.jaEsta ? e.message : `(sua resposta anterior foi inválida: ${e.message})`); antes = null; continue;

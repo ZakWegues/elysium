@@ -11,6 +11,8 @@ describe("Lume: trocar o texto de um campo", () => {
   it("seleciona tudo só depois de estar no campo", () => {
     expect(ordem(els, tudo, nova)).toEqual(["vai Data", "ctrl+a", "escrever"]);
     expect(ordem(els, { acao: "clicar", id: 2, fala: "x" }, tudo, nova)).toEqual(["vai Data", "ctrl+a", "escrever"]);
+    // A data já está certa: reescrever é perder a vez do "Salvar".
+    expect(ordem([els[0], campo(2, "Data", "05/03/2027"), { ...campo(3, "Salvar", ""), tipo: "Button" }], tudo, nova, { acao: "clicar", id: 3, fala: "c" })).toEqual(["vai Salvar"]);
     expect(ordem([{ ...els[0], foco: false }, { ...els[1], foco: true }], tudo, nova)).toEqual(["ctrl+a", "escrever"]);
   });
   it("o mesmo dado noutro formato entra no lugar; texto que continua, não", () => {
@@ -19,5 +21,15 @@ describe("Lume: trocar o texto de um campo", () => {
     expect(mesmoDado("5/3/2027", "6/3/2027", ["5/3/2027"])).toBe(false);
     expect(mesmoDado("Lista: pão", "leite", ["pão"])).toBe(false);
     expect(mesmoDado("05/03/2027", "05/03/2027", [])).toBe(false); expect(mesmoDado("", "oi", [])).toBe(false);
+  });
+});
+
+describe("Lume: foto leve", () => {
+  it("só quando a lista da página já conta a tela", async () => {
+    const { listaBasta } = await import("../src/services/lume/cerebroAoVivo");
+    const l = (n: number) => Array.from({ length: n }, (_, i) => `${i}|Button|B${i}`).join("\n");
+    expect(listaBasta(`Controles:\n${l(8)}`)).toBe(true); expect(listaBasta(`Controles:\n${l(3)}`)).toBe(false);
+    expect(listaBasta(`Controles do PRÓPRIO NAVEGADOR:\n${l(9)}\n\nControles da PÁGINA aberta:\n${l(1)}`)).toBe(false);
+    expect(listaBasta("Controles:\n(nenhum lido, use a foto)")).toBe(false);
   });
 });

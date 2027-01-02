@@ -61,10 +61,10 @@ describe("Lume: a resposta que chega aos poucos", () => {
     const mira = vi.fn(), r = await pedir(mira, { rota: () => ({ url: "http://127.0.0.1:1" }), fila: { pensar: [{ provedor: "ollama", modelo: "m" }], mirar: [] }, local: null });
     expect(mira).toHaveBeenCalledWith(7); expect(r.vejo).toBe("Início");
   });
-  it("quem fica mudo dá a vez em 2,5 s, sem esperar os 7", async () => {
+  it("quem fica mudo dá a vez em 1,8 s, sem esperar os 7", async () => {
     vi.useFakeTimers(); const vistos: string[] = [];
     vi.stubGlobal("fetch", async (_u: string, o: { body: string }) => { const { model } = JSON.parse(o.body); vistos.push(model); return new Response(model === um.modelo ? new ReadableStream({}) : fluxo(pedaco(inteira))); });
-    const p = pedir(() => {}); await vi.advanceTimersByTimeAsync(2400); expect(vistos).toEqual([um.modelo]);
+    const p = pedir(() => {}); await vi.advanceTimersByTimeAsync(1700); expect(vistos).toEqual([um.modelo]);
     await vi.advanceTimersByTimeAsync(300); expect((await p).vejo).toBe("Início"); expect(vistos).toEqual([um.modelo, dois.modelo]);
   });
 });

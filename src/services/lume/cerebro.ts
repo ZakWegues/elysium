@@ -207,7 +207,7 @@ function volta({ provedor, modelo }: Elo): number {
 }
 const dorme = (ms: number, sinal: AbortSignal): Promise<void> => new Promise((ok) => { const t = setTimeout(ok, ms); sinal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
 const ABERTURA = 240_000;
-const MUDO = 2500; // e se em fluxo ele nem começou a escrever: metade das respostas já está pronta antes disto (01/01)
+const MUDO = 1800; // e se em fluxo ele nem começou a escrever: o ao vivo responde em 0,8 s e quase nunca passa disto (02/01)
 
 let abrindo = 0;
 /**

@@ -21,39 +21,43 @@ export function parametrosDoGemini(e: Esquema): Record<string, unknown> {
   return { type: tipos.find((t) => t !== "null")!.toUpperCase(), ...(nulo ? { nullable: true } : {}), ...(e.description ? { description: e.description } : {}), ...(e.enum ? { enum: e.enum.filter((x) => x !== null).map(String) } : {}),
     ...(e.items ? { items: parametrosDoGemini(e.items) } : {}), ...(e.properties ? { properties: Object.fromEntries(Object.entries(e.properties).map(([k, v]) => [k, parametrosDoGemini(v)])), required: e.required ?? [] } : {}) };
 }
-interface Sessao { ws: WebSocket; sistema: string; modelo: string; em: number }
+interface Sessao { ws: WebSocket; sistema: string; /** Foto leve: a lista já diz o que há na tela, e a resposta sai em 0,77 s em vez de 1,14 s (02/01). */ leve: boolean; modelo: string; em: number }
 let pronta: Promise<Sessao> | null = null, soltar: NodeJS.Timeout | undefined;
 const GUARDA = 60_000;
 
-async function abrir(sistema: string, funcao: Funcao = RESPONDER): Promise<Sessao> {
+async function abrir(sistema: string, leve: boolean, funcao: Funcao = RESPONDER): Promise<Sessao> {
   const m = await modeloDoAoVivo(); if (!m) throw new Error("sem modelo ao vivo");
   return new Promise((ok, nao) => {
     const ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(m.chave)}`);
     const prazo = setTimeout(() => { ws.close(); nao(new Error("o ao vivo demorou para conectar")); }, 6000);
-    ws.onopen = () => ws.send(JSON.stringify({ setup: { model: `models/${m.modelo}`, generationConfig: { responseModalities: ["AUDIO"], temperature: 0 },
+    ws.onopen = () => ws.send(JSON.stringify({ setup: { model: `models/${m.modelo}`, generationConfig: { responseModalities: ["AUDIO"], temperature: 0, ...(leve ? { mediaResolution: "MEDIA_RESOLUTION_LOW" } : {}) },
       systemInstruction: { parts: [{ text: `${sistema}\nVocê não fala: responda chamando a função "responder" uma vez, e mais nada.` }] }, tools: [{ functionDeclarations: [funcao] }] } }));
-    ws.onmessage = () => { clearTimeout(prazo); ok({ ws, sistema, modelo: m.modelo, em: Date.now() }); };
+    ws.onmessage = () => { clearTimeout(prazo); ok({ ws, sistema, leve, modelo: m.modelo, em: Date.now() }); };
     ws.onclose = (e) => { clearTimeout(prazo); if (e.code !== 1000) esquecerModeloLive(m.modelo); nao(Object.assign(new Error(`o ao vivo fechou: ${e.code} ${e.reason}`.slice(0, 200)), { limite: /quota|exceeded|1011/i.test(`${e.code} ${e.reason}`) })); };
     ws.onerror = () => {};
   });
 }
-function guardar(sistema: string): void {
-  const p = pronta = abrir(sistema); p.catch(() => { if (pronta === p) pronta = null; });
+function guardar(sistema: string, leve: boolean): void {
+  const p = pronta = abrir(sistema, leve); p.catch(() => { if (pronta === p) pronta = null; });
   clearTimeout(soltar); soltar = setTimeout(() => { if (pronta === p) { pronta = null; void p.then((s) => s.ws.close(1000), () => {}); } }, GUARDA); soltar.unref?.();
 }
 /** A tarefa vai começar: a conversa já fica aberta. Não gasta nada se ninguém usar. */
-export const aquecerAoVivo = (sistema: string): void => { if (!pronta) guardar(sistema); };
-async function pegar(sistema: string): Promise<Sessao> {
+export const aquecerAoVivo = (sistema: string): void => { if (!pronta) guardar(sistema, true); };
+async function pegar(sistema: string, leve: boolean): Promise<Sessao> {
   const p = pronta; pronta = null;
   const s = p && await p.catch(() => null);
-  if (s && s.sistema === sistema && s.ws.readyState === WebSocket.OPEN) return s;
+  if (s && s.sistema === sistema && s.leve === leve && s.ws.readyState === WebSocket.OPEN) return s;
   s?.ws.close(1000);
-  return abrir(sistema);
+  return abrir(sistema, leve);
 }
+
+/** A lista de controles já conta a tela quase toda: a foto pode ir menor. Num jogo ou numa tela só de imagem, não. Pura. */
+export const listaBasta = (texto: string): boolean => (texto.slice(Math.max(0, texto.indexOf("Controles da PÁGINA"))).match(/^\d+\|/gm)?.length ?? 0) >= 6;
 
 /** A resposta no mesmo JSON dos outros cérebros. Sem `esquema`, são os passos do Lume, e a próxima conversa já fica aberta. */
 export async function pensarAoVivo(sistema: string, texto: string, jpg: string, sinal: AbortSignal, esquema?: unknown): Promise<string> {
-  const s = esquema ? await abrir(sistema, { name: "responder", description: "É a única forma de responder.", parameters: parametrosDoGemini(esquema as Esquema) }) : await pegar(sistema); if (sinal.aborted) { s.ws.close(1000); throw new Error("parado"); }
+  const leve = !esquema && listaBasta(texto);
+  const s = esquema ? await abrir(sistema, false, { name: "responder", description: "É a única forma de responder.", parameters: parametrosDoGemini(esquema as Esquema) }) : await pegar(sistema, leve); if (sinal.aborted) { s.ws.close(1000); throw new Error("parado"); }
   try {
     return await new Promise<string>((ok, nao) => {
       const parar = () => nao(new Error("parado")), prazo = setTimeout(() => nao(new Error("o ao vivo não respondeu a tempo")), 15_000);
@@ -68,5 +72,5 @@ export async function pensarAoVivo(sistema: string, texto: string, jpg: string, 
       };
       s.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [...(jpg ? [{ inlineData: { mimeType: "image/jpeg", data: jpg } }] : []), { text: texto }] }], turnComplete: true } }));
     });
-  } finally { s.ws.onclose = null; s.ws.close(1000); if (!sinal.aborted && !esquema) guardar(sistema); }
+  } finally { s.ws.onclose = null; s.ws.close(1000); if (!sinal.aborted && !esquema) guardar(sistema, leve); }
 }

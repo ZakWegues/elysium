@@ -217,7 +217,7 @@ describe("modelo do Gemini Live no PC (10/12)", () => {
     expect(modelosLive([])).toEqual([]);
     // 21/12: o nome novo, sem a versão do Gemini, passa na frente; o de tradução não conversa.
     const vivo = (name: string) => ({ name, supportedGenerationMethods: ["bidiGenerateContent"] });
-    expect(modelosLive([vivo("models/gemini-3.1-flash-native-audio-preview"), vivo("models/gemini-live-translate-1"), vivo("models/gemini-live-1")])[0]).toBe("gemini-live-1");
+    expect(modelosLive([vivo("models/gemini-3.1-flash-native-audio-preview"), vivo("models/gemini-live-translate-1"), vivo("models/gemini-9-transcribe-live"), vivo("models/gemini-live-1")])[0]).toBe("gemini-live-1");
     // As ferramentas vão sem os campos que o Gemini recusa.
     expect(declaracoesDoAoVivo([
       { name: "volume", description: "v", parameters: { type: "object", additionalProperties: false, properties: { nivel: { type: "number", minimum: 0 } } } },

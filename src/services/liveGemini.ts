@@ -75,10 +75,10 @@ export async function responderAoVivo(ouvido: string): Promise<string | null> {
 
 /**
  * Os modelos de conversa ao vivo, do melhor ao pior: `gemini-live-N` (o nome novo, sem a versão do
- * Gemini) e depois os antigos, com áudio nativo na frente. O de tradução não conversa. Pura.
+ * Gemini) e depois os antigos, com áudio nativo na frente. O de tradução e o de transcrição não conversam. Pura.
  */
 export function modelosLive(modelos: { name: string; supportedGenerationMethods?: string[] }[]): string[] {
-  const vivos = modelos.filter((m) => m.supportedGenerationMethods?.includes("bidiGenerateContent")).map((m) => m.name.replace(/^models\//, "")).filter((n) => !/translat/.test(n));
+  const vivos = modelos.filter((m) => m.supportedGenerationMethods?.includes("bidiGenerateContent")).map((m) => m.name.replace(/^models\//, "")).filter((n) => !/translat|transcri/.test(n));
   const nota = (n: string) => {
     const novo = /^gemini-live-(\d+(?:\.\d+)?)/.exec(n)?.[1];
     return (novo ? 1000 + parseFloat(novo) * 10 : parseFloat(/gemini-(\d+(?:\.\d+)?)/.exec(n)?.[1] ?? "0") * 10) + (/native-audio/.test(n) ? 2 : 0) + (/preview|exp/.test(n) ? 0 : 1);
