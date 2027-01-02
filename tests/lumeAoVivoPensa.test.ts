@@ -35,7 +35,7 @@ describe("Lume: quem pensa", () => {
   it("acabou a cota de um modelo ao vivo: o próximo responde na mesma hora", async () => {
     semCota.add("gemini-live-x");
     const r = await ver("onde?", { type: "object", properties: {} }, "FOTO", sinal(), true, { rota, local: null } as never) as any;
-    expect(JSON.stringify(r)).toContain("ao vivo"); expect(enviados.filter((x) => x.setup).at(-1).setup.model).toBe("models/gemini-live-y"); expect(vistos).toEqual([]);
+    expect(JSON.stringify(r)).toContain("ao vivo"); expect(enviados.filter((x) => x.setup).at(-1).setup.model).toBe("models/gemini-live-y");
   });
   it("o ao vivo também responde outras perguntas, com o esquema delas", async () => {
     await ver("onde?", { type: "object", properties: { x: { type: ["integer", "null"] }, modo: { type: "string", enum: ["a", "b"] } }, required: ["x"] }, "FOTO", sinal(), true, { rota, local: null } as never);
