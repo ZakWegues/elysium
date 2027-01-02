@@ -55,11 +55,11 @@ async function pegar(sistema: string, leve: boolean): Promise<Sessao> {
 /** A lista de controles já conta a tela quase toda: a foto pode ir menor. Num jogo ou numa tela só de imagem, não. Pura. */
 export const listaBasta = (texto: string): boolean => (texto.slice(Math.max(0, texto.indexOf("Controles da PÁGINA"))).match(/^\d+\|/gm)?.length ?? 0) >= 6;
 
-/** A resposta no mesmo JSON dos outros cérebros. A cota é de cada modelo (02/01): acabou a de um, o próximo responde na hora. */
+/** A resposta no mesmo JSON dos outros cérebros. A cota é de cada modelo (02/01): acabou a de um, o próximo responde na hora. Falou em vez de chamar a função, pede de novo. */
 export async function pensarAoVivo(sistema: string, texto: string, jpg: string, sinal: AbortSignal, esquema?: unknown): Promise<string> {
   for (let vez = 0; ; vez++) {
     try { return await umaVez(sistema, texto, jpg, sinal, esquema); }
-    catch (e) { if (sinal.aborted || vez >= 2 || !(e as { limite?: boolean }).limite || !(await modeloDoAoVivo())) throw e; console.log(`[lume] ${(e as Error).message.slice(0, 120)}; vou para o próximo`); }
+    catch (e) { const { limite, falou } = e as { limite?: boolean; falou?: boolean }; if (sinal.aborted || vez >= 2 || !limite && !falou || !(await modeloDoAoVivo())) throw e; console.log(`[lume] ${(e as Error).message.slice(0, 120)}; ${limite ? "vou para o próximo" : "peço de novo"}`); }
   }
 }
 /** Sem `esquema`, são os passos do Lume, e a próxima conversa já fica aberta. */
@@ -76,7 +76,7 @@ async function umaVez(sistema: string, texto: string, jpg: string, sinal: AbortS
         let j: { toolCall?: { functionCalls?: { name: string; args?: unknown }[] }; serverContent?: { turnComplete?: boolean } };
         try { j = JSON.parse(typeof ev.data === "string" ? ev.data : await (ev.data as Blob).text()); } catch { return; }
         const c = j.toolCall?.functionCalls?.find((x) => x.name === "responder");
-        if (c) { console.log(`[lume] ${s.modelo} em ${Date.now() - t0} ms${leve ? " (foto leve)" : ""}`); fim(() => ok(JSON.stringify(c.args ?? {}))); } else if (j.serverContent?.turnComplete) fim(() => nao(new Error("o ao vivo falou em vez de responder")));
+        if (c) { console.log(`[lume] ${s.modelo} em ${Date.now() - t0} ms${leve ? " (foto leve)" : ""}`); fim(() => ok(JSON.stringify(c.args ?? {}))); } else if (j.serverContent?.turnComplete) fim(() => nao(Object.assign(new Error("o ao vivo falou em vez de responder"), { falou: true })));
       };
       s.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [...(jpg ? [{ inlineData: { mimeType: "image/jpeg", data: jpg } }] : []), { text: texto }] }], turnComplete: true } }));
     });
