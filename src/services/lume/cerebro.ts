@@ -124,18 +124,19 @@ export interface Cerebro { fila?: typeof FILA; rota?: (elo: Elo) => Rota | null;
 
 /**
  * A lista de botões já conta a tela? Então a foto não vai (02/01): ela é um terço de cada pedido, e a IA rápida só
- * aceita uns dois pedidos com foto por minuto. Com ícone sem nome, pergunta sobre o que se vê ou passo que não deu, vai. Pura.
+ * aceita uns dois pedidos com foto por minuto. Com ícone sem nome, pergunta sobre o que se vê ou passo que não deu, vai;
+ * numa tarefa comprida, vai a cada três passos. O modelo do PC não tem cota e erra mais sem ela: recebe sempre. Pura.
  */
 export function listaBasta({ pedido, janela, passos }: Pick<DadosParaPensar, "pedido" | "janela" | "passos">): boolean {
   const botoes = janela.elementos.filter((e) => e.tipo !== "Text"), mudos = botoes.filter((e) => !e.nome || /^bot[aã]o sem nome$/i.test(e.nome)).length;
-  return botoes.length - mudos >= 6 && mudos <= botoes.length * 0.2 && !janela.elementos.some((e) => e.tipo === TIPO_LIDO)
+  return botoes.length - mudos >= 6 && mudos <= botoes.length * 0.2 && passos.length % 3 !== 2 && !janela.elementos.some((e) => e.tipo === TIPO_LIDO)
     && !/n[aã]o mudou|n[aã]o (?:achei|cliquei|consegui)|inv[aá]lida/.test(passos.slice(-2).join(" "))
     && !/\b(?:foto|imagem|figura|cor|desenho|video|mapa|jogo|v[eê]|veja|olha|descrev\w*|o que (?:tem|aparece|esta|é|e))\b/i.test(pedido);
 }
 
 /** Os próximos passos, já conferidos por `ler`. */
 export const pensar = (dados: DadosParaPensar, sinal: AbortSignal, ler: (t: string) => Rodada, c: Cerebro = {}): Promise<Rodada> =>
-  responder(c, "pensar", dados.celular ? NO_CELULAR : SISTEMA, mensagem(dados), dados.noFim ? SEM_ROLAR : ESQUEMA, dados.celular && listaBasta(dados) ? "" : dados.jpg, sinal, ler, mirando(dados.aoMirar), dados.aoEsperar);
+  responder(c, "pensar", dados.celular ? NO_CELULAR : SISTEMA, mensagem(dados), dados.noFim ? SEM_ROLAR : ESQUEMA, dados.jpg, sinal, ler, mirando(dados.aoMirar), dados.aoEsperar, !!dados.celular && listaBasta(dados));
 
 /** Chama `f` uma vez, com o alvo do primeiro clique, assim que ele aparece na resposta que ainda está chegando. */
 function mirando(f?: (id: number) => void): ((texto: string) => void) | undefined {
@@ -221,7 +222,7 @@ async function deixarPronto(fila: { elo: Elo }[], local: Elo, r: Rota): Promise<
 }
 
 /** A nuvem primeiro; se ninguém de lá respondeu (sem internet, sem cota, sem chave), o modelo deste PC. */
-async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T, aoChegar?: (texto: string) => void, aoEsperar?: (segundos: number, aqui?: boolean) => void): Promise<T> {
+async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: string, texto: string, esquema: unknown, jpg: string, sinal: AbortSignal, ler: (t: string) => T, aoChegar?: (texto: string) => void, aoEsperar?: (segundos: number, aqui?: boolean) => void, semFoto = false): Promise<T> {
   const rota = c.rota ?? rotaDe, fila = (c.fila ?? FILA)[qual].flatMap((elo) => { const r = rota(elo); return r ? [{ elo, r }] : []; });
   const local = c.local === undefined ? { provedor: "ollama", modelo: MODELO_LOCAL } as Elo : c.local;
   let erro: Error = new Error("Falta uma chave da Groq ou do Gemini. Coloque em Ajustes, PC, Chaves.");
@@ -229,7 +230,7 @@ async function responder<T>(c: Cerebro, qual: "pensar" | "mirar", sistema: strin
     // Todas no limite por minuto: a que volta primeiro quase sempre volta em segundos. Esperar vale mais que desistir no meio.
     for (let vez = 0; ; vez++) {
       try {
-        const v = await correr(fila, sistema, texto, esquema, jpg, sinal, ler, aoChegar), r = local && rota(local);
+        const v = await correr(fila, sistema, texto, esquema, semFoto ? "" : jpg, sinal, ler, aoChegar), r = local && rota(local);
         if (local && r) void deixarPronto(fila, local, r).catch(() => {});
         return v;
       }

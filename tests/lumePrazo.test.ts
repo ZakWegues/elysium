@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getAppPath: () => "", isPackaged: false, on: () => {} }, nativeImage: {}, safeStorage: {}, BrowserWindow: { getAllWindows: () => [] } }));
+vi.mock("electron", () => ({ app: { getPath: () => "C:/tmp", getAppPath: () => "", isPackaged: false, on: () => {} }, nativeImage: { createFromBuffer: (b: Buffer) => { const i = { resize: () => i, toJPEG: () => b }; return i; } }, safeStorage: {}, BrowserWindow: { getAllWindows: () => [] } }));
 const pc = vi.hoisted(() => ({ jogo: "", aberto: false }));
 vi.mock("../src/services/gpuGuard", () => ({ quemOcupaGpu: async () => pc.jogo || null }));
 vi.mock("../src/services/ollamaVivo", () => ({ garantirOllama: async () => true }));
@@ -70,4 +70,19 @@ it("no celular a foto só vai quando a lista de botões não conta a tela", () =
   expect(d("o que tem nessa foto")).toBe(false); expect(d("abre a biblioteca", cheia.slice(0, 3))).toBe(false);
   expect(d("abre a biblioteca", [...cheia, e("botão sem nome"), e("botão sem nome"), e("botão sem nome")])).toBe(false);
   expect(d("abre a biblioteca", cheia, ["cliquei em X (a tela não mudou)"])).toBe(false);
+  // Tarefa comprida: uma foto a cada três passos, para não andar às cegas.
+  expect(["", "a", "a b", "a b c"].map((x) => d("abre a biblioteca", cheia, x.split(" ").filter(Boolean)))).toEqual([true, true, false, true]);
+});
+
+it("a nuvem pode ir sem a foto; o modelo do PC recebe sempre", async () => {
+  const e = (nome: string) => ({ id: 1, tipo: "Button", nome, x: 0, y: 0, l: 0, t: 0, w: 9, h: 9 }), local = { provedor: "ollama", modelo: "local" } as never, com: Record<string, boolean> = {};
+  vi.stubGlobal("fetch", async (u: string, o: { body: string }) => {
+    if (u.endsWith("/api/ps")) return new Response(JSON.stringify({ models: [{ name: "local" }] }));
+    const { model } = JSON.parse(o.body) as { model: string }; com[model] ??= o.body.includes("FOTOFOTO");
+    return model === "local" ? new Response(JSON.stringify({ message: { content: "{}" } })) : new Response('{"error":"quota GenerateRequestsPerDayPerProject"}', { status: 429 });
+  });
+  vi.setSystemTime(Date.now() + 3 * 3_600_000); perdoarTodos();
+  const r = pensar({ pedido: "abre a biblioteca", celular: true, conversa: [], passos: [], janela: { titulo: "", processo: "", elementos: ["Início", "Buscar", "Biblioteca", "Criar", "Perfil", "Ajustes", "Sair"].map(e) }, jpg: "FOTOFOTO", icones: [], apelidos: [] } as never, new AbortController().signal, () => "ok" as never, { fila: { pensar: [groq], mirar: [] }, rota: () => ({ url: "http://x", chave: "k" }), local });
+  await vi.advanceTimersByTimeAsync(5000); expect(await r).toBe("ok");
+  expect(com).toEqual({ [groq.modelo]: false, local: true });
 });
